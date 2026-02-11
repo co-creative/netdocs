@@ -1,0 +1,56 @@
+using Net.Code.Pdf.Models;
+using Net.Code.Pdf.Parsing;
+
+namespace Net.Code.Pdf.UnitTests;
+
+public class PageRangeParserTests
+{
+    [Fact]
+    public void Parse_ValidCsvRanges_ReturnsExpectedRanges()
+    {
+        var ranges = PageRangeParser.Parse("1-3,5,8-10");
+
+        Assert.Equal(3, ranges.Count);
+        Assert.Equal(new PageRange(1, 3), ranges[0]);
+        Assert.Equal(new PageRange(5, 5), ranges[1]);
+        Assert.Equal(new PageRange(8, 10), ranges[2]);
+    }
+
+    [Fact]
+    public void Parse_TrimmedInput_Works()
+    {
+        var ranges = PageRangeParser.Parse(" 1 - 2 , 4 ");
+
+        Assert.Equal(2, ranges.Count);
+        Assert.Equal(new PageRange(1, 2), ranges[0]);
+        Assert.Equal(new PageRange(4, 4), ranges[1]);
+    }
+
+    [Fact]
+    public void Parse_ZeroPage_Throws()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("0"));
+        Assert.Contains("greater than zero", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Parse_ReverseRange_Throws()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("5-2"));
+        Assert.Contains("less than or equal", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Parse_OverlappingRanges_Throws()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("1-3,3-5"));
+        Assert.Contains("overlap", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Parse_MalformedToken_Throws()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("1-,4"));
+        Assert.Contains("Invalid range token", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+}

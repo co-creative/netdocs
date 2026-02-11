@@ -1,0 +1,89 @@
+using Net.Code.Pdf.Models;
+
+namespace Net.Code.Pdf.Parsing;
+
+public static class PageRangeParser
+{
+    public static IReadOnlyList<PageRange> Parse(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new ArgumentException("Ranges cannot be empty.", nameof(text));
+        }
+
+        var ranges = new List<PageRange>();
+        var rawTokens = text.Split(',');
+
+        foreach (var rawToken in rawTokens)
+        {
+            var token = rawToken.Trim();
+            if (token.Length == 0)
+            {
+                throw new ArgumentException("Ranges contain an empty token.", nameof(text));
+            }
+
+            ranges.Add(ParseToken(token));
+        }
+
+        EnsureNoOverlap(ranges);
+
+        return ranges;
+    }
+
+    private static PageRange ParseToken(string token)
+    {
+        if (token.Contains('-', StringComparison.Ordinal))
+        {
+            var parts = token.Split('-', StringSplitOptions.TrimEntries);
+            if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0)
+            {
+                throw new ArgumentException($"Invalid range token '{token}'. Use start-end with closed bounds.");
+            }
+
+            var start = ParsePositivePage(parts[0], token);
+            var end = ParsePositivePage(parts[1], token);
+
+            if (start > end)
+            {
+                throw new ArgumentException($"Invalid range token '{token}'. Start page must be less than or equal to end page.");
+            }
+
+            return new PageRange(start, end);
+        }
+
+        var page = ParsePositivePage(token, token);
+        return new PageRange(page, page);
+    }
+
+    private static int ParsePositivePage(string value, string token)
+    {
+        if (!int.TryParse(value, out var page))
+        {
+            throw new ArgumentException($"Invalid range token '{token}'. '{value}' is not a valid page number.");
+        }
+
+        if (page <= 0)
+        {
+            throw new ArgumentException($"Invalid range token '{token}'. Page numbers must be greater than zero.");
+        }
+
+        return page;
+    }
+
+    private static void EnsureNoOverlap(IReadOnlyList<PageRange> ranges)
+    {
+        var ordered = ranges
+            .OrderBy(range => range.Start)
+            .ThenBy(range => range.End)
+            .ToArray();
+
+        for (var i = 1; i < ordered.Length; i++)
+        {
+            if (ordered[i].Start <= ordered[i - 1].End)
+            {
+                throw new ArgumentException(
+                    $"Ranges overlap or duplicate pages: '{ordered[i - 1]}' and '{ordered[i]}'.");
+            }
+        }
+    }
+}

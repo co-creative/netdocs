@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Net.Code.Pdf.UnitTests/Net.Code.Pdf.UnitTests.csproj" />
+  <Project Path="Net.Code.Pdf/Net.Code.Pdf.csproj" />
+</Solution>
