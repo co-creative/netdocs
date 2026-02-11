@@ -35,13 +35,16 @@ public static class PageRangeParser
         if (token.Contains('-', StringComparison.Ordinal))
         {
             var parts = token.Split('-', StringSplitOptions.TrimEntries);
-            if (parts.Length != 2 || parts[0].Length == 0 || parts[1].Length == 0)
+            if (parts.Length != 2)
             {
-                throw new ArgumentException($"Invalid range token '{token}'. Use start-end with closed bounds.");
+                throw new ArgumentException($"Invalid range token '{token}'. Use page, start-end, -end, start-, or -.");
             }
 
-            var start = ParsePositivePage(parts[0], token);
-            var end = ParsePositivePage(parts[1], token);
+            var hasStart = parts[0].Length > 0;
+            var hasEnd = parts[1].Length > 0;
+
+            var start = hasStart ? ParsePositivePage(parts[0], token) : 1;
+            var end = hasEnd ? ParsePositivePage(parts[1], token) : int.MaxValue;
 
             if (start > end)
             {

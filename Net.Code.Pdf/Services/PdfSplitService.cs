@@ -31,21 +31,39 @@ public sealed class PdfSplitService
 
         using var document = PdfDocument.Open(inputPath);
 
+        var resolvedRanges = new List<PageRange>(ranges.Count);
+
         foreach (var range in ranges)
         {
-            if (range.End > document.NumberOfPages)
+            if (range.Start <= 0)
+            {
+                throw new ArgumentException($"Range '{range}' has an invalid start page.", nameof(ranges));
+            }
+
+            var resolvedEnd = range.End == int.MaxValue ? document.NumberOfPages : range.End;
+
+            if (range.Start > document.NumberOfPages || resolvedEnd > document.NumberOfPages)
             {
                 throw new ArgumentException(
                     $"Range '{range}' is outside the document page count ({document.NumberOfPages}).",
                     nameof(ranges));
             }
+
+            if (range.Start > resolvedEnd)
+            {
+                throw new ArgumentException(
+                    $"Range '{range}' resolves to an empty page set for this document.",
+                    nameof(ranges));
+            }
+
+            resolvedRanges.Add(new PageRange(range.Start, resolvedEnd));
         }
 
         var writtenFiles = new List<string>(outputPaths.Count);
 
-        for (var i = 0; i < ranges.Count; i++)
+        for (var i = 0; i < resolvedRanges.Count; i++)
         {
-            var range = ranges[i];
+            var range = resolvedRanges[i];
             var outputPath = outputPaths[i];
 
             var outputDirectory = Path.GetDirectoryName(outputPath);

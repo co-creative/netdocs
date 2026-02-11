@@ -48,7 +48,7 @@ public sealed class PdfCommands
     [Command("split", Description = "Split a PDF file into separate files by page ranges.")]
     public int Split(
         [Argument(Description = "Input PDF file path.")] string input,
-        [Option("ranges", Description = "Comma-separated page ranges like 1-3,5,8-10.")] string ranges,
+        [Option("ranges", Description = "Comma-separated ranges: 3-5, -5, 5-, or -.")] string ranges,
         [Option("output", Description = "Output base file path. Default: input file base name.")] string? output = null,
         [Option("suffixes", Description = "Comma-separated suffixes for outputs, one per range.")] string? suffixes = null,
         [Option("force", Description = "Overwrite output files when they already exist.")] bool force = false)
@@ -136,3 +136,4 @@ public sealed class PdfCommands
         return fullPath;
     }
 }
+

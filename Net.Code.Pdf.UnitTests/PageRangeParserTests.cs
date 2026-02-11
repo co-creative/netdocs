@@ -17,6 +17,33 @@ public class PageRangeParserTests
     }
 
     [Fact]
+    public void Parse_OpenStartRange_Works()
+    {
+        var ranges = PageRangeParser.Parse("-5");
+
+        Assert.Single(ranges);
+        Assert.Equal(new PageRange(1, 5), ranges[0]);
+    }
+
+    [Fact]
+    public void Parse_OpenEndRange_Works()
+    {
+        var ranges = PageRangeParser.Parse("5-");
+
+        Assert.Single(ranges);
+        Assert.Equal(new PageRange(5, int.MaxValue), ranges[0]);
+    }
+
+    [Fact]
+    public void Parse_AllPagesToken_Works()
+    {
+        var ranges = PageRangeParser.Parse("-");
+
+        Assert.Single(ranges);
+        Assert.Equal(new PageRange(1, int.MaxValue), ranges[0]);
+    }
+
+    [Fact]
     public void Parse_TrimmedInput_Works()
     {
         var ranges = PageRangeParser.Parse(" 1 - 2 , 4 ");
@@ -43,14 +70,14 @@ public class PageRangeParserTests
     [Fact]
     public void Parse_OverlappingRanges_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("1-3,3-5"));
+        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("-5,4-"));
         Assert.Contains("overlap", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void Parse_MalformedToken_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("1-,4"));
+        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("1-2-3"));
         Assert.Contains("Invalid range token", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

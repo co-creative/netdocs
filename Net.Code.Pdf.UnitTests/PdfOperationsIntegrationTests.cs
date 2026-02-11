@@ -61,6 +61,38 @@ public class PdfOperationsIntegrationTests
     }
 
     [Fact]
+    public void Split_OpenEndedRanges_ResolvesAgainstDocumentEnd()
+    {
+        using var scope = new TempDirectory();
+
+        var input = Path.Combine(scope.Path, "input.pdf");
+        CreatePdf(input, 5);
+
+        var outputs = new[]
+        {
+            Path.Combine(scope.Path, "open.1.pdf"),
+            Path.Combine(scope.Path, "open.2.pdf")
+        };
+
+        var ranges = new[]
+        {
+            new PageRange(1, 2),
+            new PageRange(3, int.MaxValue)
+        };
+
+        var service = new PdfSplitService();
+        var written = service.Split(input, ranges, outputs);
+
+        Assert.Equal(2, written.Count);
+
+        using var first = PdfDocument.Open(outputs[0]);
+        using var second = PdfDocument.Open(outputs[1]);
+
+        Assert.Equal(2, first.NumberOfPages);
+        Assert.Equal(3, second.NumberOfPages);
+    }
+
+    [Fact]
     public void Split_OutOfBoundsRange_Throws()
     {
         using var scope = new TempDirectory();
