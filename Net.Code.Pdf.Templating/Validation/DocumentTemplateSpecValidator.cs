@@ -1,0 +1,254 @@
+using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Models;
+
+namespace Net.Code.Pdf.Templating.Validation;
+
+internal static partial class DocumentTemplateSpecValidator
+{
+    public static IReadOnlyList<string> Validate(DocumentTemplateSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        var errors = new List<string>();
+
+        ValidateTheme(spec.Theme, errors);
+        ValidatePage(spec.Page, errors);
+        ValidateBlocks(spec.Blocks, errors);
+
+        return errors;
+    }
+
+    private static void ValidateTheme(DocumentThemeSpec? theme, ICollection<string> errors)
+    {
+        if (theme is null)
+        {
+            return;
+        }
+
+        if (theme.FontSize is <= 0)
+        {
+            errors.Add("theme.fontSize must be greater than zero when specified.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(theme.AccentColor) && !HexColorPattern().IsMatch(theme.AccentColor))
+        {
+            errors.Add("theme.accentColor must be in #RRGGBB format.");
+        }
+    }
+
+    private static void ValidatePage(DocumentPageSpec? page, ICollection<string> errors)
+    {
+        if (page is null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(page.Size) &&
+            !page.Size.Equals("A4", StringComparison.OrdinalIgnoreCase) &&
+            !page.Size.Equals("Letter", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add("page.size must be either 'A4' or 'Letter' when specified.");
+        }
+
+        ValidateMargin(page.MarginTopCm, "page.marginTopCm", errors);
+        ValidateMargin(page.MarginBottomCm, "page.marginBottomCm", errors);
+        ValidateMargin(page.MarginLeftCm, "page.marginLeftCm", errors);
+        ValidateMargin(page.MarginRightCm, "page.marginRightCm", errors);
+    }
+
+    private static void ValidateMargin(double? value, string label, ICollection<string> errors)
+    {
+        if (value is <= 0)
+        {
+            errors.Add($"{label} must be greater than zero when specified.");
+        }
+    }
+
+    private static void ValidateBlocks(IReadOnlyList<DocumentBlockSpec> blocks, ICollection<string> errors)
+    {
+        if (blocks.Count == 0)
+        {
+            errors.Add("blocks must contain at least one block.");
+            return;
+        }
+
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            var block = blocks[index];
+            var label = $"blocks[{index}]";
+
+            if (string.IsNullOrWhiteSpace(block.Type))
+            {
+                errors.Add($"{label}.type is required.");
+                continue;
+            }
+
+            if (block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase))
+            {
+                ValidateHeadingBlock(block, label, errors);
+                continue;
+            }
+
+            if (block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
+            {
+                ValidateParagraphBlock(block, label, errors);
+                continue;
+            }
+
+            if (block.Type.Equals(DocumentBlockTypes.KeyValues, StringComparison.OrdinalIgnoreCase))
+            {
+                ValidateKeyValueBlock(block, label, errors);
+                continue;
+            }
+
+            if (block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase))
+            {
+                ValidateTableBlock(block, label, errors);
+                continue;
+            }
+
+            if (block.Type.Equals(DocumentBlockTypes.Image, StringComparison.OrdinalIgnoreCase))
+            {
+                ValidateImageBlock(block, label, errors);
+                continue;
+            }
+
+            if (block.Type.Equals(DocumentBlockTypes.Spacer, StringComparison.OrdinalIgnoreCase))
+            {
+                if (block.SpacingCm is <= 0)
+                {
+                    errors.Add($"{label}.spacingCm must be greater than zero when specified.");
+                }
+
+                continue;
+            }
+
+            if (block.Type.Equals(DocumentBlockTypes.Divider, StringComparison.OrdinalIgnoreCase) ||
+                block.Type.Equals(DocumentBlockTypes.PageBreak, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            errors.Add($"{label}.type '{block.Type}' is unsupported.");
+        }
+    }
+
+    private static void ValidateHeadingBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(block.Text))
+        {
+            errors.Add($"{label}.text is required for heading blocks.");
+        }
+
+        if (block.Level is < 1 or > 3)
+        {
+            errors.Add($"{label}.level must be between 1 and 3 when specified.");
+        }
+
+        ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
+    }
+
+    private static void ValidateParagraphBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(block.Text))
+        {
+            errors.Add($"{label}.text is required for paragraph blocks.");
+        }
+
+        ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
+    }
+
+    private static void ValidateKeyValueBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        if (block.Items is null || block.Items.Count == 0)
+        {
+            errors.Add($"{label}.items must contain at least one key/value pair.");
+            return;
+        }
+
+        for (var i = 0; i < block.Items.Count; i++)
+        {
+            var item = block.Items[i];
+            if (string.IsNullOrWhiteSpace(item.Key))
+            {
+                errors.Add($"{label}.items[{i}].key is required.");
+            }
+        }
+    }
+
+    private static void ValidateTableBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        if (block.Columns is null || block.Columns.Count == 0)
+        {
+            errors.Add($"{label}.columns must contain at least one column.");
+            return;
+        }
+
+        if (block.Rows is null || block.Rows.Count == 0)
+        {
+            errors.Add($"{label}.rows must contain at least one row.");
+            return;
+        }
+
+        for (var columnIndex = 0; columnIndex < block.Columns.Count; columnIndex++)
+        {
+            var column = block.Columns[columnIndex];
+            var columnLabel = $"{label}.columns[{columnIndex}]";
+
+            if (string.IsNullOrWhiteSpace(column.Header))
+            {
+                errors.Add($"{columnLabel}.header is required.");
+            }
+
+            if (column.WidthCm is <= 0)
+            {
+                errors.Add($"{columnLabel}.widthCm must be greater than zero when specified.");
+            }
+
+            ValidateAlignment(column.Align, $"{columnLabel}.align", errors);
+        }
+
+        for (var rowIndex = 0; rowIndex < block.Rows.Count; rowIndex++)
+        {
+            var row = block.Rows[rowIndex];
+            if (row.Count != block.Columns.Count)
+            {
+                errors.Add(
+                    $"{label}.rows[{rowIndex}] has {row.Count} values but expected {block.Columns.Count}.");
+            }
+        }
+    }
+
+    private static void ValidateImageBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(block.ImagePath))
+        {
+            errors.Add($"{label}.imagePath is required for image blocks.");
+        }
+
+        if (block.WidthCm is <= 0)
+        {
+            errors.Add($"{label}.widthCm must be greater than zero when specified.");
+        }
+    }
+
+    private static void ValidateAlignment(string? raw, string label, ICollection<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return;
+        }
+
+        if (raw.Equals("Left", StringComparison.OrdinalIgnoreCase) ||
+            raw.Equals("Center", StringComparison.OrdinalIgnoreCase) ||
+            raw.Equals("Right", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        errors.Add($"{label} must be one of: Left, Center, Right.");
+    }
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant)]
+    private static partial Regex HexColorPattern();
+}

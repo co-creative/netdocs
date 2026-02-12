@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Net.Code.Pdf\Net.Code.Pdf.csproj" />
+    <ProjectReference Include="..\Net.Code.Pdf.Templating\Net.Code.Pdf.Templating.csproj" />
   </ItemGroup>
 
   <ItemGroup>

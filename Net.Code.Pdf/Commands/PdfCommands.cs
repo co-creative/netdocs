@@ -6,6 +6,7 @@ using Net.Code.Pdf.Validation;
 
 namespace Net.Code.Pdf.Commands;
 
+[HasSubCommands(typeof(TemplateCommands), "template", Description = "Template-based PDF generation commands.")]
 public sealed class PdfCommands
 {
     private readonly PdfMergeService _mergeService = new();

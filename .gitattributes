@@ -43,6 +43,11 @@
 #*.jpg   binary
 #*.png   binary
 #*.gif   binary
+*.pdf   binary
+*.bmp   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
 
 ###############################################################################
 # diff behavior for common document formats

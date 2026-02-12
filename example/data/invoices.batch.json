@@ -1,0 +1,40 @@
+[
+  {
+    "invoiceNo": "INV-2026-001",
+    "issueDate": "2026-02-10",
+    "dueDate": "2026-03-10",
+    "currency": "EUR",
+    "reference": "PO-782",
+    "customer": {
+      "name": "Contoso Ltd.",
+      "address1": "Buyer Street 10",
+      "city": "Brussels",
+      "email": "ap@contoso.example"
+    },
+    "items": [
+      { "description": "Starter Kit", "quantity": 2, "unitPrice": 49.99, "taxRate": 21 },
+      { "description": "Support Plan", "quantity": 1, "unitPrice": 19.00, "taxRate": 21 }
+    ],
+    "notes": "Thank you for your trust.",
+    "paymentTerms": "Please pay within 30 days."
+  },
+  {
+    "invoiceNo": "INV-2026-002",
+    "issueDate": "2026-02-12",
+    "dueDate": "2026-03-14",
+    "currency": "EUR",
+    "reference": "PO-801",
+    "customer": {
+      "name": "Fabrikam BV",
+      "address1": "Harbor Avenue 4",
+      "city": "Antwerp",
+      "email": "finance@fabrikam.example"
+    },
+    "items": [
+      { "description": "Consulting", "quantity": 3, "unitPrice": 120.00, "taxRate": 21 },
+      { "description": "Travel", "quantity": 1, "unitPrice": 35.50, "taxRate": 6 }
+    ],
+    "notes": "Please reference invoice number on payment.",
+    "paymentTerms": "Payment due within 30 days."
+  }
+]
