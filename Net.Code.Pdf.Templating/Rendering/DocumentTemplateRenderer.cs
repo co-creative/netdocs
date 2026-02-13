@@ -7,7 +7,7 @@ using PdfSharp.Fonts;
 
 namespace Net.Code.Pdf.Templating.Rendering;
 
-internal sealed class DocumentTemplateRenderer
+public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 {
     private static int _fontSettingsInitialized;
 

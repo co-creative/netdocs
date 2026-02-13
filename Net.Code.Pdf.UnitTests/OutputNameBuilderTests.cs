@@ -7,25 +7,23 @@ public class OutputNameBuilderTests
     [Fact]
     public void BuildSplitOutputPaths_DefaultSuffixes_UsesInputBaseName()
     {
-        using var scope = new TempDirectory();
-        var input = Path.Combine(scope.Path, "invoice.pdf");
-        File.WriteAllText(input, "x");
+        var basePath = Path.Combine(Path.GetTempPath(), "netpdf-unit");
+        var input = Path.Combine(basePath, "invoice.pdf");
 
         var outputPaths = OutputNameBuilder.BuildSplitOutputPaths(input, null, null, 3);
 
         Assert.Equal(3, outputPaths.Count);
-        Assert.Equal(Path.Combine(scope.Path, "invoice.1.pdf"), outputPaths[0]);
-        Assert.Equal(Path.Combine(scope.Path, "invoice.2.pdf"), outputPaths[1]);
-        Assert.Equal(Path.Combine(scope.Path, "invoice.3.pdf"), outputPaths[2]);
+        Assert.Equal(Path.GetFullPath(Path.Combine(basePath, "invoice.1.pdf")), outputPaths[0]);
+        Assert.Equal(Path.GetFullPath(Path.Combine(basePath, "invoice.2.pdf")), outputPaths[1]);
+        Assert.Equal(Path.GetFullPath(Path.Combine(basePath, "invoice.3.pdf")), outputPaths[2]);
     }
 
     [Fact]
     public void BuildSplitOutputPaths_CustomSuffixes_UsesOutputBaseName()
     {
-        using var scope = new TempDirectory();
-        var input = Path.Combine(scope.Path, "source.pdf");
-        File.WriteAllText(input, "x");
-        var output = Path.Combine(scope.Path, "report.pdf");
+        var basePath = Path.Combine(Path.GetTempPath(), "netpdf-unit");
+        var input = Path.Combine(basePath, "source.pdf");
+        var output = Path.Combine(basePath, "report.pdf");
 
         var outputPaths = OutputNameBuilder.BuildSplitOutputPaths(
             input,
@@ -33,16 +31,14 @@ public class OutputNameBuilderTests
             ["a", "b"],
             2);
 
-        Assert.Equal(Path.Combine(scope.Path, "report.a.pdf"), outputPaths[0]);
-        Assert.Equal(Path.Combine(scope.Path, "report.b.pdf"), outputPaths[1]);
+        Assert.Equal(Path.GetFullPath(Path.Combine(basePath, "report.a.pdf")), outputPaths[0]);
+        Assert.Equal(Path.GetFullPath(Path.Combine(basePath, "report.b.pdf")), outputPaths[1]);
     }
 
     [Fact]
     public void BuildSplitOutputPaths_SuffixCountMismatch_Throws()
     {
-        using var scope = new TempDirectory();
-        var input = Path.Combine(scope.Path, "source.pdf");
-        File.WriteAllText(input, "x");
+        var input = Path.Combine(Path.GetTempPath(), "netpdf-unit", "source.pdf");
 
         var exception = Assert.Throws<ArgumentException>(
             () => OutputNameBuilder.BuildSplitOutputPaths(input, null, ["only"], 2));
@@ -53,9 +49,7 @@ public class OutputNameBuilderTests
     [Fact]
     public void BuildSplitOutputPaths_DuplicateSuffix_Throws()
     {
-        using var scope = new TempDirectory();
-        var input = Path.Combine(scope.Path, "source.pdf");
-        File.WriteAllText(input, "x");
+        var input = Path.Combine(Path.GetTempPath(), "netpdf-unit", "source.pdf");
 
         var exception = Assert.Throws<ArgumentException>(
             () => OutputNameBuilder.BuildSplitOutputPaths(input, null, ["dup", "dup"], 2));
@@ -66,11 +60,10 @@ public class OutputNameBuilderTests
     [Fact]
     public void BuildSplitOutputPaths_NonPdfOutputExtension_Throws()
     {
-        using var scope = new TempDirectory();
-        var input = Path.Combine(scope.Path, "source.pdf");
-        File.WriteAllText(input, "x");
+        var basePath = Path.Combine(Path.GetTempPath(), "netpdf-unit");
+        var input = Path.Combine(basePath, "source.pdf");
 
         Assert.Throws<ArgumentException>(
-            () => OutputNameBuilder.BuildSplitOutputPaths(input, Path.Combine(scope.Path, "out.txt"), null, 1));
+            () => OutputNameBuilder.BuildSplitOutputPaths(input, Path.Combine(basePath, "out.txt"), null, 1));
     }
 }

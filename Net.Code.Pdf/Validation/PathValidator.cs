@@ -1,10 +1,30 @@
 namespace Net.Code.Pdf.Validation;
 
+public interface IPathValidatorFileSystem
+{
+    string GetFullPath(string path);
+
+    bool FileExists(string path);
+}
+
+internal sealed class DefaultPathValidatorFileSystem : IPathValidatorFileSystem
+{
+    public string GetFullPath(string path) => Path.GetFullPath(path);
+
+    public bool FileExists(string path) => File.Exists(path);
+}
+
 public static class PathValidator
 {
     public static void EnsureInputFilesExist(IEnumerable<string> inputPaths)
+        => EnsureInputFilesExist(inputPaths, new DefaultPathValidatorFileSystem());
+
+    public static void EnsureInputFilesExist(
+        IEnumerable<string> inputPaths,
+        IPathValidatorFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(inputPaths);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
         foreach (var inputPath in inputPaths)
         {
@@ -13,8 +33,8 @@ public static class PathValidator
                 throw new ArgumentException("Input path cannot be empty.", nameof(inputPaths));
             }
 
-            var fullPath = Path.GetFullPath(inputPath);
-            if (!File.Exists(fullPath))
+            var fullPath = fileSystem.GetFullPath(inputPath);
+            if (!fileSystem.FileExists(fullPath))
             {
                 throw new FileNotFoundException($"Input file was not found: '{fullPath}'.", fullPath);
             }
@@ -25,8 +45,16 @@ public static class PathValidator
         IReadOnlyList<string> outputPaths,
         bool force,
         IEnumerable<string>? disallowedPaths = null)
+        => EnsureOutputPathsWritable(outputPaths, force, new DefaultPathValidatorFileSystem(), disallowedPaths);
+
+    public static void EnsureOutputPathsWritable(
+        IReadOnlyList<string> outputPaths,
+        bool force,
+        IPathValidatorFileSystem fileSystem,
+        IEnumerable<string>? disallowedPaths = null)
     {
         ArgumentNullException.ThrowIfNull(outputPaths);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
         if (outputPaths.Count == 0)
         {
@@ -44,7 +72,7 @@ public static class PathValidator
                 throw new ArgumentException("Output path cannot be empty.", nameof(outputPaths));
             }
 
-            var normalizedOutputPath = Path.GetFullPath(outputPath);
+            var normalizedOutputPath = fileSystem.GetFullPath(outputPath);
 
             if (!outputSet.Add(normalizedOutputPath))
             {
@@ -59,7 +87,7 @@ public static class PathValidator
         if (disallowedPaths is not null)
         {
             normalizedDisallowed = disallowedPaths
-                .Select(Path.GetFullPath)
+                .Select(fileSystem.GetFullPath)
                 .ToHashSet(comparer);
 
             foreach (var outputPath in normalizedOutputs)
@@ -78,7 +106,7 @@ public static class PathValidator
 
         foreach (var outputPath in normalizedOutputs)
         {
-            if (File.Exists(outputPath))
+            if (fileSystem.FileExists(outputPath))
             {
                 throw new IOException($"Output file already exists: '{outputPath}'. Use --force to overwrite.");
             }

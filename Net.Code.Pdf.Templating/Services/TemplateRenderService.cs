@@ -16,18 +16,30 @@ public interface ITemplateRenderService
 public sealed class TemplateRenderService : ITemplateRenderService
 {
     private readonly ScribanTemplateProcessor _templateProcessor = new();
-    private readonly DocumentTemplateRenderer _renderer = new();
+    private readonly IDocumentTemplateRenderer _renderer;
+    private readonly ITemplateFileSystem _fileSystem;
+
+    public TemplateRenderService()
+        : this(new DocumentTemplateRenderer(), new TemplateFileSystem())
+    {
+    }
+
+    public TemplateRenderService(IDocumentTemplateRenderer renderer, ITemplateFileSystem fileSystem)
+    {
+        _renderer = renderer ?? throw new ArgumentNullException(nameof(renderer));
+        _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
+    }
 
     public RenderResult Render(RenderOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName);
+        var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var records = ResolveRecords(options.Records);
         var template = _templateProcessor.Parse(options.TemplateContent, options.TemplateName);
-        var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern);
+        var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
 
-        EnsureOutputPathsWritable(outputPaths, options.Force);
+        EnsureOutputPathsWritable(outputPaths, options.Force, _fileSystem);
 
         for (var i = 0; i < records.Count; i++)
         {
@@ -35,15 +47,15 @@ public sealed class TemplateRenderService : ITemplateRenderService
             var outputPath = outputPaths[i];
 
             var spec = RenderDocumentSpec(template, record, i);
-            ValidateAssetPaths(spec, templateBaseDirectory);
+            ValidateAssetPaths(spec, templateBaseDirectory, _fileSystem);
 
-            var outputDirectory = Path.GetDirectoryName(outputPath);
+            var outputDirectory = _fileSystem.GetDirectoryName(outputPath);
             if (!string.IsNullOrWhiteSpace(outputDirectory))
             {
-                Directory.CreateDirectory(outputDirectory);
+                _fileSystem.CreateDirectory(outputDirectory);
             }
 
-            using var stream = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            using var stream = _fileSystem.OpenWrite(outputPath);
             _renderer.Render(spec, stream, templateBaseDirectory);
         }
 
@@ -54,7 +66,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName);
+        var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var errors = new List<string>();
 
         Scriban.Template? template = null;
@@ -90,7 +102,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
             try
             {
                 var spec = RenderDocumentSpec(template, records[i], i);
-                ValidateAssetPaths(spec, templateBaseDirectory);
+                ValidateAssetPaths(spec, templateBaseDirectory, _fileSystem);
             }
             catch (Exception ex)
             {
@@ -146,38 +158,48 @@ public sealed class TemplateRenderService : ITemplateRenderService
         return resolved;
     }
 
-    private static void EnsureOutputPathsWritable(IReadOnlyList<string> outputPaths, bool force)
+    private static void EnsureOutputPathsWritable(
+        IReadOnlyList<string> outputPaths,
+        bool force,
+        ITemplateFileSystem fileSystem)
     {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+
         var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var outputPath in outputPaths)
         {
-            var fullPath = Path.GetFullPath(outputPath);
+            var fullPath = fileSystem.GetFullPath(outputPath);
 
             if (!unique.Add(fullPath))
             {
                 throw new InvalidOperationException($"Duplicate output path is not allowed: '{fullPath}'.");
             }
 
-            if (!force && File.Exists(fullPath))
+            if (!force && fileSystem.FileExists(fullPath))
             {
                 throw new IOException($"Output file already exists: '{fullPath}'. Use --force to overwrite.");
             }
         }
     }
 
-    private static string? ResolveTemplateBaseDirectory(string? templateName)
+    private static string? ResolveTemplateBaseDirectory(string? templateName, ITemplateFileSystem fileSystem)
     {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+
         if (string.IsNullOrWhiteSpace(templateName))
         {
             return null;
         }
 
-        var fullPath = Path.GetFullPath(templateName);
-        return Path.GetDirectoryName(fullPath);
+        var fullPath = fileSystem.GetFullPath(templateName);
+        return fileSystem.GetDirectoryName(fullPath);
     }
 
-    private static void ValidateAssetPaths(DocumentTemplateSpec spec, string? templateBaseDirectory)
+    private static void ValidateAssetPaths(
+        DocumentTemplateSpec spec,
+        string? templateBaseDirectory,
+        ITemplateFileSystem fileSystem)
     {
         for (var blockIndex = 0; blockIndex < spec.Blocks.Count; blockIndex++)
         {
@@ -190,7 +212,8 @@ public sealed class TemplateRenderService : ITemplateRenderService
             AssetPathResolver.ResolveFilePath(
                 block.ImagePath ?? string.Empty,
                 templateBaseDirectory,
-                $"blocks[{blockIndex}].imagePath");
+                $"blocks[{blockIndex}].imagePath",
+                fileSystem);
         }
     }
 }

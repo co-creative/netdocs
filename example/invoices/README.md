@@ -8,6 +8,8 @@ This folder shows the complete templating flow using an invoice-shaped example:
 
 The engine is generic. The invoice is just one template design.
 
+An additional domain example is available in `example/fiscal-certifications` for Dutch fiscal certification letters with logo + signature and a second-page transaction table.
+
 ## Validate Template
 
 ```powershell

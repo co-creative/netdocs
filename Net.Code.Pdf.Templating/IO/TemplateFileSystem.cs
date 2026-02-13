@@ -1,0 +1,42 @@
+namespace Net.Code.Pdf.Templating.IO;
+
+public sealed class TemplateFileSystem : ITemplateFileSystem
+{
+    public string CurrentDirectory => Directory.GetCurrentDirectory();
+
+    public string GetFullPath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Path.GetFullPath(path);
+    }
+
+    public string? GetDirectoryName(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Path.GetDirectoryName(path);
+    }
+
+    public bool FileExists(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return File.Exists(path);
+    }
+
+    public bool DirectoryExists(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Directory.Exists(path);
+    }
+
+    public void CreateDirectory(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        Directory.CreateDirectory(path);
+    }
+
+    public Stream OpenWrite(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+    }
+}

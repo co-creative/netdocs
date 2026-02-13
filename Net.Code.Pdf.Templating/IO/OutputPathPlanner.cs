@@ -11,9 +11,11 @@ internal static partial class OutputPathPlanner
     public static IReadOnlyList<string> Plan(
         IReadOnlyList<System.Text.Json.JsonElement> records,
         string outputPath,
-        string? namePattern)
+        string? namePattern,
+        ITemplateFileSystem? fileSystem = null)
     {
         ArgumentNullException.ThrowIfNull(records);
+        fileSystem ??= new TemplateFileSystem();
 
         if (records.Count == 0)
         {
@@ -26,15 +28,15 @@ internal static partial class OutputPathPlanner
         }
 
         return records.Count == 1
-            ? [ResolveSingleOutputPath(outputPath)]
-            : ResolveBatchOutputPaths(records, outputPath, namePattern);
+            ? [ResolveSingleOutputPath(outputPath, fileSystem)]
+            : ResolveBatchOutputPaths(records, outputPath, namePattern, fileSystem);
     }
 
-    private static string ResolveSingleOutputPath(string outputPath)
+    private static string ResolveSingleOutputPath(string outputPath, ITemplateFileSystem fileSystem)
     {
-        var fullOutputPath = Path.GetFullPath(outputPath);
+        var fullOutputPath = fileSystem.GetFullPath(outputPath);
 
-        if (Directory.Exists(fullOutputPath))
+        if (fileSystem.DirectoryExists(fullOutputPath))
         {
             throw new ArgumentException(
                 "Single-record render requires --output to be a file path, not an existing directory.",
@@ -59,14 +61,15 @@ internal static partial class OutputPathPlanner
     private static IReadOnlyList<string> ResolveBatchOutputPaths(
         IReadOnlyList<System.Text.Json.JsonElement> records,
         string outputPath,
-        string? namePattern)
+        string? namePattern,
+        ITemplateFileSystem fileSystem)
     {
         if (string.IsNullOrWhiteSpace(namePattern))
         {
             throw new ArgumentException("Name pattern is required when rendering multiple records.", nameof(namePattern));
         }
 
-        var outputDirectory = Path.GetFullPath(outputPath);
+        var outputDirectory = fileSystem.GetFullPath(outputPath);
 
         var extension = Path.GetExtension(outputDirectory);
         if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
@@ -76,7 +79,7 @@ internal static partial class OutputPathPlanner
                 nameof(outputPath));
         }
 
-        if (File.Exists(outputDirectory))
+        if (fileSystem.FileExists(outputDirectory))
         {
             throw new ArgumentException(
                 "Multi-record render requires --output to be a directory path, but the provided path is an existing file.",
@@ -90,7 +93,7 @@ internal static partial class OutputPathPlanner
         {
             var record = records[i];
             var fileName = ResolveFileName(namePattern, record, i);
-            var fullPath = Path.GetFullPath(Path.Combine(outputDirectory, fileName));
+            var fullPath = fileSystem.GetFullPath(Path.Combine(outputDirectory, fileName));
 
             if (!unique.Add(fullPath))
             {

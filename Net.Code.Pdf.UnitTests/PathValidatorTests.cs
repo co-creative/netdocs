@@ -7,50 +7,60 @@ public class PathValidatorTests
     [Fact]
     public void EnsureInputFilesExist_MissingFile_Throws()
     {
-        using var scope = new TempDirectory();
-        var missing = Path.Combine(scope.Path, "missing.pdf");
+        var fileSystem = new FakePathValidatorFileSystem();
+        var missing = @"C:\virtual\missing.pdf";
 
-        Assert.Throws<FileNotFoundException>(() => PathValidator.EnsureInputFilesExist([missing]));
+        Assert.Throws<FileNotFoundException>(() => PathValidator.EnsureInputFilesExist([missing], fileSystem));
     }
 
     [Fact]
     public void EnsureOutputPathsWritable_ExistingOutputWithoutForce_Throws()
     {
-        using var scope = new TempDirectory();
-        var output = Path.Combine(scope.Path, "out.pdf");
-        File.WriteAllText(output, "x");
+        var fileSystem = new FakePathValidatorFileSystem();
+        var output = @"C:\virtual\out.pdf";
+        fileSystem.SeedFile(output);
 
-        Assert.Throws<IOException>(() => PathValidator.EnsureOutputPathsWritable([output], force: false));
+        Assert.Throws<IOException>(() => PathValidator.EnsureOutputPathsWritable([output], force: false, fileSystem));
     }
 
     [Fact]
     public void EnsureOutputPathsWritable_ExistingOutputWithForce_Allows()
     {
-        using var scope = new TempDirectory();
-        var output = Path.Combine(scope.Path, "out.pdf");
-        File.WriteAllText(output, "x");
+        var fileSystem = new FakePathValidatorFileSystem();
+        var output = @"C:\virtual\out.pdf";
+        fileSystem.SeedFile(output);
 
-        PathValidator.EnsureOutputPathsWritable([output], force: true);
+        PathValidator.EnsureOutputPathsWritable([output], force: true, fileSystem);
     }
 
     [Fact]
     public void EnsureOutputPathsWritable_DisallowedInputPath_Throws()
     {
-        using var scope = new TempDirectory();
-        var input = Path.Combine(scope.Path, "input.pdf");
-        File.WriteAllText(input, "x");
+        var fileSystem = new FakePathValidatorFileSystem();
+        var input = @"C:\virtual\input.pdf";
 
         Assert.Throws<InvalidOperationException>(
-            () => PathValidator.EnsureOutputPathsWritable([input], force: true, [input]));
+            () => PathValidator.EnsureOutputPathsWritable([input], force: true, fileSystem, [input]));
     }
 
     [Fact]
     public void EnsureOutputPathsWritable_DuplicateOutputPath_Throws()
     {
-        using var scope = new TempDirectory();
-        var output = Path.Combine(scope.Path, "out.pdf");
+        var fileSystem = new FakePathValidatorFileSystem();
+        var output = @"C:\virtual\out.pdf";
 
         Assert.Throws<ArgumentException>(
-            () => PathValidator.EnsureOutputPathsWritable([output, output], force: true));
+            () => PathValidator.EnsureOutputPathsWritable([output, output], force: true, fileSystem));
+    }
+
+    private sealed class FakePathValidatorFileSystem : IPathValidatorFileSystem
+    {
+        private readonly HashSet<string> _files = new(StringComparer.OrdinalIgnoreCase);
+
+        public string GetFullPath(string path) => Path.GetFullPath(path);
+
+        public bool FileExists(string path) => _files.Contains(GetFullPath(path));
+
+        public void SeedFile(string path) => _files.Add(GetFullPath(path));
     }
 }

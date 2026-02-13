@@ -1,7 +1,10 @@
+using System.Text;
 using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.IO;
+using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Services;
-using UglyToad.PdfPig;
 
 namespace Net.Code.Pdf.UnitTests;
 
@@ -51,12 +54,6 @@ public class TemplateRenderServiceTests
     private const string DocumentTemplateWithImage = """
         {
           "documentTitle": "Invoice {{ record.invoiceNo }}",
-          "theme": {
-            "fontName": "Arial",
-            "fontSize": 10,
-            "accentColor": "#11558F",
-            "footerText": "Contoso Ltd"
-          },
           "blocks": [
             { "type": "Image", "imagePath": "logo.bmp", "widthCm": 2.8 },
             { "type": "Heading", "text": "Invoice {{ record.invoiceNo }}", "level": 1 },
@@ -77,12 +74,13 @@ public class TemplateRenderServiceTests
         """;
 
     [Fact]
-    public void Render_SingleRecord_WritesOnePdf()
+    public void Render_SingleRecord_WritesOnePdfWithoutDiskIo()
     {
-        using var scope = new TempDirectory();
+        var renderer = new StubRenderer();
+        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var service = new TemplateRenderService(renderer, fileSystem);
 
-        var service = new TemplateRenderService();
-
+        var outputPath = @"C:\virtual\out\invoice.pdf";
         var result = service.Render(
             new RenderOptions(
                 TemplateContent: DocumentTemplate,
@@ -101,21 +99,21 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: Path.Combine(scope.Path, "invoice.pdf")));
+                OutputPath: outputPath));
 
         Assert.Single(result.WrittenFiles);
-        Assert.True(File.Exists(result.WrittenFiles[0]));
-
-        using var document = PdfDocument.Open(result.WrittenFiles[0]);
-        Assert.Equal(1, document.NumberOfPages);
+        Assert.Equal(fileSystem.NormalizePath(outputPath), result.WrittenFiles[0]);
+        Assert.Single(renderer.RenderCalls);
+        Assert.True(fileSystem.FileExists(result.WrittenFiles[0]));
+        Assert.Equal("%PDF-STUB", Encoding.ASCII.GetString(fileSystem.ReadFile(result.WrittenFiles[0])));
     }
 
     [Fact]
-    public void Render_MultipleRecords_WritesOnePdfPerEntry()
+    public void Render_MultipleRecords_WritesOnePdfPerEntryWithoutDiskIo()
     {
-        using var scope = new TempDirectory();
-
-        var service = new TemplateRenderService();
+        var renderer = new StubRenderer();
+        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var service = new TemplateRenderService(renderer, fileSystem);
 
         var result = service.Render(
             new RenderOptions(
@@ -141,21 +139,20 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: Path.Combine(scope.Path, "out"),
+                OutputPath: @"C:\virtual\out",
                 NamePattern: "{invoiceNo}.pdf"));
 
         Assert.Equal(2, result.WrittenFiles.Count);
-        Assert.Contains(Path.Combine(scope.Path, "out", "INV-1001.pdf"), result.WrittenFiles);
-        Assert.Contains(Path.Combine(scope.Path, "out", "INV-1002.pdf"), result.WrittenFiles);
-        Assert.All(result.WrittenFiles, file => Assert.True(File.Exists(file)));
+        Assert.Contains(fileSystem.NormalizePath(@"C:\virtual\out\INV-1001.pdf"), result.WrittenFiles);
+        Assert.Contains(fileSystem.NormalizePath(@"C:\virtual\out\INV-1002.pdf"), result.WrittenFiles);
+        Assert.Equal(2, renderer.RenderCalls.Count);
+        Assert.All(result.WrittenFiles, file => Assert.True(fileSystem.FileExists(file)));
     }
 
     [Fact]
     public void Render_MultipleRecords_WithoutNamePattern_Throws()
     {
-        using var scope = new TempDirectory();
-
-        var service = new TemplateRenderService();
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
 
         var exception = Assert.Throws<ArgumentException>(
             () => service.Render(
@@ -168,7 +165,7 @@ public class TemplateRenderServiceTests
                           { "invoiceNo": "INV-002", "issueDate": "2026-02-01", "dueDate": "2026-03-01", "customer": { "name": "B" }, "items": [{ "description": "Y", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N2" }
                         ]
                         """),
-                    OutputPath: Path.Combine(scope.Path, "output"))));
+                    OutputPath: @"C:\virtual\output")));
 
         Assert.Contains("Name pattern", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -176,7 +173,7 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_InvalidTemplate_ReturnsFailure()
     {
-        var service = new TemplateRenderService();
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
 
         var result = service.Validate(
             new TemplateValidationOptions(
@@ -191,7 +188,7 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_NonArrayPayload_ReturnsFailure()
     {
-        var service = new TemplateRenderService();
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
 
         var result = service.Validate(
             new TemplateValidationOptions(
@@ -204,19 +201,18 @@ public class TemplateRenderServiceTests
     }
 
     [Fact]
-    public void Render_TemplateWithImage_WritesPdf()
+    public void Render_TemplateWithImage_WritesPdfWithoutDiskIo()
     {
-        using var scope = new TempDirectory();
+        var renderer = new StubRenderer();
+        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        fileSystem.SeedFile(@"C:\virtual\templates\logo.bmp");
 
-        var templatePath = Path.Combine(scope.Path, "document.sbn");
-        File.WriteAllText(templatePath, DocumentTemplateWithImage);
-        CreateTinyBmp(Path.Combine(scope.Path, "logo.bmp"));
-
-        var service = new TemplateRenderService();
+        var service = new TemplateRenderService(renderer, fileSystem);
+        var templatePath = @"C:\virtual\templates\document.sbn";
 
         var result = service.Render(
             new RenderOptions(
-                TemplateContent: File.ReadAllText(templatePath),
+                TemplateContent: DocumentTemplateWithImage,
                 TemplateName: templatePath,
                 Records: ParseJson("""
                     [
@@ -229,29 +225,23 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: Path.Combine(scope.Path, "document-with-image.pdf")));
+                OutputPath: @"C:\virtual\out\document-with-image.pdf"));
 
         Assert.Single(result.WrittenFiles);
-        Assert.True(File.Exists(result.WrittenFiles[0]));
-
-        using var document = PdfDocument.Open(result.WrittenFiles[0]);
-        Assert.Equal(1, document.NumberOfPages);
+        Assert.Single(renderer.RenderCalls);
+        Assert.Equal(fileSystem.NormalizePath(@"C:\virtual\templates"), renderer.RenderCalls[0].AssetBaseDirectory);
+        Assert.True(fileSystem.FileExists(result.WrittenFiles[0]));
     }
 
     [Fact]
     public void Validate_TemplateWithMissingImage_ReturnsFailure()
     {
-        using var scope = new TempDirectory();
-
-        var templatePath = Path.Combine(scope.Path, "document.sbn");
-        File.WriteAllText(templatePath, DocumentTemplateWithImage);
-
-        var service = new TemplateRenderService();
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
 
         var result = service.Validate(
             new TemplateValidationOptions(
-                TemplateContent: File.ReadAllText(templatePath),
-                TemplateName: templatePath,
+                TemplateContent: DocumentTemplateWithImage,
+                TemplateName: @"C:\virtual\templates\document.sbn",
                 Records: ParseJson("""
                     [
                       {
@@ -285,7 +275,7 @@ public class TemplateRenderServiceTests
             }
             """;
 
-        var service = new TemplateRenderService();
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: invalidTemplate,
@@ -305,16 +295,101 @@ public class TemplateRenderServiceTests
         return document.RootElement.Clone();
     }
 
-    private static void CreateTinyBmp(string path)
+    private sealed class StubRenderer : IDocumentTemplateRenderer
     {
-        var bytes = new byte[]
+        public List<RenderCall> RenderCalls { get; } = [];
+
+        public void Render(DocumentTemplateSpec spec, Stream output, string? assetBaseDirectory = null)
         {
-            0x42, 0x4D, 0x3A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x36, 0x00, 0x00, 0x00,
-            0x28, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00,
-            0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x13, 0x0B, 0x00, 0x00,
-            0x13, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0xFF, 0x00
-        };
-        File.WriteAllBytes(path, bytes);
+            RenderCalls.Add(new RenderCall(spec, assetBaseDirectory));
+            var bytes = Encoding.ASCII.GetBytes("%PDF-STUB");
+            output.Write(bytes, 0, bytes.Length);
+        }
+    }
+
+    private sealed record RenderCall(DocumentTemplateSpec Spec, string? AssetBaseDirectory);
+
+    private sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
+    {
+        private readonly Dictionary<string, byte[]> _files = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _directories = new(StringComparer.OrdinalIgnoreCase);
+
+        public InMemoryTemplateFileSystem(string currentDirectory)
+        {
+            CurrentDirectory = NormalizePath(currentDirectory);
+            CreateDirectory(CurrentDirectory);
+        }
+
+        public string CurrentDirectory { get; }
+
+        public string GetFullPath(string path) => NormalizePath(path);
+
+        public string? GetDirectoryName(string path) => Path.GetDirectoryName(path);
+
+        public bool FileExists(string path) => _files.ContainsKey(NormalizePath(path));
+
+        public bool DirectoryExists(string path) => _directories.Contains(NormalizePath(path));
+
+        public void CreateDirectory(string path)
+        {
+            var normalized = NormalizePath(path);
+            var current = normalized;
+
+            while (!string.IsNullOrWhiteSpace(current) && _directories.Add(current))
+            {
+                current = Path.GetDirectoryName(current) ?? string.Empty;
+            }
+        }
+
+        public Stream OpenWrite(string path)
+        {
+            var normalized = NormalizePath(path);
+            var directory = Path.GetDirectoryName(normalized);
+
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                CreateDirectory(directory);
+            }
+
+            return new CapturingMemoryStream(bytes => _files[normalized] = bytes);
+        }
+
+        public byte[] ReadFile(string path) => _files[NormalizePath(path)];
+
+        public void SeedFile(string path, byte[]? bytes = null)
+        {
+            var normalized = NormalizePath(path);
+            var directory = Path.GetDirectoryName(normalized);
+
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                CreateDirectory(directory);
+            }
+
+            _files[normalized] = bytes ?? [];
+        }
+
+        public string NormalizePath(string path)
+        {
+            if (Path.IsPathRooted(path))
+            {
+                return Path.GetFullPath(path);
+            }
+
+            return Path.GetFullPath(path, CurrentDirectory);
+        }
+
+        private sealed class CapturingMemoryStream(Action<byte[]> onDispose) : MemoryStream
+        {
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    onDispose(ToArray());
+                }
+
+                base.Dispose(disposing);
+            }
+        }
     }
 }
