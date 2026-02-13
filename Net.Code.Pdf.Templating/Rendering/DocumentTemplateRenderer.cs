@@ -1,5 +1,6 @@
 using System.Globalization;
 using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.Shapes;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
 using Net.Code.Pdf.Templating.Models;
@@ -41,6 +42,7 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 
         GlobalFontSettings.UseWindowsFontsUnderWindows = true;
         GlobalFontSettings.UseWindowsFontsUnderWsl2 = true;
+        GlobalFontSettings.FallbackFontResolver = CenturyGothicFallbackFontResolver.Instance;
     }
 
     private static Document BuildDocument(DocumentTemplateSpec spec)
@@ -181,23 +183,40 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 
     private static void RenderHeading(Section section, DocumentBlockSpec block)
     {
-        var heading = section.AddParagraph(block.Text ?? string.Empty);
-        heading.Format.Font.Bold = true;
-        heading.Format.Font.Size = block.Level switch
+        if (HasAbsolutePosition(block))
         {
-            2 => 14,
-            3 => 12,
-            _ => 18
-        };
-        heading.Format.SpaceAfter = Unit.FromCentimeter(0.25);
-        heading.Format.Alignment = ResolveAlignment(block.Alignment);
+            var frame = AddPositionedFrame(section, block);
+            var heading = frame.AddParagraph();
+            AddTextWithLineBreaks(heading, block.Text ?? string.Empty);
+            ApplyHeadingFont(heading, block);
+            heading.Format.Alignment = ResolveAlignment(block.Alignment);
+            return;
+        }
+
+        var flowHeading = section.AddParagraph();
+        AddTextWithLineBreaks(flowHeading, block.Text ?? string.Empty);
+        ApplyHeadingFont(flowHeading, block);
+        flowHeading.Format.SpaceAfter = Unit.FromCentimeter(0.25);
+        flowHeading.Format.Alignment = ResolveAlignment(block.Alignment);
     }
 
     private static void RenderParagraph(Section section, DocumentBlockSpec block)
     {
-        var paragraph = section.AddParagraph(block.Text ?? string.Empty);
-        paragraph.Format.SpaceAfter = Unit.FromCentimeter(0.15);
-        paragraph.Format.Alignment = ResolveAlignment(block.Alignment);
+        if (HasAbsolutePosition(block))
+        {
+            var frame = AddPositionedFrame(section, block);
+            var paragraph = frame.AddParagraph();
+            AddTextWithLineBreaks(paragraph, block.Text ?? string.Empty);
+            ApplyParagraphFont(paragraph, block);
+            paragraph.Format.Alignment = ResolveAlignment(block.Alignment);
+            return;
+        }
+
+        var flowParagraph = section.AddParagraph();
+        AddTextWithLineBreaks(flowParagraph, block.Text ?? string.Empty);
+        ApplyParagraphFont(flowParagraph, block);
+        flowParagraph.Format.SpaceAfter = Unit.FromCentimeter(0.15);
+        flowParagraph.Format.Alignment = ResolveAlignment(block.Alignment);
     }
 
     private static void RenderKeyValues(Section section, DocumentBlockSpec block)
@@ -269,8 +288,31 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 
     private static void RenderImage(Section section, DocumentBlockSpec block)
     {
-        var paragraph = section.AddParagraph();
-        var image = paragraph.AddImage(block.ImagePath ?? string.Empty);
+        if (HasAbsolutePosition(block))
+        {
+            var frame = AddPositionedFrame(section, block);
+            var paragraph = frame.AddParagraph();
+            paragraph.Format.Alignment = ResolveAlignment(block.Alignment);
+
+            var positionedImage = paragraph.AddImage(block.ImagePath ?? string.Empty);
+            positionedImage.LockAspectRatio = block.KeepAspectRatio ?? true;
+
+            if (block.WidthCm is > 0)
+            {
+                positionedImage.Width = Unit.FromCentimeter(block.WidthCm.Value);
+            }
+
+            if (block.HeightCm is > 0)
+            {
+                positionedImage.Height = Unit.FromCentimeter(block.HeightCm.Value);
+            }
+
+            return;
+        }
+
+        var flowParagraph = section.AddParagraph();
+        flowParagraph.Format.Alignment = ResolveAlignment(block.Alignment);
+        var image = flowParagraph.AddImage(block.ImagePath ?? string.Empty);
         image.LockAspectRatio = block.KeepAspectRatio ?? true;
 
         if (block.WidthCm is > 0)
@@ -278,7 +320,12 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
             image.Width = Unit.FromCentimeter(block.WidthCm.Value);
         }
 
-        paragraph.Format.SpaceAfter = Unit.FromCentimeter(0.2);
+        if (block.HeightCm is > 0)
+        {
+            image.Height = Unit.FromCentimeter(block.HeightCm.Value);
+        }
+
+        flowParagraph.Format.SpaceAfter = Unit.FromCentimeter(0.2);
     }
 
     private static void RenderDivider(Section section, Color accent)
@@ -296,6 +343,107 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         spacer.Format.SpaceAfter = Unit.FromCentimeter(block.SpacingCm ?? 0.2);
     }
 
+    private static TextFrame AddPositionedFrame(Section section, DocumentBlockSpec block)
+    {
+        if (block.LeftCm is not { } leftCm || block.TopCm is not { } topCm)
+        {
+            throw new InvalidOperationException("Positioned frame requires both leftCm and topCm.");
+        }
+
+        var frame = section.AddTextFrame();
+        frame.RelativeHorizontal = RelativeHorizontal.Page;
+        frame.RelativeVertical = RelativeVertical.Page;
+        frame.Left = Unit.FromCentimeter(leftCm);
+        frame.Top = Unit.FromCentimeter(topCm);
+
+        var widthCm = block.WidthCm is > 0
+            ? block.WidthCm.Value
+            : Math.Max(1.0, section.PageSetup.PageWidth.Centimeter - leftCm - section.PageSetup.RightMargin.Centimeter);
+        frame.Width = Unit.FromCentimeter(widthCm);
+
+        if (block.HeightCm is > 0)
+        {
+            frame.Height = Unit.FromCentimeter(block.HeightCm.Value);
+        }
+
+        var paddingCm = block.PaddingCm ?? 0;
+        frame.MarginLeft = Unit.FromCentimeter(paddingCm);
+        frame.MarginRight = Unit.FromCentimeter(paddingCm);
+        frame.MarginTop = Unit.FromCentimeter(paddingCm);
+        frame.MarginBottom = Unit.FromCentimeter(paddingCm);
+
+        if (block.Border == true)
+        {
+            frame.LineFormat.Width = Unit.FromPoint(0.5);
+            frame.LineFormat.Color = Colors.Black;
+        }
+        else
+        {
+            frame.LineFormat.Visible = false;
+        }
+
+        frame.WrapFormat.Style = WrapStyle.Through;
+        return frame;
+    }
+
+    private static void AddTextWithLineBreaks(Paragraph paragraph, string text)
+    {
+        var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        var lines = normalized.Split('\n');
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (!string.IsNullOrEmpty(lines[i]))
+            {
+                paragraph.AddText(lines[i]);
+            }
+
+            if (i < lines.Length - 1)
+            {
+                paragraph.AddLineBreak();
+            }
+        }
+    }
+
+    private static bool HasAbsolutePosition(DocumentBlockSpec block)
+    {
+        return block.LeftCm.HasValue && block.TopCm.HasValue;
+    }
+
+    private static void ApplyHeadingFont(Paragraph heading, DocumentBlockSpec block)
+    {
+        heading.Format.Font.Size = block.FontSize ?? block.Level switch
+        {
+            2 => 14,
+            3 => 12,
+            _ => 18
+        };
+        heading.Format.Font.Bold = block.Bold ?? true;
+
+        if (block.Italic.HasValue)
+        {
+            heading.Format.Font.Italic = block.Italic.Value;
+        }
+    }
+
+    private static void ApplyParagraphFont(Paragraph paragraph, DocumentBlockSpec block)
+    {
+        if (block.FontSize is > 0)
+        {
+            paragraph.Format.Font.Size = block.FontSize.Value;
+        }
+
+        if (block.Bold.HasValue)
+        {
+            paragraph.Format.Font.Bold = block.Bold.Value;
+        }
+
+        if (block.Italic.HasValue)
+        {
+            paragraph.Format.Font.Italic = block.Italic.Value;
+        }
+    }
+
     private static ParagraphAlignment ResolveAlignment(string? alignment)
     {
         if (alignment?.Equals("Center", StringComparison.OrdinalIgnoreCase) == true)
@@ -308,6 +456,11 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
             return ParagraphAlignment.Right;
         }
 
+        if (alignment?.Equals("Justify", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return ParagraphAlignment.Justify;
+        }
+
         return ParagraphAlignment.Left;
     }
 
@@ -315,9 +468,11 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         IReadOnlyList<DocumentTableColumnSpec> columns,
         Section section)
     {
-        var totalAvailable = section.PageSetup.PageWidth.Centimeter
+        var pageWidthCm = ResolvePageWidthCm(section.PageSetup);
+        var totalAvailable = pageWidthCm
             - section.PageSetup.LeftMargin.Centimeter
             - section.PageSetup.RightMargin.Centimeter;
+        totalAvailable = Math.Max(1.5, totalAvailable);
 
         var fixedWidthTotal = 0d;
         var autoCount = 0;
@@ -356,6 +511,25 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         return widths;
     }
 
+    private static double ResolvePageWidthCm(PageSetup pageSetup)
+    {
+        var explicitWidthCm = pageSetup.PageWidth.Centimeter;
+        if (explicitWidthCm > 0)
+        {
+            return explicitWidthCm;
+        }
+
+        var (portraitWidthCm, portraitHeightCm) = pageSetup.PageFormat switch
+        {
+            PageFormat.Letter => (21.59, 27.94),
+            _ => (21.0, 29.7)
+        };
+
+        return pageSetup.Orientation == Orientation.Landscape
+            ? portraitHeightCm
+            : portraitWidthCm;
+    }
+
     private static Color ResolveAccentColor(string? raw)
     {
         if (!string.IsNullOrWhiteSpace(raw) && TryParseHexColor(raw, out var color))
@@ -380,5 +554,78 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 
         color = Colors.DarkBlue;
         return false;
+    }
+
+    private sealed class CenturyGothicFallbackFontResolver : IFontResolver
+    {
+        public static CenturyGothicFallbackFontResolver Instance { get; } = new();
+
+        private const string FamilyCenturyGothic = "Century Gothic";
+        private const string FamilyCenturyGothicCompact = "CenturyGothic";
+
+        private const string FaceRegular = "CenturyGothic#Regular";
+        private const string FaceBold = "CenturyGothic#Bold";
+        private const string FaceItalic = "CenturyGothic#Italic";
+        private const string FaceBoldItalic = "CenturyGothic#BoldItalic";
+
+        private static readonly Lazy<IReadOnlyDictionary<string, byte[]>> FontData = new(LoadFontData);
+
+        public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic)
+        {
+            if (!familyName.Equals(FamilyCenturyGothic, StringComparison.OrdinalIgnoreCase) &&
+                !familyName.Equals(FamilyCenturyGothicCompact, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var faceName = (bold, italic) switch
+            {
+                (true, true) => FaceBoldItalic,
+                (true, false) => FaceBold,
+                (false, true) => FaceItalic,
+                _ => FaceRegular
+            };
+
+            return new FontResolverInfo(faceName);
+        }
+
+        public byte[]? GetFont(string faceName)
+        {
+            if (FontData.Value.TryGetValue(faceName, out var bytes))
+            {
+                return bytes;
+            }
+
+            return null;
+        }
+
+        private static IReadOnlyDictionary<string, byte[]> LoadFontData()
+        {
+            var fonts = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            var fontsDirectory = Path.Combine(windowsDirectory, "Fonts");
+
+            AddFontIfExists(fonts, FaceRegular, Path.Combine(fontsDirectory, "GOTHIC.TTF"));
+            AddFontIfExists(fonts, FaceBold, Path.Combine(fontsDirectory, "GOTHICB.TTF"));
+            AddFontIfExists(fonts, FaceItalic, Path.Combine(fontsDirectory, "GOTHICI.TTF"));
+            AddFontIfExists(fonts, FaceBoldItalic, Path.Combine(fontsDirectory, "GOTHICBI.TTF"));
+
+            if (fonts.TryGetValue(FaceRegular, out var regularBytes))
+            {
+                fonts.TryAdd(FaceBold, regularBytes);
+                fonts.TryAdd(FaceItalic, regularBytes);
+                fonts.TryAdd(FaceBoldItalic, regularBytes);
+            }
+
+            return fonts;
+        }
+
+        private static void AddFontIfExists(IDictionary<string, byte[]> fonts, string faceName, string path)
+        {
+            if (File.Exists(path))
+            {
+                fonts[faceName] = File.ReadAllBytes(path);
+            }
+        }
     }
 }

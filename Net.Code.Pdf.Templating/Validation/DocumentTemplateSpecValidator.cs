@@ -83,6 +83,9 @@ internal static partial class DocumentTemplateSpecValidator
                 continue;
             }
 
+            ValidatePositioning(block, label, errors);
+            ValidateTextStyling(block, label, errors);
+
             if (block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase))
             {
                 ValidateHeadingBlock(block, label, errors);
@@ -145,6 +148,11 @@ internal static partial class DocumentTemplateSpecValidator
             errors.Add($"{label}.level must be between 1 and 3 when specified.");
         }
 
+        if (IsPositioned(block) && block.WidthCm is not > 0)
+        {
+            errors.Add($"{label}.widthCm must be greater than zero for positioned heading blocks.");
+        }
+
         ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
     }
 
@@ -153,6 +161,11 @@ internal static partial class DocumentTemplateSpecValidator
         if (string.IsNullOrWhiteSpace(block.Text))
         {
             errors.Add($"{label}.text is required for paragraph blocks.");
+        }
+
+        if (IsPositioned(block) && block.WidthCm is not > 0)
+        {
+            errors.Add($"{label}.widthCm must be greater than zero for positioned paragraph blocks.");
         }
 
         ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
@@ -230,6 +243,87 @@ internal static partial class DocumentTemplateSpecValidator
         {
             errors.Add($"{label}.widthCm must be greater than zero when specified.");
         }
+
+    }
+
+    private static void ValidatePositioning(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        var hasLeft = block.LeftCm.HasValue;
+        var hasTop = block.TopCm.HasValue;
+        var isPositioned = hasLeft || hasTop;
+
+        if (block.LeftCm is < 0)
+        {
+            errors.Add($"{label}.leftCm must be zero or greater when specified.");
+        }
+
+        if (block.TopCm is < 0)
+        {
+            errors.Add($"{label}.topCm must be zero or greater when specified.");
+        }
+
+        if (block.PaddingCm is < 0)
+        {
+            errors.Add($"{label}.paddingCm must be zero or greater when specified.");
+        }
+
+        if (block.HeightCm is <= 0)
+        {
+            errors.Add($"{label}.heightCm must be greater than zero when specified.");
+        }
+
+        if (hasLeft != hasTop)
+        {
+            errors.Add($"{label}.leftCm and {label}.topCm must be specified together.");
+        }
+
+        if (!isPositioned)
+        {
+            return;
+        }
+
+        if (block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) ||
+            block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase) ||
+            block.Type.Equals(DocumentBlockTypes.Image, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        errors.Add($"{label}.leftCm/topCm positioning is only supported for heading, paragraph, and image blocks.");
+    }
+
+    private static bool IsPositioned(DocumentBlockSpec block)
+    {
+        return block.LeftCm.HasValue && block.TopCm.HasValue;
+    }
+
+    private static void ValidateTextStyling(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        if (block.FontSize is <= 0)
+        {
+            errors.Add($"{label}.fontSize must be greater than zero when specified.");
+        }
+
+        if (block.FontSize.HasValue &&
+            !block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
+            !block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"{label}.fontSize is only supported for heading and paragraph blocks.");
+        }
+
+        if (block.Bold.HasValue &&
+            !block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
+            !block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"{label}.bold is only supported for heading and paragraph blocks.");
+        }
+
+        if (block.Italic.HasValue &&
+            !block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
+            !block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"{label}.italic is only supported for heading and paragraph blocks.");
+        }
     }
 
     private static void ValidateAlignment(string? raw, string label, ICollection<string> errors)
@@ -241,12 +335,13 @@ internal static partial class DocumentTemplateSpecValidator
 
         if (raw.Equals("Left", StringComparison.OrdinalIgnoreCase) ||
             raw.Equals("Center", StringComparison.OrdinalIgnoreCase) ||
-            raw.Equals("Right", StringComparison.OrdinalIgnoreCase))
+            raw.Equals("Right", StringComparison.OrdinalIgnoreCase) ||
+            raw.Equals("Justify", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        errors.Add($"{label} must be one of: Left, Center, Right.");
+        errors.Add($"{label} must be one of: Left, Center, Right, Justify.");
     }
 
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant)]

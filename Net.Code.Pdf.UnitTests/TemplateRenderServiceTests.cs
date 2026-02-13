@@ -73,6 +73,81 @@ public class TemplateRenderServiceTests
         }
         """;
 
+    private const string PositionedParagraphWithoutWidthTemplate = """
+        {
+          "blocks": [
+            {
+              "type": "Paragraph",
+              "text": "Positioned paragraph",
+              "leftCm": 2.0,
+              "topCm": 3.0
+            }
+          ]
+        }
+        """;
+
+    private const string PositionedParagraphWithMissingTopTemplate = """
+        {
+          "blocks": [
+            {
+              "type": "Paragraph",
+              "text": "Positioned paragraph",
+              "leftCm": 2.0,
+              "widthCm": 8.0
+            }
+          ]
+        }
+        """;
+
+    private const string ParagraphWithInvalidFontSizeTemplate = """
+        {
+          "blocks": [
+            {
+              "type": "Paragraph",
+              "text": "Invalid font size",
+              "fontSize": 0
+            }
+          ]
+        }
+        """;
+
+    private const string ParagraphWithJustifyAlignmentTemplate = """
+        {
+          "blocks": [
+            {
+              "type": "Paragraph",
+              "text": "Justified text",
+              "alignment": "Justify"
+            }
+          ]
+        }
+        """;
+
+    private const string ParagraphWithItalicTemplate = """
+        {
+          "blocks": [
+            {
+              "type": "Paragraph",
+              "text": "Italic text",
+              "italic": true
+            }
+          ]
+        }
+        """;
+
+    private const string ImageWithItalicTemplate = """
+        {
+          "blocks": [
+            {
+              "type": "Image",
+              "imagePath": "logo.bmp",
+              "widthCm": 2.0,
+              "italic": true
+            }
+          ]
+        }
+        """;
+
     [Fact]
     public void Render_SingleRecord_WritesOnePdfWithoutDiskIo()
     {
@@ -287,6 +362,89 @@ public class TemplateRenderServiceTests
         Assert.Contains(result.Errors, error => error.Contains("header", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(result.Errors, error => error.Contains("align", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(result.Errors, error => error.Contains("rows", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Validate_PositionedParagraphWithoutWidth_ReturnsFailure()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: PositionedParagraphWithoutWidthTemplate,
+                TemplateName: "inline-positioned-template",
+                Records: ParseJson("[{\"id\":1}]")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("widthCm", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Validate_PositionedParagraphWithMissingTop_ReturnsFailure()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: PositionedParagraphWithMissingTopTemplate,
+                TemplateName: "inline-positioned-template",
+                Records: ParseJson("[{\"id\":1}]")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("leftCm", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Errors, error => error.Contains("topCm", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Validate_ParagraphWithInvalidFontSize_ReturnsFailure()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: ParagraphWithInvalidFontSizeTemplate,
+                TemplateName: "inline-font-template",
+                Records: ParseJson("[{\"id\":1}]")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("fontSize", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Validate_ParagraphWithJustifyAlignment_IsValid()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: ParagraphWithJustifyAlignmentTemplate,
+                TemplateName: "inline-justify-template",
+                Records: ParseJson("[{\"id\":1}]")));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_ParagraphWithItalic_IsValid()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: ParagraphWithItalicTemplate,
+                TemplateName: "inline-italic-template",
+                Records: ParseJson("[{\"id\":1}]")));
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_ImageWithItalic_ReturnsFailure()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: ImageWithItalicTemplate,
+                TemplateName: "inline-italic-image-template",
+                Records: ParseJson("[{\"id\":1}]")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("italic", StringComparison.OrdinalIgnoreCase));
     }
 
     private static JsonElement ParseJson(string json)

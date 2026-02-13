@@ -38,7 +38,13 @@
   "type": "Heading",
   "text": "Document title",
   "level": 1,
-  "alignment": "Left"
+  "fontSize": 14,
+  "bold": true,
+  "italic": false,
+  "alignment": "Left",
+  "leftCm": 2.0,
+  "topCm": 4.0,
+  "widthCm": 8.0
 }
 ```
 
@@ -47,7 +53,16 @@
 {
   "type": "Paragraph",
   "text": "Body text",
-  "alignment": "Left"
+  "fontSize": 9,
+  "bold": false,
+  "italic": true,
+  "alignment": "Justify",
+  "leftCm": 2.0,
+  "topCm": 6.0,
+  "widthCm": 10.0,
+  "heightCm": 3.0,
+  "border": true,
+  "paddingCm": 0.2
 }
 ```
 
@@ -84,9 +99,23 @@
   "type": "Image",
   "imagePath": "../assets/logo.bmp",
   "widthCm": 2.8,
-  "keepAspectRatio": true
+  "heightCm": 1.2,
+  "keepAspectRatio": true,
+  "alignment": "Right",
+  "leftCm": 10.5,
+  "topCm": 1.0
 }
 ```
+
+### Absolute Positioning
+- `Heading`, `Paragraph`, and `Image` blocks support absolute positioning via `leftCm` and `topCm` (relative to the full page, not margins).
+- `leftCm` and `topCm` must be specified together.
+- Positioned `Heading`/`Paragraph` blocks require `widthCm`.
+- Optional: `heightCm`, `border`, and `paddingCm` on positioned `Paragraph`/`Heading`.
+
+### Block Text Styling
+- `Heading` and `Paragraph` support optional `fontSize`, `bold`, and `italic`.
+- For headings, default size is still derived from `level` unless `fontSize` is specified.
 
 ### Divider
 ```json
@@ -111,7 +140,14 @@
 - Block validation:
   - `Heading` and `Paragraph`: `text` required.
   - `Heading.level`: must be 1-3 when specified.
-  - `alignment`/`align`: `Left`, `Center`, or `Right`.
+  - `alignment`/`align`: `Left`, `Center`, `Right`, or `Justify`.
+  - `leftCm` and `topCm`: must be specified together and be zero or greater.
+  - `widthCm`: required for positioned `Heading`/`Paragraph`.
+  - `heightCm`: must be greater than zero when specified.
+  - `paddingCm`: must be zero or greater when specified.
+  - `fontSize`: must be greater than zero when specified, and only valid for `Heading`/`Paragraph`.
+  - `bold`: only valid for `Heading`/`Paragraph`.
+  - `italic`: only valid for `Heading`/`Paragraph`.
   - `KeyValues.items`: at least one item with non-empty `key`.
   - `Table.columns` and `Table.rows`: required and non-empty.
   - Each table row must have the same cell count as `columns`.
