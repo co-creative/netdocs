@@ -122,9 +122,8 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
             footer.AddLineBreak();
         }
 
-        footer.AddText("Page ");
         footer.AddPageField();
-        footer.AddText(" of ");
+        footer.AddText(" / ");
         footer.AddNumPagesField();
     }
 
