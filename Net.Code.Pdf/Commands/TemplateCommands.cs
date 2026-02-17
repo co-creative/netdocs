@@ -23,6 +23,7 @@ public sealed class TemplateCommands
         try
         {
             var templatePath = NormalizeExistingPath(template, nameof(template));
+            EnsureMarkdownTemplatePath(templatePath);
             var templateContent = File.ReadAllText(templatePath);
             var records = LoadJsonPayload(data);
 
@@ -58,6 +59,7 @@ public sealed class TemplateCommands
         try
         {
             var templatePath = NormalizeExistingPath(template, nameof(template));
+            EnsureMarkdownTemplatePath(templatePath);
             var templateContent = File.ReadAllText(templatePath);
             JsonElement? payload = string.IsNullOrWhiteSpace(data) ? null : LoadJsonPayload(data);
 
@@ -99,6 +101,19 @@ public sealed class TemplateCommands
         PathValidator.EnsureInputFilesExist([fullPath]);
 
         return fullPath;
+    }
+
+    private static void EnsureMarkdownTemplatePath(string templatePath)
+    {
+        var extension = Path.GetExtension(templatePath);
+        if (extension.Equals(".md", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".markdown", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Unsupported template format '{extension}'. Only Markdown templates (.md, .markdown) are supported.");
     }
 
     private static JsonElement LoadJsonPayload(string data)

@@ -1,193 +1,174 @@
 # Template Format
 
-`netpdf template` uses Scriban templates (`.sbn`) that render a JSON `DocumentTemplateSpec`.
+`netpdf template` now supports a Markdown-first template format (`.md`, `.markdown`).
+The template uses:
+
+- YAML front matter for document/page/theme defaults.
+- Markdown for narrative paragraphs and headings.
+- `:::` directives for positioned blocks, images, tables, conditionals, and page flow.
+
+Only Markdown templates are supported.
 
 ## Data Contract
+
 - Input payload root must be a JSON array.
 - Each entry must be a JSON object.
-- In templates, each entry is available as `record`.
+- In Markdown templates, placeholders resolve against the current record root.
+- `{{ record.some.path }}` also works.
 
-## DocumentTemplateSpec
+## Front Matter
 
-```json
-{
-  "documentTitle": "Optional title",
-  "page": {
-    "size": "A4",
-    "marginTopCm": 1.8,
-    "marginBottomCm": 1.8,
-    "marginLeftCm": 1.8,
-    "marginRightCm": 1.8
-  },
-  "theme": {
-    "fontName": "Arial",
-    "fontSize": 10,
-    "accentColor": "#11558F",
-    "headerText": "Optional header",
-    "footerText": "Optional footer"
-  },
-  "blocks": []
-}
+Front matter is optional but usually used for title/page/theme/defaults:
+
+```md
+---
+documentTitle: "Invoice {{ invoiceNo }}"
+page:
+  size: A4
+  marginsCm: [1.8, 1.8, 1.8, 1.8]
+theme:
+  fontName: "Arial"
+  fontSize: 10
+  accentColor: "#11558F"
+  footerText: "Contoso Ltd"
+defaults:
+  paragraph:
+    alignment: justify
+---
 ```
 
-## Supported Blocks
+Supported keys:
 
-### Heading
-```json
-{
-  "type": "Heading",
-  "text": "Document title",
-  "level": 1,
-  "fontSize": 14,
-  "bold": true,
-  "italic": false,
-  "alignment": "Left",
-  "leftCm": 2.0,
-  "topCm": 4.0,
-  "widthCm": 8.0
-}
+- `documentTitle`
+- `page.size` (`A4` or `Letter`)
+- `page.marginsCm` (`[top, left, bottom, right]`)
+- `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
+- `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
+- `defaults.paragraph.alignment`
+
+## Markdown Blocks
+
+### Headings
+
+Use Markdown headings:
+
+```md
+## Section heading
+### Subheading
 ```
+
+Mapped to `Heading` blocks with corresponding level.
+
+### Paragraphs
+
+Plain Markdown paragraphs are mapped to `Paragraph` blocks.
+
+```md
+This is a normal paragraph.
+
+This is another one.
+```
+
+## Directives
 
 ### Paragraph
-```json
-{
-  "type": "Paragraph",
-  "text": "Body text",
-  "fontSize": 9,
-  "bold": false,
-  "italic": true,
-  "alignment": "Justify",
-  "leftCm": 2.0,
-  "topCm": 6.0,
-  "widthCm": 10.0,
-  "heightCm": 3.0,
-  "border": true,
-  "paddingCm": 0.2
-}
+
+```md
+:::paragraph left=2.0 top=3.0 width=8.0 fontSize=9 italic=true
+Text with {{ placeholders }}.
+:::
 ```
 
-### KeyValues
-```json
-{
-  "type": "KeyValues",
-  "items": [
-    { "key": "Invoice #", "value": "INV-001" },
-    { "key": "Issue Date", "value": "2026-02-10" }
-  ]
-}
-```
-
-### Table
-```json
-{
-  "type": "Table",
-  "columns": [
-    { "header": "Description", "align": "Left", "widthCm": 8.5 },
-    { "header": "Qty", "align": "Right", "widthCm": 2.0 }
-  ],
-  "rows": [
-    ["Widget", "2"],
-    ["Support", "1"]
-  ],
-  "zebra": true
-}
-```
+Supported attributes:
+- `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
+- `border`, `padding`/`paddingCm`
+- `fontSize`, `bold`, `italic`, `alignment`
 
 ### Image
-```json
-{
-  "type": "Image",
-  "imagePath": "../assets/logo.bmp",
-  "widthCm": 2.8,
-  "heightCm": 1.2,
-  "keepAspectRatio": true,
-  "alignment": "Right",
-  "leftCm": 10.5,
-  "topCm": 1.0
-}
+
+```md
+:::image path="../assets/logo.png" left=10.5 top=1.0 width=2.8 keepAspectRatio=true
+:::
 ```
 
-### Absolute Positioning
-- `Heading`, `Paragraph`, and `Image` blocks support absolute positioning via `leftCm` and `topCm` (relative to the full page, not margins).
-- `leftCm` and `topCm` must be specified together.
-- Positioned `Heading`/`Paragraph` blocks require `widthCm`.
-- Optional: `heightCm`, `border`, and `paddingCm` on positioned `Paragraph`/`Heading`.
-
-### Block Text Styling
-- `Heading` and `Paragraph` support optional `fontSize`, `bold`, and `italic`.
-- For headings, default size is still derived from `level` unless `fontSize` is specified.
-
-### Divider
-```json
-{ "type": "Divider" }
-```
+Supported attributes:
+- `path` (or `imagePath`) required
+- `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
+- `keepAspectRatio`, `alignment`
 
 ### Spacer
-```json
-{ "type": "Spacer", "spacingCm": 0.3 }
+
+```md
+:::spacer spacingCm=0.4
+:::
 ```
 
-### PageBreak
-```json
-{ "type": "PageBreak" }
+### Divider
+
+```md
+:::divider
+:::
 ```
+
+### Page Break
+
+```md
+:::pageBreak
+:::
+```
+
+### Conditional
+
+```md
+:::if condition="has_rrn"
+Paragraph shown when `has_rrn` is true.
+:::
+
+:::if condition="not has_rrn"
+Paragraph shown when `has_rrn` is false.
+:::
+```
+
+Supported condition forms:
+- `field.path`
+- `not field.path`
+- `!field.path`
+
+### Table
+
+```md
+:::table rowsFrom=transactions zebra=true
+columns:
+  - header: "Amount"
+    align: right
+    widthCm: 3.2
+  - header: "Description"
+    align: left
+    widthCm: 8.0
+cells:
+  - "{{ amount }}"
+  - "{{ remittanceInfo }}"
+:::
+```
+
+Rules:
+- `rowsFrom` is required and must resolve to an array.
+- `columns` and `cells` are required.
+- Number of `cells` must equal number of `columns`.
+- Cell placeholders resolve against the current table row first, then the record.
+
+## Full Example
+
+See:
+
+- `example/fiscal-certifications/templates/fiscal-certificate.md`
 
 ## Validation Rules
+
+The same `DocumentTemplateSpec` validator is applied after binding:
+
 - `blocks` must contain at least one block.
 - `page.size` must be `A4` or `Letter` when specified.
-- Page margins and `theme.fontSize` must be greater than zero when specified.
-- `theme.accentColor` must be `#RRGGBB` when specified.
-- Block validation:
-  - `Heading` and `Paragraph`: `text` required.
-  - `Heading.level`: must be 1-3 when specified.
-  - `alignment`/`align`: `Left`, `Center`, `Right`, or `Justify`.
-  - `leftCm` and `topCm`: must be specified together and be zero or greater.
-  - `widthCm`: required for positioned `Heading`/`Paragraph`.
-  - `heightCm`: must be greater than zero when specified.
-  - `paddingCm`: must be zero or greater when specified.
-  - `fontSize`: must be greater than zero when specified, and only valid for `Heading`/`Paragraph`.
-  - `bold`: only valid for `Heading`/`Paragraph`.
-  - `italic`: only valid for `Heading`/`Paragraph`.
-  - `KeyValues.items`: at least one item with non-empty `key`.
-  - `Table.columns` and `Table.rows`: required and non-empty.
-  - Each table row must have the same cell count as `columns`.
-  - `Image.imagePath` required.
-
-## Example: Invoice Template (As Just One Use Case)
-
-```scriban
-{
-  "documentTitle": "Invoice {{ record.invoiceNo }}",
-  "theme": {
-    "accentColor": "#11558F",
-    "footerText": "Contoso Ltd"
-  },
-  "blocks": [
-    { "type": "Heading", "text": "Invoice {{ record.invoiceNo }}", "level": 1 },
-    {
-      "type": "KeyValues",
-      "items": [
-        { "key": "Issue Date", "value": "{{ record.issueDate }}" },
-        { "key": "Due Date", "value": "{{ record.dueDate }}" },
-        { "key": "Customer", "value": "{{ record.customer.name }}" }
-      ]
-    },
-    { "type": "Divider" },
-    {
-      "type": "Table",
-      "columns": [
-        { "header": "Description", "align": "Left", "widthCm": 8.5 },
-        { "header": "Qty", "align": "Right", "widthCm": 2.0 },
-        { "header": "Unit", "align": "Right", "widthCm": 3.0 },
-        { "header": "Tax %", "align": "Right", "widthCm": 2.0 }
-      ],
-      "rows": [
-        {{ for item in record.items }}
-        ["{{ item.description }}", "{{ item.quantity }}", "{{ item.unitPrice }}", "{{ item.taxRate }}"]{{ if !for.last }},{{ end }}
-        {{ end }}
-      ]
-    },
-    { "type": "Paragraph", "text": "{{ record.notes }}" }
-  ]
-}
-```
+- Margins and `theme.fontSize` must be greater than zero.
+- `theme.accentColor` must be `#RRGGBB`.
+- Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.

@@ -10,142 +10,211 @@ namespace Net.Code.Pdf.UnitTests;
 
 public class TemplateRenderServiceTests
 {
-    private const string DocumentTemplate = """
-        {
-          "documentTitle": "Invoice {{ record.invoiceNo }}",
-          "theme": {
-            "fontName": "Arial",
-            "fontSize": 10,
-            "accentColor": "#11558F",
-            "footerText": "Contoso Ltd"
-          },
-          "blocks": [
-            { "type": "Heading", "text": "Invoice {{ record.invoiceNo }}", "level": 1 },
-            {
-              "type": "KeyValues",
-              "items": [
-                { "key": "Issue Date", "value": "{{ record.issueDate }}" },
-                { "key": "Due Date", "value": "{{ record.dueDate }}" },
-                { "key": "Customer", "value": "{{ record.customer.name }}" }
-              ]
-            },
-            { "type": "Divider" },
-            {
-              "type": "Table",
-              "columns": [
-                { "header": "Description", "align": "Left", "widthCm": 8.5 },
-                { "header": "Qty", "align": "Right", "widthCm": 2.0 },
-                { "header": "Unit", "align": "Right", "widthCm": 3.0 },
-                { "header": "Tax %", "align": "Right", "widthCm": 2.0 }
-              ],
-              "rows": [
-                {{ for item in record.items }}
-                ["{{ item.description }}", "{{ item.quantity }}", "{{ item.unitPrice }}", "{{ item.taxRate }}"]{{ if !for.last }},{{ end }}
-                {{ end }}
-              ],
-              "zebra": true
-            },
-            { "type": "Spacer", "spacingCm": 0.4 },
-            { "type": "Paragraph", "text": "{{ record.notes }}" }
-          ]
-        }
+    private const string InvoiceMarkdownTemplate = """
+        ---
+        documentTitle: "Invoice {{ invoiceNo }}"
+        page:
+          size: A4
+          marginsCm: [1.8, 1.8, 1.8, 1.8]
+        theme:
+          fontName: "Arial"
+          fontSize: 10
+          accentColor: "#11558F"
+          footerText: "Contoso Ltd"
+        defaults:
+          paragraph:
+            alignment: justify
+        ---
+
+        # Invoice {{ invoiceNo }}
+
+        :::table rowsFrom=items zebra=true
+        columns:
+          - header: "Description"
+            align: left
+            widthCm: 8.5
+          - header: "Qty"
+            align: right
+            widthCm: 2.0
+          - header: "Unit"
+            align: right
+            widthCm: 3.0
+          - header: "Tax %"
+            align: right
+            widthCm: 2.0
+        cells:
+          - "{{ description }}"
+          - "{{ quantity }}"
+          - "{{ unitPrice }}"
+          - "{{ taxRate }}"
+        :::
+
+        :::spacer spacingCm=0.4
+        :::
+
+        {{ notes }}
         """;
 
-    private const string DocumentTemplateWithImage = """
-        {
-          "documentTitle": "Invoice {{ record.invoiceNo }}",
-          "blocks": [
-            { "type": "Image", "imagePath": "logo.bmp", "widthCm": 2.8 },
-            { "type": "Heading", "text": "Invoice {{ record.invoiceNo }}", "level": 1 },
-            {
-              "type": "Table",
-              "columns": [
-                { "header": "Description", "align": "Left", "widthCm": 10.0 },
-                { "header": "Amount", "align": "Right", "widthCm": 5.0 }
-              ],
-              "rows": [
-                {{ for item in record.items }}
-                ["{{ item.description }}", "{{ item.unitPrice }}"]{{ if !for.last }},{{ end }}
-                {{ end }}
-              ]
-            }
-          ]
-        }
+    private const string InvoiceMarkdownTemplateWithImage = """
+        ---
+        documentTitle: "Invoice {{ invoiceNo }}"
+        ---
+
+        :::image path="logo.bmp" width=2.8
+        :::
+
+        # Invoice {{ invoiceNo }}
+
+        :::table rowsFrom=items
+        columns:
+          - header: "Description"
+            align: left
+            widthCm: 10.0
+          - header: "Amount"
+            align: right
+            widthCm: 5.0
+        cells:
+          - "{{ description }}"
+          - "{{ unitPrice }}"
+        :::
         """;
 
     private const string PositionedParagraphWithoutWidthTemplate = """
-        {
-          "blocks": [
-            {
-              "type": "Paragraph",
-              "text": "Positioned paragraph",
-              "leftCm": 2.0,
-              "topCm": 3.0
-            }
-          ]
-        }
+        ---
+        documentTitle: "Positioned"
+        ---
+
+        :::paragraph left=2.0 top=3.0
+        Positioned paragraph
+        :::
         """;
 
     private const string PositionedParagraphWithMissingTopTemplate = """
-        {
-          "blocks": [
-            {
-              "type": "Paragraph",
-              "text": "Positioned paragraph",
-              "leftCm": 2.0,
-              "widthCm": 8.0
-            }
-          ]
-        }
+        ---
+        documentTitle: "Positioned"
+        ---
+
+        :::paragraph left=2.0 width=8.0
+        Positioned paragraph
+        :::
         """;
 
     private const string ParagraphWithInvalidFontSizeTemplate = """
-        {
-          "blocks": [
-            {
-              "type": "Paragraph",
-              "text": "Invalid font size",
-              "fontSize": 0
-            }
-          ]
-        }
+        ---
+        documentTitle: "Invalid Font"
+        ---
+
+        :::paragraph fontSize=0
+        Invalid font size
+        :::
         """;
 
     private const string ParagraphWithJustifyAlignmentTemplate = """
-        {
-          "blocks": [
-            {
-              "type": "Paragraph",
-              "text": "Justified text",
-              "alignment": "Justify"
-            }
-          ]
-        }
+        ---
+        documentTitle: "Justify"
+        ---
+
+        :::paragraph alignment=justify
+        Justified text
+        :::
         """;
 
     private const string ParagraphWithItalicTemplate = """
-        {
-          "blocks": [
-            {
-              "type": "Paragraph",
-              "text": "Italic text",
-              "italic": true
-            }
-          ]
-        }
+        ---
+        documentTitle: "Italic"
+        ---
+
+        :::paragraph italic=true
+        Italic text
+        :::
         """;
 
     private const string ImageWithItalicTemplate = """
-        {
-          "blocks": [
-            {
-              "type": "Image",
-              "imagePath": "logo.bmp",
-              "widthCm": 2.0,
-              "italic": true
-            }
-          ]
-        }
+        ---
+        documentTitle: "Image"
+        ---
+
+        :::image path="logo.bmp" width=2.0 italic=true
+        :::
+        """;
+
+    private const string MarkdownTemplate = """
+        ---
+        documentTitle: "Invoice {{ invoiceNo }}"
+        page:
+          size: A4
+          marginsCm: [1.8, 1.8, 1.8, 1.8]
+        theme:
+          fontName: "Arial"
+          fontSize: 10
+          accentColor: "#11558F"
+          footerText: "Contoso Ltd"
+        defaults:
+          paragraph:
+            alignment: justify
+        ---
+
+        :::paragraph left=2.0 top=3.0 width=8.0
+        Customer: {{ customer.name }}
+        :::
+
+        ## Invoice {{ invoiceNo }}
+
+        :::if condition="hasDiscount"
+        Discount applies for this invoice.
+        :::
+
+        :::table rowsFrom=items zebra=true
+        columns:
+          - header: "Description"
+            align: left
+            widthCm: 8.5
+          - header: "Qty"
+            align: right
+            widthCm: 2.0
+        cells:
+          - "{{ description }}"
+          - "{{ quantity }}"
+        :::
+
+        Payment terms: {{ paymentTerms }}
+        """;
+
+    private const string MarkdownTemplateWithInvalidDirective = """
+        ---
+        documentTitle: "Invalid"
+        ---
+
+        :::paragraph left=abc
+        Bad paragraph
+        :::
+        """;
+
+    private const string MarkdownTemplateWithMissingRowsSource = """
+        ---
+        documentTitle: "Rows source check"
+        ---
+
+        :::table rowsFrom=unknownRows
+        columns:
+          - header: "Description"
+            align: left
+            widthCm: 8.5
+        cells:
+          - "{{ description }}"
+        :::
+        """;
+
+    private const string MarkdownTemplateWithInvalidDocumentSpec = """
+        ---
+        documentTitle: "Invalid Spec"
+        theme:
+          accentColor: "not-a-color"
+        ---
+
+        :::paragraph alignment=sideways
+        This paragraph has invalid alignment.
+        :::
         """;
 
     [Fact]
@@ -158,15 +227,12 @@ public class TemplateRenderServiceTests
         var outputPath = @"C:\virtual\out\invoice.pdf";
         var result = service.Render(
             new RenderOptions(
-                TemplateContent: DocumentTemplate,
-                TemplateName: "inline-template",
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: @"C:\virtual\templates\invoice.md",
                 Records: ParseJson("""
                     [
                       {
                         "invoiceNo": "INV-001",
-                        "issueDate": "2026-02-10",
-                        "dueDate": "2026-03-10",
-                        "customer": { "name": "Acme Corp" },
                         "items": [
                           { "description": "Widget", "quantity": 2, "unitPrice": 19.95, "taxRate": 21 }
                         ],
@@ -192,23 +258,17 @@ public class TemplateRenderServiceTests
 
         var result = service.Render(
             new RenderOptions(
-                TemplateContent: DocumentTemplate,
-                TemplateName: "inline-template",
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: @"C:\virtual\templates\invoice.md",
                 Records: ParseJson("""
                     [
                       {
                         "invoiceNo": "INV-1001",
-                        "issueDate": "2026-02-01",
-                        "dueDate": "2026-03-01",
-                        "customer": { "name": "Acme" },
                         "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }],
                         "notes": "Row 1"
                       },
                       {
                         "invoiceNo": "INV-1002",
-                        "issueDate": "2026-02-02",
-                        "dueDate": "2026-03-02",
-                        "customer": { "name": "Globex" },
                         "items": [{ "description": "B", "quantity": 3, "unitPrice": 20.0, "taxRate": 6 }],
                         "notes": "Row 2"
                       }
@@ -232,12 +292,12 @@ public class TemplateRenderServiceTests
         var exception = Assert.Throws<ArgumentException>(
             () => service.Render(
                 new RenderOptions(
-                    TemplateContent: DocumentTemplate,
-                    TemplateName: "inline-template",
+                    TemplateContent: InvoiceMarkdownTemplate,
+                    TemplateName: @"C:\virtual\templates\invoice.md",
                     Records: ParseJson("""
                         [
-                          { "invoiceNo": "INV-001", "issueDate": "2026-02-01", "dueDate": "2026-03-01", "customer": { "name": "A" }, "items": [{ "description": "X", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N1" },
-                          { "invoiceNo": "INV-002", "issueDate": "2026-02-01", "dueDate": "2026-03-01", "customer": { "name": "B" }, "items": [{ "description": "Y", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N2" }
+                          { "invoiceNo": "INV-001", "items": [{ "description": "X", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N1" },
+                          { "invoiceNo": "INV-002", "items": [{ "description": "Y", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N2" }
                         ]
                         """),
                     OutputPath: @"C:\virtual\output")));
@@ -252,8 +312,8 @@ public class TemplateRenderServiceTests
 
         var result = service.Validate(
             new TemplateValidationOptions(
-                TemplateContent: "{{ if }}",
-                TemplateName: "broken-template",
+                TemplateContent: ":::if condition=\"x\"",
+                TemplateName: @"C:\virtual\templates\broken.md",
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -267,8 +327,8 @@ public class TemplateRenderServiceTests
 
         var result = service.Validate(
             new TemplateValidationOptions(
-                TemplateContent: DocumentTemplate,
-                TemplateName: "inline-template",
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: @"C:\virtual\templates\invoice.md",
                 Records: ParseJson("{\"invoiceNo\":\"INV-001\"}")));
 
         Assert.False(result.IsValid);
@@ -283,11 +343,11 @@ public class TemplateRenderServiceTests
         fileSystem.SeedFile(@"C:\virtual\templates\logo.bmp");
 
         var service = new TemplateRenderService(renderer, fileSystem);
-        var templatePath = @"C:\virtual\templates\document.sbn";
+        var templatePath = @"C:\virtual\templates\document.md";
 
         var result = service.Render(
             new RenderOptions(
-                TemplateContent: DocumentTemplateWithImage,
+                TemplateContent: InvoiceMarkdownTemplateWithImage,
                 TemplateName: templatePath,
                 Records: ParseJson("""
                     [
@@ -315,8 +375,8 @@ public class TemplateRenderServiceTests
 
         var result = service.Validate(
             new TemplateValidationOptions(
-                TemplateContent: DocumentTemplateWithImage,
-                TemplateName: @"C:\virtual\templates\document.sbn",
+                TemplateContent: InvoiceMarkdownTemplateWithImage,
+                TemplateName: @"C:\virtual\templates\document.md",
                 Records: ParseJson("""
                     [
                       {
@@ -333,35 +393,16 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_InvalidDocumentSpec_ReturnsFailure()
     {
-        var invalidTemplate = """
-            {
-              "theme": { "accentColor": "not-a-color" },
-              "blocks": [
-                {
-                  "type": "Table",
-                  "columns": [
-                    { "header": "", "align": "Sideways" }
-                  ],
-                  "rows": [
-                    ["a", "b"]
-                  ]
-                }
-              ]
-            }
-            """;
-
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
         var result = service.Validate(
             new TemplateValidationOptions(
-                TemplateContent: invalidTemplate,
-                TemplateName: "inline-invalid-template",
-                Records: ParseJson("[{\"id\":\"1\"}]")));
+                TemplateContent: MarkdownTemplateWithInvalidDocumentSpec,
+                TemplateName: @"C:\virtual\templates\invalid.md",
+                Records: ParseJson("[{\"items\":[{\"value\":\"1\"}]}]")));
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Contains("theme.accentColor", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(result.Errors, error => error.Contains("header", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(result.Errors, error => error.Contains("align", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(result.Errors, error => error.Contains("rows", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -371,7 +412,7 @@ public class TemplateRenderServiceTests
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: PositionedParagraphWithoutWidthTemplate,
-                TemplateName: "inline-positioned-template",
+                TemplateName: @"C:\virtual\templates\positioned.md",
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -385,7 +426,7 @@ public class TemplateRenderServiceTests
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: PositionedParagraphWithMissingTopTemplate,
-                TemplateName: "inline-positioned-template",
+                TemplateName: @"C:\virtual\templates\positioned.md",
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -400,7 +441,7 @@ public class TemplateRenderServiceTests
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ParagraphWithInvalidFontSizeTemplate,
-                TemplateName: "inline-font-template",
+                TemplateName: @"C:\virtual\templates\font.md",
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -414,7 +455,7 @@ public class TemplateRenderServiceTests
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ParagraphWithJustifyAlignmentTemplate,
-                TemplateName: "inline-justify-template",
+                TemplateName: @"C:\virtual\templates\justify.md",
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.True(result.IsValid);
@@ -427,7 +468,7 @@ public class TemplateRenderServiceTests
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ParagraphWithItalicTemplate,
-                TemplateName: "inline-italic-template",
+                TemplateName: @"C:\virtual\templates\italic.md",
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.True(result.IsValid);
@@ -440,11 +481,113 @@ public class TemplateRenderServiceTests
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ImageWithItalicTemplate,
-                TemplateName: "inline-italic-image-template",
+                TemplateName: @"C:\virtual\templates\image.md",
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("italic", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Errors, error => error.Contains("does not support attribute 'italic'", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Render_MarkdownTemplate_WritesPdfWithoutDiskIo()
+    {
+        var renderer = new StubRenderer();
+        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var service = new TemplateRenderService(renderer, fileSystem);
+
+        var result = service.Render(
+            new RenderOptions(
+                TemplateContent: MarkdownTemplate,
+                TemplateName: @"C:\virtual\templates\invoice.md",
+                Records: ParseJson("""
+                    [
+                      {
+                        "invoiceNo": "INV-MD-001",
+                        "hasDiscount": true,
+                        "customer": { "name": "Acme Corp" },
+                        "items": [
+                          { "description": "Widget", "quantity": 2 },
+                          { "description": "Support", "quantity": 1 }
+                        ],
+                        "paymentTerms": "30 days"
+                      }
+                    ]
+                    """),
+                OutputPath: @"C:\virtual\out\invoice.md.pdf"));
+
+        Assert.Single(result.WrittenFiles);
+        Assert.Single(renderer.RenderCalls);
+
+        var spec = renderer.RenderCalls[0].Spec;
+        Assert.Equal("Invoice INV-MD-001", spec.DocumentTitle);
+        Assert.Equal("A4", spec.Page?.Size);
+        Assert.Equal("Arial", spec.Theme?.FontName);
+        Assert.Contains(spec.Blocks, block => block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(spec.Blocks, block => block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase));
+
+        var table = Assert.Single(
+            spec.Blocks,
+            block => block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(table.Rows);
+        Assert.Equal(2, table.Rows!.Count);
+
+        var flowParagraph = Assert.Single(
+            spec.Blocks,
+            block =>
+                block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase) &&
+                block.Text?.Contains("Payment terms", StringComparison.OrdinalIgnoreCase) == true);
+        Assert.Equal("justify", flowParagraph.Alignment, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Validate_MarkdownTemplateWithInvalidDirective_ReturnsFailure()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: MarkdownTemplateWithInvalidDirective,
+                TemplateName: @"C:\virtual\templates\invalid-template.md"));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("left/leftCm", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Validate_MarkdownTemplateWithMissingRowsSource_ReturnsFailure()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: MarkdownTemplateWithMissingRowsSource,
+                TemplateName: @"C:\virtual\templates\rows-source.md",
+                Records: ParseJson("""
+                    [
+                      {
+                        "invoiceNo": "INV-MD-002",
+                        "items": [{ "description": "Widget" }]
+                      }
+                    ]
+                    """)));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("unknownRows", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Validate_SbnTemplate_ReturnsUnsupportedFormat()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: "{ \"blocks\": [] }",
+                TemplateName: @"C:\virtual\templates\legacy.sbn",
+                Records: ParseJson("[{\"id\":1}]")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("Only Markdown templates", StringComparison.OrdinalIgnoreCase));
     }
 
     private static JsonElement ParseJson(string json)

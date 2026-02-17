@@ -2,7 +2,7 @@
 
 This folder shows the complete templating flow using an invoice-shaped example:
 
-1. Template: `templates/invoice.sbn`
+1. Template: `templates/invoice.md`
 2. Asset: `assets/logo.bmp`
 3. Data: `data/invoices.single.json` and `data/invoices.batch.json`
 
@@ -13,17 +13,17 @@ An additional domain example is available in `example/fiscal-certifications` for
 ## Validate Template
 
 ```powershell
-dotnet run --project Net.Code.Pdf\Net.Code.Pdf.csproj -- template validate --template example\templates\invoice.sbn --data example\data\invoices.single.json
+dotnet run --project Net.Code.Pdf\Net.Code.Pdf.csproj -- template validate --template example\invoices\templates\invoice.md --data example\invoices\data\invoices.single.json
 ```
 
 ## Render Single Document
 
 ```powershell
-dotnet run --project Net.Code.Pdf\Net.Code.Pdf.csproj -- template render --template example\templates\invoice.sbn --data example\data\invoices.single.json --output example\output\invoice.single.pdf --force
+dotnet run --project Net.Code.Pdf\Net.Code.Pdf.csproj -- template render --template example\invoices\templates\invoice.md --data example\invoices\data\invoices.single.json --output example\invoices\output\invoice.single.pdf --force
 ```
 
 ## Render Multiple Documents
 
 ```powershell
-dotnet run --project Net.Code.Pdf\Net.Code.Pdf.csproj -- template render --template example\templates\invoice.sbn --data example\data\invoices.batch.json --output example\output --name "{invoiceNo}.pdf" --force
+dotnet run --project Net.Code.Pdf\Net.Code.Pdf.csproj -- template render --template example\invoices\templates\invoice.md --data example\invoices\data\invoices.batch.json --output example\invoices\output --name "{invoiceNo}.pdf" --force
 ```

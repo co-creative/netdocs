@@ -15,7 +15,6 @@ public interface ITemplateRenderService
 
 public sealed class TemplateRenderService : ITemplateRenderService
 {
-    private readonly ScribanTemplateProcessor _templateProcessor = new();
     private readonly IDocumentTemplateRenderer _renderer;
     private readonly ITemplateFileSystem _fileSystem;
 
@@ -34,9 +33,10 @@ public sealed class TemplateRenderService : ITemplateRenderService
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        EnsureMarkdownTemplateName(options.TemplateName);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var records = ResolveRecords(options.Records);
-        var template = _templateProcessor.Parse(options.TemplateContent, options.TemplateName);
+        var compiler = new MarkdownTemplateDocumentCompiler(options.TemplateContent, options.TemplateName);
         var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
 
         EnsureOutputPathsWritable(outputPaths, options.Force, _fileSystem);
@@ -46,7 +46,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
             var record = records[i];
             var outputPath = outputPaths[i];
 
-            var spec = RenderDocumentSpec(template, record, i);
+            var spec = RenderDocumentSpec(compiler, record, i);
             ValidateAssetPaths(spec, templateBaseDirectory, _fileSystem);
 
             var outputDirectory = _fileSystem.GetDirectoryName(outputPath);
@@ -66,24 +66,40 @@ public sealed class TemplateRenderService : ITemplateRenderService
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        try
+        {
+            EnsureMarkdownTemplateName(options.TemplateName);
+        }
+        catch (Exception ex)
+        {
+            return new ValidationResult(false, [ex.Message]);
+        }
+
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var errors = new List<string>();
 
-        Scriban.Template? template = null;
+        if (options.Records is null)
+        {
+            try
+            {
+                _ = new MarkdownTemplateDocumentCompiler(options.TemplateContent, options.TemplateName);
+                return ValidationResult.Success();
+            }
+            catch (Exception ex)
+            {
+                return new ValidationResult(false, [ex.Message]);
+            }
+        }
 
+        MarkdownTemplateDocumentCompiler compiler;
         try
         {
-            template = _templateProcessor.Parse(options.TemplateContent, options.TemplateName);
+            compiler = new MarkdownTemplateDocumentCompiler(options.TemplateContent, options.TemplateName);
         }
         catch (Exception ex)
         {
             errors.Add(ex.Message);
             return new ValidationResult(false, errors);
-        }
-
-        if (options.Records is null)
-        {
-            return ValidationResult.Success();
         }
 
         IReadOnlyList<System.Text.Json.JsonElement> records;
@@ -101,7 +117,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
         {
             try
             {
-                var spec = RenderDocumentSpec(template, records[i], i);
+                var spec = RenderDocumentSpec(compiler, records[i], i);
                 ValidateAssetPaths(spec, templateBaseDirectory, _fileSystem);
             }
             catch (Exception ex)
@@ -115,10 +131,9 @@ public sealed class TemplateRenderService : ITemplateRenderService
             : new ValidationResult(false, errors);
     }
 
-    private DocumentTemplateSpec RenderDocumentSpec(Scriban.Template template, System.Text.Json.JsonElement record, int index)
+    private DocumentTemplateSpec RenderDocumentSpec(MarkdownTemplateDocumentCompiler compiler, System.Text.Json.JsonElement record, int index)
     {
-        var specJson = _templateProcessor.Render(template, record, index);
-        var spec = DocumentTemplateSpecParser.Parse(specJson);
+        var spec = compiler.Compile(record, index);
         var validationErrors = DocumentTemplateSpecValidator.Validate(spec);
 
         if (validationErrors.Count != 0)
@@ -194,6 +209,26 @@ public sealed class TemplateRenderService : ITemplateRenderService
 
         var fullPath = fileSystem.GetFullPath(templateName);
         return fileSystem.GetDirectoryName(fullPath);
+    }
+
+    private static void EnsureMarkdownTemplateName(string? templateName)
+    {
+        if (string.IsNullOrWhiteSpace(templateName))
+        {
+            throw new ArgumentException(
+                "Template name with .md or .markdown extension is required.",
+                nameof(templateName));
+        }
+
+        var extension = Path.GetExtension(templateName);
+        if (extension.Equals(".md", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".markdown", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Unsupported template format '{extension}'. Only Markdown templates (.md, .markdown) are supported.");
     }
 
     private static void ValidateAssetPaths(

@@ -13,7 +13,7 @@ Constraints:
 
 ## Decision
 Adopt a generic document templating pipeline:
-1. Scriban templates (`.sbn`) render a JSON `DocumentTemplateSpec`.
+1. Markdown templates (`.md`, `.markdown`) are parsed into a `DocumentTemplateSpec`.
 2. `DocumentTemplateSpec` is validated before rendering.
 3. MigraDoc renders the document structure to PDF.
 4. PDFsharp provides underlying PDF output and asset/font handling.
@@ -31,7 +31,7 @@ Batch behavior stays implicit in `template render`: data input is always a JSON 
 - One command path for single and multi-output rendering.
 
 ### Negative
-- Template authoring remains developer-oriented (JSON + Scriban), not WYSIWYG.
+- Directive syntax is custom and requires documentation discipline.
 - Not an arbitrary low-level PDF drawing API.
 
 ## v1 Boundaries
