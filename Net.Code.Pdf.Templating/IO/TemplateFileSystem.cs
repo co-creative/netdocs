@@ -39,4 +39,10 @@ public sealed class TemplateFileSystem : ITemplateFileSystem
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         return new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
     }
+
+    public void DeleteFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        File.Delete(path);
+    }
 }

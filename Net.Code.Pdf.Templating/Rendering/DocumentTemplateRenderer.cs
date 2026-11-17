@@ -141,12 +141,6 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
             return;
         }
 
-        if (block.Type.Equals(DocumentBlockTypes.KeyValues, StringComparison.OrdinalIgnoreCase))
-        {
-            RenderKeyValues(section, block);
-            return;
-        }
-
         if (block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase))
         {
             RenderTable(section, block, accent);
@@ -216,23 +210,6 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         ApplyParagraphFont(flowParagraph, block);
         flowParagraph.Format.SpaceAfter = Unit.FromCentimeter(0.15);
         flowParagraph.Format.Alignment = ResolveAlignment(block.Alignment);
-    }
-
-    private static void RenderKeyValues(Section section, DocumentBlockSpec block)
-    {
-        var table = section.AddTable();
-        table.Borders.Visible = false;
-        table.AddColumn(Unit.FromCentimeter(4.4));
-        table.AddColumn(Unit.FromCentimeter(11.2));
-
-        foreach (var item in block.Items ?? [])
-        {
-            var row = table.AddRow();
-            row.Cells[0].AddParagraph(item.Key ?? string.Empty).Format.Font.Bold = true;
-            row.Cells[1].AddParagraph(item.Value ?? string.Empty);
-        }
-
-        section.AddParagraph().Format.SpaceAfter = Unit.FromCentimeter(0.2);
     }
 
     private static void RenderTable(Section section, DocumentBlockSpec block, Color accent)

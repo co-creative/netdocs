@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,7 +10,7 @@ internal static partial class OutputPathPlanner
     private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
     public static IReadOnlyList<string> Plan(
-        IReadOnlyList<System.Text.Json.JsonElement> records,
+        IReadOnlyList<JsonElement> records,
         string outputPath,
         string? namePattern,
         ITemplateFileSystem? fileSystem = null)
@@ -59,7 +60,7 @@ internal static partial class OutputPathPlanner
     }
 
     private static IReadOnlyList<string> ResolveBatchOutputPaths(
-        IReadOnlyList<System.Text.Json.JsonElement> records,
+        IReadOnlyList<JsonElement> records,
         string outputPath,
         string? namePattern,
         ITemplateFileSystem fileSystem)
@@ -106,7 +107,7 @@ internal static partial class OutputPathPlanner
         return paths;
     }
 
-    private static string ResolveFileName(string namePattern, System.Text.Json.JsonElement record, int recordIndex)
+    private static string ResolveFileName(string namePattern, JsonElement record, int recordIndex)
     {
         var rendered = TokenPattern().Replace(namePattern, match =>
         {
@@ -135,11 +136,11 @@ internal static partial class OutputPathPlanner
         return sanitized;
     }
 
-    private static bool TryResolveTokenValue(System.Text.Json.JsonElement source, string token, out string value)
+    private static bool TryResolveTokenValue(JsonElement source, string token, out string value)
     {
         value = string.Empty;
 
-        if (source.ValueKind != System.Text.Json.JsonValueKind.Object)
+        if (source.ValueKind != JsonValueKind.Object)
         {
             return false;
         }
@@ -148,7 +149,7 @@ internal static partial class OutputPathPlanner
 
         foreach (var segment in token.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (current.ValueKind != System.Text.Json.JsonValueKind.Object || !TryGetPropertyCaseInsensitive(current, segment, out current))
+            if (current.ValueKind != JsonValueKind.Object || !TryGetPropertyCaseInsensitive(current, segment, out current))
             {
                 return false;
             }
@@ -156,14 +157,14 @@ internal static partial class OutputPathPlanner
 
         switch (current.ValueKind)
         {
-            case System.Text.Json.JsonValueKind.String:
+            case JsonValueKind.String:
                 value = current.GetString() ?? string.Empty;
                 return true;
-            case System.Text.Json.JsonValueKind.Number:
+            case JsonValueKind.Number:
                 value = current.GetRawText();
                 return true;
-            case System.Text.Json.JsonValueKind.True:
-            case System.Text.Json.JsonValueKind.False:
+            case JsonValueKind.True:
+            case JsonValueKind.False:
                 value = current.GetBoolean().ToString(CultureInfo.InvariantCulture);
                 return true;
             default:
@@ -172,9 +173,9 @@ internal static partial class OutputPathPlanner
     }
 
     private static bool TryGetPropertyCaseInsensitive(
-        System.Text.Json.JsonElement element,
+        JsonElement element,
         string propertyName,
-        out System.Text.Json.JsonElement value)
+        out JsonElement value)
     {
         foreach (var property in element.EnumerateObject())
         {

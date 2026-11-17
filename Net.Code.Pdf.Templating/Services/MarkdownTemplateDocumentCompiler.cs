@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Models;
@@ -17,7 +18,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         ValidateStaticNodes(_definition.Nodes);
     }
 
-    public DocumentTemplateSpec Compile(System.Text.Json.JsonElement record, int recordIndex)
+    public DocumentTemplateSpec Compile(JsonElement record, int recordIndex)
     {
         var context = new BindingContext(record, null, recordIndex);
         var blocks = new List<DocumentBlockSpec>();
@@ -31,8 +32,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return new DocumentTemplateSpec
         {
             DocumentTitle = documentTitle,
-            Page = ClonePage(_definition.Page),
-            Theme = CloneTheme(_definition.Theme),
+            // Page and theme specs are immutable (init-only), so every record can share them.
+            Page = _definition.Page,
+            Theme = _definition.Theme,
             Blocks = blocks
         };
     }
@@ -242,7 +244,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     $"Table rows source '{options.RowsFrom}' could not be resolved.");
             }
 
-            if (rowsSource.ValueKind != System.Text.Json.JsonValueKind.Array)
+            if (rowsSource.ValueKind != JsonValueKind.Array)
             {
                 throw CreateBindingException(
                     node.LineNumber,
@@ -428,21 +430,21 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     }
 
     private bool ConvertToBoolean(
-        System.Text.Json.JsonElement resolved,
+        JsonElement resolved,
         int lineNumber,
         int? recordIndex,
         string sourcePath)
     {
         switch (resolved.ValueKind)
         {
-            case System.Text.Json.JsonValueKind.True:
+            case JsonValueKind.True:
                 return true;
-            case System.Text.Json.JsonValueKind.False:
+            case JsonValueKind.False:
                 return false;
-            case System.Text.Json.JsonValueKind.Null:
-            case System.Text.Json.JsonValueKind.Undefined:
+            case JsonValueKind.Null:
+            case JsonValueKind.Undefined:
                 return false;
-            case System.Text.Json.JsonValueKind.String:
+            case JsonValueKind.String:
             {
                 var raw = resolved.GetString();
                 if (bool.TryParse(raw, out var parsed))
@@ -455,7 +457,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     recordIndex,
                     $"Condition path '{sourcePath}' must resolve to a boolean value.");
             }
-            case System.Text.Json.JsonValueKind.Number:
+            case JsonValueKind.Number:
                 if (resolved.TryGetDecimal(out var decimalValue))
                 {
                     return decimalValue != 0;
@@ -488,21 +490,21 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     }
 
     private string ConvertToString(
-        System.Text.Json.JsonElement resolved,
+        JsonElement resolved,
         int lineNumber,
         int? recordIndex,
         string sourcePath)
     {
         switch (resolved.ValueKind)
         {
-            case System.Text.Json.JsonValueKind.String:
+            case JsonValueKind.String:
                 return resolved.GetString() ?? string.Empty;
-            case System.Text.Json.JsonValueKind.Number:
-            case System.Text.Json.JsonValueKind.True:
-            case System.Text.Json.JsonValueKind.False:
+            case JsonValueKind.Number:
+            case JsonValueKind.True:
+            case JsonValueKind.False:
                 return resolved.GetRawText();
-            case System.Text.Json.JsonValueKind.Null:
-            case System.Text.Json.JsonValueKind.Undefined:
+            case JsonValueKind.Null:
+            case JsonValueKind.Undefined:
                 return string.Empty;
             default:
                 throw CreateBindingException(
@@ -512,13 +514,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    private bool TryResolvePath(string path, BindingContext context, out System.Text.Json.JsonElement resolved)
+    private bool TryResolvePath(string path, BindingContext context, out JsonElement resolved)
     {
         var effectivePath = path.StartsWith("record.", StringComparison.OrdinalIgnoreCase)
             ? path["record.".Length..]
             : path;
 
-        if (context.Local is System.Text.Json.JsonElement local &&
+        if (context.Local is JsonElement local &&
             TryResolveFromElement(local, effectivePath, out resolved))
         {
             return true;
@@ -528,9 +530,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     }
 
     private static bool TryResolveFromElement(
-        System.Text.Json.JsonElement source,
+        JsonElement source,
         string path,
-        out System.Text.Json.JsonElement resolved)
+        out JsonElement resolved)
     {
         resolved = source;
 
@@ -542,7 +544,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         foreach (var segment in segments)
         {
-            if (resolved.ValueKind == System.Text.Json.JsonValueKind.Object)
+            if (resolved.ValueKind == JsonValueKind.Object)
             {
                 if (!TryGetPropertyCaseInsensitive(resolved, segment, out resolved))
                 {
@@ -552,7 +554,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 continue;
             }
 
-            if (resolved.ValueKind == System.Text.Json.JsonValueKind.Array &&
+            if (resolved.ValueKind == JsonValueKind.Array &&
                 int.TryParse(segment, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index))
             {
                 if (index < 0 || index >= resolved.GetArrayLength())
@@ -571,9 +573,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     }
 
     private static bool TryGetPropertyCaseInsensitive(
-        System.Text.Json.JsonElement element,
+        JsonElement element,
         string propertyName,
-        out System.Text.Json.JsonElement value)
+        out JsonElement value)
     {
         foreach (var property in element.EnumerateObject())
         {
@@ -692,40 +694,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return false;
     }
 
-    private static DocumentPageSpec? ClonePage(DocumentPageSpec? page)
-    {
-        if (page is null)
-        {
-            return null;
-        }
-
-        return new DocumentPageSpec
-        {
-            Size = page.Size,
-            MarginTopCm = page.MarginTopCm,
-            MarginBottomCm = page.MarginBottomCm,
-            MarginLeftCm = page.MarginLeftCm,
-            MarginRightCm = page.MarginRightCm
-        };
-    }
-
-    private static DocumentThemeSpec? CloneTheme(DocumentThemeSpec? theme)
-    {
-        if (theme is null)
-        {
-            return null;
-        }
-
-        return new DocumentThemeSpec
-        {
-            FontName = theme.FontName,
-            FontSize = theme.FontSize,
-            AccentColor = theme.AccentColor,
-            HeaderText = theme.HeaderText,
-            FooterText = theme.FooterText
-        };
-    }
-
     private InvalidOperationException CreateBindingException(int lineNumber, string message)
     {
         return CreateBindingException(lineNumber, null, message);
@@ -743,8 +711,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     private static partial Regex PlaceholderPattern();
 
     private readonly record struct BindingContext(
-        System.Text.Json.JsonElement Root,
-        System.Text.Json.JsonElement? Local,
+        JsonElement Root,
+        JsonElement? Local,
         int RecordIndex);
 
     private readonly record struct ParagraphDirectiveOptions(

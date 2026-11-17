@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Models;
@@ -41,25 +42,41 @@ public sealed class TemplateRenderService : ITemplateRenderService
 
         EnsureOutputPathsWritable(outputPaths, options.Force, _fileSystem);
 
+        // Bind and validate every record before writing anything, so a bad record never leaves a partial batch.
+        var specs = new DocumentTemplateSpec[records.Count];
         for (var i = 0; i < records.Count; i++)
         {
-            var record = records[i];
-            var outputPath = outputPaths[i];
+            specs[i] = RenderDocumentSpec(compiler, records[i], i);
+            ValidateAssetPaths(specs[i], templateBaseDirectory, _fileSystem);
+        }
 
-            var spec = RenderDocumentSpec(compiler, record, i);
-            ValidateAssetPaths(spec, templateBaseDirectory, _fileSystem);
-
-            var outputDirectory = _fileSystem.GetDirectoryName(outputPath);
-            if (!string.IsNullOrWhiteSpace(outputDirectory))
-            {
-                _fileSystem.CreateDirectory(outputDirectory);
-            }
-
-            using var stream = _fileSystem.OpenWrite(outputPath);
-            _renderer.Render(spec, stream, templateBaseDirectory);
+        for (var i = 0; i < specs.Length; i++)
+        {
+            WriteDocument(specs[i], outputPaths[i], templateBaseDirectory);
         }
 
         return new RenderResult(outputPaths);
+    }
+
+    private void WriteDocument(DocumentTemplateSpec spec, string outputPath, string? templateBaseDirectory)
+    {
+        var outputDirectory = _fileSystem.GetDirectoryName(outputPath);
+        if (!string.IsNullOrWhiteSpace(outputDirectory))
+        {
+            _fileSystem.CreateDirectory(outputDirectory);
+        }
+
+        try
+        {
+            using var stream = _fileSystem.OpenWrite(outputPath);
+            _renderer.Render(spec, stream, templateBaseDirectory);
+        }
+        catch
+        {
+            // Don't leave a truncated PDF behind.
+            _fileSystem.DeleteFile(outputPath);
+            throw;
+        }
     }
 
     public ValidationResult Validate(TemplateValidationOptions options)
@@ -76,43 +93,25 @@ public sealed class TemplateRenderService : ITemplateRenderService
         }
 
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
-        var errors = new List<string>();
-
-        if (options.Records is null)
-        {
-            try
-            {
-                _ = new MarkdownTemplateDocumentCompiler(options.TemplateContent, options.TemplateName);
-                return ValidationResult.Success();
-            }
-            catch (Exception ex)
-            {
-                return new ValidationResult(false, [ex.Message]);
-            }
-        }
 
         MarkdownTemplateDocumentCompiler compiler;
+        IReadOnlyList<JsonElement> records;
         try
         {
             compiler = new MarkdownTemplateDocumentCompiler(options.TemplateContent, options.TemplateName);
-        }
-        catch (Exception ex)
-        {
-            errors.Add(ex.Message);
-            return new ValidationResult(false, errors);
-        }
+            if (options.Records is null)
+            {
+                return ValidationResult.Success();
+            }
 
-        IReadOnlyList<System.Text.Json.JsonElement> records;
-        try
-        {
             records = ResolveRecords(options.Records.Value);
         }
         catch (Exception ex)
         {
-            errors.Add(ex.Message);
-            return new ValidationResult(false, errors);
+            return ValidationResult.Failure(ex.Message);
         }
 
+        var errors = new List<string>();
         for (var i = 0; i < records.Count; i++)
         {
             try
@@ -131,7 +130,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
             : new ValidationResult(false, errors);
     }
 
-    private DocumentTemplateSpec RenderDocumentSpec(MarkdownTemplateDocumentCompiler compiler, System.Text.Json.JsonElement record, int index)
+    private DocumentTemplateSpec RenderDocumentSpec(MarkdownTemplateDocumentCompiler compiler, JsonElement record, int index)
     {
         var spec = compiler.Compile(record, index);
         var validationErrors = DocumentTemplateSpecValidator.Validate(spec);
@@ -146,18 +145,18 @@ public sealed class TemplateRenderService : ITemplateRenderService
         return spec;
     }
 
-    private static IReadOnlyList<System.Text.Json.JsonElement> ResolveRecords(System.Text.Json.JsonElement records)
+    private static IReadOnlyList<JsonElement> ResolveRecords(JsonElement records)
     {
-        if (records.ValueKind != System.Text.Json.JsonValueKind.Array)
+        if (records.ValueKind != JsonValueKind.Array)
         {
             throw new ArgumentException("Data payload root must be a JSON array.", nameof(records));
         }
 
-        var resolved = new List<System.Text.Json.JsonElement>();
+        var resolved = new List<JsonElement>();
 
         foreach (var record in records.EnumerateArray())
         {
-            if (record.ValueKind != System.Text.Json.JsonValueKind.Object)
+            if (record.ValueKind != JsonValueKind.Object)
             {
                 throw new ArgumentException("Each record in the data payload array must be a JSON object.", nameof(records));
             }

@@ -285,6 +285,59 @@ public class TemplateRenderServiceTests
     }
 
     [Fact]
+    public void Render_MultipleRecords_InvalidLaterRecord_WritesNoFiles()
+    {
+        var renderer = new StubRenderer();
+        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var service = new TemplateRenderService(renderer, fileSystem);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: @"C:\virtual\templates\invoice.md",
+                Records: ParseJson("""
+                    [
+                      {
+                        "invoiceNo": "INV-1001",
+                        "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }],
+                        "notes": "Row 1"
+                      },
+                      { "invoiceNo": "INV-1002", "notes": "Row 2, no items" }
+                    ]
+                    """),
+                OutputPath: @"C:\virtual\out",
+                NamePattern: "{invoiceNo}.pdf")));
+
+        Assert.Contains("record 2", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(renderer.RenderCalls);
+        Assert.False(fileSystem.FileExists(@"C:\virtual\out\INV-1001.pdf"));
+    }
+
+    [Fact]
+    public void Render_RendererFails_LeavesNoPartialFile()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var service = new TemplateRenderService(new ThrowingRenderer(), fileSystem);
+
+        Assert.Throws<InvalidOperationException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: @"C:\virtual\templates\invoice.md",
+                Records: ParseJson("""
+                    [
+                      {
+                        "invoiceNo": "INV-1001",
+                        "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }],
+                        "notes": "Row 1"
+                      }
+                    ]
+                    """),
+                OutputPath: @"C:\virtual\out\invoice.pdf")));
+
+        Assert.False(fileSystem.FileExists(@"C:\virtual\out\invoice.pdf"));
+    }
+
+    [Fact]
     public void Render_MultipleRecords_WithoutNamePattern_Throws()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
@@ -608,6 +661,15 @@ public class TemplateRenderServiceTests
         }
     }
 
+    private sealed class ThrowingRenderer : IDocumentTemplateRenderer
+    {
+        public void Render(DocumentTemplateSpec spec, Stream output, string? assetBaseDirectory = null)
+        {
+            output.Write(Encoding.ASCII.GetBytes("%PDF-PARTIAL"));
+            throw new InvalidOperationException("Renderer failed.");
+        }
+    }
+
     private sealed record RenderCall(DocumentTemplateSpec Spec, string? AssetBaseDirectory);
 
     private sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
@@ -654,6 +716,8 @@ public class TemplateRenderServiceTests
 
             return new CapturingMemoryStream(bytes => _files[normalized] = bytes);
         }
+
+        public void DeleteFile(string path) => _files.Remove(NormalizePath(path));
 
         public byte[] ReadFile(string path) => _files[NormalizePath(path)];
 

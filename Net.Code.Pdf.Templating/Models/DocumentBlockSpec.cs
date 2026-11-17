@@ -34,8 +34,6 @@ public sealed class DocumentBlockSpec
 
     public double? PaddingCm { get; init; }
 
-    public List<DocumentKeyValueItemSpec>? Items { get; init; }
-
     public List<DocumentTableColumnSpec>? Columns { get; init; }
 
     public List<List<string>>? Rows { get; init; }

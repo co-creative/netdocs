@@ -98,12 +98,6 @@ internal static partial class DocumentTemplateSpecValidator
                 continue;
             }
 
-            if (block.Type.Equals(DocumentBlockTypes.KeyValues, StringComparison.OrdinalIgnoreCase))
-            {
-                ValidateKeyValueBlock(block, label, errors);
-                continue;
-            }
-
             if (block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase))
             {
                 ValidateTableBlock(block, label, errors);
@@ -169,24 +163,6 @@ internal static partial class DocumentTemplateSpecValidator
         }
 
         ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
-    }
-
-    private static void ValidateKeyValueBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
-    {
-        if (block.Items is null || block.Items.Count == 0)
-        {
-            errors.Add($"{label}.items must contain at least one key/value pair.");
-            return;
-        }
-
-        for (var i = 0; i < block.Items.Count; i++)
-        {
-            var item = block.Items[i];
-            if (string.IsNullOrWhiteSpace(item.Key))
-            {
-                errors.Add($"{label}.items[{i}].key is required.");
-            }
-        }
     }
 
     private static void ValidateTableBlock(DocumentBlockSpec block, string label, ICollection<string> errors)

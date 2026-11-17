@@ -1,9 +1,10 @@
+using System.Text.Json;
 namespace Net.Code.Pdf.Templating.Abstractions;
 
 public sealed record RenderOptions(
     string TemplateContent,
     string? TemplateName,
-    System.Text.Json.JsonElement Records,
+    JsonElement Records,
     string OutputPath,
     string? NamePattern = null,
     bool Force = false);

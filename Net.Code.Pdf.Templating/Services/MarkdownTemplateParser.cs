@@ -304,11 +304,6 @@ internal static class MarkdownTemplateParser
             cursor++;
         }
 
-        if (cursor > lines.Count)
-        {
-            throw CreateParseException(templateName, line.LineNumber, "Unexpected parser state while reading directive.");
-        }
-
         if (!foundClosing)
         {
             throw CreateParseException(
