@@ -73,7 +73,9 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         var normal = document.Styles[StyleNames.Normal]
             ?? throw new InvalidOperationException("MigraDoc normal style was not found.");
 
-        normal.Font.Name = string.IsNullOrWhiteSpace(theme?.FontName) ? "Arial" : theme.FontName;
+        normal.Font.Name = string.IsNullOrWhiteSpace(theme?.FontName)
+            ? "Arial"
+            : CenturyGothicFallbackFontResolver.Substitute(theme.FontName);
         normal.Font.Size = theme?.FontSize is > 0 ? theme.FontSize.Value : 10;
     }
 
@@ -545,6 +547,17 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         private const string FaceBoldItalic = "CenturyGothic#BoldItalic";
 
         private static readonly Lazy<IReadOnlyDictionary<string, byte[]>> FontData = new(LoadFontData);
+
+        /// <summary>
+        /// Century Gothic ships with Microsoft Office, not with Windows (CI runners don't have it): use Arial when
+        /// its files are missing, instead of failing.
+        /// </summary>
+        public static string Substitute(string familyName)
+        {
+            var isCenturyGothic = familyName.Equals(FamilyCenturyGothic, StringComparison.OrdinalIgnoreCase) ||
+                familyName.Equals(FamilyCenturyGothicCompact, StringComparison.OrdinalIgnoreCase);
+            return isCenturyGothic && !FontData.Value.ContainsKey(FaceRegular) ? "Arial" : familyName;
+        }
 
         public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic)
         {
