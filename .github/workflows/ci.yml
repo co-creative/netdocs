@@ -1,0 +1,21 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows: PDF rendering resolves fonts from the Windows font folder (GlobalFontSettings.UseWindowsFontsUnderWindows).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet build Net.Code.Pdf.slnx -c Release
+      - run: dotnet test Net.Code.Pdf.slnx -c Release --no-build

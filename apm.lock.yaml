@@ -1,0 +1,521 @@
+lockfile_version: '1'
+apm_version: 0.34.0
+dependencies:
+- repo_url: co-creative/agent-harness
+  name: co-creative-coding
+  host: github.com
+  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
+  resolved_ref: v0.5.0
+  version: unknown
+  virtual_path: .apm/skills/co-creative-coding
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/co-creative-coding
+  - .agents/skills/co-creative-coding/SKILL.md
+  - .agents/skills/co-creative-coding/references/architecture.md
+  - .agents/skills/co-creative-coding/references/csharp.md
+  - .agents/skills/co-creative-coding/references/frontend.md
+  - .agents/skills/co-creative-coding/references/sources.md
+  - .agents/skills/co-creative-coding/references/testing.md
+  - .claude/skills/co-creative-coding
+  - .claude/skills/co-creative-coding/SKILL.md
+  - .claude/skills/co-creative-coding/references/architecture.md
+  - .claude/skills/co-creative-coding/references/csharp.md
+  - .claude/skills/co-creative-coding/references/frontend.md
+  - .claude/skills/co-creative-coding/references/sources.md
+  - .claude/skills/co-creative-coding/references/testing.md
+  deployed_file_hashes:
+    .agents/skills/co-creative-coding/SKILL.md: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
+    .agents/skills/co-creative-coding/references/architecture.md: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
+    .agents/skills/co-creative-coding/references/csharp.md: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
+    .agents/skills/co-creative-coding/references/frontend.md: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
+    .agents/skills/co-creative-coding/references/sources.md: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
+    .agents/skills/co-creative-coding/references/testing.md: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
+    .claude/skills/co-creative-coding/SKILL.md: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
+    .claude/skills/co-creative-coding/references/architecture.md: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
+    .claude/skills/co-creative-coding/references/csharp.md: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
+    .claude/skills/co-creative-coding/references/frontend.md: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
+    .claude/skills/co-creative-coding/references/sources.md: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
+    .claude/skills/co-creative-coding/references/testing.md: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
+  content_hash: sha256:e843b38f79496cc1f6a59d382510f1f1f4382abda694dfe7727c249495c23200
+- repo_url: co-creative/agent-harness
+  name: co-creative-specs
+  host: github.com
+  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
+  resolved_ref: v0.5.0
+  version: unknown
+  virtual_path: .apm/skills/co-creative-specs
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/co-creative-specs
+  - .agents/skills/co-creative-specs/SKILL.md
+  - .claude/skills/co-creative-specs
+  - .claude/skills/co-creative-specs/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/co-creative-specs/SKILL.md: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
+    .claude/skills/co-creative-specs/SKILL.md: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
+  content_hash: sha256:ef7c015fdaaafb03ffb7a3de99ef5a2f7f98c9db1781742722f5b280f9d2c207
+- repo_url: co-creative/agent-harness
+  name: co-creative-context
+  host: github.com
+  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
+  resolved_ref: v0.5.0
+  version: 0.4.0
+  virtual_path: packages/context
+  is_virtual: true
+  package_type: apm_package
+  deployed_files:
+  - .claude/rules/co-creative-context.md
+  - .github/instructions/co-creative-context.instructions.md
+  deployed_file_hashes:
+    .claude/rules/co-creative-context.md: sha256:2396ef15fae2d41947f4cb415048730c11e4d715e1d15b418da5a232c76585eb
+    .github/instructions/co-creative-context.instructions.md: sha256:f86af413b32bb37edf5ee79172265bc875a47b1d29a560f50df045a06bb3703f
+  content_hash: sha256:0793fc75dd023b6a6aa3b10fd0f9416eb5b1e2dfbed1a8e7a8babf7f9144c325
+  declared_license: MIT
+- repo_url: co-creative/agent-harness
+  name: co-creative-delivery
+  host: github.com
+  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
+  resolved_ref: v0.5.0
+  version: 0.4.0
+  virtual_path: packages/delivery
+  is_virtual: true
+  package_type: apm_package
+  deployed_files:
+  - .claude/rules/co-creative-delivery.md
+  - .github/instructions/co-creative-delivery.instructions.md
+  deployed_file_hashes:
+    .claude/rules/co-creative-delivery.md: sha256:45beeb1624500f07516bb5285a69ca1fb5cc82d57bb2353ae6b50aa33690b3b3
+    .github/instructions/co-creative-delivery.instructions.md: sha256:c43e9d7a494ff6938b069b9779c7ebc42a91ed69fe904f7f294125b347dc3929
+  content_hash: sha256:c2432152e72dbfc3e4fad94842a68b86cda8e64453f82e511076e852a5710e15
+  declared_license: MIT
+- repo_url: dotnet/skills
+  name: csharp-expert
+  host: github.com
+  resolved_commit: 96c3d68dad2855e3ab5178aa1a262789d86a1466
+  resolved_ref: 96c3d68dad2855e3ab5178aa1a262789d86a1466
+  version: unknown
+  virtual_path: plugins/dotnet/skills/csharp-expert
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/csharp-expert
+  - .agents/skills/csharp-expert/SKILL.md
+  - .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md
+  - .claude/skills/csharp-expert
+  - .claude/skills/csharp-expert/SKILL.md
+  - .claude/skills/csharp-expert/references/dotnet-skills-marketplace.md
+  deployed_file_hashes:
+    .agents/skills/csharp-expert/SKILL.md: sha256:9ed04dc09f4eb894879cd568b0661d17da379c944e841d636eff48119a262ce9
+    .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
+    .claude/skills/csharp-expert/SKILL.md: sha256:9ed04dc09f4eb894879cd568b0661d17da379c944e841d636eff48119a262ce9
+    .claude/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
+  content_hash: sha256:ca88325a22cfd5ff4c0391eadc7612a1127e07c10dfe96e1ff56ee1beadba66c
+- repo_url: dotnet/skills
+  name: csharp-refactoring
+  host: github.com
+  resolved_commit: 96c3d68dad2855e3ab5178aa1a262789d86a1466
+  resolved_ref: 96c3d68dad2855e3ab5178aa1a262789d86a1466
+  version: unknown
+  virtual_path: plugins/dotnet/skills/csharp-refactoring
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/csharp-refactoring
+  - .agents/skills/csharp-refactoring/SKILL.md
+  - .agents/skills/csharp-refactoring/references/operation-catalog.md
+  - .claude/skills/csharp-refactoring
+  - .claude/skills/csharp-refactoring/SKILL.md
+  - .claude/skills/csharp-refactoring/references/operation-catalog.md
+  deployed_file_hashes:
+    .agents/skills/csharp-refactoring/SKILL.md: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
+    .agents/skills/csharp-refactoring/references/operation-catalog.md: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
+    .claude/skills/csharp-refactoring/SKILL.md: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
+    .claude/skills/csharp-refactoring/references/operation-catalog.md: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
+  content_hash: sha256:c9bba7479dc65efa72dd2cbf9f77a98ca36d05f9dc4b6b11e2245e5ca304caeb
+deployments:
+- kind: project-relative
+  target: claude
+  value: .claude/rules/co-creative-context.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/packages/context
+  active_owner: co-creative/agent-harness/packages/context
+  content_hash: sha256:2396ef15fae2d41947f4cb415048730c11e4d715e1d15b418da5a232c76585eb
+- kind: project-relative
+  target: claude
+  value: .claude/rules/co-creative-delivery.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/packages/delivery
+  active_owner: co-creative/agent-harness/packages/delivery
+  content_hash: sha256:45beeb1624500f07516bb5285a69ca1fb5cc82d57bb2353ae6b50aa33690b3b3
+- kind: project-relative
+  target: claude
+  value: .claude/rules/netpdf.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:78e9de722392523705b501eedc3b88b5c2dfc35c193a521c9ab3d964d26aa148
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-coding
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-coding/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-coding/references/architecture.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-coding/references/csharp.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-coding/references/frontend.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-coding/references/sources.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-coding/references/testing.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-specs
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-specs
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/co-creative-specs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-specs
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
+  content_hash: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/csharp-expert
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-expert
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-expert
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/csharp-expert/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-expert
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-expert
+  content_hash: sha256:9ed04dc09f4eb894879cd568b0661d17da379c944e841d636eff48119a262ce9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/csharp-expert/references/dotnet-skills-marketplace.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-expert
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-expert
+  content_hash: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
+- kind: project-relative
+  target: claude
+  value: .claude/skills/csharp-refactoring
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/csharp-refactoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  content_hash: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/csharp-refactoring/references/operation-catalog.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  content_hash: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-coding
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-coding/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-coding/references/architecture.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-coding/references/csharp.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-coding/references/frontend.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-coding/references/sources.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-coding/references/testing.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-coding
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  content_hash: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-specs
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-specs
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/co-creative-specs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/.apm/skills/co-creative-specs
+  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
+  content_hash: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
+- kind: project-relative
+  target: codex
+  value: .agents/skills/csharp-expert
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-expert
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-expert
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/csharp-expert/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-expert
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-expert
+  content_hash: sha256:9ed04dc09f4eb894879cd568b0661d17da379c944e841d636eff48119a262ce9
+- kind: project-relative
+  target: codex
+  value: .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-expert
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-expert
+  content_hash: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
+- kind: project-relative
+  target: codex
+  value: .agents/skills/csharp-refactoring
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/csharp-refactoring/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  content_hash: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
+- kind: project-relative
+  target: codex
+  value: .agents/skills/csharp-refactoring/references/operation-catalog.md
+  runtime: null
+  scope: project
+  owners:
+  - dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
+  content_hash: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/co-creative-context.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/packages/context
+  active_owner: co-creative/agent-harness/packages/context
+  content_hash: sha256:f86af413b32bb37edf5ee79172265bc875a47b1d29a560f50df045a06bb3703f
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/co-creative-delivery.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - co-creative/agent-harness/packages/delivery
+  active_owner: co-creative/agent-harness/packages/delivery
+  content_hash: sha256:c43e9d7a494ff6938b069b9779c7ebc42a91ed69fe904f7f294125b347dc3929
+- kind: project-relative
+  target: copilot
+  value: .github/instructions/netpdf.instructions.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:597f99e87daae07de36e51c2ab1fa8999b4ce288e88c8a47a78e0685b4510ec9
+- kind: uri
+  target: mcp
+  value: microsoft-learn
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: mcp
+  value: microsoft-learn
+  runtime: codex
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: mcp
+  value: microsoft-learn
+  runtime: copilot
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: uri
+  target: mcp
+  value: microsoft-learn
+  runtime: opencode
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+mcp_servers:
+- microsoft-learn
+mcp_configs:
+  microsoft-learn:
+    name: microsoft-learn
+    transport: http
+    registry: false
+    url: https://learn.microsoft.com/api/mcp
+mcp_target_servers:
+  claude:
+  - microsoft-learn
+  codex:
+  - microsoft-learn
+  copilot:
+  - microsoft-learn
+  opencode:
+  - microsoft-learn
+local_deployed_files:
+- .claude/rules/netpdf.md
+- .github/instructions/netpdf.instructions.md
+local_deployed_file_hashes:
+  .claude/rules/netpdf.md: sha256:78e9de722392523705b501eedc3b88b5c2dfc35c193a521c9ab3d964d26aa148
+  .github/instructions/netpdf.instructions.md: sha256:597f99e87daae07de36e51c2ab1fa8999b4ce288e88c8a47a78e0685b4510ec9

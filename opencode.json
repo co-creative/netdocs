@@ -1,0 +1,9 @@
+{
+  "mcp": {
+    "microsoft-learn": {
+      "type": "remote",
+      "enabled": true,
+      "url": "https://learn.microsoft.com/api/mcp"
+    }
+  }
+}

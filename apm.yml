@@ -1,0 +1,24 @@
+name: netpdf
+version: 1.0.0
+description: Agent context for netpdf (PDF CLI and templating library; not yet 
+  onboarded on the co-creative platform)
+# Owned by this repository. A library takes only the harness parts that apply: no platform/app, UI or Azure skills.
+targets:
+  - claude
+  - codex
+  - copilot
+  - opencode
+dependencies:
+  apm:
+    - co-creative/agent-harness/packages/delivery#v0.5.0
+    - co-creative/agent-harness/packages/context#v0.5.0
+    - co-creative/agent-harness/.apm/skills/co-creative-coding#v0.5.0
+    - co-creative/agent-harness/.apm/skills/co-creative-specs#v0.5.0
+  # Official .NET skills, pinned to the same commit as the harness.
+    - dotnet/skills/plugins/dotnet/skills/csharp-expert#96c3d68dad2855e3ab5178aa1a262789d86a1466
+    - dotnet/skills/plugins/dotnet/skills/csharp-refactoring#96c3d68dad2855e3ab5178aa1a262789d86a1466
+  mcp:
+    - name: microsoft-learn
+      registry: false
+      transport: http
+      url: https://learn.microsoft.com/api/mcp

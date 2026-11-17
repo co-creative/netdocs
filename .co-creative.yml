@@ -1,0 +1,4 @@
+# Repository conventions for coding agents and CI. Owned by this repository.
+# delivery: push (test locally, push to the default branch, CI checks) | pr-auto | pr-review
+# The default branch of this repository is `master`.
+delivery: push
