@@ -26,3 +26,37 @@ jobs:
           name: nupkg
           path: artifacts/*.nupkg
           if-no-files-found: error
+
+  conformance:
+    # Renders the archiving samples and validates the PDF/A ones with veraPDF, the reference PDF/A validator. veraPDF
+    # runs as a Docker tool in this job only (it's not a dependency); a sample that isn't compliant fails the build.
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      # No conformance, no conformance with an attachment, PDF/A-2b, and PDF/A-3b with the UBL invoice attached.
+      - run: dotnet run example/archiving/render-pdfa.cs -- "$RUNNER_TEMP/samples"
+      # The CLI option on a second example (a font in four styles, PNG images, two pages).
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/fiscal-certifications/templates/fiscal-certificate.md
+          --data example/fiscal-certifications/data/certificates.batch.json
+          --output "$RUNNER_TEMP/samples/fiscal" --name "{certificateNumber}.pdf"
+          --conformance pdfa-3b
+      - name: Validate the PDF/A samples with veraPDF
+        run: >
+          docker run --rm -v "$RUNNER_TEMP/samples:/data" verapdf/cli:v1.30.3
+          --format text -v
+          /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf
+          /data/fiscal/AT-2026-000145.pdf /data/fiscal/AT-2026-000146.pdf
+      # For the manual check in PDF readers (attachment visible and extractable).
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pdfa-samples
+          path: ${{ runner.temp }}/samples
+          if-no-files-found: error
