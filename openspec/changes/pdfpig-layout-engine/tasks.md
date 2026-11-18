@@ -7,13 +7,13 @@
 
 ## 2. Layout engine
 
-- [ ] 2.1 Define the laid-out page model (text runs, images, lines, rectangles) and `LayoutEngine` skeleton with margins and header/footer bands
-- [ ] 2.2 Text: line breaking, long-word breaking, alignment incl. justify, headings and paragraphs with current spacing
-- [ ] 2.3 Pagination: flow across pages, page-break block, positioned blocks outside the flow
-- [ ] 2.4 Tables: column widths (fixed, shared, scaled), cell wrapping and alignment, zebra, repeated header, atomic rows, oversized-row error
-- [ ] 2.5 Images (flow and positioned, aspect ratio), dividers, spacers, positioned frames with border and padding
-- [ ] 2.6 Header text, footer text and "page X / Y" after body layout
-- [ ] 2.7 Layout unit tests for every requirement in `specs/pdf-rendering/spec.md`
+- [x] 2.1 Define the laid-out page model (text runs, images, lines, rectangles) and `LayoutEngine` skeleton with margins and header/footer bands
+- [x] 2.2 Text: line breaking, long-word breaking, alignment incl. justify, headings and paragraphs with current spacing
+- [x] 2.3 Pagination: flow across pages, page-break block, positioned blocks outside the flow
+- [x] 2.4 Tables: column widths (fixed, shared, scaled), cell wrapping and alignment, zebra, repeated header, atomic rows, oversized-row error
+- [x] 2.5 Images (flow and positioned, aspect ratio), dividers, spacers, positioned frames with border and padding
+- [x] 2.6 Header text, footer text and "page X / Y" after body layout
+- [x] 2.7 Layout unit tests for every requirement in `specs/pdf-rendering/spec.md`
 
 ## 3. PdfPig painter and determinism
 

@@ -1,0 +1,533 @@
+using System.Globalization;
+using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
+
+namespace Net.Code.Pdf.Templating.Rendering.Layout;
+
+/// <summary>
+/// Lays out a bound document: flow blocks top to bottom across pages inside the margins, positioned blocks at
+/// their absolute position on the current page, then the header and footer bands (with "page X / Y") once the
+/// page count is known. Needs only font metrics and image sizes, so it is tested without writing a PDF.
+/// </summary>
+internal static class LayoutEngine
+{
+    public const double Cm = LayoutBlockMapper.PointsPerCentimeter;
+
+    public const double DefaultMarginCm = 1.8;
+    public const double DefaultFontSize = 10;
+    public const double BandFontSize = 9;
+
+    /// <summary>Header and footer bands sit at most this far from the page edge (MigraDoc's default).</summary>
+    public const double MaxBandDistance = 1.25 * Cm;
+
+    /// <summary>Minimum space between a band and the body.</summary>
+    public const double BandGap = 0.2 * Cm;
+
+    public const double TableSpaceAfter = 0.2 * Cm;
+    public const double ImageSpaceAfter = 0.2 * Cm;
+    public const double DividerSpaceBefore = 0.1 * Cm;
+    public const double DividerSpaceAfter = 0.2 * Cm;
+    public const double DividerThickness = 1;
+    public const double TableBorderWidth = 0.5;
+    public const double FrameBorderWidth = 0.5;
+    public const double CellHorizontalPadding = 0.12 * Cm;
+    public const double HeaderRowVerticalPadding = 0.12 * Cm;
+    public const double BodyRowVerticalPadding = 0.1 * Cm;
+
+    /// <summary>The smallest width given to a table column without a declared width.</summary>
+    public const double MinimumAutoColumnWidth = 1.5 * Cm;
+
+    public static RgbColor ZebraColor { get; } = new(248, 248, 248);
+
+    private const double Tolerance = 1e-6;
+
+    public static LaidOutDocument Layout(DocumentTemplateSpec spec, ILayoutResources resources)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(resources);
+
+        var state = new LayoutState(spec, resources);
+        foreach (var block in LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize))
+        {
+            state.Add(block);
+        }
+
+        return state.Finish();
+    }
+
+    public static (double Width, double Height) ResolvePageSize(string? size)
+    {
+        return size?.Equals("Letter", StringComparison.OrdinalIgnoreCase) == true
+            ? (612, 792)
+            : (21.0 * Cm, 29.7 * Cm);
+    }
+
+    /// <summary>Column widths: declared widths, the rest shared, all scaled down when they exceed the width.</summary>
+    public static IReadOnlyList<double> ResolveColumnWidths(IReadOnlyList<TableColumn> columns, double availableWidth)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+
+        var fixedTotal = columns.Sum(column => column.Width ?? 0);
+        var autoCount = columns.Count(column => column.Width is null);
+        var autoWidth = autoCount > 0
+            ? Math.Max(MinimumAutoColumnWidth, (availableWidth - fixedTotal) / autoCount)
+            : 0;
+
+        var widths = columns.Select(column => column.Width ?? autoWidth).ToArray();
+        var total = widths.Sum();
+        if (total > availableWidth)
+        {
+            var scale = availableWidth / total;
+            for (var i = 0; i < widths.Length; i++)
+            {
+                widths[i] *= scale;
+            }
+        }
+
+        return widths;
+    }
+
+    /// <summary>The image size in points: declared width/height, the aspect ratio kept unless disabled.</summary>
+    public static (double Width, double Height) ResolveImageSize(
+        double? width,
+        double? height,
+        bool keepAspectRatio,
+        int widthPixels,
+        int heightPixels)
+    {
+        // Without a declared size, one pixel is one point (72 dpi).
+        double naturalWidth = widthPixels;
+        double naturalHeight = heightPixels;
+
+        if (width is { } w && height is { } h)
+        {
+            if (!keepAspectRatio)
+            {
+                return (w, h);
+            }
+
+            // Both given and the ratio kept: the largest size that fits the box.
+            var scale = Math.Min(w / naturalWidth, h / naturalHeight);
+            return (naturalWidth * scale, naturalHeight * scale);
+        }
+
+        if (width is { } widthOnly)
+        {
+            return (widthOnly, widthOnly * naturalHeight / naturalWidth);
+        }
+
+        if (height is { } heightOnly)
+        {
+            return (heightOnly * naturalWidth / naturalHeight, heightOnly);
+        }
+
+        return (naturalWidth, naturalHeight);
+    }
+
+    private sealed class LayoutState
+    {
+        private readonly ILayoutResources _resources;
+        private readonly List<List<LaidOutItem>> _pages = [];
+        private readonly RgbColor _accent;
+        private readonly double _pageWidth;
+        private readonly double _pageHeight;
+        private readonly double _marginRight;
+        private readonly double _left;
+        private readonly double _width;
+        private readonly double _top;
+        private readonly double _bottom;
+        private readonly double _headerTop;
+        private readonly double _footerBottom;
+        private readonly IReadOnlyList<TextLine> _headerLines;
+        private readonly IReadOnlyList<TextLine> _footerTextLines;
+        private double _cursor;
+
+        public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
+        {
+            _resources = resources;
+            BaseFontSize = spec.Theme?.FontSize is > 0 ? spec.Theme.FontSize.Value : DefaultFontSize;
+            _accent = RgbColor.ParseOrDefault(spec.Theme?.AccentColor, RgbColor.DefaultAccent);
+
+            (_pageWidth, _pageHeight) = ResolvePageSize(spec.Page?.Size);
+            var marginTop = (spec.Page?.MarginTopCm ?? DefaultMarginCm) * Cm;
+            var marginBottom = (spec.Page?.MarginBottomCm ?? DefaultMarginCm) * Cm;
+            _marginRight = (spec.Page?.MarginRightCm ?? DefaultMarginCm) * Cm;
+            _left = (spec.Page?.MarginLeftCm ?? DefaultMarginCm) * Cm;
+            _width = Math.Max(1, _pageWidth - _left - _marginRight);
+
+            // Bands: header text at the top, footer text plus "page X / Y" at the bottom. The body keeps the
+            // margins unless a band needs more room.
+            var bandFont = resources.GetFont(FontStyle.Regular);
+            var bandLineHeight = bandFont.LineHeight(BandFontSize);
+
+            _headerLines = string.IsNullOrWhiteSpace(spec.Theme?.HeaderText)
+                ? []
+                : TextLayouter.Layout(spec.Theme.HeaderText, bandFont, BandFontSize, _width, TextAlignment.Center);
+            _footerTextLines = string.IsNullOrWhiteSpace(spec.Theme?.FooterText)
+                ? []
+                : TextLayouter.Layout(spec.Theme.FooterText, bandFont, BandFontSize, _width, TextAlignment.Center);
+
+            _headerTop = Math.Min(MaxBandDistance, marginTop / 2);
+            _top = _headerLines.Count == 0
+                ? marginTop
+                : Math.Max(marginTop, _headerTop + (_headerLines.Count * bandLineHeight) + BandGap);
+
+            _footerBottom = _pageHeight - Math.Min(MaxBandDistance, marginBottom / 2);
+            var footerHeight = (_footerTextLines.Count + 1) * bandLineHeight;
+            _bottom = Math.Min(_pageHeight - marginBottom, _footerBottom - footerHeight - BandGap);
+
+            if (_bottom - _top < 1)
+            {
+                throw new InvalidOperationException(
+                    "The page margins, header and footer leave no room for content.");
+            }
+
+            NewPage();
+        }
+
+        public double BaseFontSize { get; }
+
+        private List<LaidOutItem> Items => _pages[^1];
+
+        private double ContentHeight => _bottom - _top;
+
+        private bool AtPageTop => _cursor <= _top + Tolerance;
+
+        public void Add(LayoutBlock block)
+        {
+            switch (block)
+            {
+                case TextBlock { Position: { } position } text:
+                    AddPositionedText(text, position);
+                    break;
+                case TextBlock text:
+                    AddFlowText(text);
+                    break;
+                case TableBlock table:
+                    AddTable(table);
+                    break;
+                case ImageBlock { Position: { } position } image:
+                    AddPositionedImage(image, position);
+                    break;
+                case ImageBlock image:
+                    AddFlowImage(image);
+                    break;
+                case DividerBlock:
+                    AddDivider();
+                    break;
+                case SpacerBlock spacer:
+                    _cursor = Math.Min(_bottom, _cursor + spacer.Height);
+                    break;
+                case PageBreakBlock:
+                    NewPage();
+                    break;
+                default:
+                    throw new InvalidOperationException($"blocks[{block.Index}] has an unsupported block type.");
+            }
+        }
+
+        public LaidOutDocument Finish()
+        {
+            var bandFont = _resources.GetFont(FontStyle.Regular);
+            var bandLineHeight = bandFont.LineHeight(BandFontSize);
+            var pageCount = _pages.Count;
+            var pages = new List<LaidOutPage>(pageCount);
+
+            for (var index = 0; index < pageCount; index++)
+            {
+                var items = _pages[index];
+
+                PlaceLines(items, _headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
+
+                var pageNumber = TextLayouter.Layout(
+                    string.Create(CultureInfo.InvariantCulture, $"{index + 1} / {pageCount}"),
+                    bandFont,
+                    BandFontSize,
+                    _width,
+                    TextAlignment.Center);
+                var footerLines = _footerTextLines.Concat(pageNumber).ToArray();
+                var footerTop = _footerBottom - (footerLines.Length * bandLineHeight);
+                PlaceLines(items, footerLines, bandFont, FontStyle.Regular, BandFontSize, _left, footerTop, RgbColor.Gray);
+
+                pages.Add(new LaidOutPage(index + 1, items));
+            }
+
+            return new LaidOutDocument(_pageWidth, _pageHeight, pages);
+        }
+
+        private void NewPage()
+        {
+            _pages.Add([]);
+            _cursor = _top;
+        }
+
+        private void AddFlowText(TextBlock block)
+        {
+            var style = new FontStyle(block.Style.Bold, block.Style.Italic);
+            var font = _resources.GetFont(style);
+            var lineHeight = font.LineHeight(block.Style.FontSize);
+            var lines = TextLayouter.Layout(block.Text, font, block.Style.FontSize, _width, block.Alignment);
+
+            // Headings move to the next page as a whole; paragraphs split between lines.
+            if (block.KeepTogether && !AtPageTop && _cursor + (lines.Count * lineHeight) > _bottom + Tolerance)
+            {
+                NewPage();
+            }
+
+            foreach (var line in lines)
+            {
+                if (!AtPageTop && _cursor + lineHeight > _bottom + Tolerance)
+                {
+                    NewPage();
+                }
+
+                PlaceLine(Items, line, font, style, block.Style.FontSize, _left, _cursor, RgbColor.Black);
+                _cursor += lineHeight;
+            }
+
+            _cursor += block.SpaceAfter;
+        }
+
+        private void AddPositionedText(TextBlock block, FramePosition position)
+        {
+            var style = new FontStyle(block.Style.Bold, block.Style.Italic);
+            var font = _resources.GetFont(style);
+            var frameWidth = position.Width ?? Math.Max(Cm, _pageWidth - position.Left - _marginRight);
+            var textWidth = Math.Max(1, frameWidth - (2 * position.Padding));
+            var lines = TextLayouter.Layout(block.Text, font, block.Style.FontSize, textWidth, block.Alignment);
+            var textHeight = lines.Count * font.LineHeight(block.Style.FontSize);
+
+            if (position.Border)
+            {
+                var frameHeight = position.Height ?? (textHeight + (2 * position.Padding));
+                Items.Add(new RectangleItem(
+                    position.Left,
+                    position.Top,
+                    frameWidth,
+                    frameHeight,
+                    null,
+                    RgbColor.Black,
+                    FrameBorderWidth));
+            }
+
+            PlaceLines(
+                Items,
+                lines,
+                font,
+                style,
+                block.Style.FontSize,
+                position.Left + position.Padding,
+                position.Top + position.Padding,
+                RgbColor.Black);
+        }
+
+        private void AddFlowImage(ImageBlock block)
+        {
+            var info = _resources.GetImage(block.ImagePath);
+            var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.WidthPixels, info.HeightPixels);
+
+            if (width > _width)
+            {
+                height = block.KeepAspectRatio ? height * _width / width : height;
+                width = _width;
+            }
+
+            if (height > ContentHeight + Tolerance)
+            {
+                throw new InvalidOperationException(
+                    $"blocks[{block.Index}] image '{block.ImagePath}' is {height / Cm:0.##} cm tall and does not fit " +
+                    $"on a page ({ContentHeight / Cm:0.##} cm available).");
+            }
+
+            if (!AtPageTop && _cursor + height > _bottom + Tolerance)
+            {
+                NewPage();
+            }
+
+            var x = block.Alignment switch
+            {
+                TextAlignment.Center => _left + ((_width - width) / 2),
+                TextAlignment.Right => _left + _width - width,
+                _ => _left
+            };
+
+            Items.Add(new ImageItem(block.ImagePath, x, _cursor, width, height));
+            _cursor += height + ImageSpaceAfter;
+        }
+
+        private void AddPositionedImage(ImageBlock block, FramePosition position)
+        {
+            var info = _resources.GetImage(block.ImagePath);
+            var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.WidthPixels, info.HeightPixels);
+            Items.Add(new ImageItem(block.ImagePath, position.Left, position.Top, width, height));
+        }
+
+        private void AddDivider()
+        {
+            _cursor += DividerSpaceBefore;
+            if (!AtPageTop && _cursor + DividerThickness > _bottom + Tolerance)
+            {
+                NewPage();
+            }
+
+            var y = _cursor + (DividerThickness / 2);
+            Items.Add(new LineItem(_left, y, _left + _width, y, DividerThickness, _accent));
+            _cursor += DividerThickness + DividerSpaceAfter;
+        }
+
+        private void AddTable(TableBlock table)
+        {
+            var widths = ResolveColumnWidths(table.Columns, _width);
+            var boldStyle = new FontStyle(Bold: true, Italic: false);
+            var regular = _resources.GetFont(FontStyle.Regular);
+            var bold = _resources.GetFont(boldStyle);
+            var fontSize = BaseFontSize;
+
+            var header = LayoutRow(
+                table.Columns.Select(column => column.Header).ToArray(),
+                table.Columns,
+                widths,
+                bold,
+                fontSize,
+                HeaderRowVerticalPadding);
+            if (header.Height > ContentHeight + Tolerance)
+            {
+                throw new InvalidOperationException(
+                    $"Table blocks[{table.Index}] header row is {header.Height / Cm:0.##} cm tall and does not fit on " +
+                    $"a page ({ContentHeight / Cm:0.##} cm available).");
+            }
+
+            var available = ContentHeight - header.Height;
+            var rows = new List<RowLayout>(table.Rows.Count);
+            for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
+            {
+                var row = LayoutRow(table.Rows[rowIndex], table.Columns, widths, regular, fontSize, BodyRowVerticalPadding);
+                if (row.Height > available + Tolerance)
+                {
+                    throw new InvalidOperationException(
+                        $"Table blocks[{table.Index}] row {rowIndex + 1} is {row.Height / Cm:0.##} cm tall and does not " +
+                        $"fit on a page below the header row ({available / Cm:0.##} cm available).");
+                }
+
+                rows.Add(row);
+            }
+
+            // The header row starts every page part of the table and must be followed by at least one row.
+            var firstRowHeight = rows.Count != 0 ? rows[0].Height : 0;
+            if (!AtPageTop && _cursor + header.Height + firstRowHeight > _bottom + Tolerance)
+            {
+                NewPage();
+            }
+
+            PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding);
+
+            for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+            {
+                if (_cursor + rows[rowIndex].Height > _bottom + Tolerance)
+                {
+                    NewPage();
+                    PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding);
+                }
+
+                RgbColor? fill = table.Zebra && rowIndex % 2 == 1 ? ZebraColor : null;
+                PlaceRow(rows[rowIndex], widths, regular, FontStyle.Regular, fontSize, fill, RgbColor.Black, BodyRowVerticalPadding);
+            }
+
+            _cursor += TableSpaceAfter;
+        }
+
+        private static RowLayout LayoutRow(
+            IReadOnlyList<string> values,
+            IReadOnlyList<TableColumn> columns,
+            IReadOnlyList<double> widths,
+            IFontMetrics font,
+            double fontSize,
+            double verticalPadding)
+        {
+            var cells = new IReadOnlyList<TextLine>[columns.Count];
+            var maxLines = 1;
+
+            for (var column = 0; column < columns.Count; column++)
+            {
+                var value = column < values.Count ? values[column] : string.Empty;
+                var cellWidth = Math.Max(1, widths[column] - (2 * CellHorizontalPadding));
+                cells[column] = TextLayouter.Layout(value, font, fontSize, cellWidth, columns[column].Alignment);
+                maxLines = Math.Max(maxLines, cells[column].Count);
+            }
+
+            var height = (maxLines * font.LineHeight(fontSize)) + (2 * verticalPadding);
+            return new RowLayout(cells, height);
+        }
+
+        private void PlaceRow(
+            RowLayout row,
+            IReadOnlyList<double> widths,
+            IFontMetrics font,
+            FontStyle style,
+            double fontSize,
+            RgbColor? fill,
+            RgbColor textColor,
+            double verticalPadding)
+        {
+            var tableWidth = widths.Sum();
+            if (fill is { } fillColor)
+            {
+                Items.Add(new RectangleItem(_left, _cursor, tableWidth, row.Height, fillColor, null, 0));
+            }
+
+            var x = _left;
+            for (var column = 0; column < widths.Count; column++)
+            {
+                PlaceLines(
+                    Items,
+                    row.Cells[column],
+                    font,
+                    style,
+                    fontSize,
+                    x + CellHorizontalPadding,
+                    _cursor + verticalPadding,
+                    textColor);
+                Items.Add(new RectangleItem(x, _cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth));
+                x += widths[column];
+            }
+
+            _cursor += row.Height;
+        }
+
+        private static void PlaceLines(
+            List<LaidOutItem> items,
+            IReadOnlyList<TextLine> lines,
+            IFontMetrics font,
+            FontStyle style,
+            double fontSize,
+            double left,
+            double top,
+            RgbColor color)
+        {
+            var lineHeight = font.LineHeight(fontSize);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                PlaceLine(items, lines[i], font, style, fontSize, left, top + (i * lineHeight), color);
+            }
+        }
+
+        private static void PlaceLine(
+            List<LaidOutItem> items,
+            TextLine line,
+            IFontMetrics font,
+            FontStyle style,
+            double fontSize,
+            double left,
+            double top,
+            RgbColor color)
+        {
+            var baseline = top + (font.Ascent * fontSize);
+            foreach (var segment in line.Segments)
+            {
+                items.Add(new TextRun(segment.Text, style, fontSize, left + segment.Offset, baseline, segment.Width, color));
+            }
+        }
+
+        private sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, double Height);
+    }
+}
