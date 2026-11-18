@@ -18,17 +18,21 @@ co-creative rules so that onboarding later is a small step.
     (`Services/`, `Models/`), then validation (`Validation/`), then rendering (`Rendering/`): `Layout/` (our own
     layout engine: typed layout blocks to laid-out pages, tested without writing a PDF), `Fonts/` (declared
     TrueType fonts and standard fonts, never OS fonts), `PdfPigPainter` (writes the pages with PdfPig). No CLI or
-    console concerns here.
+    console concerns here. The public API is `DocumentTemplate` (parse once from a string, file or embedded
+    resource; render records to `byte[]` or a `Stream`), with `Abstractions/` (`TemplateOptions`, `RenderSettings`)
+    and `Assets/` (`IAssetProvider`: directory, in-memory, embedded resources; `data:` URI images). The CLI's
+    `TemplateRenderService` is a thin batch layer on top of it (JSON array, output files, `--force`).
   - `Net.Code.Pdf.UnitTests/`: unit and integration tests for both projects.
 - **Build:** `dotnet build Net.Code.Pdf.slnx` (warnings are errors). **Test:** `dotnet test Net.Code.Pdf.slnx`
   (xUnit v3 on Microsoft.Testing.Platform, opted in via `global.json`; all must pass before every push). **Run:** `dotnet run --project Net.Code.Pdf -- <command>`, for example
   `dotnet run --project Net.Code.Pdf -- template validate --template example/invoices/templates/invoice.md`.
-- **Docs:** `docs/templating/` (template format and CLI examples; update them with every change to the template
-  syntax or the CLI), `example/` (runnable examples; keep them rendering), `docs/adr/` (historical decisions, read
-  only), `docs/design/` (design notes, not current behaviour), `openspec/` (current proposals and specs).
-- **CI:** `.github/workflows/ci.yml` builds and tests on push and pull request on `ubuntu-latest`. Rendering is
-  platform independent (fonts are declared and embedded, or PDF standard fonts), and the tests must not depend on
-  Windows (no `C:\` paths or backslash separators; build paths with `Path.Combine`).
+- **Docs:** `README.md`, `Net.Code.Pdf.Templating/README.md` (package README), `docs/templating/` (template format,
+  library usage and CLI examples; update them with every change to the template syntax, the library API or the
+  CLI), `example/` (runnable examples; keep them rendering), `docs/adr/` (historical decisions, read only),
+  `docs/design/` (design notes, not current behaviour), `openspec/` (current proposals and specs).
+- **CI:** `.github/workflows/ci.yml` builds, tests and packs (`dotnet pack`, the `.nupkg` uploaded as a workflow
+  artifact, never published) on push and pull request on `ubuntu-latest`. Rendering is platform independent
+  (fonts are declared and embedded, or PDF standard fonts), and the tests must not depend on Windows (no `C:\` paths or backslash separators; build paths with `Path.Combine`).
 - **Default branch:** `master` (the delivery rules' "main" means `master` here).
 
 ## Library-specific rules
@@ -53,6 +57,12 @@ co-creative rules so that onboarding later is a small step.
 - C#: nullable enabled, file-scoped namespaces, classes `sealed` (or `static`) by default. Options and results are
   immutable `sealed record`s (`Abstractions/`); the `Document*Spec` models are mutable classes because they're
   built by the parser. New I/O APIs are async and take a `CancellationToken`. Follow the `co-creative-coding` skill.
+- The library API is public and versioned `0.1.0-preview.N` (`VersionPrefix`/`VersionSuffix` in
+  `Directory.Build.props`): keep parsed templates immutable and thread-safe, keep `RenderAsync` from closing the
+  caller's stream, and make every error a `DocumentTemplateException` naming template, line and record.
+- Placeholder filters (`number`, `currency`, `percent`, `date`, `default`) format with .NET culture data (ICU);
+  without `culture` the invariant culture keeps the old output. Culture glyphs vary between ICU versions: tests
+  assert with the culture's own `NumberFormatInfo` (or plain spaces for no-break spaces) where they could differ.
 - Every behaviour change gets a test in `Net.Code.Pdf.UnitTests`; integration tests write to a `TempDirectory`.
 - New material decisions are OpenSpec changes in `openspec/` (skill `co-creative-specs`), not new ADRs.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), one logical change
@@ -63,9 +73,11 @@ co-creative rules so that onboarding later is a small step.
 ## Pending onboarding (decisions for the owner; don't do these on your own)
 
 - Rename to `CoCreative.<Area>` and move the repository to the `co-creative` organization.
-- Packaging: SemVer (`-preview.N` while unstable), `PackageId`, `Version`, `Description`, `RepositoryUrl`, package
-  README, and a `v*` tag workflow publishing to `https://nuget.pkg.github.com/co-creative/index.json` (see the
-  co-creative packages rules). Until then nothing is published.
+- Packaging: `Net.Code.Pdf.Templating` already has package metadata, a package README and version
+  `0.1.0-preview.1`, and CI packs it as a workflow artifact. Still open: the final package name, a licence (the
+  repository has no licence file, so the package has no licence expression) and a `v*` tag workflow publishing to
+  `https://nuget.pkg.github.com/co-creative/index.json` (see the co-creative packages rules). Until then nothing is
+  published.
 - Package access grants (*Manage Actions access*) for consuming repositories.
 - Never add app/platform files here (`platform.app.json`, `platform.md`, Dockerfile, infra, platform workflows):
   this is a library.
