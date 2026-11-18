@@ -22,7 +22,12 @@ public sealed class TemplateRenderService : ITemplateRenderService
     private readonly ITemplateFileSystem _fileSystem;
 
     public TemplateRenderService()
-        : this(new DocumentTemplateRenderer(), new TemplateFileSystem())
+        : this(new TemplateFileSystem())
+    {
+    }
+
+    private TemplateRenderService(ITemplateFileSystem fileSystem)
+        : this(new DocumentTemplateRenderer(fileSystem), fileSystem)
     {
     }
 

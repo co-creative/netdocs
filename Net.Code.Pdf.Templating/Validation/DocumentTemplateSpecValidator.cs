@@ -16,6 +16,7 @@ internal static partial class DocumentTemplateSpecValidator
         ValidateFonts(spec.Theme, spec.Fonts, errors);
         ValidatePage(spec.Page, errors);
         ValidateBlocks(spec.Blocks, errors);
+        ValidateStandardFontText(spec, errors);
 
         return errors;
     }

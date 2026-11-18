@@ -62,7 +62,7 @@ internal static class LayoutBlockMapper
 {
     public const double PointsPerCentimeter = 72d / 2.54d;
 
-    // Spacing after flow blocks, as with the MigraDoc renderer.
+    // Spacing after flow blocks, as with the previous (MigraDoc) renderer.
     public const double HeadingSpaceAfter = 0.25 * PointsPerCentimeter;
     public const double ParagraphSpaceAfter = 0.15 * PointsPerCentimeter;
     public const double DefaultSpacerHeight = 0.2 * PointsPerCentimeter;

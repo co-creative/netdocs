@@ -263,6 +263,42 @@ public sealed class FontAndAssetValidationTests
     }
 
     [Fact]
+    public void Validate_StandardFontWithNonAsciiText_FailsWithAHintToDeclareAFont()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+        const string template = """
+            ---
+            theme:
+              fontName: Arial
+              footerText: "Total in €"
+            ---
+
+            Merci, {{ name }}!
+            """;
+
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md"), ParseJson("""[{ "name": "café" }]""")));
+
+        Assert.False(result.IsValid);
+        var error = Assert.Single(result.Errors);
+        Assert.Contains("theme.footerText contains '€' (U+20AC)", error, StringComparison.Ordinal);
+        Assert.Contains("blocks[0].text contains 'é' (U+00E9)", error, StringComparison.Ordinal);
+        Assert.Contains("declare a TrueType font", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_DeclaredFontWithNonAsciiText_IsValid()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), SeededFileSystem());
+
+        var result = service.Validate(new TemplateValidationOptions(
+            BrandFontTemplate.Replace("Hello", "Factuur € 1.234,50 café garçon", StringComparison.Ordinal),
+            V("templates", "doc.md"),
+            ParseJson("[{}]")));
+
+        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+    }
+
+    [Fact]
     public void Validate_BmpImage_FailsStatingOnlyPngAndJpegAreSupported()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);

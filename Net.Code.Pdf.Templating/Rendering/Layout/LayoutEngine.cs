@@ -17,7 +17,7 @@ internal static class LayoutEngine
     public const double DefaultFontSize = 10;
     public const double BandFontSize = 9;
 
-    /// <summary>Header and footer bands sit at most this far from the page edge (MigraDoc's default).</summary>
+    /// <summary>Header and footer bands sit at most this far from the page edge (the previous MigraDoc default).</summary>
     public const double MaxBandDistance = 1.25 * Cm;
 
     /// <summary>Minimum space between a band and the body.</summary>

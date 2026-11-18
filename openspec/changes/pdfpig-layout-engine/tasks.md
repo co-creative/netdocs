@@ -2,8 +2,8 @@
 
 - [x] 1.1 Add the `fonts:` front-matter section (family → regular/bold/italic/boldItalic paths) to parser, spec model and validator
 - [x] 1.2 Implement `FontRegistry` (declared TrueType, standard-14 with aliases, error for unknown names) and `IFontMetrics`
-- [ ] 1.3 Validate: font files exist and are TrueType, standard-font text stays within WinAnsi, images are PNG/JPEG
-- [ ] 1.4 Tests for font resolution and the new validation errors
+- [x] 1.3 Validate: font files exist and are TrueType, standard-font text stays within WinAnsi, images are PNG/JPEG
+- [x] 1.4 Tests for font resolution and the new validation errors
 
 ## 2. Layout engine
 
@@ -17,15 +17,15 @@
 
 ## 3. PdfPig painter and determinism
 
-- [ ] 3.1 `PdfPigPainter`: write pages, fonts (first-use order), text runs, images, lines, rectangles, colours
-- [ ] 3.2 Fixed default creation date; content-derived `/ID` patched in place
-- [ ] 3.3 Replace `DocumentTemplateRenderer` with layout + painter behind `IDocumentTemplateRenderer`
-- [ ] 3.4 Tests: byte-identical double render, text read-back with spaces (`page.Text`), page count, embedded font present
+- [x] 3.1 `PdfPigPainter`: write pages, fonts (first-use order), text runs, images, lines, rectangles, colours
+- [x] 3.2 Fixed default creation date; content-derived `/ID` patched in place
+- [x] 3.3 Replace `DocumentTemplateRenderer` with layout + painter behind `IDocumentTemplateRenderer`
+- [x] 3.4 Tests: byte-identical double render, text read-back with spaces (`page.Text`), page count, embedded font present
 
 ## 4. Remove PDFsharp and switch platforms
 
 - [ ] 4.1 Remove PDFsharp-MigraDoc and the `System.Security.Cryptography.Pkcs` override; the Century Gothic fallback goes with them
-- [ ] 4.2 Convert `example/invoices/assets/logo.bmp` to PNG; switch the fiscal example to Arial and document brand fonts in its README
+- [x] 4.2 Convert `example/invoices/assets/logo.bmp` to PNG; switch the fiscal example to Arial and document brand fonts in its README
 - [ ] 4.3 Move CI to `ubuntu-latest`; update the agent rules (CI, licence pin note, determinism) and run `apm install` + `apm compile`
 - [ ] 4.4 Update `docs/templating/template-format.md` (fonts, image formats, breaking changes)
 
