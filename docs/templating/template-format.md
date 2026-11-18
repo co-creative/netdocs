@@ -43,8 +43,51 @@ Supported keys:
 - `page.size` (`A4` or `Letter`)
 - `page.marginsCm` (`[top, left, bottom, right]`)
 - `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
+- `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
 - `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
 - `defaults.paragraph.alignment`
+
+## Fonts
+
+A template declares the font families it uses, with TrueType files relative to the template. Declared fonts are
+embedded in the PDF, so the output is the same on Windows, Linux, macOS and in containers; fonts installed on the
+machine are never used.
+
+```md
+---
+fonts:
+  Brand Sans:
+    regular: fonts/BrandSans-Regular.ttf
+    bold: fonts/BrandSans-Bold.ttf
+    italic: fonts/BrandSans-Italic.ttf
+    boldItalic: fonts/BrandSans-BoldItalic.ttf
+theme:
+  fontName: "Brand Sans"
+---
+```
+
+- `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
+- Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
+  font's licence allows embedding.
+- `theme.fontName` names a declared family (case-insensitive) or a PDF standard font: `Helvetica` (alias `Arial`),
+  `Times` (alias `Times New Roman`) or `Courier` (alias `Courier New`). Without `theme.fontName` the document uses
+  Helvetica. Any other name is a validation error.
+- Standard fonts are not embedded and only support printable ASCII: text with accents or symbols (`é`, `ë`, `€`)
+  needs a declared font, and validation names the field and character otherwise.
+
+The fiscal certificate example declares Lato (SIL Open Font License, `example/fiscal-certifications/fonts`).
+
+## Rendering
+
+- Text wraps at spaces (a word longer than the line breaks at the character that no longer fits) and is aligned
+  left, center, right or justify; the last line of a justified paragraph is left-aligned.
+- Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
+  page as a whole. A table row taller than a page is a rendering error naming the table and row.
+- Tables repeat their header row on every page they continue on.
+- Every page shows `theme.headerText` at the top and `theme.footerText` plus "page / pages" (e.g. `2 / 3`) at the
+  bottom.
+- Output is byte-deterministic: rendering the same template, data and assets twice gives identical files (fixed
+  creation date, document ID derived from the content), on any operating system.
 
 ## Markdown Blocks
 
@@ -92,9 +135,14 @@ Supported attributes:
 ```
 
 Supported attributes:
-- `path` (or `imagePath`) required
+- `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template. Other formats (BMP, GIF, SVG, ...)
+  fail validation.
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
-- `keepAspectRatio`, `alignment`
+- `keepAspectRatio` (default `true`), `alignment`
+
+Sizing: with only a width or a height the other follows the image's aspect ratio; with both and
+`keepAspectRatio=true` the image is scaled to fit inside that box; with `keepAspectRatio=false` it is stretched to
+it. Without a size, one pixel is one point (72 dpi), scaled down to the content width if needed.
 
 ### Spacer
 
@@ -171,4 +219,19 @@ The same `DocumentTemplateSpec` validator is applied after binding:
 - `page.size` must be `A4` or `Letter` when specified.
 - Margins and `theme.fontSize` must be greater than zero.
 - `theme.accentColor` must be `#RRGGBB`.
+- `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be
+  TrueType (`.ttf`); text set in a standard font must be printable ASCII.
+- Images must be PNG or JPEG.
 - Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.
+
+## Breaking Changes (PdfPig renderer)
+
+Rendering moved from PDFsharp-MigraDoc to netpdf's own layout engine on the PdfPig writer:
+
+- BMP images are no longer accepted; convert them to PNG.
+- An unknown `theme.fontName` (for example `Century Gothic` without a `fonts` declaration) is a validation error
+  instead of a silent fallback; declare the font or use a standard font.
+- Standard fonts (`Arial`, `Helvetica`, `Times`, `Courier`, ...) only support printable ASCII; declare a TrueType
+  font for other characters.
+- Line breaks and spacing differ slightly from the MigraDoc output (different font metrics; spacers and dividers no
+  longer add an empty line's height); the text content is the same.
