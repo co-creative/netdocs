@@ -240,7 +240,8 @@ public sealed class PdfArchivingTests
     [Fact]
     public void UblInvoiceAttachment_IsListedAssociatedAndExtractableByteForByte()
     {
-        var xml = Encoding.UTF8.GetBytes(UblInvoice);
+        // The UBL invoice of example/archiving, which the CI conformance job validates with veraPDF.
+        var xml = File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("archiving", "invoice.ubl.xml"));
         var settings = new RenderSettings
         {
             Conformance = PdfConformance.PdfA3B,
