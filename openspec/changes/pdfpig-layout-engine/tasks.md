@@ -26,7 +26,7 @@
 
 - [x] 4.1 Remove PDFsharp-MigraDoc and the `System.Security.Cryptography.Pkcs` override; the Century Gothic fallback goes with them
 - [x] 4.2 Convert `example/invoices/assets/logo.bmp` to PNG; switch the fiscal example to Arial and document brand fonts in its README
-- [ ] 4.3 Move CI to `ubuntu-latest`; update the agent rules (CI, licence pin note, determinism) and run `apm install` + `apm compile`
+- [x] 4.3 Move CI to `ubuntu-latest`; update the agent rules (CI, licence pin note, determinism) and run `apm install` + `apm compile`
 - [ ] 4.4 Update `docs/templating/template-format.md` (fonts, image formats, breaking changes)
 
 ## 5. Review

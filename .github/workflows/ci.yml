@@ -10,8 +10,8 @@ permissions:
 
 jobs:
   build:
-    # Windows: PDF rendering resolves fonts from the Windows font folder (GlobalFontSettings.UseWindowsFontsUnderWindows).
-    runs-on: windows-latest
+    # Rendering embeds declared fonts or uses the PDF standard fonts, so it doesn't depend on the OS.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
