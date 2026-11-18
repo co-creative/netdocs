@@ -64,3 +64,39 @@ artifact; no publish step until the owner decides name and feed.
 ## Migration Plan
 
 Additive. The CLI switches to the new API in the same change; its behaviour and tests stay unchanged.
+
+## Implementation Notes
+
+- **API additions.** `RenderSettings.RecordId` names the record in error messages instead of its index (the spec's
+  "caller-supplied identifier"). `DocumentTemplate.LoadAsync` reads the file asynchronously. `Validate(null)`
+  returns success (parsing already checked the template). `DocumentTemplateException` carries `TemplateName`,
+  `Line`, `Record` and `Errors`; the CLI wraps it in an `InvalidOperationException` so its messages and exit codes
+  stay as before.
+- **Render then write.** `RenderAsync` renders into memory and writes the finished PDF to the caller's stream, so a
+  failed or cancelled render writes nothing; the stream is never closed.
+- **Parse-time work.** Fonts are read through the provider and checked once at parse time and kept in memory for
+  every render; images are read per render (they may come from the record).
+- **Default asset providers.** `Parse` has no assets (`InMemoryAssetProvider.Empty`; `data:` URIs still work),
+  `Load` uses a `DirectoryAssetProvider` rooted at the template's directory, and `FromResource` uses the embedded
+  resources next to the template (the resource name without its last two segments is the prefix). The CLI keeps an
+  unconfined file-system provider relative to the template, because existing templates use `../assets/...` and
+  absolute paths and the CLI user owns those files; applications get the confined provider. A
+  `DirectoryAssetProvider` takes a root and an optional base inside it, so `../assets` stays possible while
+  nothing outside the root is read.
+- **Filters.** `default` applies to a missing or `null` value, not to an empty string (the spec says "null or
+  absent"). `number` without decimals keeps the value's own scale (`3` stays `3`, `19.50` stays `19.50`).
+  `currency` uses the culture's own symbol when the culture's region uses that currency, else the symbol and
+  decimals of a culture that does (the currency's own country first, then the same language), else the ISO code.
+  `date` accepts ISO dates and date-times; a value with an offset or `Z` is printed as written, never converted to
+  the machine's time zone. Numbers in JSON strings are accepted for numeric filters.
+- **Spaces.** ICU uses a narrow no-break space in some cultures (fr-BE digit grouping); many fonts lack it, so it is
+  written as a no-break space. With a standard font (ASCII only) no-break spaces are written as plain spaces.
+- **Page numbering.** `theme.pageNumberText: ""` hides the page number line; the text is checked like other theme
+  texts (ASCII for standard fonts).
+- **Packaging.** Only `Net.Code.Pdf.Templating` is packable (the CLI sets `IsPackable=false`). The package has XML
+  documentation (`CS1591` suppressed until every public member is documented) but no licence expression, because
+  the repository has no licence file yet; that is an owner decision together with the package name and feed. CI
+  uploads the `.nupkg` as the `nupkg` workflow artifact.
+- **Example.** The invoice example is now Dutch (Belgium): it embeds a copy of Lato (OFL, with `OFL.txt`) for the
+  euro sign, its data carries `amount` per line and a `totals` array (the caller computes them), and `taxRate` is a
+  fraction (`0.21`) for the `percent` filter.
