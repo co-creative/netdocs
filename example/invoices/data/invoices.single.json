@@ -7,15 +7,20 @@
     "reference": "PO-782",
     "customer": {
       "name": "Contoso Ltd.",
-      "address1": "Buyer Street 10",
-      "city": "Brussels",
+      "address1": "Koperstraat 10",
+      "city": "1000 Brussel",
       "email": "ap@contoso.example"
     },
     "items": [
-      { "description": "Starter Kit", "quantity": 2, "unitPrice": 49.99, "taxRate": 21 },
-      { "description": "Support Plan", "quantity": 1, "unitPrice": 19.00, "taxRate": 21 }
+      { "description": "Starterskit", "quantity": 2, "unitPrice": 49.99, "taxRate": 0.21, "amount": 99.98 },
+      { "description": "Supportcontract", "quantity": 1, "unitPrice": 19.00, "taxRate": 0.21, "amount": 19.00 }
     ],
-    "notes": "Thank you for your trust.",
-    "paymentTerms": "Please pay within 30 days."
+    "totals": [
+      { "label": "Subtotaal", "amount": 118.98 },
+      { "label": "Btw", "amount": 24.99 },
+      { "label": "Totaal", "amount": 143.97 }
+    ],
+    "notes": "Bedankt voor uw vertrouwen.",
+    "paymentTerms": "Gelieve binnen 30 dagen te betalen."
   }
 ]

@@ -3,10 +3,21 @@
 This folder shows the complete templating flow using an invoice-shaped example:
 
 1. Template: `templates/invoice.md`
-2. Asset: `assets/logo.png`
+2. Assets: `assets/logo.png` and the embedded font `fonts/Lato-*.ttf` (SIL Open Font License, `fonts/OFL.txt`)
 3. Data: `data/invoices.single.json` and `data/invoices.batch.json`
 
 The engine is generic. The invoice is just one template design.
+
+The invoice is in Dutch (Belgium) and shows the formatting features:
+
+- `culture: nl-BE` in the front matter, so `{{ unitPrice | currency:EUR }}` prints `€ 49,99`,
+  `{{ taxRate | percent }}` prints `21%` for `0.21` and `{{ issueDate | date:d MMMM yyyy }}` prints `10 februari 2026`.
+- `{{ reference | default:"-" }}` prints `-` when the record has no reference (the second batch record).
+- A totals block: a table with `header=false borders=none` over the record's `totals` rows (the caller computes the
+  amounts; the template only formats them).
+- `theme.pageNumberText: "Pagina {page} van {pages}"` for Dutch page numbering in the footer.
+
+The euro sign and other non-ASCII characters need an embedded font, so the template declares Lato.
 
 An additional domain example is available in `example/fiscal-certifications` for Dutch fiscal certification letters with logo + signature and a second-page transaction table.
 

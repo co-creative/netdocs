@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig;
 
@@ -23,10 +25,10 @@ public class TemplateRenderingIntegrationTests
         Assert.Equal([output], result.WrittenFiles);
         using var pdf = PdfDocument.Open(output);
         var text = pdf.GetPage(1).Text;
-        Assert.Contains("Invoice INV-2026-001", text);
-        Assert.Contains("Starter Kit", text);
+        Assert.Contains("Factuur INV-2026-001", text);
+        Assert.Contains("Starterskit", text);
         Assert.Contains("Contoso Ltd - BE0123.456.789", text);
-        Assert.Contains("1 / 1", text);
+        Assert.Contains("Pagina 1 van 1", text);
     }
 
     [Fact]
@@ -38,7 +40,42 @@ public class TemplateRenderingIntegrationTests
         RenderInvoice(output);
 
         using var pdf = PdfDocument.Open(output);
-        Assert.Contains("Thank you for your trust.", pdf.GetPage(1).Text);
+        Assert.Contains("Bedankt voor uw vertrouwen.", pdf.GetPage(1).Text);
+    }
+
+    [Fact]
+    public void Render_InvoiceExample_FormatsValuesInDutchAndShowsTheTotals()
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "invoice.pdf");
+
+        RenderInvoice(output);
+
+        using var pdf = PdfDocument.Open(output);
+        var text = string.Join(' ', pdf.GetPage(1).GetWords().Select(word => word.Text)).Replace('\u00A0', ' ');
+        Assert.Contains("Factuurdatum: 10 februari 2026", text);
+        Assert.Contains("Starterskit 2 € 49,99 21% € 99,98", text);
+        Assert.Contains("Subtotaal € 118,98 Btw € 24,99 Totaal € 143,97", text);
+        Assert.Contains("Uw referentie: PO-782", text);
+        Assert.Equal("Factuur INV-2026-001", pdf.Information.Title);
+    }
+
+    [Fact]
+    public void Render_InvoiceExample_WithTheLibraryApi_MatchesTheCli()
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "invoice.pdf");
+        RenderInvoice(output);
+
+        var template = DocumentTemplate.Load(
+            ExamplePath("invoices", "templates", "invoice.md"),
+            new TemplateOptions
+            {
+                Assets = new DirectoryAssetProvider(ExamplePath("invoices"), ExamplePath("invoices", "templates"))
+            });
+        var record = LoadJson(ExamplePath("invoices", "data", "invoices.single.json"))[0];
+
+        Assert.Equal(File.ReadAllBytes(output), template.Render(record));
     }
 
     [Fact]
