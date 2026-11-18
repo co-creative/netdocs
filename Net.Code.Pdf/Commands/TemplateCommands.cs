@@ -18,10 +18,13 @@ public sealed class TemplateCommands
             string output,
         [Option("name", Description = "Output file name pattern for multiple records, e.g. '{invoiceNo}.pdf'.")]
             string? name = null,
-        [Option("force", Description = "Overwrite output files when they already exist.")] bool force = false)
+        [Option("force", Description = "Overwrite output files when they already exist.")] bool force = false,
+        [Option("conformance", Description = "PDF/A conformance level of every output file: pdfa-2b, pdfa-3b or none (overrides the template's conformance).")]
+            string? conformance = null)
     {
         try
         {
+            var level = ParseConformance(conformance);
             var templatePath = NormalizeExistingPath(template, nameof(template));
             var templateContent = File.ReadAllText(templatePath);
             var records = LoadJsonPayload(data);
@@ -33,7 +36,8 @@ public sealed class TemplateCommands
                     Records: records,
                     OutputPath: output,
                     NamePattern: name,
-                    Force: force));
+                    Force: force,
+                    Conformance: level));
 
             Console.WriteLine($"Created {result.WrittenFiles.Count} file(s):");
             foreach (var path in result.WrittenFiles)
@@ -53,10 +57,13 @@ public sealed class TemplateCommands
     [Command("validate", Description = "Validate a template, optionally against sample JSON array data.")]
     public int Validate(
         [Option("template", Description = "Template file path.")] string template,
-        [Option("data", Description = "Optional data JSON array file path or '-' for STDIN.")] string? data = null)
+        [Option("data", Description = "Optional data JSON array file path or '-' for STDIN.")] string? data = null,
+        [Option("conformance", Description = "Also check that the template can be rendered as pdfa-2b or pdfa-3b.")]
+            string? conformance = null)
     {
         try
         {
+            var level = ParseConformance(conformance);
             var templatePath = NormalizeExistingPath(template, nameof(template));
             var templateContent = File.ReadAllText(templatePath);
             JsonElement? payload = string.IsNullOrWhiteSpace(data) ? null : LoadJsonPayload(data);
@@ -65,7 +72,8 @@ public sealed class TemplateCommands
                 new TemplateValidationOptions(
                     TemplateContent: templateContent,
                     TemplateName: templatePath,
-                    Records: payload));
+                    Records: payload,
+                    Conformance: level));
 
             if (result.IsValid)
             {
@@ -86,6 +94,11 @@ public sealed class TemplateCommands
             Console.Error.WriteLine(ex.Message);
             return 1;
         }
+    }
+
+    private static PdfConformance? ParseConformance(string? conformance)
+    {
+        return conformance is null ? null : PdfConformanceNames.Parse(conformance);
     }
 
     private static string NormalizeExistingPath(string path, string argumentName)

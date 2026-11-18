@@ -444,6 +444,93 @@ public sealed class CommandLineTests
         Assert.Contains("Each record in the data payload array must be a JSON object.", run.Error);
     }
 
+    // ---- template render --conformance ----
+
+    [Fact]
+    public void Render_WithConformancePdfA3b_EveryOutputDeclaresPdfA3b()
+    {
+        using var scope = new TempDirectory();
+        var outputDirectory = Path.Combine(scope.Path, "out");
+
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
+            InvoiceTemplate,
+            InvoiceData("invoices.batch.json"),
+            outputDirectory,
+            name: "{invoiceNo}.pdf",
+            conformance: "pdfa-3b"));
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Empty(run.Error);
+        var files = Directory.GetFiles(outputDirectory, "*.pdf");
+        Assert.True(files.Length > 1);
+        Assert.All(files, file =>
+        {
+            using var pdf = new PdfArchiveReader(File.ReadAllBytes(file));
+            Assert.Equal("3B", pdf.PdfAIdentification);
+            Assert.NotNull(pdf.OutputIntent);
+        });
+    }
+
+    [Fact]
+    public void Render_WithConformancePdfA2b_DeclaresPdfA2b()
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "invoice.pdf");
+
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
+            InvoiceTemplate, InvoiceData("invoices.single.json"), output, conformance: "PDFA-2B"));
+
+        Assert.Equal(0, run.ExitCode);
+        using var pdf = new PdfArchiveReader(File.ReadAllBytes(output));
+        Assert.Equal("2B", pdf.PdfAIdentification);
+    }
+
+    [Fact]
+    public void Render_WithConformanceAndAStandardFont_ReturnsOneAndWritesNothing()
+    {
+        using var scope = new TempDirectory();
+        var template = Path.Combine(scope.Path, "plain.md");
+        File.WriteAllText(template, "# Plain {{ number }}");
+        var data = Path.Combine(scope.Path, "data.json");
+        File.WriteAllText(data, """[{ "number": "1" }]""");
+        var output = Path.Combine(scope.Path, "plain.pdf");
+
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Render(template, data, output, conformance: "pdfa-2b"));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("PDF/A-2b requires every font to be embedded", run.Error);
+        Assert.Contains("Helvetica", run.Error);
+        Assert.False(File.Exists(output));
+    }
+
+    [Fact]
+    public void Render_WithAnUnknownConformance_ReturnsOneWithMessageOnStderr()
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "invoice.pdf");
+
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
+            InvoiceTemplate, InvoiceData("invoices.single.json"), output, conformance: "pdfa-1b"));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("Unknown conformance level 'pdfa-1b'; use one of none, pdfa-2b, pdfa-3b.", run.Error);
+        Assert.False(File.Exists(output));
+    }
+
+    [Fact]
+    public void Validate_WithConformanceAndAStandardFont_ReturnsOne()
+    {
+        using var scope = new TempDirectory();
+        var template = Path.Combine(scope.Path, "plain.md");
+        File.WriteAllText(template, "# Plain");
+
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Validate(template, conformance: "pdfa-3b"));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("PDF/A-3b requires every font to be embedded", run.Error);
+        Assert.Equal(0, ConsoleCapture.Run(() => new TemplateCommands().Validate(InvoiceTemplate, conformance: "pdfa-3b")).ExitCode);
+    }
+
     // ---- helpers ----
 
     private static string InvoiceTemplate => RepositoryPath("example", "invoices", "templates", "invoice.md");
