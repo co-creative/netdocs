@@ -18,6 +18,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         ValidateStaticNodes(_definition.Nodes);
     }
 
+    /// <summary>The parsed template (front matter and nodes), shared by every record.</summary>
+    public MarkdownTemplateDefinition Definition => _definition;
+
     public DocumentTemplateSpec Compile(JsonElement record, int recordIndex)
     {
         var context = new BindingContext(record, null, recordIndex);
@@ -32,9 +35,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return new DocumentTemplateSpec
         {
             DocumentTitle = documentTitle,
-            // Page and theme specs are immutable (init-only), so every record can share them.
+            // Page, theme and font specs are immutable (init-only), so every record can share them.
             Page = _definition.Page,
             Theme = _definition.Theme,
+            Fonts = _definition.Fonts,
             Blocks = blocks
         };
     }

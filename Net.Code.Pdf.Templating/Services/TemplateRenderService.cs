@@ -3,6 +3,8 @@ using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Validation;
 
 namespace Net.Code.Pdf.Templating.Services;
@@ -38,6 +40,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var records = ResolveRecords(options.Records);
         var compiler = new MarkdownTemplateDocumentCompiler(options.TemplateContent, options.TemplateName);
+        EnsureTemplateValid(compiler.Definition, templateBaseDirectory, _fileSystem);
         var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
 
         EnsureOutputPathsWritable(outputPaths, options.Force, _fileSystem);
@@ -99,6 +102,12 @@ public sealed class TemplateRenderService : ITemplateRenderService
         try
         {
             compiler = new MarkdownTemplateDocumentCompiler(options.TemplateContent, options.TemplateName);
+            var templateErrors = ValidateTemplate(compiler.Definition, templateBaseDirectory, _fileSystem);
+            if (templateErrors.Count != 0)
+            {
+                return new ValidationResult(false, templateErrors);
+            }
+
             if (options.Records is null)
             {
                 return ValidationResult.Success();
@@ -230,6 +239,70 @@ public sealed class TemplateRenderService : ITemplateRenderService
             $"Unsupported template format '{extension}'. Only Markdown templates (.md, .markdown) are supported.");
     }
 
+    private static void EnsureTemplateValid(
+        MarkdownTemplateDefinition definition,
+        string? templateBaseDirectory,
+        ITemplateFileSystem fileSystem)
+    {
+        var errors = ValidateTemplate(definition, templateBaseDirectory, fileSystem);
+        if (errors.Count != 0)
+        {
+            throw new InvalidOperationException(
+                $"Template is invalid:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+        }
+    }
+
+    /// <summary>Checks that don't depend on a data record: font declarations, theme.fontName and font files.</summary>
+    private static List<string> ValidateTemplate(
+        MarkdownTemplateDefinition definition,
+        string? templateBaseDirectory,
+        ITemplateFileSystem fileSystem)
+    {
+        var errors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
+        if (errors.Count != 0)
+        {
+            return errors;
+        }
+
+        foreach (var font in definition.Fonts)
+        {
+            ValidateFontFile(font.Regular, $"fonts.{font.Name}.regular", templateBaseDirectory, fileSystem, errors);
+            ValidateFontFile(font.Bold, $"fonts.{font.Name}.bold", templateBaseDirectory, fileSystem, errors);
+            ValidateFontFile(font.Italic, $"fonts.{font.Name}.italic", templateBaseDirectory, fileSystem, errors);
+            ValidateFontFile(font.BoldItalic, $"fonts.{font.Name}.boldItalic", templateBaseDirectory, fileSystem, errors);
+        }
+
+        return errors;
+    }
+
+    private static void ValidateFontFile(
+        string? path,
+        string label,
+        string? templateBaseDirectory,
+        ITemplateFileSystem fileSystem,
+        List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            var fullPath = AssetPathResolver.ResolveFilePath(path, templateBaseDirectory, label, fileSystem);
+            var header = ReadHeader(fileSystem, fullPath, FontRegistry.SignatureLength);
+            var error = FontRegistry.CheckTrueTypeSignature(header, $"{label} '{path}'");
+            if (error is not null)
+            {
+                errors.Add(error);
+            }
+        }
+        catch (FileNotFoundException ex)
+        {
+            errors.Add(ex.Message);
+        }
+    }
+
     private static void ValidateAssetPaths(
         DocumentTemplateSpec spec,
         string? templateBaseDirectory,
@@ -243,11 +316,26 @@ public sealed class TemplateRenderService : ITemplateRenderService
                 continue;
             }
 
-            AssetPathResolver.ResolveFilePath(
+            var label = $"blocks[{blockIndex}].imagePath";
+            var fullPath = AssetPathResolver.ResolveFilePath(
                 block.ImagePath ?? string.Empty,
                 templateBaseDirectory,
-                $"blocks[{blockIndex}].imagePath",
+                label,
                 fileSystem);
+
+            var header = ReadHeader(fileSystem, fullPath, ImageInfo.SignatureLength);
+            if (!ImageInfo.TryDetectFormat(header, out _))
+            {
+                throw new InvalidOperationException(ImageInfo.UnsupportedFormatMessage($"{label} '{block.ImagePath}'"));
+            }
         }
+    }
+
+    private static byte[] ReadHeader(ITemplateFileSystem fileSystem, string path, int length)
+    {
+        using var stream = fileSystem.OpenRead(path);
+        var buffer = new byte[length];
+        var read = stream.ReadAtLeast(buffer, length, throwOnEndOfStream: false);
+        return buffer[..read];
     }
 }

@@ -26,7 +26,7 @@ internal static class MarkdownTemplateParser
             .Select((text, index) => new TemplateLine(text, index + 1))
             .ToArray();
 
-        var (documentTitleTemplate, page, theme, defaultParagraphAlignment, bodyStartIndex) =
+        var (documentTitleTemplate, page, theme, fonts, defaultParagraphAlignment, bodyStartIndex) =
             ParseFrontMatter(lines, templateName);
 
         var bodyLines = lines.Skip(bodyStartIndex).ToArray();
@@ -44,6 +44,7 @@ internal static class MarkdownTemplateParser
             DocumentTitleTemplate = documentTitleTemplate,
             Page = page,
             Theme = theme,
+            Fonts = fonts,
             DefaultParagraphAlignment = defaultParagraphAlignment,
             Nodes = nodes
         };
@@ -53,6 +54,7 @@ internal static class MarkdownTemplateParser
         string? DocumentTitleTemplate,
         DocumentPageSpec? Page,
         DocumentThemeSpec? Theme,
+        IReadOnlyList<DocumentFontFamilySpec> Fonts,
         string? DefaultParagraphAlignment,
         int BodyStartIndex) ParseFrontMatter(
             IReadOnlyList<TemplateLine> lines,
@@ -60,7 +62,7 @@ internal static class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return (null, null, null, null, 0);
+            return (null, null, null, [], null, 0);
         }
 
         var closingIndex = -1;
@@ -84,6 +86,7 @@ internal static class MarkdownTemplateParser
         string? documentTitleTemplate = null;
         PageDraft? page = null;
         ThemeDraft? theme = null;
+        var fonts = new List<FontFamilyDraft>();
         string? defaultParagraphAlignment = null;
 
         var sectionStack = new List<(int Indent, string Name)>();
@@ -126,6 +129,11 @@ internal static class MarkdownTemplateParser
 
                 sectionStack.Add((indent, sectionName));
                 ValidateFrontMatterSection(sectionStack, line.LineNumber, templateName);
+                if (IsFontsSection(sectionStack) && sectionStack.Count == 2)
+                {
+                    GetOrAddFontFamily(fonts, ParseYamlScalar(sectionName));
+                }
+
                 continue;
             }
 
@@ -145,6 +153,12 @@ internal static class MarkdownTemplateParser
                 throw CreateParseException(templateName, line.LineNumber, "Front matter key is empty.");
             }
 
+            if (IsFontsSection(sectionStack))
+            {
+                ApplyFontValue(sectionStack, key, rawValue, line.LineNumber, templateName, fonts);
+                continue;
+            }
+
             var fullPath = sectionStack.Select(item => item.Name).Append(key);
             ApplyFrontMatterValue(
                 fullPath,
@@ -159,8 +173,70 @@ internal static class MarkdownTemplateParser
 
         var pageSpec = page?.ToSpec();
         var themeSpec = theme?.ToSpec();
+        var fontSpecs = fonts.Select(font => font.ToSpec()).ToArray();
 
-        return (documentTitleTemplate, pageSpec, themeSpec, defaultParagraphAlignment, closingIndex + 1);
+        return (documentTitleTemplate, pageSpec, themeSpec, fontSpecs, defaultParagraphAlignment, closingIndex + 1);
+    }
+
+    private static bool IsFontsSection(IReadOnlyList<(int Indent, string Name)> sectionStack)
+    {
+        return sectionStack.Count != 0 && sectionStack[0].Name.Equals("fonts", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static FontFamilyDraft GetOrAddFontFamily(List<FontFamilyDraft> fonts, string name)
+    {
+        var existing = fonts.Find(font => font.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var draft = new FontFamilyDraft(name);
+        fonts.Add(draft);
+        return draft;
+    }
+
+    private static void ApplyFontValue(
+        IReadOnlyList<(int Indent, string Name)> sectionStack,
+        string key,
+        string rawValue,
+        int lineNumber,
+        string? templateName,
+        List<FontFamilyDraft> fonts)
+    {
+        if (sectionStack.Count != 2)
+        {
+            throw CreateParseException(
+                templateName,
+                lineNumber,
+                "Font declarations must be nested as 'fonts:', then '<family name>:', then 'regular: <file.ttf>' " +
+                "(and optionally bold, italic, boldItalic).");
+        }
+
+        var family = GetOrAddFontFamily(fonts, ParseYamlScalar(sectionStack[1].Name));
+        var path = ParseYamlScalar(rawValue);
+
+        switch (key.ToLowerInvariant())
+        {
+            case "regular":
+                family.Regular = path;
+                return;
+            case "bold":
+                family.Bold = path;
+                return;
+            case "italic":
+                family.Italic = path;
+                return;
+            case "bolditalic":
+                family.BoldItalic = path;
+                return;
+            default:
+                throw CreateParseException(
+                    templateName,
+                    lineNumber,
+                    $"Unsupported font style '{key}' for font family '{family.Name}'. " +
+                    "Allowed: regular, bold, italic, boldItalic.");
+        }
     }
 
     private static List<MarkdownTemplateNode> ParseNodes(
@@ -647,6 +723,11 @@ internal static class MarkdownTemplateParser
         int lineNumber,
         string? templateName)
     {
+        if (IsFontsSection(sectionStack) && sectionStack.Count <= 2)
+        {
+            return;
+        }
+
         var path = string.Join(".", sectionStack.Select(section => section.Name));
         if (path.Equals("page", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("theme", StringComparison.OrdinalIgnoreCase) ||
@@ -931,6 +1012,31 @@ internal static class MarkdownTemplateParser
                 MarginBottomCm = MarginBottomCm,
                 MarginLeftCm = MarginLeftCm,
                 MarginRightCm = MarginRightCm
+            };
+        }
+    }
+
+    private sealed class FontFamilyDraft(string name)
+    {
+        public string Name { get; } = name;
+
+        public string? Regular { get; set; }
+
+        public string? Bold { get; set; }
+
+        public string? Italic { get; set; }
+
+        public string? BoldItalic { get; set; }
+
+        public DocumentFontFamilySpec ToSpec()
+        {
+            return new DocumentFontFamilySpec
+            {
+                Name = Name,
+                Regular = Regular,
+                Bold = Bold,
+                Italic = Italic,
+                BoldItalic = BoldItalic
             };
         }
     }

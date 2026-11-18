@@ -3,7 +3,7 @@
 This folder shows the complete templating flow using an invoice-shaped example:
 
 1. Template: `templates/invoice.md`
-2. Asset: `assets/logo.bmp`
+2. Asset: `assets/logo.png`
 3. Data: `data/invoices.single.json` and `data/invoices.batch.json`
 
 The engine is generic. The invoice is just one template design.

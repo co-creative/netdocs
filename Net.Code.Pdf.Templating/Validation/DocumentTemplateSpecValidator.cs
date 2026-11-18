@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 
 namespace Net.Code.Pdf.Templating.Validation;
 
@@ -12,10 +13,125 @@ internal static partial class DocumentTemplateSpecValidator
         var errors = new List<string>();
 
         ValidateTheme(spec.Theme, errors);
+        ValidateFonts(spec.Theme, spec.Fonts, errors);
         ValidatePage(spec.Page, errors);
         ValidateBlocks(spec.Blocks, errors);
 
         return errors;
+    }
+
+    /// <summary>
+    /// Template-level font checks (declarations and <c>theme.fontName</c>), which don't depend on a data record.
+    /// </summary>
+    public static IReadOnlyList<string> ValidateFonts(DocumentThemeSpec? theme, IReadOnlyList<DocumentFontFamilySpec> fonts)
+    {
+        ArgumentNullException.ThrowIfNull(fonts);
+
+        var errors = new List<string>();
+        ValidateFonts(theme, fonts, errors);
+        return errors;
+    }
+
+    private static void ValidateFonts(
+        DocumentThemeSpec? theme,
+        IReadOnlyList<DocumentFontFamilySpec> fonts,
+        ICollection<string> errors)
+    {
+        foreach (var font in fonts)
+        {
+            var label = $"fonts.{font.Name}";
+            if (string.IsNullOrWhiteSpace(font.Regular))
+            {
+                errors.Add($"{label}.regular is required.");
+            }
+
+            ValidateFontFile(font.Regular, $"{label}.regular", errors);
+            ValidateFontFile(font.Bold, $"{label}.bold", errors);
+            ValidateFontFile(font.Italic, $"{label}.italic", errors);
+            ValidateFontFile(font.BoldItalic, $"{label}.boldItalic", errors);
+        }
+
+        if (!FontRegistry.TryResolve(theme?.FontName, fonts, out _))
+        {
+            errors.Add(FontRegistry.UnknownFontMessage(theme?.FontName ?? string.Empty));
+        }
+    }
+
+    private static void ValidateFontFile(string? path, string label, ICollection<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        if (!Path.GetExtension(path).Equals(".ttf", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"{label} must be a TrueType font file (.ttf): '{path}'.");
+        }
+    }
+
+    // Standard fonts are not embedded and PdfPig writes them with StandardEncoding: only printable ASCII is safe.
+    private static void ValidateStandardFontText(DocumentTemplateSpec spec, ICollection<string> errors)
+    {
+        if (!FontRegistry.TryResolve(spec.Theme?.FontName, spec.Fonts, out var family) || !family.IsStandard)
+        {
+            return;
+        }
+
+        CheckStandardFontText(spec.Theme?.HeaderText, "theme.headerText", family, errors);
+        CheckStandardFontText(spec.Theme?.FooterText, "theme.footerText", family, errors);
+
+        for (var index = 0; index < spec.Blocks.Count; index++)
+        {
+            var block = spec.Blocks[index];
+            var label = $"blocks[{index}]";
+            CheckStandardFontText(block.Text, $"{label}.text", family, errors);
+
+            if (block.Columns is not null)
+            {
+                for (var column = 0; column < block.Columns.Count; column++)
+                {
+                    CheckStandardFontText(block.Columns[column].Header, $"{label}.columns[{column}].header", family, errors);
+                }
+            }
+
+            if (block.Rows is not null)
+            {
+                for (var row = 0; row < block.Rows.Count; row++)
+                {
+                    for (var cell = 0; cell < block.Rows[row].Count; cell++)
+                    {
+                        CheckStandardFontText(block.Rows[row][cell], $"{label}.rows[{row}][{cell}]", family, errors);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void CheckStandardFontText(
+        string? text,
+        string label,
+        ResolvedFontFamily family,
+        ICollection<string> errors)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        foreach (var character in text)
+        {
+            if (character is '\r' or '\n' or '\t' || FontRegistry.IsStandardFontCharacter(character))
+            {
+                continue;
+            }
+
+            errors.Add(
+                $"{label} contains '{character}' (U+{(int)character:X4}), which the standard font {family.Name} " +
+                "cannot write (standard fonts support printable ASCII only); declare a TrueType font in the fonts " +
+                "section and use it as theme.fontName.");
+            return;
+        }
     }
 
     private static void ValidateTheme(DocumentThemeSpec? theme, ICollection<string> errors)

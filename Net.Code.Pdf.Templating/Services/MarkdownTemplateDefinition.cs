@@ -10,6 +10,8 @@ internal sealed class MarkdownTemplateDefinition
 
     public DocumentThemeSpec? Theme { get; init; }
 
+    public IReadOnlyList<DocumentFontFamilySpec> Fonts { get; init; } = [];
+
     public string? DefaultParagraphAlignment { get; init; }
 
     public List<MarkdownTemplateNode> Nodes { get; init; } = [];

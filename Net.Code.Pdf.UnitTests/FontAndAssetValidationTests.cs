@@ -1,0 +1,347 @@
+using System.Text.Json;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Images;
+using Net.Code.Pdf.Templating.Services;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+
+namespace Net.Code.Pdf.UnitTests;
+
+public sealed class FontAndAssetValidationTests
+{
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "netpdf-virtual");
+    private static readonly byte[] TrueTypeHeader = [0x00, 0x01, 0x00, 0x00, 0x00, 0x10];
+    private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    private const string BrandFontTemplate = """
+        ---
+        documentTitle: "Fonts"
+        fonts:
+          "Brand Sans":
+            regular: fonts/BrandSans-Regular.ttf
+            bold: fonts/BrandSans-Bold.ttf
+        theme:
+          fontName: "Brand Sans"
+        ---
+
+        Hello
+        """;
+
+    [Theory]
+    [InlineData("Helvetica", "Helvetica")]
+    [InlineData("arial", "Helvetica")]
+    [InlineData("Times", "Times")]
+    [InlineData("Times New Roman", "Times")]
+    [InlineData("Courier", "Courier")]
+    [InlineData("Courier New", "Courier")]
+    [InlineData(null, "Helvetica")]
+    [InlineData("", "Helvetica")]
+    public void FontRegistry_StandardNames_ResolveToStandardFamilies(string? name, string expected)
+    {
+        Assert.True(FontRegistry.TryResolve(name, [], out var family));
+
+        Assert.True(family.IsStandard);
+        Assert.Equal(expected, family.Standard.ToString());
+    }
+
+    [Fact]
+    public void FontRegistry_DeclaredFamily_WinsOverStandardName()
+    {
+        var declared = new DocumentFontFamilySpec { Name = "Arial", Regular = "arial.ttf" };
+
+        Assert.True(FontRegistry.TryResolve("ARIAL", [declared], out var family));
+
+        Assert.False(family.IsStandard);
+        Assert.Same(declared, family.Declared);
+    }
+
+    [Fact]
+    public void FontRegistry_UnknownName_DoesNotResolve()
+    {
+        Assert.False(FontRegistry.TryResolve("Century Gothic", [], out _));
+        var exception = Assert.Throws<InvalidOperationException>(() => FontRegistry.Resolve("Century Gothic", []));
+        Assert.Contains("Century Gothic", exception.Message);
+    }
+
+    [Fact]
+    public void FontRegistry_MissingStyles_FallBackToRegular()
+    {
+        var family = new DocumentFontFamilySpec { Name = "Brand", Regular = "r.ttf", Bold = "b.ttf" };
+
+        Assert.Equal("r.ttf", FontRegistry.GetFontPath(family, FontStyle.Regular));
+        Assert.Equal("b.ttf", FontRegistry.GetFontPath(family, new FontStyle(Bold: true, Italic: false)));
+        Assert.Equal("r.ttf", FontRegistry.GetFontPath(family, new FontStyle(Bold: false, Italic: true)));
+        Assert.Equal("r.ttf", FontRegistry.GetFontPath(family, new FontStyle(Bold: true, Italic: true)));
+    }
+
+    [Theory]
+    [InlineData("Helvetica", false, false, Standard14Font.Helvetica)]
+    [InlineData("Helvetica", true, true, Standard14Font.HelveticaBoldOblique)]
+    [InlineData("Times", false, false, Standard14Font.TimesRoman)]
+    [InlineData("Times", true, false, Standard14Font.TimesBold)]
+    [InlineData("Courier", false, true, Standard14Font.CourierOblique)]
+    public void FontRegistry_StandardFaces_MapToStandard14(
+        string family,
+        bool bold,
+        bool italic,
+        Standard14Font expected)
+    {
+        Assert.Equal(expected, FontRegistry.GetStandardFont(Enum.Parse<StandardFontFamily>(family), new FontStyle(bold, italic)));
+    }
+
+    [Fact]
+    public void StandardFontMetrics_Helvetica_UsesAfmWidthsAndBoundingBox()
+    {
+        var metrics = new StandardFontMetrics(Standard14Font.Helvetica);
+
+        Assert.Equal(0.278, metrics.GetAdvanceWidth(' '), 3);
+        Assert.Equal(0.931, metrics.Ascent, 3);
+        Assert.Equal(-0.225, metrics.Descent, 3);
+        Assert.True(metrics.CanRender('A'));
+        Assert.False(metrics.CanRender('é'));
+        Assert.Throws<InvalidOperationException>(() => metrics.GetAdvanceWidth('€'));
+    }
+
+    [Fact]
+    public void Render_FontsSection_IsParsedIntoTheSpec()
+    {
+        var renderer = new StubRenderer();
+        var fileSystem = SeededFileSystem();
+        var service = new TemplateRenderService(renderer, fileSystem);
+
+        service.Render(new RenderOptions(BrandFontTemplate, V("templates", "doc.md"), ParseJson("[{}]"), V("out", "doc.pdf")));
+
+        var font = Assert.Single(renderer.RenderCalls[0].Spec.Fonts);
+        Assert.Equal("Brand Sans", font.Name);
+        Assert.Equal("fonts/BrandSans-Regular.ttf", font.Regular);
+        Assert.Equal("fonts/BrandSans-Bold.ttf", font.Bold);
+        Assert.Null(font.Italic);
+        Assert.Null(font.BoldItalic);
+    }
+
+    [Fact]
+    public void Validate_DeclaredFontWithExistingTrueTypeFiles_IsValid()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), SeededFileSystem());
+
+        var withoutData = service.Validate(new TemplateValidationOptions(BrandFontTemplate, V("templates", "doc.md")));
+        var withData = service.Validate(new TemplateValidationOptions(BrandFontTemplate, V("templates", "doc.md"), ParseJson("[{}]")));
+
+        Assert.True(withoutData.IsValid, string.Join(Environment.NewLine, withoutData.Errors));
+        Assert.True(withData.IsValid, string.Join(Environment.NewLine, withData.Errors));
+    }
+
+    [Fact]
+    public void Validate_UnknownFontName_FailsNamingTheFont()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+        const string template = """
+            ---
+            theme:
+              fontName: "Brand Sans"
+            ---
+
+            Hello
+            """;
+
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md"), ParseJson("[{}]")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("theme.fontName 'Brand Sans'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Render_UnknownFontName_ThrowsBeforeWriting()
+    {
+        var renderer = new StubRenderer();
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        var service = new TemplateRenderService(renderer, fileSystem);
+        const string template = """
+            ---
+            theme:
+              fontName: "Century Gothic"
+            ---
+
+            Hello
+            """;
+
+        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+            new RenderOptions(template, V("templates", "doc.md"), ParseJson("[{}]"), V("out", "doc.pdf"))));
+
+        Assert.Contains("Century Gothic", exception.Message);
+        Assert.Empty(renderer.RenderCalls);
+        Assert.False(fileSystem.FileExists(V("out", "doc.pdf")));
+    }
+
+    [Fact]
+    public void Validate_MissingFontFile_Fails()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Regular.ttf"), TrueTypeHeader);
+        var service = new TemplateRenderService(new StubRenderer(), fileSystem);
+
+        var result = service.Validate(new TemplateValidationOptions(BrandFontTemplate, V("templates", "doc.md")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("fonts.Brand Sans.bold", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x4F, 0x54, 0x54, 0x4F }, "CFF outlines")]
+    [InlineData(new byte[] { 0x74, 0x74, 0x63, 0x66 }, "collection")]
+    [InlineData(new byte[] { 0x77, 0x4F, 0x46, 0x46 }, "not a TrueType font")]
+    public void Validate_FontFileThatIsNotTrueType_Fails(byte[] header, string expected)
+    {
+        var fileSystem = SeededFileSystem();
+        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Bold.ttf"), header);
+        var service = new TemplateRenderService(new StubRenderer(), fileSystem);
+
+        var result = service.Validate(new TemplateValidationOptions(BrandFontTemplate, V("templates", "doc.md")));
+
+        Assert.False(result.IsValid);
+        var error = Assert.Single(result.Errors);
+        Assert.Contains("fonts.Brand Sans.bold", error, StringComparison.Ordinal);
+        Assert.Contains(expected, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Validate_FontFileWithoutTtfExtension_Fails()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+        const string template = """
+            ---
+            fonts:
+              Brand:
+                regular: brand.otf
+            theme:
+              fontName: Brand
+            ---
+
+            Hello
+            """;
+
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("fonts.Brand.regular must be a TrueType font file (.ttf)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_FontFamilyWithoutRegular_Fails()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+        const string template = """
+            ---
+            fonts:
+              Brand:
+                bold: brand-bold.ttf
+            ---
+
+            Hello
+            """;
+
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains("fonts.Brand.regular is required.", result.Errors);
+    }
+
+    [Theory]
+    [InlineData("fonts:\n  Brand:\n    light: brand.ttf", "Unsupported font style 'light'")]
+    [InlineData("fonts:\n  regular: brand.ttf", "Font declarations must be nested")]
+    [InlineData("fonts:\n  Brand:\n    regular:\n      path: brand.ttf", "Unsupported front matter section")]
+    public void Validate_MalformedFontsSection_Fails(string frontMatter, string expected)
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+        var template = $"---\n{frontMatter}\n---\n\nHello\n";
+
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md")));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_BmpImage_FailsStatingOnlyPngAndJpegAreSupported()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        fileSystem.SeedFile(V("templates", "logo.bmp"), [0x42, 0x4D, 0x3A, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        var service = new TemplateRenderService(new StubRenderer(), fileSystem);
+        const string template = """
+            :::image path="logo.bmp" width=2.0
+            :::
+            """;
+
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md"), ParseJson("[{}]")));
+
+        Assert.False(result.IsValid);
+        var error = Assert.Single(result.Errors);
+        Assert.Contains("blocks[0].imagePath", error, StringComparison.Ordinal);
+        Assert.Contains("only PNG and JPEG images are supported", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("logo.png")]
+    [InlineData("photo.jpg")]
+    public void Validate_PngAndJpegImages_AreAccepted(string fileName)
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        fileSystem.SeedFile(V("templates", fileName), fileName.EndsWith(".png", StringComparison.Ordinal) ? PngHeader : [0xFF, 0xD8, 0xFF, 0xE0]);
+        var service = new TemplateRenderService(new StubRenderer(), fileSystem);
+        var template = $":::image path=\"{fileName}\" width=2.0\n:::\n";
+
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md"), ParseJson("[{}]")));
+
+        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+    }
+
+    [Fact]
+    public void ImageInfo_Png_ReadsSizeFromIhdr()
+    {
+        byte[] png = [.. PngHeader, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R', 0, 0, 1, 44, 0, 0, 0, 150, 8, 6, 0, 0, 0];
+
+        var info = ImageInfo.Read(png, "image");
+
+        Assert.Equal(new ImageInfo(ImageFormat.Png, 300, 150), info);
+    }
+
+    [Fact]
+    public void ImageInfo_Jpeg_ReadsSizeFromStartOfFrame()
+    {
+        byte[] jpeg =
+        [
+            0xFF, 0xD8,
+            0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, // APP0 with 2 bytes of payload
+            0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xC8, 0x03 // SOF0: precision 8, height 100, width 200
+        ];
+
+        var info = ImageInfo.Read(jpeg, "image");
+
+        Assert.Equal(new ImageInfo(ImageFormat.Jpeg, 200, 100), info);
+    }
+
+    [Fact]
+    public void ImageInfo_OtherFormat_Throws()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read("GIF89a.."u8, "blocks[0].imagePath"));
+
+        Assert.Contains("only PNG and JPEG", exception.Message, StringComparison.Ordinal);
+    }
+
+    private static InMemoryTemplateFileSystem SeededFileSystem()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Regular.ttf"), TrueTypeHeader);
+        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Bold.ttf"), TrueTypeHeader);
+        return fileSystem;
+    }
+
+    private static string V(params string[] parts) => Path.Combine([Root, .. parts]);
+
+    private static JsonElement ParseJson(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+}

@@ -34,6 +34,12 @@ public sealed class TemplateFileSystem : ITemplateFileSystem
         Directory.CreateDirectory(path);
     }
 
+    public Stream OpenRead(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+    }
+
     public Stream OpenWrite(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

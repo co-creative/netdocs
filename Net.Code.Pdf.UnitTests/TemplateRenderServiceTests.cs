@@ -10,6 +10,11 @@ namespace Net.Code.Pdf.UnitTests;
 
 public class TemplateRenderServiceTests
 {
+    // A rooted, platform-neutral base for the in-memory file system (no disk I/O happens under it).
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "netpdf-virtual");
+
+    private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
     private const string InvoiceMarkdownTemplate = """
         ---
         documentTitle: "Invoice {{ invoiceNo }}"
@@ -60,7 +65,7 @@ public class TemplateRenderServiceTests
         documentTitle: "Invoice {{ invoiceNo }}"
         ---
 
-        :::image path="logo.bmp" width=2.8
+        :::image path="logo.png" width=2.8
         :::
 
         # Invoice {{ invoiceNo }}
@@ -134,7 +139,7 @@ public class TemplateRenderServiceTests
         documentTitle: "Image"
         ---
 
-        :::image path="logo.bmp" width=2.0 italic=true
+        :::image path="logo.png" width=2.0 italic=true
         :::
         """;
 
@@ -221,14 +226,14 @@ public class TemplateRenderServiceTests
     public void Render_SingleRecord_WritesOnePdfWithoutDiskIo()
     {
         var renderer = new StubRenderer();
-        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(renderer, fileSystem);
 
-        var outputPath = @"C:\virtual\out\invoice.pdf";
+        var outputPath = V("out", "invoice.pdf");
         var result = service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
-                TemplateName: @"C:\virtual\templates\invoice.md",
+                TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""
                     [
                       {
@@ -253,13 +258,13 @@ public class TemplateRenderServiceTests
     public void Render_MultipleRecords_WritesOnePdfPerEntryWithoutDiskIo()
     {
         var renderer = new StubRenderer();
-        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(renderer, fileSystem);
 
         var result = service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
-                TemplateName: @"C:\virtual\templates\invoice.md",
+                TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""
                     [
                       {
@@ -274,12 +279,12 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: @"C:\virtual\out",
+                OutputPath: V("out"),
                 NamePattern: "{invoiceNo}.pdf"));
 
         Assert.Equal(2, result.WrittenFiles.Count);
-        Assert.Contains(fileSystem.NormalizePath(@"C:\virtual\out\INV-1001.pdf"), result.WrittenFiles);
-        Assert.Contains(fileSystem.NormalizePath(@"C:\virtual\out\INV-1002.pdf"), result.WrittenFiles);
+        Assert.Contains(fileSystem.NormalizePath(V("out", "INV-1001.pdf")), result.WrittenFiles);
+        Assert.Contains(fileSystem.NormalizePath(V("out", "INV-1002.pdf")), result.WrittenFiles);
         Assert.Equal(2, renderer.RenderCalls.Count);
         Assert.All(result.WrittenFiles, file => Assert.True(fileSystem.FileExists(file)));
     }
@@ -288,13 +293,13 @@ public class TemplateRenderServiceTests
     public void Render_MultipleRecords_InvalidLaterRecord_WritesNoFiles()
     {
         var renderer = new StubRenderer();
-        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(renderer, fileSystem);
 
         var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
-                TemplateName: @"C:\virtual\templates\invoice.md",
+                TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""
                     [
                       {
@@ -305,24 +310,24 @@ public class TemplateRenderServiceTests
                       { "invoiceNo": "INV-1002", "notes": "Row 2, no items" }
                     ]
                     """),
-                OutputPath: @"C:\virtual\out",
+                OutputPath: V("out"),
                 NamePattern: "{invoiceNo}.pdf")));
 
         Assert.Contains("record 2", exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(renderer.RenderCalls);
-        Assert.False(fileSystem.FileExists(@"C:\virtual\out\INV-1001.pdf"));
+        Assert.False(fileSystem.FileExists(V("out", "INV-1001.pdf")));
     }
 
     [Fact]
     public void Render_RendererFails_LeavesNoPartialFile()
     {
-        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(new ThrowingRenderer(), fileSystem);
 
         Assert.Throws<InvalidOperationException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
-                TemplateName: @"C:\virtual\templates\invoice.md",
+                TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""
                     [
                       {
@@ -332,28 +337,28 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: @"C:\virtual\out\invoice.pdf")));
+                OutputPath: V("out", "invoice.pdf"))));
 
-        Assert.False(fileSystem.FileExists(@"C:\virtual\out\invoice.pdf"));
+        Assert.False(fileSystem.FileExists(V("out", "invoice.pdf")));
     }
 
     [Fact]
     public void Render_MultipleRecords_WithoutNamePattern_Throws()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
         var exception = Assert.Throws<ArgumentException>(
             () => service.Render(
                 new RenderOptions(
                     TemplateContent: InvoiceMarkdownTemplate,
-                    TemplateName: @"C:\virtual\templates\invoice.md",
+                    TemplateName: V("templates", "invoice.md"),
                     Records: ParseJson("""
                         [
                           { "invoiceNo": "INV-001", "items": [{ "description": "X", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N1" },
                           { "invoiceNo": "INV-002", "items": [{ "description": "Y", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N2" }
                         ]
                         """),
-                    OutputPath: @"C:\virtual\output")));
+                    OutputPath: V("output"))));
 
         Assert.Contains("Name pattern", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -361,12 +366,12 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_InvalidTemplate_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ":::if condition=\"x\"",
-                TemplateName: @"C:\virtual\templates\broken.md",
+                TemplateName: V("templates", "broken.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -376,12 +381,12 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_NonArrayPayload_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
-                TemplateName: @"C:\virtual\templates\invoice.md",
+                TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("{\"invoiceNo\":\"INV-001\"}")));
 
         Assert.False(result.IsValid);
@@ -392,11 +397,11 @@ public class TemplateRenderServiceTests
     public void Render_TemplateWithImage_WritesPdfWithoutDiskIo()
     {
         var renderer = new StubRenderer();
-        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
-        fileSystem.SeedFile(@"C:\virtual\templates\logo.bmp");
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        fileSystem.SeedFile(V("templates", "logo.png"), PngHeader);
 
         var service = new TemplateRenderService(renderer, fileSystem);
-        var templatePath = @"C:\virtual\templates\document.md";
+        var templatePath = V("templates", "document.md");
 
         var result = service.Render(
             new RenderOptions(
@@ -413,23 +418,23 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: @"C:\virtual\out\document-with-image.pdf"));
+                OutputPath: V("out", "document-with-image.pdf")));
 
         Assert.Single(result.WrittenFiles);
         Assert.Single(renderer.RenderCalls);
-        Assert.Equal(fileSystem.NormalizePath(@"C:\virtual\templates"), renderer.RenderCalls[0].AssetBaseDirectory);
+        Assert.Equal(fileSystem.NormalizePath(V("templates")), renderer.RenderCalls[0].AssetBaseDirectory);
         Assert.True(fileSystem.FileExists(result.WrittenFiles[0]));
     }
 
     [Fact]
     public void Validate_TemplateWithMissingImage_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: InvoiceMarkdownTemplateWithImage,
-                TemplateName: @"C:\virtual\templates\document.md",
+                TemplateName: V("templates", "document.md"),
                 Records: ParseJson("""
                     [
                       {
@@ -446,11 +451,11 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_InvalidDocumentSpec_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: MarkdownTemplateWithInvalidDocumentSpec,
-                TemplateName: @"C:\virtual\templates\invalid.md",
+                TemplateName: V("templates", "invalid.md"),
                 Records: ParseJson("[{\"items\":[{\"value\":\"1\"}]}]")));
 
         Assert.False(result.IsValid);
@@ -461,11 +466,11 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_PositionedParagraphWithoutWidth_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: PositionedParagraphWithoutWidthTemplate,
-                TemplateName: @"C:\virtual\templates\positioned.md",
+                TemplateName: V("templates", "positioned.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -475,11 +480,11 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_PositionedParagraphWithMissingTop_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: PositionedParagraphWithMissingTopTemplate,
-                TemplateName: @"C:\virtual\templates\positioned.md",
+                TemplateName: V("templates", "positioned.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -490,11 +495,11 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_ParagraphWithInvalidFontSize_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ParagraphWithInvalidFontSizeTemplate,
-                TemplateName: @"C:\virtual\templates\font.md",
+                TemplateName: V("templates", "font.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -504,11 +509,11 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_ParagraphWithJustifyAlignment_IsValid()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ParagraphWithJustifyAlignmentTemplate,
-                TemplateName: @"C:\virtual\templates\justify.md",
+                TemplateName: V("templates", "justify.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.True(result.IsValid);
@@ -517,11 +522,11 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_ParagraphWithItalic_IsValid()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ParagraphWithItalicTemplate,
-                TemplateName: @"C:\virtual\templates\italic.md",
+                TemplateName: V("templates", "italic.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.True(result.IsValid);
@@ -530,11 +535,11 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_ImageWithItalic_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: ImageWithItalicTemplate,
-                TemplateName: @"C:\virtual\templates\image.md",
+                TemplateName: V("templates", "image.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
@@ -545,13 +550,13 @@ public class TemplateRenderServiceTests
     public void Render_MarkdownTemplate_WritesPdfWithoutDiskIo()
     {
         var renderer = new StubRenderer();
-        var fileSystem = new InMemoryTemplateFileSystem(@"C:\virtual");
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(renderer, fileSystem);
 
         var result = service.Render(
             new RenderOptions(
                 TemplateContent: MarkdownTemplate,
-                TemplateName: @"C:\virtual\templates\invoice.md",
+                TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""
                     [
                       {
@@ -566,7 +571,7 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: @"C:\virtual\out\invoice.md.pdf"));
+                OutputPath: V("out", "invoice.md.pdf")));
 
         Assert.Single(result.WrittenFiles);
         Assert.Single(renderer.RenderCalls);
@@ -595,12 +600,12 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_MarkdownTemplateWithInvalidDirective_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: MarkdownTemplateWithInvalidDirective,
-                TemplateName: @"C:\virtual\templates\invalid-template.md"));
+                TemplateName: V("templates", "invalid-template.md")));
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Contains("left/leftCm", StringComparison.OrdinalIgnoreCase));
@@ -609,12 +614,12 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_MarkdownTemplateWithMissingRowsSource_ReturnsFailure()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: MarkdownTemplateWithMissingRowsSource,
-                TemplateName: @"C:\virtual\templates\rows-source.md",
+                TemplateName: V("templates", "rows-source.md"),
                 Records: ParseJson("""
                     [
                       {
@@ -631,130 +636,23 @@ public class TemplateRenderServiceTests
     [Fact]
     public void Validate_SbnTemplate_ReturnsUnsupportedFormat()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(@"C:\virtual"));
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
         var result = service.Validate(
             new TemplateValidationOptions(
                 TemplateContent: "{ \"blocks\": [] }",
-                TemplateName: @"C:\virtual\templates\legacy.sbn",
+                TemplateName: V("templates", "legacy.sbn"),
                 Records: ParseJson("[{\"id\":1}]")));
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Errors, error => error.Contains("Only Markdown templates", StringComparison.OrdinalIgnoreCase));
     }
 
+    private static string V(params string[] parts) => Path.Combine([Root, .. parts]);
+
     private static JsonElement ParseJson(string json)
     {
         using var document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
-    }
-
-    private sealed class StubRenderer : IDocumentTemplateRenderer
-    {
-        public List<RenderCall> RenderCalls { get; } = [];
-
-        public void Render(DocumentTemplateSpec spec, Stream output, string? assetBaseDirectory = null)
-        {
-            RenderCalls.Add(new RenderCall(spec, assetBaseDirectory));
-            var bytes = Encoding.ASCII.GetBytes("%PDF-STUB");
-            output.Write(bytes, 0, bytes.Length);
-        }
-    }
-
-    private sealed class ThrowingRenderer : IDocumentTemplateRenderer
-    {
-        public void Render(DocumentTemplateSpec spec, Stream output, string? assetBaseDirectory = null)
-        {
-            output.Write(Encoding.ASCII.GetBytes("%PDF-PARTIAL"));
-            throw new InvalidOperationException("Renderer failed.");
-        }
-    }
-
-    private sealed record RenderCall(DocumentTemplateSpec Spec, string? AssetBaseDirectory);
-
-    private sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
-    {
-        private readonly Dictionary<string, byte[]> _files = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _directories = new(StringComparer.OrdinalIgnoreCase);
-
-        public InMemoryTemplateFileSystem(string currentDirectory)
-        {
-            CurrentDirectory = NormalizePath(currentDirectory);
-            CreateDirectory(CurrentDirectory);
-        }
-
-        public string CurrentDirectory { get; }
-
-        public string GetFullPath(string path) => NormalizePath(path);
-
-        public string? GetDirectoryName(string path) => Path.GetDirectoryName(path);
-
-        public bool FileExists(string path) => _files.ContainsKey(NormalizePath(path));
-
-        public bool DirectoryExists(string path) => _directories.Contains(NormalizePath(path));
-
-        public void CreateDirectory(string path)
-        {
-            var normalized = NormalizePath(path);
-            var current = normalized;
-
-            while (!string.IsNullOrWhiteSpace(current) && _directories.Add(current))
-            {
-                current = Path.GetDirectoryName(current) ?? string.Empty;
-            }
-        }
-
-        public Stream OpenWrite(string path)
-        {
-            var normalized = NormalizePath(path);
-            var directory = Path.GetDirectoryName(normalized);
-
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                CreateDirectory(directory);
-            }
-
-            return new CapturingMemoryStream(bytes => _files[normalized] = bytes);
-        }
-
-        public void DeleteFile(string path) => _files.Remove(NormalizePath(path));
-
-        public byte[] ReadFile(string path) => _files[NormalizePath(path)];
-
-        public void SeedFile(string path, byte[]? bytes = null)
-        {
-            var normalized = NormalizePath(path);
-            var directory = Path.GetDirectoryName(normalized);
-
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                CreateDirectory(directory);
-            }
-
-            _files[normalized] = bytes ?? [];
-        }
-
-        public string NormalizePath(string path)
-        {
-            if (Path.IsPathRooted(path))
-            {
-                return Path.GetFullPath(path);
-            }
-
-            return Path.GetFullPath(path, CurrentDirectory);
-        }
-
-        private sealed class CapturingMemoryStream(Action<byte[]> onDispose) : MemoryStream
-        {
-            protected override void Dispose(bool disposing)
-            {
-                if (disposing)
-                {
-                    onDispose(ToArray());
-                }
-
-                base.Dispose(disposing);
-            }
-        }
     }
 }

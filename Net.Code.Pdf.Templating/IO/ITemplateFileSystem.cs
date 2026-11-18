@@ -14,6 +14,8 @@ public interface ITemplateFileSystem
 
     void CreateDirectory(string path);
 
+    Stream OpenRead(string path);
+
     Stream OpenWrite(string path);
 
     void DeleteFile(string path);

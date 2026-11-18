@@ -1,7 +1,7 @@
 ## 1. Fonts and model
 
-- [ ] 1.1 Add the `fonts:` front-matter section (family → regular/bold/italic/boldItalic paths) to parser, spec model and validator
-- [ ] 1.2 Implement `FontRegistry` (declared TrueType, standard-14 with aliases, error for unknown names) and `IFontMetrics`
+- [x] 1.1 Add the `fonts:` front-matter section (family → regular/bold/italic/boldItalic paths) to parser, spec model and validator
+- [x] 1.2 Implement `FontRegistry` (declared TrueType, standard-14 with aliases, error for unknown names) and `IFontMetrics`
 - [ ] 1.3 Validate: font files exist and are TrueType, standard-font text stays within WinAnsi, images are PNG/JPEG
 - [ ] 1.4 Tests for font resolution and the new validation errors
 

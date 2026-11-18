@@ -10,7 +10,7 @@ theme:
   footerText: "Contoso Ltd - BE0123.456.789"
 ---
 
-:::image path="../assets/logo.bmp" width=2.8 keepAspectRatio=true
+:::image path="../assets/logo.png" width=2.8 keepAspectRatio=true
 :::
 
 # Invoice {{ invoiceNo }}
