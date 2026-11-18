@@ -13,8 +13,13 @@ Only Markdown templates are supported.
 
 - Input payload root must be a JSON array.
 - Each entry must be a JSON object.
-- In Markdown templates, placeholders resolve against the current record root.
+- In Markdown templates, placeholders resolve against the current record root, case-insensitively.
 - `{{ record.some.path }}` also works.
+- A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
+  [Formatting values](#formatting-values)).
+
+Applications that use the library instead of the CLI render one record at a time; see
+[library-usage.md](library-usage.md).
 
 ## Front Matter
 
@@ -23,6 +28,7 @@ Front matter is optional but usually used for title/page/theme/defaults:
 ```md
 ---
 documentTitle: "Invoice {{ invoiceNo }}"
+culture: nl-BE
 page:
   size: A4
   marginsCm: [1.8, 1.8, 1.8, 1.8]
@@ -31,6 +37,7 @@ theme:
   fontSize: 10
   accentColor: "#11558F"
   footerText: "Contoso Ltd"
+  pageNumberText: "Pagina {page} van {pages}"
 defaults:
   paragraph:
     alignment: justify
@@ -40,12 +47,54 @@ defaults:
 Supported keys:
 
 - `documentTitle`
+- `culture`: an IETF tag such as `nl-BE`, `fr-BE` or `en-GB` for the formatting filters (see
+  [Formatting values](#formatting-values)); without it the invariant culture applies
 - `page.size` (`A4` or `Letter`)
 - `page.marginsCm` (`[top, left, bottom, right]`)
 - `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
 - `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
 - `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
+- `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
+  `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
+  (`""`) hides the page number.
 - `defaults.paragraph.alignment`
+
+## Formatting Values
+
+Without a filter a placeholder prints the value as it is in the data (`19.00`, `2026-02-10`). A filter after `|`
+formats it in the template's culture:
+
+| Filter | Example | nl-BE | fr-BE | en-GB |
+| --- | --- | --- | --- | --- |
+| `number[:decimals]` | `{{ quantity \| number:2 }}` for 1234.5 | `1.234,50` | `1 234,50` | `1,234.50` |
+| `currency:<ISO code>` | `{{ total \| currency:EUR }}` for 1234.5 | `€ 1.234,50` | `1 234,50 €` | `€1,234.50` |
+| `percent[:decimals]` | `{{ vatRate \| percent }}` for 0.21 | `21%` | `21 %` | `21%` |
+| `date[:<.NET format>]` | `{{ issueDate \| date:d MMMM yyyy }}` for "2026-02-10" | `10 februari 2026` | `10 février 2026` | `10 February 2026` |
+| `default:"<text>"` | `{{ reference \| default:"-" }}` for null or a missing field | `-` | `-` | `-` |
+
+- `number` without decimals keeps the value's own decimals (`3` stays `3`, `19.50` stays `19.50`) and adds digit
+  grouping. Numbers are read as decimals, so amounts are never rounded through binary floating point; rounding is
+  half away from zero. A number written as a JSON string (`"19.5"`) is accepted too.
+- `currency` takes an ISO 4217 code and prints that currency's symbol in the culture's currency pattern, with the
+  currency's own number of decimals.
+- `percent` multiplies by 100: the data holds `0.21` for 21 %.
+- `date` reads ISO-8601 dates (`2026-02-10`) and date-times (`2026-02-10T14:30:00`, with an optional offset or `Z`,
+  printed as written and never converted to another time zone). Without a format it uses the culture's short date
+  (`d`); the format is any [.NET date format](https://learn.microsoft.com/dotnet/standard/base-types/custom-date-and-time-format-strings).
+- `default` prints its text when the field is missing or `null`; any other value prints as is.
+- One filter per placeholder. Filters work in paragraphs, headings, table cells and `documentTitle`.
+- An unknown filter (`{{ total | money }}`) or an invalid argument (`currency:EURO`, `number:x`) is a template error
+  naming the line. A value of the wrong type (`number` on a text, `date` on a number) fails for that record, naming
+  the filter, the field and the line; a missing field (without `default`) fails naming the field and the line.
+- Culture: the front matter `culture` applies to every record; an application can override it per render
+  (`RenderSettings.Culture`). Without either, the invariant culture applies (`1,234.50`, `21 %`, `02/10/2026`), so
+  templates written before `culture` existed print as before. Exact glyphs come from the operating system's ICU
+  data, which can differ slightly between versions (for example the space before `%`). Don't run with
+  `InvariantGlobalization` enabled (common in container images) when a template uses a culture: the culture is then
+  unknown and parsing fails.
+- Formatted values may contain non-ASCII characters (`€`, `£`, `é` in month names) and no-break spaces: use a
+  declared TrueType font (see [Fonts](#fonts)) for them. With a standard font, no-break spaces are written as
+  plain spaces.
 
 ## Fonts
 
@@ -86,8 +135,8 @@ The fiscal certificate example declares Lato (SIL Open Font License, `example/fi
 - Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
   page as a whole. A table row taller than a page is a rendering error naming the table and row.
 - Tables repeat their header row on every page they continue on.
-- Every page shows `theme.headerText` at the top and `theme.footerText` plus "page / pages" (e.g. `2 / 3`) at the
-  bottom.
+- Every page shows `theme.headerText` at the top and `theme.footerText` plus the page number line
+  (`theme.pageNumberText`, by default "page / pages", e.g. `2 / 3`) at the bottom.
 - Output is byte-deterministic: rendering the same template, data and assets twice gives identical files (fixed
   creation date, document ID derived from the content), on any operating system.
 
@@ -140,6 +189,9 @@ Supported attributes:
 - `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template. Other formats (BMP, GIF, SVG, ...)
   fail validation. All standard PNG variants are accepted, including 1-bit grayscale (QR codes, scanned
   signatures), palette and interlaced images.
+- The path may come from the data (`path="{{ qrImage }}"`) and may be a `data:` URI with a base64 PNG or JPEG
+  (`data:image/png;base64,iVBORw0...`), so a record can carry its own image, such as a QR code. Base64 makes the
+  data about a third larger than the image; for large or shared images, use a file or the library's asset providers.
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
 - `keepAspectRatio` (default `true`), `alignment`
 
@@ -202,17 +254,44 @@ cells:
 :::
 ```
 
+Options on the `:::table` line:
+- `rowsFrom` (required): the array field the rows come from.
+- `zebra=true`: shade every other row.
+- `header=false`: no header row; column `header`s are then optional.
+- `borders=grid|rows|none`: `grid` (default) draws every cell, `rows` draws a rule above the table and under every
+  row, `none` draws no borders.
+
 Rules:
-- `rowsFrom` is required and must resolve to an array.
-- `columns` and `cells` are required.
+- `rowsFrom` must resolve to an array.
+- `columns` and `cells` are required; every column needs a `header` unless `header=false`.
 - Number of `cells` must equal number of `columns`.
 - Cell placeholders resolve against the current table row first, then the record.
+
+A totals block is a table without header and borders over rows the data supplies (the template formats amounts;
+it doesn't calculate them):
+
+```md
+:::table rowsFrom=totals header=false borders=none
+columns:
+  - widthCm: 10.4
+  - widthCm: 4.0
+  - align: right
+    widthCm: 3.0
+cells:
+  - ""
+  - "{{ label }}"
+  - "{{ amount | currency:EUR }}"
+:::
+```
+
+with `"totals": [{ "label": "Subtotaal", "amount": 118.98 }, { "label": "Btw", "amount": 24.99 }, ...]`.
 
 ## Full Example
 
 See:
 
-- `example/fiscal-certifications/templates/fiscal-certificate.md`
+- `example/invoices/templates/invoice.md`: culture, formatting filters, a totals table and Dutch page numbering
+- `example/fiscal-certifications/templates/fiscal-certificate.md`: positioned blocks, conditionals, embedded fonts
 
 ## Validation Rules
 
@@ -224,7 +303,9 @@ The same `DocumentTemplateSpec` validator is applied after binding:
 - `theme.accentColor` must be `#RRGGBB`.
 - `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be
   TrueType (`.ttf`); text set in a standard font must be printable ASCII.
-- Images must be PNG or JPEG.
+- Images must be PNG or JPEG (files or `data:` URIs).
+- `culture` must be a known culture; filters must be known and have valid arguments.
+- Table `borders` must be `grid`, `rows` or `none`.
 - Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.
 
 ## Breaking Changes (PdfPig renderer)

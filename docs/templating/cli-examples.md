@@ -35,3 +35,6 @@ Get-Content .\data\invoices.batch.json -Raw | netpdf template render --template 
 ```
 
 `invoice.md` is just an example name.
+
+The CLI is a thin client of the templating library: applications can render the same templates in-process, one
+record at a time, to a byte array or a stream (see [library-usage.md](library-usage.md)).
