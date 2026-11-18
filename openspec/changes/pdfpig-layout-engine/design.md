@@ -123,6 +123,12 @@ Decisions taken while implementing, where the code deviates from or refines the 
 - **Images (D8).** Without a declared size one pixel is one point (72 dpi); with both width and height and
   `keepAspectRatio=true` the image is fitted inside the box. Flow images wider than the content are scaled down;
   a flow image taller than the content height is a rendering error.
+- **PNG variants PdfPig can't decode (D8).** PdfPig 0.1.16's PNG decoder fails on grayscale with 1, 2 or 4 bits per
+  sample and on interlaced indexed-colour images (any bit depth), which validation accepts. `PngNormalizer` rewrites
+  exactly those into an equivalent 8-bit, non-interlaced indexed PNG before `AddPng` (gray levels become a gray
+  palette, a grayscale `tRNS` key a palette alpha entry); every other PNG is passed through byte for byte. Checked
+  against PdfPig: 8/16-bit grayscale, RGB, gray+alpha and RGBA, interlaced or not, and non-interlaced palette images
+  at every depth decode correctly.
 - **Assets through the file system.** `ITemplateFileSystem` gained `OpenRead`; fonts and images are read through
   it (no direct disk access in the renderer), and validation checks file signatures (PNG, JPEG, TrueType
   `0x00010000`/`true`; `OTTO` and `ttcf` get specific errors). Font declarations, `theme.fontName` and font files

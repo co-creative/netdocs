@@ -73,7 +73,13 @@ internal sealed class DocumentResources : ILayoutResources
         var label = $"image '{imagePath}'";
         var fullPath = AssetPathResolver.ResolveFilePath(imagePath, _baseDirectory, label, _fileSystem);
         var bytes = ReadAllBytes(fullPath);
-        var image = new LoadedImage(bytes, ImageInfo.Read(bytes, label));
+        var info = ImageInfo.Read(bytes, label);
+        if (info.Format == ImageFormat.Png)
+        {
+            bytes = PngNormalizer.Normalize(bytes, label);
+        }
+
+        var image = new LoadedImage(bytes, info);
 
         _images[imagePath] = image;
         return image;

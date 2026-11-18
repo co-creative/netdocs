@@ -136,7 +136,8 @@ Supported attributes:
 
 Supported attributes:
 - `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template. Other formats (BMP, GIF, SVG, ...)
-  fail validation.
+  fail validation. All standard PNG variants are accepted, including 1-bit grayscale (QR codes, scanned
+  signatures), palette and interlaced images.
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
 - `keepAspectRatio` (default `true`), `alignment`
 
