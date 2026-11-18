@@ -2,18 +2,39 @@ using System.Text.Json;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 
 namespace Net.Code.Pdf.Templating.Services;
 
+/// <summary>
+/// Binds a parsed Markdown template to JSON records. Everything that doesn't depend on a record (directives,
+/// attributes, conditions, placeholder filters) is checked once in the constructor; afterwards the compiler is
+/// immutable, so one instance binds records on any number of threads.
+/// </summary>
 internal sealed partial class MarkdownTemplateDocumentCompiler
 {
+    private static readonly string[] TableBorderValues = ["grid", "rows", "none"];
+
     private readonly MarkdownTemplateDefinition _definition;
     private readonly string? _templateName;
+    private readonly bool _asciiSpaces;
+
+    // Filled in the constructor and only read afterwards.
+    private readonly Dictionary<string, PlaceholderFilter> _filters = new(StringComparer.Ordinal);
 
     public MarkdownTemplateDocumentCompiler(string templateContent, string? templateName)
     {
         _definition = MarkdownTemplateParser.Parse(templateContent, templateName);
         _templateName = templateName;
+
+        // Standard fonts only write printable ASCII, so formatted values use plain spaces with them.
+        _asciiSpaces = FontRegistry.TryResolve(_definition.Theme?.FontName, _definition.Fonts, out var family) &&
+            family.IsStandard;
+
+        if (!string.IsNullOrWhiteSpace(_definition.DocumentTitleTemplate))
+        {
+            ValidatePlaceholders(_definition.DocumentTitleTemplate, _definition.DocumentTitleLine);
+        }
 
         ValidateStaticNodes(_definition.Nodes);
     }
@@ -21,18 +42,24 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     /// <summary>The parsed template (front matter and nodes), shared by every record.</summary>
     public MarkdownTemplateDefinition Definition => _definition;
 
-    public DocumentTemplateSpec Compile(JsonElement record, int recordIndex)
+    /// <summary>
+    /// Binds one record: the document specification plus, for every block, the template line it comes from.
+    /// </summary>
+    public BoundDocument Bind(JsonElement record, RecordReference recordReference, CultureInfo culture)
     {
-        var context = new BindingContext(record, null, recordIndex);
-        var blocks = new List<DocumentBlockSpec>();
+        ArgumentNullException.ThrowIfNull(culture);
 
-        BindNodes(_definition.Nodes, context, blocks);
+        var context = new BindingContext(record, null, recordReference, culture);
+        var blocks = new List<DocumentBlockSpec>();
+        var blockLines = new List<int>();
+
+        BindNodes(_definition.Nodes, context, blocks, blockLines);
 
         var documentTitle = string.IsNullOrWhiteSpace(_definition.DocumentTitleTemplate)
             ? null
-            : Interpolate(_definition.DocumentTitleTemplate!, context, 1);
+            : Interpolate(_definition.DocumentTitleTemplate!, context, _definition.DocumentTitleLine);
 
-        return new DocumentTemplateSpec
+        var spec = new DocumentTemplateSpec
         {
             DocumentTitle = documentTitle,
             // Page, theme and font specs are immutable (init-only), so every record can share them.
@@ -41,6 +68,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             Fonts = _definition.Fonts,
             Blocks = blocks
         };
+
+        return new BoundDocument(spec, blockLines);
     }
 
     private void ValidateStaticNodes(IReadOnlyList<MarkdownTemplateNode> nodes)
@@ -49,13 +78,65 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             switch (node)
             {
+                case MarkdownParagraphNode paragraphNode:
+                    ValidatePlaceholders(paragraphNode.Text, paragraphNode.LineNumber);
+                    break;
+                case MarkdownHeadingNode headingNode:
+                    ValidatePlaceholders(headingNode.Text, headingNode.LineNumber);
+                    break;
                 case MarkdownDirectiveNode directiveNode:
                     ValidateDirectiveConfiguration(directiveNode);
+                    ValidateDirectivePlaceholders(directiveNode);
                     break;
                 case MarkdownIfNode ifNode:
                     ValidateConditionExpression(ifNode.Condition, ifNode.LineNumber);
                     ValidateStaticNodes(ifNode.Children);
                     break;
+            }
+        }
+    }
+
+    private void ValidateDirectivePlaceholders(MarkdownDirectiveNode node)
+    {
+        if (node.Name.Equals("paragraph", StringComparison.OrdinalIgnoreCase))
+        {
+            ValidatePlaceholders(node.Body, node.LineNumber);
+        }
+        else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
+        {
+            ValidatePlaceholders(ParseImageDirectiveOptions(node).Path, node.LineNumber);
+        }
+        else if (node.TableTemplate is { } table)
+        {
+            foreach (var column in table.Columns)
+            {
+                ValidatePlaceholders(column.Header ?? string.Empty, column.LineNumber);
+            }
+
+            foreach (var cell in table.Cells)
+            {
+                ValidatePlaceholders(cell, node.LineNumber);
+            }
+        }
+    }
+
+    /// <summary>Parses the filter of every placeholder in <paramref name="text"/>, so unknown filters fail now.</summary>
+    private void ValidatePlaceholders(string text, int lineNumber)
+    {
+        foreach (Match match in PlaceholderPattern().Matches(text))
+        {
+            if (!match.Groups[2].Success || _filters.ContainsKey(match.Groups[2].Value))
+            {
+                continue;
+            }
+
+            try
+            {
+                _filters[match.Groups[2].Value] = PlaceholderFilter.Parse(match.Groups[2].Value);
+            }
+            catch (FormatException ex)
+            {
+                throw CreateBindingException(lineNumber, $"Placeholder '{match.Value}': {ex.Message}");
             }
         }
     }
@@ -114,7 +195,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     private void BindNodes(
         IReadOnlyList<MarkdownTemplateNode> nodes,
         BindingContext context,
-        ICollection<DocumentBlockSpec> blocks)
+        List<DocumentBlockSpec> blocks,
+        List<int> blockLines)
     {
         foreach (var node in nodes)
         {
@@ -134,6 +216,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         Text = text,
                         Alignment = _definition.DefaultParagraphAlignment
                     });
+                    blockLines.Add(paragraphNode.LineNumber);
                     break;
                 }
                 case MarkdownHeadingNode headingNode:
@@ -150,15 +233,17 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         Text = text,
                         Level = headingNode.Level
                     });
+                    blockLines.Add(headingNode.LineNumber);
                     break;
                 }
                 case MarkdownDirectiveNode directiveNode:
                     blocks.Add(BindDirective(directiveNode, context));
+                    blockLines.Add(directiveNode.LineNumber);
                     break;
                 case MarkdownIfNode ifNode:
                     if (EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber))
                     {
-                        BindNodes(ifNode.Children, context, blocks);
+                        BindNodes(ifNode.Children, context, blocks, blockLines);
                     }
 
                     break;
@@ -244,7 +329,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             {
                 throw CreateBindingException(
                     node.LineNumber,
-                    context.RecordIndex,
+                    context.Record,
                     $"Table rows source '{options.RowsFrom}' could not be resolved.");
             }
 
@@ -252,13 +337,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             {
                 throw CreateBindingException(
                     node.LineNumber,
-                    context.RecordIndex,
+                    context.Record,
                     $"Table rows source '{options.RowsFrom}' must resolve to a JSON array.");
             }
 
             var columns = tableTemplate.Columns.Select(column => new DocumentTableColumnSpec
             {
-                Header = Interpolate(column.Header, context, node.LineNumber),
+                Header = column.Header is null ? null : Interpolate(column.Header, context, column.LineNumber),
                 Align = column.Align,
                 WidthCm = column.WidthCm
             }).ToList();
@@ -282,7 +367,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 Type = DocumentBlockTypes.Table,
                 Columns = columns,
                 Rows = rows,
-                Zebra = options.Zebra
+                Zebra = options.Zebra,
+                HeaderRow = options.HeaderRow,
+                Borders = options.Borders
             };
         }
 
@@ -354,7 +441,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private TableDirectiveOptions ParseTableDirectiveOptions(MarkdownDirectiveNode node)
     {
-        EnsureOnlyAllowedAttributes(node, ["rowsFrom", "zebra"]);
+        EnsureOnlyAllowedAttributes(node, ["rowsFrom", "zebra", "header", "borders"]);
 
         if (!TryGetAttribute(node.Attributes, out var rowsFrom, "rowsFrom") || string.IsNullOrWhiteSpace(rowsFrom))
         {
@@ -373,9 +460,31 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 $"Table directive defines {node.TableTemplate.Columns.Count} columns but {node.TableTemplate.Cells.Count} cell templates.");
         }
 
+        var headerRow = ParseNullableBooleanAttribute(node, "header");
+        if (headerRow != false)
+        {
+            var missing = node.TableTemplate.Columns.FirstOrDefault(column => string.IsNullOrWhiteSpace(column.Header));
+            if (missing is not null)
+            {
+                throw CreateBindingException(
+                    missing.LineNumber,
+                    "Each table column must define a non-empty header (or set header=false on the table).");
+            }
+        }
+
+        var borders = ParseNullableStringAttribute(node, "borders");
+        if (borders is not null && !TableBorderValues.Contains(borders, StringComparer.OrdinalIgnoreCase))
+        {
+            throw CreateBindingException(
+                node.LineNumber,
+                $"Directive 'table' attribute 'borders' must be one of {string.Join(", ", TableBorderValues)}, not '{borders}'.");
+        }
+
         return new TableDirectiveOptions(
             rowsFrom,
-            ParseNullableBooleanAttribute(node, "zebra"));
+            ParseNullableBooleanAttribute(node, "zebra"),
+            headerRow,
+            borders?.ToLowerInvariant());
     }
 
     private bool EvaluateCondition(string conditionExpression, BindingContext context, int lineNumber)
@@ -385,20 +494,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             throw CreateBindingException(
                 lineNumber,
-                context.RecordIndex,
+                context.Record,
                 $"Condition path '{path}' could not be resolved.");
         }
 
-        var result = ConvertToBoolean(resolved, lineNumber, context.RecordIndex, path);
+        var result = ConvertToBoolean(resolved, lineNumber, context.Record, path);
         return negate ? !result : result;
     }
 
-    private static (string Path, bool Negate) ParseConditionExpression(string expression, int lineNumber)
+    private (string Path, bool Negate) ParseConditionExpression(string expression, int lineNumber)
     {
         var trimmed = expression.Trim();
         if (trimmed.Length == 0)
         {
-            throw new InvalidOperationException($"Markdown template binding failed at line {lineNumber}: Condition is empty.");
+            throw CreateBindingException(lineNumber, "Condition is empty.");
         }
 
         if (trimmed.StartsWith("not ", StringComparison.OrdinalIgnoreCase))
@@ -406,8 +515,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             var path = trimmed[4..].Trim();
             if (path.Length == 0)
             {
-                throw new InvalidOperationException(
-                    $"Markdown template binding failed at line {lineNumber}: Condition path is empty.");
+                throw CreateBindingException(lineNumber, "Condition path is empty.");
             }
 
             return (path, true);
@@ -418,8 +526,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             var path = trimmed[1..].Trim();
             if (path.Length == 0)
             {
-                throw new InvalidOperationException(
-                    $"Markdown template binding failed at line {lineNumber}: Condition path is empty.");
+                throw CreateBindingException(lineNumber, "Condition path is empty.");
             }
 
             return (path, true);
@@ -436,7 +543,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     private bool ConvertToBoolean(
         JsonElement resolved,
         int lineNumber,
-        int? recordIndex,
+        RecordReference? recordIndex,
         string sourcePath)
     {
         switch (resolved.ValueKind)
@@ -481,22 +588,50 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return PlaceholderPattern().Replace(input, match =>
         {
             var path = match.Groups[1].Value;
-            if (!TryResolvePath(path, context, out var resolved))
+            var filter = match.Groups[2].Success ? GetFilter(match.Groups[2].Value) : null;
+            var found = TryResolvePath(path, context, out var resolved);
+
+            if (filter?.Kind == PlaceholderFilterKind.Default)
+            {
+                return found && resolved.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
+                    ? ConvertToString(resolved, lineNumber, context.Record, path)
+                    : filter.Argument!;
+            }
+
+            if (!found)
             {
                 throw CreateBindingException(
                     lineNumber,
-                    context.RecordIndex,
+                    context.Record,
                     $"Field '{path}' could not be resolved.");
             }
 
-            return ConvertToString(resolved, lineNumber, context.RecordIndex, path);
+            if (filter is null || resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            {
+                return ConvertToString(resolved, lineNumber, context.Record, path);
+            }
+
+            try
+            {
+                return ValueFormatter.Format(filter, resolved, path, context.Culture, _asciiSpaces);
+            }
+            catch (FormatException ex)
+            {
+                throw CreateBindingException(lineNumber, context.Record, ex.Message);
+            }
         });
+    }
+
+    private PlaceholderFilter GetFilter(string text)
+    {
+        // Every filter text was parsed in the constructor; parsing again is only a fallback.
+        return _filters.TryGetValue(text, out var filter) ? filter : PlaceholderFilter.Parse(text);
     }
 
     private string ConvertToString(
         JsonElement resolved,
         int lineNumber,
-        int? recordIndex,
+        RecordReference? recordIndex,
         string sourcePath)
     {
         switch (resolved.ValueKind)
@@ -698,26 +833,33 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return false;
     }
 
-    private InvalidOperationException CreateBindingException(int lineNumber, string message)
+    private DocumentTemplateException CreateBindingException(int lineNumber, string message)
     {
         return CreateBindingException(lineNumber, null, message);
     }
 
-    private InvalidOperationException CreateBindingException(int lineNumber, int? recordIndex, string message)
+    private DocumentTemplateException CreateBindingException(int lineNumber, RecordReference? record, string message)
     {
         var templateLabel = string.IsNullOrWhiteSpace(_templateName) ? "template" : $"'{_templateName}'";
-        var recordText = recordIndex.HasValue ? $" for record {recordIndex.Value + 1}" : string.Empty;
-        return new InvalidOperationException(
-            $"Markdown template binding failed in {templateLabel} at line {lineNumber}{recordText}: {message}");
+        var recordText = record.HasValue ? $" for record {record.Value}" : string.Empty;
+        return new DocumentTemplateException(
+            $"Markdown template binding failed in {templateLabel} at line {lineNumber}{recordText}: {message}",
+            _templateName,
+            lineNumber,
+            record?.ToString());
     }
 
-    [GeneratedRegex(@"\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}", RegexOptions.CultureInvariant)]
+    // {{ path }} or {{ path | filter:argument }}; quoted filter arguments may contain '}'.
+    [GeneratedRegex(
+        @"\{\{\s*([A-Za-z0-9_.-]+)\s*(?:\|((?:[^}""']|""[^""]*""|'[^']*')*))?\}\}",
+        RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderPattern();
 
     private readonly record struct BindingContext(
         JsonElement Root,
         JsonElement? Local,
-        int RecordIndex);
+        RecordReference Record,
+        CultureInfo Culture);
 
     private readonly record struct ParagraphDirectiveOptions(
         double? LeftCm,
@@ -742,5 +884,17 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private readonly record struct SpacerDirectiveOptions(double SpacingCm);
 
-    private readonly record struct TableDirectiveOptions(string RowsFrom, bool? Zebra);
+    private readonly record struct TableDirectiveOptions(string RowsFrom, bool? Zebra, bool? HeaderRow, string? Borders);
 }
+
+/// <summary>A record in error messages: its 1-based position, or the caller's identifier when there is one.</summary>
+internal readonly record struct RecordReference(int Index, string? Id)
+{
+    public override string ToString()
+    {
+        return Id is null ? (Index + 1).ToString(CultureInfo.InvariantCulture) : $"'{Id}'";
+    }
+}
+
+/// <summary>A bound record: the document specification and, per block, the template line it comes from.</summary>
+internal sealed record BoundDocument(DocumentTemplateSpec Spec, IReadOnlyList<int> BlockLines);

@@ -1,4 +1,5 @@
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Layout;
@@ -8,7 +9,8 @@ namespace Net.Code.Pdf.Templating.Rendering;
 /// <summary>
 /// Renders a bound document to PDF in two phases: <see cref="LayoutEngine"/> places everything on pages, then
 /// <see cref="PdfPigPainter"/> writes the pages with PdfPig. Fonts and images are read through the template file
-/// system, relative to the asset base directory; the operating system's fonts are never used.
+/// system, relative to the asset base directory; the operating system's fonts are never used. Applications use
+/// <see cref="DocumentTemplate"/>, which renders the same way from any <see cref="IAssetProvider"/>.
 /// </summary>
 public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 {
@@ -33,12 +35,23 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(output);
 
-        var resources = new DocumentResources(spec, assetBaseDirectory, _fileSystem);
-        var document = LayoutEngine.Layout(spec, resources);
-        var title = string.IsNullOrWhiteSpace(spec.DocumentTitle) ? DefaultTitle : spec.DocumentTitle;
-        var creationDate = _settings.CreationDate ?? PdfRenderSettings.DefaultCreationDate;
+        var assets = new AssetLoader(new FileSystemAssetProvider(_fileSystem, assetBaseDirectory));
+        output.Write(RenderToBytes(spec, assets, _settings.CreationDate, CancellationToken.None));
+    }
 
-        var bytes = PdfPigPainter.Paint(document, resources, title, creationDate);
-        output.Write(bytes);
+    /// <summary>Lays out and paints one bound document; shared with <see cref="DocumentTemplate"/>.</summary>
+    internal static byte[] RenderToBytes(
+        DocumentTemplateSpec spec,
+        AssetLoader assets,
+        DateTimeOffset? creationDate,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var resources = new DocumentResources(spec, assets);
+        var document = LayoutEngine.Layout(spec, resources);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var title = string.IsNullOrWhiteSpace(spec.DocumentTitle) ? DefaultTitle : spec.DocumentTitle;
+        return PdfPigPainter.Paint(document, resources, title, creationDate ?? PdfRenderSettings.DefaultCreationDate);
     }
 }

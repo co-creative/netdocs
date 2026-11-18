@@ -1,0 +1,434 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
+using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Images;
+using Net.Code.Pdf.Templating.Services;
+using Net.Code.Pdf.Templating.Validation;
+
+namespace Net.Code.Pdf.Templating;
+
+/// <summary>
+/// A parsed and validated Markdown document template. Parse it once (<see cref="Parse"/>, <see cref="Load"/>,
+/// <see cref="FromResource"/>), then render any number of records to PDF. A parsed template is immutable and safe to
+/// render from several threads at once.
+/// </summary>
+/// <example>
+/// <code>
+/// var template = DocumentTemplate.Load("templates/quote.md");
+/// byte[] pdf = template.Render(new { Number = "Q-1", Total = 1234.5m });
+/// await template.RenderAsync(record, stream, new RenderSettings { Culture = new CultureInfo("nl-BE") }, ct);
+/// </code>
+/// </example>
+public sealed partial class DocumentTemplate
+{
+    private const string DefaultName = "template";
+
+    private static readonly JsonSerializerOptions RecordSerializerOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly MarkdownTemplateDocumentCompiler _compiler;
+    private readonly AssetLoader _assets;
+
+    private DocumentTemplate(MarkdownTemplateDocumentCompiler compiler, string name, AssetLoader assets)
+    {
+        _compiler = compiler;
+        _assets = assets;
+        Name = name;
+    }
+
+    /// <summary>The name used in error messages.</summary>
+    public string Name { get; }
+
+    /// <summary>The template's <c>culture</c> front matter, or the invariant culture when it has none.</summary>
+    public CultureInfo Culture => _compiler.Definition.Culture ?? CultureInfo.InvariantCulture;
+
+    /// <summary>Where the template's images and fonts come from.</summary>
+    public IAssetProvider Assets => _assets.Provider;
+
+    /// <summary>
+    /// Parses and validates a template from its Markdown text. Without <see cref="TemplateOptions.Assets"/> the
+    /// template has no assets (only <c>data:</c> URI images work).
+    /// </summary>
+    /// <exception cref="DocumentTemplateException">The template is invalid; the message names the line.</exception>
+    public static DocumentTemplate Parse(string markdown, TemplateOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+
+        return Create(markdown, options?.Name ?? DefaultName, options?.Assets ?? InMemoryAssetProvider.Empty);
+    }
+
+    /// <summary>
+    /// Reads, parses and validates a template file. Assets default to the template's directory (paths can't leave it).
+    /// </summary>
+    /// <exception cref="DocumentTemplateException">The template is invalid; the message names the line.</exception>
+    public static DocumentTemplate Load(string path, TemplateOptions? options = null)
+    {
+        var fullPath = GetTemplatePath(path);
+        return CreateFromFile(fullPath, File.ReadAllText(fullPath), options);
+    }
+
+    /// <inheritdoc cref="Load"/>
+    public static async Task<DocumentTemplate> LoadAsync(
+        string path,
+        TemplateOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        var fullPath = GetTemplatePath(path);
+        var markdown = await File.ReadAllTextAsync(fullPath, cancellationToken).ConfigureAwait(false);
+        return CreateFromFile(fullPath, markdown, options);
+    }
+
+    /// <summary>
+    /// Reads, parses and validates a template embedded in <paramref name="assembly"/>. <paramref name="resourceName"/>
+    /// is the full manifest resource name or its end (<c>Quote.md</c>, <c>Templates.Quote.md</c>). Assets default to
+    /// the resources next to the template: <c>fonts/Lato.ttf</c> next to <c>MyApp.Templates.Quote.md</c> is
+    /// <c>MyApp.Templates.fonts.Lato.ttf</c>.
+    /// </summary>
+    /// <exception cref="DocumentTemplateException">The template is invalid; the message names the line.</exception>
+    public static DocumentTemplate FromResource(Assembly assembly, string resourceName, TemplateOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceName);
+
+        var fullName = ResolveResourceName(assembly, resourceName);
+        using var stream = assembly.GetManifestResourceStream(fullName)
+            ?? throw new FileNotFoundException($"Embedded resource '{fullName}' can't be read.", fullName);
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var markdown = reader.ReadToEnd();
+
+        // The template's "folder": everything before its file name (the last two segments, name and extension).
+        var segments = fullName.Split('.');
+        var prefix = segments.Length > 2 ? string.Join('.', segments[..^2]) : string.Empty;
+
+        return Create(
+            markdown,
+            options?.Name ?? resourceName,
+            options?.Assets ?? new EmbeddedResourceAssetProvider(assembly, prefix));
+    }
+
+    /// <summary>Renders one record to PDF bytes.</summary>
+    /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
+    /// <param name="settings">Culture, creation date and record identifier; <see langword="null"/> uses the defaults.</param>
+    /// <exception cref="DocumentTemplateException">The record doesn't bind, the document is invalid or an asset is missing.</exception>
+    public byte[] Render(object record, RenderSettings? settings = null)
+    {
+        return RenderCore(record, settings ?? RenderSettings.Default, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Renders one record and writes the PDF to <paramref name="output"/>, which is left open. Nothing is written
+    /// when rendering fails or is cancelled.
+    /// </summary>
+    /// <inheritdoc cref="Render" path="/param"/>
+    /// <param name="output">The stream the PDF is written to; the caller owns and disposes it.</param>
+    /// <param name="cancellationToken">Cancels the render; the call then throws <see cref="OperationCanceledException"/>.</param>
+    public async Task RenderAsync(
+        object record,
+        Stream output,
+        RenderSettings? settings = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var bytes = RenderCore(record, settings ?? RenderSettings.Default, cancellationToken);
+        await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Binds and validates sample records without writing PDFs: missing fields, wrong value types, invalid blocks and
+    /// missing assets. Template errors were already reported by parsing.
+    /// </summary>
+    public ValidationResult Validate(IEnumerable<object>? sampleRecords = null)
+    {
+        if (sampleRecords is null)
+        {
+            return ValidationResult.Success();
+        }
+
+        var errors = new List<string>();
+        var index = 0;
+        foreach (var record in sampleRecords)
+        {
+            try
+            {
+                Bind(ToJsonElement(record), new RecordReference(index, null), culture: null);
+            }
+            catch (DocumentTemplateException ex)
+            {
+                errors.AddRange(ex.Errors);
+            }
+            catch (ArgumentException ex)
+            {
+                errors.Add($"Record {index + 1}: {ex.Message}");
+            }
+
+            index++;
+        }
+
+        return errors.Count == 0 ? ValidationResult.Success() : new ValidationResult(false, errors);
+    }
+
+    /// <summary>
+    /// Parses and validates a template: syntax, directives, filters, culture, font declarations and font files (read
+    /// once here and kept for every render).
+    /// </summary>
+    internal static DocumentTemplate Create(string markdown, string name, IAssetProvider assets)
+    {
+        ArgumentNullException.ThrowIfNull(assets);
+
+        var compiler = new MarkdownTemplateDocumentCompiler(markdown, name);
+        var definition = compiler.Definition;
+        var loader = new AssetLoader(assets);
+
+        var errors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
+        var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        if (errors.Count == 0)
+        {
+            foreach (var font in definition.Fonts)
+            {
+                LoadFont(loader, font.Regular, $"fonts.{font.Name}.regular", fonts, errors);
+                LoadFont(loader, font.Bold, $"fonts.{font.Name}.bold", fonts, errors);
+                LoadFont(loader, font.Italic, $"fonts.{font.Name}.italic", fonts, errors);
+                LoadFont(loader, font.BoldItalic, $"fonts.{font.Name}.boldItalic", fonts, errors);
+            }
+        }
+
+        var template = new DocumentTemplate(compiler, name, new AssetLoader(assets, fonts));
+        if (errors.Count != 0)
+        {
+            var located = errors.Select(error => template.Locate(error, null, null)).ToArray();
+            throw new DocumentTemplateException(
+                $"Template '{name}' is invalid:{Environment.NewLine}{string.Join(Environment.NewLine, located)}",
+                name,
+                template.LineOf(errors[0], null),
+                record: null,
+                located);
+        }
+
+        return template;
+    }
+
+    /// <summary>
+    /// Binds one record and validates the result, including that every image exists and is a PNG or JPEG, so a
+    /// batch can check all records before writing anything.
+    /// </summary>
+    internal BoundDocument Bind(JsonElement record, RecordReference recordReference, CultureInfo? culture)
+    {
+        if (record.ValueKind != JsonValueKind.Object)
+        {
+            throw new ArgumentException(
+                $"A record must be a JSON object, not {record.ValueKind}.",
+                nameof(record));
+        }
+
+        var bound = _compiler.Bind(record, recordReference, culture ?? Culture);
+        var recordLabel = recordReference.ToString();
+
+        var errors = DocumentTemplateSpecValidator.Validate(bound.Spec);
+        if (errors.Count != 0)
+        {
+            var located = errors.Select(error => Locate(error, bound, recordLabel)).ToArray();
+            throw new DocumentTemplateException(
+                $"Rendered document specification of '{Name}' is invalid for record {recordLabel}:{Environment.NewLine}" +
+                string.Join(Environment.NewLine, located),
+                Name,
+                LineOf(errors[0], bound),
+                recordLabel,
+                located);
+        }
+
+        ValidateImages(bound, recordLabel);
+        return bound;
+    }
+
+    /// <summary>Lays out and writes a bound record; layout and asset errors name the template, line and record.</summary>
+    internal byte[] RenderBound(
+        BoundDocument bound,
+        RenderSettings settings,
+        RecordReference recordReference,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return DocumentTemplateRenderer.RenderToBytes(bound.Spec, _assets, settings.CreationDate, cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException)
+        {
+            var recordLabel = recordReference.ToString();
+            var message = Locate(ex.Message, bound, recordLabel);
+            throw new DocumentTemplateException(message, Name, LineOf(ex.Message, bound), recordLabel, [message], ex);
+        }
+    }
+
+    /// <summary>A record as JSON: a <see cref="JsonElement"/> as is, anything else serialised with web defaults.</summary>
+    internal static JsonElement ToJsonElement(object record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        return record switch
+        {
+            JsonElement element => element,
+            JsonDocument document => document.RootElement,
+            JsonNode node => JsonSerializer.SerializeToElement(node, RecordSerializerOptions),
+            _ => JsonSerializer.SerializeToElement(record, record.GetType(), RecordSerializerOptions)
+        };
+    }
+
+    private byte[] RenderCore(object record, RenderSettings settings, CancellationToken cancellationToken)
+    {
+        var recordReference = new RecordReference(0, settings.RecordId);
+        var bound = Bind(ToJsonElement(record), recordReference, settings.Culture);
+        return RenderBound(bound, settings, recordReference, cancellationToken);
+    }
+
+    private void ValidateImages(BoundDocument bound, string recordLabel)
+    {
+        var blocks = bound.Spec.Blocks;
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            var block = blocks[index];
+            if (!block.Type.Equals(DocumentBlockTypes.Image, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var label = $"blocks[{index}].imagePath";
+            try
+            {
+                var header = _assets.ReadImageHeader(block.ImagePath ?? string.Empty, label, ImageInfo.SignatureLength);
+                if (!ImageInfo.TryDetectFormat(header, out _))
+                {
+                    throw new InvalidOperationException(
+                        ImageInfo.UnsupportedFormatMessage($"{label} '{AssetLoader.Describe(block.ImagePath!)}'"));
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException)
+            {
+                var message = Locate(ex.Message, bound, recordLabel);
+                throw new DocumentTemplateException(message, Name, bound.BlockLines[index], recordLabel, [message], ex);
+            }
+        }
+    }
+
+    private static void LoadFont(
+        AssetLoader loader,
+        string? path,
+        string label,
+        Dictionary<string, byte[]> fonts,
+        List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(path) || fonts.ContainsKey(path))
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = loader.ReadAll(path, label);
+            var error = FontRegistry.CheckTrueTypeSignature(bytes, $"{label} '{path}'");
+            if (error is null)
+            {
+                fonts[path] = bytes;
+            }
+            else
+            {
+                errors.Add(error);
+            }
+        }
+        catch (IOException ex)
+        {
+            errors.Add(ex.Message);
+        }
+    }
+
+    /// <summary>Appends where an error applies: the template, the line (when known) and the record.</summary>
+    private string Locate(string message, BoundDocument? bound, string? record)
+    {
+        var line = LineOf(message, bound);
+        var location = line is null ? $"in '{Name}'" : $"in '{Name}' at line {line.Value}";
+        return record is null ? $"{message} ({location})" : $"{message} ({location} for record {record})";
+    }
+
+    /// <summary>
+    /// The template line of an error message that starts with a block (<c>blocks[3]</c>) or a front matter key
+    /// (<c>theme.accentColor</c>, <c>fonts.Lato.bold</c>).
+    /// </summary>
+    private int? LineOf(string message, BoundDocument? bound)
+    {
+        var blockMatch = BlockReference().Match(message);
+        if (blockMatch.Success && bound is not null &&
+            int.TryParse(blockMatch.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var blockIndex) &&
+            blockIndex < bound.BlockLines.Count)
+        {
+            return bound.BlockLines[blockIndex];
+        }
+
+        int? line = null;
+        var matchedLength = 0;
+        foreach (var (key, keyLine) in _compiler.Definition.FrontMatterLines)
+        {
+            if (key.Length > matchedLength &&
+                message.StartsWith(key, StringComparison.OrdinalIgnoreCase) &&
+                (message.Length == key.Length || !char.IsLetterOrDigit(message[key.Length])))
+            {
+                line = keyLine;
+                matchedLength = key.Length;
+            }
+        }
+
+        return line;
+    }
+
+    private static string GetTemplatePath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Path.GetFullPath(path);
+    }
+
+    private static DocumentTemplate CreateFromFile(string fullPath, string markdown, TemplateOptions? options)
+    {
+        var assets = options?.Assets ?? new DirectoryAssetProvider(Path.GetDirectoryName(fullPath)!);
+        return Create(markdown, options?.Name ?? Path.GetFileName(fullPath), assets);
+    }
+
+    private static string ResolveResourceName(Assembly assembly, string resourceName)
+    {
+        var wanted = resourceName.Trim().Replace('/', '.').Replace('\\', '.');
+        var names = assembly.GetManifestResourceNames();
+
+        var exact = names.FirstOrDefault(name => name.Equals(wanted, StringComparison.Ordinal))
+            ?? names.FirstOrDefault(name => name.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        var matches = names
+            .Where(name => name.EndsWith("." + wanted, StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        return matches.Length switch
+        {
+            1 => matches[0],
+            0 => throw new FileNotFoundException(
+                $"Assembly {assembly.GetName().Name} has no embedded resource named '{resourceName}' or ending in " +
+                $"'.{wanted}'.",
+                resourceName),
+            _ => throw new ArgumentException(
+                $"Several embedded resources end in '.{wanted}': {string.Join(", ", matches)}. Use the full name.",
+                nameof(resourceName))
+        };
+    }
+
+    [GeneratedRegex(@"blocks\[(\d+)\]", RegexOptions.CultureInvariant)]
+    private static partial Regex BlockReference();
+}

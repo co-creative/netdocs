@@ -244,7 +244,9 @@ public sealed class FontAndAssetValidationTests
         var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md")));
 
         Assert.False(result.IsValid);
-        Assert.Contains("fonts.Brand.regular is required.", result.Errors);
+        var error = Assert.Single(result.Errors);
+        Assert.StartsWith("fonts.Brand.regular is required.", error, StringComparison.Ordinal);
+        Assert.Contains("at line 3", error, StringComparison.Ordinal);
     }
 
     [Theory]

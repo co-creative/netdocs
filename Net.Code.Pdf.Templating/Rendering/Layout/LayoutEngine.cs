@@ -6,8 +6,8 @@ namespace Net.Code.Pdf.Templating.Rendering.Layout;
 
 /// <summary>
 /// Lays out a bound document: flow blocks top to bottom across pages inside the margins, positioned blocks at
-/// their absolute position on the current page, then the header and footer bands (with "page X / Y") once the
-/// page count is known. Needs only font metrics and image sizes, so it is tested without writing a PDF.
+/// their absolute position on the current page, then the header and footer bands (with the page number line,
+/// <c>theme.pageNumberText</c>) once the page count is known. Needs only font metrics and image sizes, so it is tested without writing a PDF.
 /// </summary>
 internal static class LayoutEngine
 {
@@ -38,6 +38,19 @@ internal static class LayoutEngine
     public const double MinimumAutoColumnWidth = 1.5 * Cm;
 
     public static RgbColor ZebraColor { get; } = new(248, 248, 248);
+
+    /// <summary>The page number line when <c>theme.pageNumberText</c> is not set.</summary>
+    public const string DefaultPageNumberText = "{page} / {pages}";
+
+    /// <summary>Replaces the <c>{page}</c> and <c>{pages}</c> tokens of a page number text.</summary>
+    public static string FormatPageNumber(string text, int page, int pages)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return text
+            .Replace("{page}", page.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{pages}", pages.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
 
     private const double Tolerance = 1e-6;
 
@@ -140,6 +153,7 @@ internal static class LayoutEngine
         private readonly double _footerBottom;
         private readonly IReadOnlyList<TextLine> _headerLines;
         private readonly IReadOnlyList<TextLine> _footerTextLines;
+        private readonly string _pageNumberText;
         private double _cursor;
 
         public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
@@ -172,8 +186,12 @@ internal static class LayoutEngine
                 ? marginTop
                 : Math.Max(marginTop, _headerTop + (_headerLines.Count * bandLineHeight) + BandGap);
 
+            // An empty pageNumberText leaves the page number out.
+            _pageNumberText = spec.Theme?.PageNumberText ?? DefaultPageNumberText;
+            var pageNumberLines = string.IsNullOrWhiteSpace(_pageNumberText) ? 0 : 1;
+
             _footerBottom = _pageHeight - Math.Min(MaxBandDistance, marginBottom / 2);
-            var footerHeight = (_footerTextLines.Count + 1) * bandLineHeight;
+            var footerHeight = (_footerTextLines.Count + pageNumberLines) * bandLineHeight;
             _bottom = Math.Min(_pageHeight - marginBottom, _footerBottom - footerHeight - BandGap);
 
             if (_bottom - _top < 1)
@@ -239,12 +257,14 @@ internal static class LayoutEngine
 
                 PlaceLines(items, _headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
 
-                var pageNumber = TextLayouter.Layout(
-                    string.Create(CultureInfo.InvariantCulture, $"{index + 1} / {pageCount}"),
-                    bandFont,
-                    BandFontSize,
-                    _width,
-                    TextAlignment.Center);
+                var pageNumber = string.IsNullOrWhiteSpace(_pageNumberText)
+                    ? []
+                    : TextLayouter.Layout(
+                        FormatPageNumber(_pageNumberText, index + 1, pageCount),
+                        bandFont,
+                        BandFontSize,
+                        _width,
+                        TextAlignment.Center);
                 var footerLines = _footerTextLines.Concat(pageNumber).ToArray();
                 var footerTop = _footerBottom - (footerLines.Length * bandLineHeight);
                 PlaceLines(items, footerLines, bandFont, FontStyle.Regular, BandFontSize, _left, footerTop, RgbColor.Gray);
@@ -383,30 +403,36 @@ internal static class LayoutEngine
             var bold = _resources.GetFont(boldStyle);
             var fontSize = BaseFontSize;
 
-            var header = LayoutRow(
-                table.Columns.Select(column => column.Header).ToArray(),
-                table.Columns,
-                widths,
-                bold,
-                fontSize,
-                HeaderRowVerticalPadding);
-            if (header.Height > ContentHeight + Tolerance)
+            RowLayout? header = null;
+            if (table.HeaderRow)
             {
-                throw new InvalidOperationException(
-                    $"Table blocks[{table.Index}] header row is {header.Height / Cm:0.##} cm tall and does not fit on " +
-                    $"a page ({ContentHeight / Cm:0.##} cm available).");
+                header = LayoutRow(
+                    table.Columns.Select(column => column.Header).ToArray(),
+                    table.Columns,
+                    widths,
+                    bold,
+                    fontSize,
+                    HeaderRowVerticalPadding);
+                if (header.Height > ContentHeight + Tolerance)
+                {
+                    throw new InvalidOperationException(
+                        $"Table blocks[{table.Index}] header row is {header.Height / Cm:0.##} cm tall and does not fit on " +
+                        $"a page ({ContentHeight / Cm:0.##} cm available).");
+                }
             }
 
-            var available = ContentHeight - header.Height;
+            var headerHeight = header?.Height ?? 0;
+            var available = ContentHeight - headerHeight;
             var rows = new List<RowLayout>(table.Rows.Count);
             for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
             {
                 var row = LayoutRow(table.Rows[rowIndex], table.Columns, widths, regular, fontSize, BodyRowVerticalPadding);
                 if (row.Height > available + Tolerance)
                 {
+                    var below = header is null ? string.Empty : " below the header row";
                     throw new InvalidOperationException(
                         $"Table blocks[{table.Index}] row {rowIndex + 1} is {row.Height / Cm:0.##} cm tall and does not " +
-                        $"fit on a page below the header row ({available / Cm:0.##} cm available).");
+                        $"fit on a page{below} ({available / Cm:0.##} cm available).");
                 }
 
                 rows.Add(row);
@@ -414,23 +440,34 @@ internal static class LayoutEngine
 
             // The header row starts every page part of the table and must be followed by at least one row.
             var firstRowHeight = rows.Count != 0 ? rows[0].Height : 0;
-            if (!AtPageTop && _cursor + header.Height + firstRowHeight > _bottom + Tolerance)
+            if (!AtPageTop && _cursor + headerHeight + firstRowHeight > _bottom + Tolerance)
             {
                 NewPage();
             }
 
-            PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding);
+            var partStart = true;
+            if (header is not null)
+            {
+                PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                partStart = false;
+            }
 
             for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
             {
                 if (_cursor + rows[rowIndex].Height > _bottom + Tolerance)
                 {
                     NewPage();
-                    PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding);
+                    partStart = true;
+                    if (header is not null)
+                    {
+                        PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                        partStart = false;
+                    }
                 }
 
                 RgbColor? fill = table.Zebra && rowIndex % 2 == 1 ? ZebraColor : null;
-                PlaceRow(rows[rowIndex], widths, regular, FontStyle.Regular, fontSize, fill, RgbColor.Black, BodyRowVerticalPadding);
+                PlaceRow(rows[rowIndex], widths, regular, FontStyle.Regular, fontSize, fill, RgbColor.Black, BodyRowVerticalPadding, table.Borders, partStart);
+                partStart = false;
             }
 
             _cursor += TableSpaceAfter;
@@ -467,12 +504,26 @@ internal static class LayoutEngine
             double fontSize,
             RgbColor? fill,
             RgbColor textColor,
-            double verticalPadding)
+            double verticalPadding,
+            TableBorders borders,
+            bool firstOnPage)
         {
             var tableWidth = widths.Sum();
             if (fill is { } fillColor)
             {
                 Items.Add(new RectangleItem(_left, _cursor, tableWidth, row.Height, fillColor, null, 0));
+            }
+
+            if (borders == TableBorders.Rows)
+            {
+                // A rule above the first row of every page part and under every row.
+                if (firstOnPage)
+                {
+                    Items.Add(new LineItem(_left, _cursor, _left + tableWidth, _cursor, TableBorderWidth, RgbColor.Black));
+                }
+
+                var bottom = _cursor + row.Height;
+                Items.Add(new LineItem(_left, bottom, _left + tableWidth, bottom, TableBorderWidth, RgbColor.Black));
             }
 
             var x = _left;
@@ -487,7 +538,11 @@ internal static class LayoutEngine
                     x + CellHorizontalPadding,
                     _cursor + verticalPadding,
                     textColor);
-                Items.Add(new RectangleItem(x, _cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth));
+                if (borders == TableBorders.Grid)
+                {
+                    Items.Add(new RectangleItem(x, _cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth));
+                }
+
                 x += widths[column];
             }
 

@@ -1,4 +1,4 @@
-using Net.Code.Pdf.Templating.IO;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
@@ -7,26 +7,23 @@ using Net.Code.Pdf.Templating.Rendering.Layout;
 namespace Net.Code.Pdf.Templating.Rendering;
 
 /// <summary>
-/// Loads the fonts and images of one document through the template file system: declared TrueType files and
-/// images relative to the template, standard fonts from PdfPig's built-in metrics. Each file is read once.
+/// Loads the fonts and images of one document through the template's assets: declared TrueType files and images
+/// (or <c>data:</c> URI images), standard fonts from PdfPig's built-in metrics. Each asset is read once.
 /// </summary>
 internal sealed class DocumentResources : ILayoutResources
 {
     private readonly ResolvedFontFamily _family;
-    private readonly string? _baseDirectory;
-    private readonly ITemplateFileSystem _fileSystem;
+    private readonly AssetLoader _assets;
     private readonly Dictionary<FontStyle, IFontMetrics> _fontsByStyle = [];
     private readonly Dictionary<string, IFontMetrics> _fontsByPath = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedImage> _images = new(StringComparer.Ordinal);
 
-    public DocumentResources(DocumentTemplateSpec spec, string? baseDirectory, ITemplateFileSystem fileSystem)
+    public DocumentResources(DocumentTemplateSpec spec, AssetLoader assets)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        ArgumentNullException.ThrowIfNull(fileSystem);
 
         _family = FontRegistry.Resolve(spec.Theme?.FontName, spec.Fonts);
-        _baseDirectory = baseDirectory;
-        _fileSystem = fileSystem;
+        _assets = assets ?? throw new ArgumentNullException(nameof(assets));
     }
 
     public IFontMetrics GetFont(FontStyle style)
@@ -51,13 +48,13 @@ internal sealed class DocumentResources : ILayoutResources
     private IFontMetrics LoadTrueType(DocumentFontFamilySpec family, FontStyle style)
     {
         var rawPath = FontRegistry.GetFontPath(family, style);
-        var fullPath = AssetPathResolver.ResolveFilePath(rawPath, _baseDirectory, $"fonts.{family.Name}", _fileSystem);
 
         // Styles that fall back to the same file share one embedded font.
-        if (!_fontsByPath.TryGetValue(fullPath, out var metrics))
+        if (!_fontsByPath.TryGetValue(rawPath, out var metrics))
         {
-            metrics = new TrueTypeFontMetrics(ReadAllBytes(fullPath), $"{family.Name} ({Path.GetFileName(rawPath)})");
-            _fontsByPath[fullPath] = metrics;
+            var bytes = _assets.ReadFont(rawPath, $"fonts.{family.Name}");
+            metrics = new TrueTypeFontMetrics(bytes, $"{family.Name} ({Path.GetFileName(rawPath)})");
+            _fontsByPath[rawPath] = metrics;
         }
 
         return metrics;
@@ -70,9 +67,8 @@ internal sealed class DocumentResources : ILayoutResources
             return cached;
         }
 
-        var label = $"image '{imagePath}'";
-        var fullPath = AssetPathResolver.ResolveFilePath(imagePath, _baseDirectory, label, _fileSystem);
-        var bytes = ReadAllBytes(fullPath);
+        var label = $"image '{AssetLoader.Describe(imagePath)}'";
+        var bytes = _assets.ReadImage(imagePath, "image");
         var info = ImageInfo.Read(bytes, label);
         if (info.Format == ImageFormat.Png)
         {
@@ -83,14 +79,6 @@ internal sealed class DocumentResources : ILayoutResources
 
         _images[imagePath] = image;
         return image;
-    }
-
-    private byte[] ReadAllBytes(string fullPath)
-    {
-        using var stream = _fileSystem.OpenRead(fullPath);
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return buffer.ToArray();
     }
 
     private sealed record LoadedImage(byte[] Bytes, ImageInfo Info);

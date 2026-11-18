@@ -6,6 +6,8 @@ namespace Net.Code.Pdf.Templating.Validation;
 
 internal static partial class DocumentTemplateSpecValidator
 {
+    private static readonly string[] TableBorders = ["grid", "rows", "none"];
+
     public static IReadOnlyList<string> Validate(DocumentTemplateSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
@@ -81,6 +83,7 @@ internal static partial class DocumentTemplateSpecValidator
 
         CheckStandardFontText(spec.Theme?.HeaderText, "theme.headerText", family, errors);
         CheckStandardFontText(spec.Theme?.FooterText, "theme.footerText", family, errors);
+        CheckStandardFontText(spec.Theme?.PageNumberText, "theme.pageNumberText", family, errors);
 
         for (var index = 0; index < spec.Blocks.Count; index++)
         {
@@ -284,6 +287,11 @@ internal static partial class DocumentTemplateSpecValidator
 
     private static void ValidateTableBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
     {
+        if (block.Borders is not null && !TableBorders.Contains(block.Borders, StringComparer.OrdinalIgnoreCase))
+        {
+            errors.Add($"{label}.borders must be one of {string.Join(", ", TableBorders)}.");
+        }
+
         if (block.Columns is null || block.Columns.Count == 0)
         {
             errors.Add($"{label}.columns must contain at least one column.");
@@ -301,9 +309,9 @@ internal static partial class DocumentTemplateSpecValidator
             var column = block.Columns[columnIndex];
             var columnLabel = $"{label}.columns[{columnIndex}]";
 
-            if (string.IsNullOrWhiteSpace(column.Header))
+            if (block.HeaderRow != false && string.IsNullOrWhiteSpace(column.Header))
             {
-                errors.Add($"{columnLabel}.header is required.");
+                errors.Add($"{columnLabel}.header is required (or hide the header row with header=false).");
             }
 
             if (column.WidthCm is <= 0)

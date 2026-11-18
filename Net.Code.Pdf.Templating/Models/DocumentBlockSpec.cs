@@ -39,4 +39,10 @@ public sealed class DocumentBlockSpec
     public List<List<string>>? Rows { get; init; }
 
     public bool? Zebra { get; init; }
+
+    /// <summary>Whether a table shows its header row; <see langword="null"/> means it does.</summary>
+    public bool? HeaderRow { get; init; }
+
+    /// <summary>Table borders: <c>grid</c> (default), <c>rows</c> or <c>none</c>.</summary>
+    public string? Borders { get; init; }
 }

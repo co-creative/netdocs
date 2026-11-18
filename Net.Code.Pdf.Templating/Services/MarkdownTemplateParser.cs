@@ -26,10 +26,9 @@ internal static class MarkdownTemplateParser
             .Select((text, index) => new TemplateLine(text, index + 1))
             .ToArray();
 
-        var (documentTitleTemplate, page, theme, fonts, defaultParagraphAlignment, bodyStartIndex) =
-            ParseFrontMatter(lines, templateName);
+        var frontMatter = ParseFrontMatter(lines, templateName);
 
-        var bodyLines = lines.Skip(bodyStartIndex).ToArray();
+        var bodyLines = lines.Skip(frontMatter.BodyStartIndex).ToArray();
         var cursor = 0;
         var nodes = ParseNodes(bodyLines, ref cursor, stopOnDirectiveClose: false, templateName);
 
@@ -41,28 +40,23 @@ internal static class MarkdownTemplateParser
 
         return new MarkdownTemplateDefinition
         {
-            DocumentTitleTemplate = documentTitleTemplate,
-            Page = page,
-            Theme = theme,
-            Fonts = fonts,
-            DefaultParagraphAlignment = defaultParagraphAlignment,
+            DocumentTitleTemplate = frontMatter.DocumentTitleTemplate,
+            DocumentTitleLine = frontMatter.Lines.GetValueOrDefault("documenttitle", 1),
+            Page = frontMatter.Page,
+            Theme = frontMatter.Theme,
+            Fonts = frontMatter.Fonts,
+            Culture = frontMatter.Culture,
+            DefaultParagraphAlignment = frontMatter.DefaultParagraphAlignment,
+            FrontMatterLines = frontMatter.Lines,
             Nodes = nodes
         };
     }
 
-    private static (
-        string? DocumentTitleTemplate,
-        DocumentPageSpec? Page,
-        DocumentThemeSpec? Theme,
-        IReadOnlyList<DocumentFontFamilySpec> Fonts,
-        string? DefaultParagraphAlignment,
-        int BodyStartIndex) ParseFrontMatter(
-            IReadOnlyList<TemplateLine> lines,
-            string? templateName)
+    private static FrontMatter ParseFrontMatter(IReadOnlyList<TemplateLine> lines, string? templateName)
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return (null, null, null, [], null, 0);
+            return new FrontMatter(null, null, null, [], null, null, new Dictionary<string, int>(), 0);
         }
 
         var closingIndex = -1;
@@ -88,7 +82,10 @@ internal static class MarkdownTemplateParser
         ThemeDraft? theme = null;
         var fonts = new List<FontFamilyDraft>();
         string? defaultParagraphAlignment = null;
+        CultureInfo? culture = null;
 
+        // Line of every key and section (lower-case dotted path), so validation errors can point at their line.
+        var keyLines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var sectionStack = new List<(int Indent, string Name)>();
 
         for (var i = 1; i < closingIndex; i++)
@@ -129,6 +126,7 @@ internal static class MarkdownTemplateParser
 
                 sectionStack.Add((indent, sectionName));
                 ValidateFrontMatterSection(sectionStack, line.LineNumber, templateName);
+                keyLines.TryAdd(KeyPath(sectionStack.Select(item => item.Name)), line.LineNumber);
                 if (IsFontsSection(sectionStack) && sectionStack.Count == 2)
                 {
                     GetOrAddFontFamily(fonts, ParseYamlScalar(sectionName));
@@ -153,13 +151,21 @@ internal static class MarkdownTemplateParser
                 throw CreateParseException(templateName, line.LineNumber, "Front matter key is empty.");
             }
 
+            var fullPath = sectionStack.Select(item => item.Name).Append(key).ToArray();
+            keyLines.TryAdd(KeyPath(fullPath), line.LineNumber);
+
             if (IsFontsSection(sectionStack))
             {
                 ApplyFontValue(sectionStack, key, rawValue, line.LineNumber, templateName, fonts);
                 continue;
             }
 
-            var fullPath = sectionStack.Select(item => item.Name).Append(key);
+            if (fullPath.Length == 1 && key.Equals("culture", StringComparison.OrdinalIgnoreCase))
+            {
+                culture = ParseCulture(ParseYamlScalar(rawValue), line.LineNumber, templateName);
+                continue;
+            }
+
             ApplyFrontMatterValue(
                 fullPath,
                 rawValue,
@@ -175,7 +181,42 @@ internal static class MarkdownTemplateParser
         var themeSpec = theme?.ToSpec();
         var fontSpecs = fonts.Select(font => font.ToSpec()).ToArray();
 
-        return (documentTitleTemplate, pageSpec, themeSpec, fontSpecs, defaultParagraphAlignment, closingIndex + 1);
+        return new FrontMatter(
+            documentTitleTemplate,
+            pageSpec,
+            themeSpec,
+            fontSpecs,
+            culture,
+            defaultParagraphAlignment,
+            keyLines,
+            closingIndex + 1);
+    }
+
+    /// <summary>The dotted, unquoted path of a front matter key, as validation messages name it.</summary>
+    private static string KeyPath(IEnumerable<string> segments)
+    {
+        return string.Join(".", segments.Select(ParseYamlScalar));
+    }
+
+    private static CultureInfo ParseCulture(string name, int lineNumber, string? templateName)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw CreateParseException(templateName, lineNumber, "culture is empty; use an IETF tag such as nl-BE.");
+        }
+
+        try
+        {
+            return CultureInfo.GetCultureInfo(name.Trim(), predefinedOnly: true);
+        }
+        catch (CultureNotFoundException)
+        {
+            throw CreateParseException(
+                templateName,
+                lineNumber,
+                $"culture '{name}' is not a known culture; use an IETF tag such as nl-BE (and don't run with " +
+                "invariant globalization).");
+        }
     }
 
     private static bool IsFontsSection(IReadOnlyList<(int Indent, string Name)> sectionStack)
@@ -497,21 +538,14 @@ internal static class MarkdownTemplateParser
                 "Table directive must declare at least one cell template in the 'cells:' section.");
         }
 
-        var finalizedColumns = columns.Select(column =>
-        {
-            if (string.IsNullOrWhiteSpace(column.Header))
-            {
-                throw CreateParseException(
-                    templateName,
-                    column.LineNumber,
-                    "Each table column must define a non-empty header.");
-            }
-
-            return new MarkdownTableColumnTemplate(
-                column.Header!,
+        // Headers are optional here: a table with header=false doesn't need them, which the compiler checks.
+        var finalizedColumns = columns
+            .Select(column => new MarkdownTableColumnTemplate(
+                column.Header,
                 column.Align,
-                column.WidthCm);
-        }).ToArray();
+                column.WidthCm,
+                column.LineNumber))
+            .ToArray();
 
         return new MarkdownTableTemplate(finalizedColumns, cells);
     }
@@ -822,6 +856,11 @@ internal static class MarkdownTemplateParser
                 theme.FooterText = ParseYamlScalar(rawValue);
                 return;
 
+            case "theme.pagenumbertext":
+                theme ??= new ThemeDraft();
+                theme.PageNumberText = ParseYamlScalar(rawValue);
+                return;
+
             case "defaults.paragraph.alignment":
                 defaultParagraphAlignment = ParseYamlScalar(rawValue);
                 return;
@@ -963,15 +1002,29 @@ internal static class MarkdownTemplateParser
         return count;
     }
 
-    private static InvalidOperationException CreateParseException(string? templateName, int lineNumber, string message)
+    private static DocumentTemplateException CreateParseException(string? templateName, int lineNumber, string message)
     {
         var location = string.IsNullOrWhiteSpace(templateName)
             ? $"line {lineNumber}"
             : $"'{templateName}' line {lineNumber}";
-        return new InvalidOperationException($"Markdown template parsing failed at {location}: {message}");
+        return new DocumentTemplateException(
+            $"Markdown template parsing failed at {location}: {message}",
+            templateName,
+            lineNumber,
+            record: null);
     }
 
     private readonly record struct TemplateLine(string Text, int LineNumber);
+
+    private sealed record FrontMatter(
+        string? DocumentTitleTemplate,
+        DocumentPageSpec? Page,
+        DocumentThemeSpec? Theme,
+        IReadOnlyList<DocumentFontFamilySpec> Fonts,
+        CultureInfo? Culture,
+        string? DefaultParagraphAlignment,
+        IReadOnlyDictionary<string, int> Lines,
+        int BodyStartIndex);
 
     private sealed class TableColumnDraft(int lineNumber)
     {
@@ -1053,6 +1106,8 @@ internal static class MarkdownTemplateParser
 
         public string? FooterText { get; set; }
 
+        public string? PageNumberText { get; set; }
+
         public DocumentThemeSpec ToSpec()
         {
             return new DocumentThemeSpec
@@ -1061,7 +1116,8 @@ internal static class MarkdownTemplateParser
                 FontSize = FontSize,
                 AccentColor = AccentColor,
                 HeaderText = HeaderText,
-                FooterText = FooterText
+                FooterText = FooterText,
+                PageNumberText = PageNumberText
             };
         }
     }

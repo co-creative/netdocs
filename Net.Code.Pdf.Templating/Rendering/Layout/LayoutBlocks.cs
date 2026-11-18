@@ -36,11 +36,21 @@ internal sealed record TextBlock(
 
 internal sealed record TableColumn(string Header, double? Width, TextAlignment Alignment);
 
+/// <summary>Cell borders: every cell framed, a rule under every row, or none.</summary>
+internal enum TableBorders
+{
+    Grid,
+    Rows,
+    None
+}
+
 internal sealed record TableBlock(
     int Index,
     IReadOnlyList<TableColumn> Columns,
     IReadOnlyList<IReadOnlyList<string>> Rows,
-    bool Zebra) : LayoutBlock(Index);
+    bool Zebra,
+    bool HeaderRow = true,
+    TableBorders Borders = TableBorders.Grid) : LayoutBlock(Index);
 
 internal sealed record ImageBlock(
     int Index,
@@ -123,7 +133,13 @@ internal static class LayoutBlockMapper
             var rows = (block.Rows ?? throw new InvalidOperationException($"blocks[{index}].rows are required."))
                 .Select(row => (IReadOnlyList<string>)row.ToArray())
                 .ToArray();
-            return new TableBlock(index, columns, rows, block.Zebra == true);
+            var borders = block.Borders?.ToLowerInvariant() switch
+            {
+                "rows" => TableBorders.Rows,
+                "none" => TableBorders.None,
+                _ => TableBorders.Grid
+            };
+            return new TableBlock(index, columns, rows, block.Zebra == true, block.HeaderRow != false, borders);
         }
 
         if (Is(block, DocumentBlockTypes.Image))
