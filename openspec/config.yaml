@@ -3,7 +3,7 @@ schema: spec-driven
 # Project context, shown to agents when they create change artifacts.
 context: |
   Library netpdf: .NET CLI to split/merge PDFs and render PDFs from Markdown templates plus JSON data
-  (Cocona, PdfPig, PDFsharp-MigraDoc). Not yet onboarded as a co-creative library; follows its rules.
+  (System.CommandLine, PdfPig, PDFsharp-MigraDoc). Not yet onboarded as a co-creative library; follows its rules.
   Rules: see AGENTS.md. Earlier decisions are in docs/adr/ (history; new decisions go here).
 
 rules:
