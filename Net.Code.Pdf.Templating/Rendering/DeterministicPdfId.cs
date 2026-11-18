@@ -6,7 +6,8 @@ namespace Net.Code.Pdf.Templating.Rendering;
 /// <summary>
 /// Replaces the random file identifier PdfPig writes in the trailer (<c>/ID [&lt;hex&gt;&lt;hex&gt;]</c>) with one
 /// derived from the content: the first 16 bytes of a SHA-256 over the file with the identifier digits zeroed.
-/// The identifier keeps its length, so the cross-reference offsets stay valid.
+/// A file with incremental updates (attachments) has one trailer per section, linked by <c>/Prev</c>; every trailer
+/// gets the same identifier. The identifier keeps its length, so the cross-reference offsets stay valid.
 /// </summary>
 internal static class DeterministicPdfId
 {
@@ -16,36 +17,89 @@ internal static class DeterministicPdfId
     {
         ArgumentNullException.ThrowIfNull(pdf);
 
-        var (first, second) = FindIdentifierDigits(pdf);
-
-        pdf.AsSpan(first, HexDigits).Fill((byte)'0');
-        pdf.AsSpan(second, HexDigits).Fill((byte)'0');
+        var digits = FindIdentifierDigits(pdf);
+        foreach (var start in digits)
+        {
+            pdf.AsSpan(start, HexDigits).Fill((byte)'0');
+        }
 
         var hash = SHA256.HashData(pdf);
         var hex = Encoding.ASCII.GetBytes(Convert.ToHexString(hash, 0, HexDigits / 2));
 
-        hex.CopyTo(pdf.AsSpan(first, HexDigits));
-        hex.CopyTo(pdf.AsSpan(second, HexDigits));
+        foreach (var start in digits)
+        {
+            hex.CopyTo(pdf.AsSpan(start, HexDigits));
+        }
     }
 
-    private static (int First, int Second) FindIdentifierDigits(byte[] pdf)
+    /// <summary>The start of both identifier strings of every trailer, from the last trailer back along /Prev.</summary>
+    private static List<int> FindIdentifierDigits(byte[] pdf)
     {
         var span = pdf.AsSpan();
+        var digits = new List<int>();
         var trailer = span.LastIndexOf("trailer"u8);
-        var idKey = trailer < 0 ? -1 : span[trailer..].IndexOf("/ID"u8);
-        if (idKey < 0)
+        if (trailer < 0)
         {
-            throw new InvalidOperationException("The PDF writer produced no /ID in the trailer.");
+            throw new InvalidOperationException("The PDF writer produced no trailer.");
         }
 
-        var position = trailer + idKey + 3;
-        position = Skip(span, position, " \r\n"u8);
-        Expect(span, position++, (byte)'[');
-        position = Skip(span, position, " \r\n"u8);
-        var first = ReadHexString(span, ref position);
-        position = Skip(span, position, " \r\n"u8);
-        var second = ReadHexString(span, ref position);
-        return (first, second);
+        var visited = new HashSet<int>();
+        while (visited.Add(trailer))
+        {
+            var end = span[trailer..].IndexOf("startxref"u8);
+            var dictionary = end < 0 ? span[trailer..] : span.Slice(trailer, end);
+
+            var idKey = dictionary.IndexOf("/ID"u8);
+            if (idKey < 0)
+            {
+                throw new InvalidOperationException("The PDF writer produced no /ID in the trailer.");
+            }
+
+            var position = trailer + idKey + 3;
+            position = Skip(span, position, " \r\n"u8);
+            Expect(span, position++, (byte)'[');
+            position = Skip(span, position, " \r\n"u8);
+            digits.Add(ReadHexString(span, ref position));
+            position = Skip(span, position, " \r\n"u8);
+            digits.Add(ReadHexString(span, ref position));
+
+            if (ReadPrev(dictionary) is not { } previous)
+            {
+                break;
+            }
+
+            // The previous section's trailer follows its cross-reference table, which holds only digits and keywords.
+            var next = previous < span.Length ? span[(int)previous..].IndexOf("trailer"u8) : -1;
+            if (next < 0)
+            {
+                throw new InvalidOperationException("The PDF has a /Prev that points to no cross-reference section.");
+            }
+
+            trailer = (int)previous + next;
+        }
+
+        return digits;
+    }
+
+    private static long? ReadPrev(ReadOnlySpan<byte> dictionary)
+    {
+        var key = dictionary.IndexOf("/Prev"u8);
+        if (key < 0)
+        {
+            return null;
+        }
+
+        var position = Skip(dictionary, key + 5, " \r\n"u8);
+        long value = 0;
+        var count = 0;
+        while (position < dictionary.Length && char.IsAsciiDigit((char)dictionary[position]))
+        {
+            value = (value * 10) + (dictionary[position] - '0');
+            position++;
+            count++;
+        }
+
+        return count == 0 ? throw new InvalidOperationException("The PDF has an invalid /Prev.") : value;
     }
 
     private static int ReadHexString(ReadOnlySpan<byte> span, ref int position)
