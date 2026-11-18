@@ -1,4 +1,5 @@
 using System.Globalization;
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 
 namespace Net.Code.Pdf.Templating.Services;
@@ -46,6 +47,7 @@ internal static class MarkdownTemplateParser
             Theme = frontMatter.Theme,
             Fonts = frontMatter.Fonts,
             Culture = frontMatter.Culture,
+            Conformance = frontMatter.Conformance,
             DefaultParagraphAlignment = frontMatter.DefaultParagraphAlignment,
             FrontMatterLines = frontMatter.Lines,
             Nodes = nodes
@@ -56,7 +58,7 @@ internal static class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, new Dictionary<string, int>(), 0);
+            return new FrontMatter(null, null, null, [], null, null, null, new Dictionary<string, int>(), 0);
         }
 
         var closingIndex = -1;
@@ -83,6 +85,7 @@ internal static class MarkdownTemplateParser
         var fonts = new List<FontFamilyDraft>();
         string? defaultParagraphAlignment = null;
         CultureInfo? culture = null;
+        PdfConformance? conformance = null;
 
         // Line of every key and section (lower-case dotted path), so validation errors can point at their line.
         var keyLines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -166,6 +169,12 @@ internal static class MarkdownTemplateParser
                 continue;
             }
 
+            if (fullPath.Length == 1 && key.Equals("conformance", StringComparison.OrdinalIgnoreCase))
+            {
+                conformance = ParseConformance(ParseYamlScalar(rawValue), line.LineNumber, templateName);
+                continue;
+            }
+
             ApplyFrontMatterValue(
                 fullPath,
                 rawValue,
@@ -187,6 +196,7 @@ internal static class MarkdownTemplateParser
             themeSpec,
             fontSpecs,
             culture,
+            conformance,
             defaultParagraphAlignment,
             keyLines,
             closingIndex + 1);
@@ -217,6 +227,19 @@ internal static class MarkdownTemplateParser
                 $"culture '{name}' is not a known culture; use an IETF tag such as nl-BE (and don't run with " +
                 "invariant globalization).");
         }
+    }
+
+    private static PdfConformance ParseConformance(string name, int lineNumber, string? templateName)
+    {
+        if (PdfConformanceNames.TryParse(name, out var conformance))
+        {
+            return conformance;
+        }
+
+        throw CreateParseException(
+            templateName,
+            lineNumber,
+            $"conformance '{name}' is not a known conformance level; use one of {PdfConformanceNames.AcceptedNames}.");
     }
 
     private static bool IsFontsSection(IReadOnlyList<(int Indent, string Name)> sectionStack)
@@ -1022,6 +1045,7 @@ internal static class MarkdownTemplateParser
         DocumentThemeSpec? Theme,
         IReadOnlyList<DocumentFontFamilySpec> Fonts,
         CultureInfo? Culture,
+        PdfConformance? Conformance,
         string? DefaultParagraphAlignment,
         IReadOnlyDictionary<string, int> Lines,
         int BodyStartIndex);

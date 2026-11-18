@@ -1,4 +1,5 @@
 using System.Globalization;
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 
 namespace Net.Code.Pdf.Templating.Services;
@@ -18,6 +19,9 @@ internal sealed class MarkdownTemplateDefinition
 
     /// <summary>The front matter <c>culture</c>; <see langword="null"/> means the invariant culture.</summary>
     public CultureInfo? Culture { get; init; }
+
+    /// <summary>The front matter <c>conformance</c>; <see langword="null"/> means none.</summary>
+    public PdfConformance? Conformance { get; init; }
 
     public string? DefaultParagraphAlignment { get; init; }
 

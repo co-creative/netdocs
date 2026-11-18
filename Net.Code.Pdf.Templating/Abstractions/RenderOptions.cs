@@ -7,4 +7,5 @@ public sealed record RenderOptions(
     JsonElement Records,
     string OutputPath,
     string? NamePattern = null,
-    bool Force = false);
+    bool Force = false,
+    PdfConformance? Conformance = null);

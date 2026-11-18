@@ -4,4 +4,5 @@ namespace Net.Code.Pdf.Templating.Abstractions;
 public sealed record TemplateValidationOptions(
     string TemplateContent,
     string? TemplateName,
-    JsonElement? Records = null);
+    JsonElement? Records = null,
+    PdfConformance? Conformance = null);

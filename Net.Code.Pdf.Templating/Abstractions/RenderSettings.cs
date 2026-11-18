@@ -1,11 +1,15 @@
 using System.Globalization;
+using System.Xml.Linq;
 
 namespace Net.Code.Pdf.Templating.Abstractions;
 
 /// <summary>Per-render settings of <see cref="DocumentTemplate.Render"/> and <see cref="DocumentTemplate.RenderAsync"/>.</summary>
 public sealed record RenderSettings
 {
-    /// <summary>The settings used when none are given: the template's culture and the fixed creation date.</summary>
+    /// <summary>
+    /// The settings used when none are given: the template's culture and conformance level, the fixed creation date
+    /// and no attachments.
+    /// </summary>
     public static RenderSettings Default { get; } = new();
 
     /// <summary>
@@ -24,4 +28,25 @@ public sealed record RenderSettings
     /// An identifier for the record (an invoice number, a database key) used in error messages instead of its index.
     /// </summary>
     public string? RecordId { get; init; }
+
+    /// <summary>
+    /// The PDF/A conformance level; overrides the template's <c>conformance</c>. <see langword="null"/> keeps the
+    /// template's level (none when it has none). A conformant render needs every font embedded (declare a TrueType
+    /// font; the standard fonts fail validation).
+    /// </summary>
+    public PdfConformance? Conformance { get; init; }
+
+    /// <summary>
+    /// Files embedded in the PDF and associated with the document, in this order. Attachments need PDF/A-3b or no
+    /// conformance level; file names must be unique.
+    /// </summary>
+    public IReadOnlyList<PdfAttachment> Attachments { get; init; } = [];
+
+    /// <summary>
+    /// XMP metadata merged into the document's XMP packet, for example a profile's extension schema and properties:
+    /// an <c>x:xmpmeta</c> or <c>rdf:RDF</c> document with <c>rdf:Description</c> elements. The library's own entries
+    /// (PDF/A identification, title, dates, producer) win on conflict. Needs a conformance level, because only a
+    /// PDF/A render has an XMP packet.
+    /// </summary>
+    public XDocument? XmpMetadata { get; init; }
 }

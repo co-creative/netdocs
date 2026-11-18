@@ -2,6 +2,7 @@ using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Rendering;
+using Net.Code.Pdf.Templating.Rendering.Archiving;
 
 namespace Net.Code.Pdf.Templating.Services;
 
@@ -43,6 +44,8 @@ public sealed class TemplateRenderService : ITemplateRenderService
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var records = ResolveRecords(options.Records);
         var template = Run(() => CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory));
+        var settings = new RenderSettings { Conformance = options.Conformance };
+        var archive = Run(() => template.ResolveArchiving(settings, recordLabel: null));
         var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
 
         EnsureOutputPathsWritable(outputPaths, options.Force, _fileSystem);
@@ -57,7 +60,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
 
         for (var i = 0; i < bound.Length; i++)
         {
-            WriteDocument(template, bound[i], new RecordReference(i, null), outputPaths[i], templateBaseDirectory);
+            WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], templateBaseDirectory);
         }
 
         return new RenderResult(outputPaths);
@@ -83,6 +86,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
         try
         {
             template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory);
+            template.ResolveArchiving(new RenderSettings { Conformance = options.Conformance }, recordLabel: null);
             if (options.Records is null)
             {
                 return ValidationResult.Success();
@@ -129,13 +133,15 @@ public sealed class TemplateRenderService : ITemplateRenderService
     private void WriteDocument(
         DocumentTemplate template,
         BoundDocument bound,
+        RenderSettings settings,
+        PdfArchiveOptions archive,
         RecordReference record,
         string outputPath,
         string? templateBaseDirectory)
     {
         // Render before creating the file, so a layout error never leaves a file behind.
         var bytes = _renderer is null
-            ? Run(() => template.RenderBound(bound, RenderSettings.Default, record, CancellationToken.None))
+            ? Run(() => template.RenderBound(bound, settings, archive, record, CancellationToken.None))
             : null;
 
         var outputDirectory = _fileSystem.GetDirectoryName(outputPath);

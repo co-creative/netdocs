@@ -8,6 +8,7 @@ using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
+using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Services;
@@ -48,6 +49,9 @@ public sealed partial class DocumentTemplate
 
     /// <summary>The template's <c>culture</c> front matter, or the invariant culture when it has none.</summary>
     public CultureInfo Culture => _compiler.Definition.Culture ?? CultureInfo.InvariantCulture;
+
+    /// <summary>The template's <c>conformance</c> front matter, or <see cref="PdfConformance.None"/> when it has none.</summary>
+    public PdfConformance Conformance => _compiler.Definition.Conformance ?? PdfConformance.None;
 
     /// <summary>Where the template's images and fonts come from.</summary>
     public IAssetProvider Assets => _assets.Provider;
@@ -115,8 +119,14 @@ public sealed partial class DocumentTemplate
 
     /// <summary>Renders one record to PDF bytes.</summary>
     /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
-    /// <param name="settings">Culture, creation date and record identifier; <see langword="null"/> uses the defaults.</param>
-    /// <exception cref="DocumentTemplateException">The record doesn't bind, the document is invalid or an asset is missing.</exception>
+    /// <param name="settings">
+    /// Culture, creation date, record identifier, conformance level, attachments and XMP metadata;
+    /// <see langword="null"/> uses the defaults.
+    /// </param>
+    /// <exception cref="DocumentTemplateException">
+    /// The record doesn't bind, the document is invalid, an asset is missing, or the document can't be written with
+    /// the requested conformance level, attachments or XMP metadata.
+    /// </exception>
     public byte[] Render(object record, RenderSettings? settings = null)
     {
         return RenderCore(record, settings ?? RenderSettings.Default, CancellationToken.None);
@@ -127,7 +137,10 @@ public sealed partial class DocumentTemplate
     /// when rendering fails or is cancelled.
     /// </summary>
     /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
-    /// <param name="settings">Culture, creation date and record identifier; <see langword="null"/> uses the defaults.</param>
+    /// <param name="settings">
+    /// Culture, creation date, record identifier, conformance level, attachments and XMP metadata;
+    /// <see langword="null"/> uses the defaults.
+    /// </param>
     /// <param name="output">The stream the PDF is written to; the caller owns and disposes it.</param>
     /// <param name="cancellationToken">Cancels the render; the call then throws <see cref="OperationCanceledException"/>.</param>
     public async Task RenderAsync(
@@ -145,22 +158,36 @@ public sealed partial class DocumentTemplate
 
     /// <summary>
     /// Binds and validates sample records without writing PDFs: missing fields, wrong value types, invalid blocks and
-    /// missing assets. Template errors were already reported by parsing.
+    /// missing assets. With <paramref name="settings"/>, also checks that the document can be written with their
+    /// conformance level, attachments and XMP metadata, and binds with their culture. Template errors were already
+    /// reported by parsing.
     /// </summary>
-    public ValidationResult Validate(IEnumerable<object>? sampleRecords = null)
+    public ValidationResult Validate(IEnumerable<object>? sampleRecords = null, RenderSettings? settings = null)
     {
-        if (sampleRecords is null)
+        var errors = new List<string>();
+        if (settings is not null)
         {
-            return ValidationResult.Success();
+            try
+            {
+                ResolveArchiving(settings, recordLabel: null);
+            }
+            catch (DocumentTemplateException ex)
+            {
+                errors.AddRange(ex.Errors);
+            }
         }
 
-        var errors = new List<string>();
+        if (sampleRecords is null)
+        {
+            return errors.Count == 0 ? ValidationResult.Success() : new ValidationResult(false, errors);
+        }
+
         var index = 0;
         foreach (var record in sampleRecords)
         {
             try
             {
-                Bind(ToJsonElement(record), new RecordReference(index, null), culture: null);
+                Bind(ToJsonElement(record), new RecordReference(index, null), settings?.Culture);
             }
             catch (DocumentTemplateException ex)
             {
@@ -190,6 +217,11 @@ public sealed partial class DocumentTemplate
         var loader = new AssetLoader(assets);
 
         var errors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
+        if (errors.Count == 0 && definition.Conformance is { } conformance)
+        {
+            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts));
+        }
+
         var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         if (errors.Count == 0)
         {
@@ -250,16 +282,63 @@ public sealed partial class DocumentTemplate
         return bound;
     }
 
+    /// <summary>
+    /// Checks that the document can be written with the conformance level (the settings', else the template's),
+    /// attachments and XMP metadata of <paramref name="settings"/>, before anything is bound or laid out.
+    /// </summary>
+    /// <exception cref="DocumentTemplateException">The settings can't be honoured; every reason is listed.</exception>
+    internal PdfArchiveOptions ResolveArchiving(RenderSettings settings, string? recordLabel)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var conformance = settings.Conformance ?? Conformance;
+        var attachments = settings.Attachments?.ToArray() ?? [];
+
+        var errors = new List<string>();
+        if (!Enum.IsDefined(conformance))
+        {
+            errors.Add($"Conformance level {(int)conformance} is not a known conformance level.");
+        }
+        else
+        {
+            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, _compiler.Definition.Theme, _compiler.Definition.Fonts));
+            errors.AddRange(ArchivingValidator.ValidateAttachments(conformance, attachments));
+            errors.AddRange(ArchivingValidator.ValidateXmpMetadata(conformance, settings.XmpMetadata));
+        }
+
+        if (errors.Count != 0)
+        {
+            var located = errors.Select(error => Locate(error, null, recordLabel)).ToArray();
+            var target = recordLabel is null ? $"'{Name}'" : $"'{Name}' for record {recordLabel}";
+            throw new DocumentTemplateException(
+                $"Render settings are invalid for {target}:{Environment.NewLine}{string.Join(Environment.NewLine, located)}",
+                Name,
+                LineOf(errors[0], null),
+                recordLabel,
+                located);
+        }
+
+        return conformance == PdfConformance.None && attachments.Length == 0
+            ? PdfArchiveOptions.None
+            : new PdfArchiveOptions(conformance, attachments, settings.XmpMetadata);
+    }
+
     /// <summary>Lays out and writes a bound record; layout and asset errors name the template, line and record.</summary>
     internal byte[] RenderBound(
         BoundDocument bound,
         RenderSettings settings,
+        PdfArchiveOptions archive,
         RecordReference recordReference,
         CancellationToken cancellationToken)
     {
         try
         {
-            return DocumentTemplateRenderer.RenderToBytes(bound.Spec, _assets, settings.CreationDate, cancellationToken);
+            return DocumentTemplateRenderer.RenderToBytes(
+                bound.Spec,
+                _assets,
+                settings.CreationDate,
+                archive,
+                cancellationToken);
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException)
         {
@@ -286,8 +365,9 @@ public sealed partial class DocumentTemplate
     private byte[] RenderCore(object record, RenderSettings settings, CancellationToken cancellationToken)
     {
         var recordReference = new RecordReference(0, settings.RecordId);
+        var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
         var bound = Bind(ToJsonElement(record), recordReference, settings.Culture);
-        return RenderBound(bound, settings, recordReference, cancellationToken);
+        return RenderBound(bound, settings, archive, recordReference, cancellationToken);
     }
 
     private void ValidateImages(BoundDocument bound, string recordLabel)

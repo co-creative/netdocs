@@ -1,4 +1,5 @@
-using System.Globalization;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Layout;
@@ -11,22 +12,43 @@ namespace Net.Code.Pdf.Templating.Rendering;
 
 /// <summary>
 /// Writes a laid-out document with the PdfPig writer. Fonts and images are added in first-use order, standard
-/// fonts are referenced and TrueType fonts embedded. The output is byte-deterministic: fixed dates and a
-/// content-derived <c>/ID</c>.
+/// fonts are referenced and TrueType fonts embedded. With a conformance level PdfPig adds the sRGB output intent and
+/// the XMP packet (identification, merged with <see cref="XmpMetadataWriter"/>'s entries); attachments are appended
+/// by <see cref="AttachmentWriter"/>. The output is byte-deterministic: fixed dates and a content-derived <c>/ID</c>,
+/// computed last over the complete file.
 /// </summary>
 internal static class PdfPigPainter
 {
-    public static byte[] Paint(LaidOutDocument document, DocumentResources resources, string title, DateTimeOffset creationDate)
+    public static byte[] Paint(
+        LaidOutDocument document,
+        DocumentResources resources,
+        string title,
+        DateTimeOffset creationDate,
+        PdfArchiveOptions archive)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(resources);
+        ArgumentNullException.ThrowIfNull(archive);
 
-        var pdfDate = "D:" + creationDate.UtcDateTime.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) + "Z";
+        var pdfDate = PdfDates.ToPdfDate(creationDate);
 
         byte[] bytes;
         using (var builder = new PdfDocumentBuilder())
         {
-            builder.DocumentInformation.Title = title;
+            if (archive.Conformance == PdfConformance.None)
+            {
+                builder.DocumentInformation.Title = title;
+            }
+            else
+            {
+                builder.ArchiveStandard = archive.Conformance == PdfConformance.PdfA2B ? PdfAStandard.A2B : PdfAStandard.A3B;
+
+                // PdfPig writes Title to XMP as plain text, but dc:title is a language alternative in PDF/A: the
+                // library writes dc:title itself and puts Title in the document information dictionary directly.
+                builder.DocumentInformation.CustomMetadata["Title"] = title;
+                builder.XmpMetadata = XmpMetadataWriter.Build(title, creationDate, archive.XmpMetadata);
+            }
+
             builder.DocumentInformation.CreationDate = pdfDate;
             builder.DocumentInformation.ModifiedDate = pdfDate;
 
@@ -39,6 +61,7 @@ internal static class PdfPigPainter
             bytes = builder.Build();
         }
 
+        bytes = AttachmentWriter.Append(bytes, archive.Attachments, creationDate);
         DeterministicPdfId.Apply(bytes);
         return bytes;
     }

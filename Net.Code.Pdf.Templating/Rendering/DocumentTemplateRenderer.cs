@@ -2,6 +2,7 @@ using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 
 namespace Net.Code.Pdf.Templating.Rendering;
@@ -36,7 +37,7 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         ArgumentNullException.ThrowIfNull(output);
 
         var assets = new AssetLoader(new FileSystemAssetProvider(_fileSystem, assetBaseDirectory));
-        output.Write(RenderToBytes(spec, assets, _settings.CreationDate, CancellationToken.None));
+        output.Write(RenderToBytes(spec, assets, _settings.CreationDate, PdfArchiveOptions.None, CancellationToken.None));
     }
 
     /// <summary>Lays out and paints one bound document; shared with <see cref="DocumentTemplate"/>.</summary>
@@ -44,6 +45,7 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         DocumentTemplateSpec spec,
         AssetLoader assets,
         DateTimeOffset? creationDate,
+        PdfArchiveOptions archive,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -52,6 +54,7 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 
         cancellationToken.ThrowIfCancellationRequested();
         var title = string.IsNullOrWhiteSpace(spec.DocumentTitle) ? DefaultTitle : spec.DocumentTitle;
-        return PdfPigPainter.Paint(document, resources, title, creationDate ?? PdfRenderSettings.DefaultCreationDate);
+        var date = creationDate ?? PdfRenderSettings.DefaultCreationDate;
+        return PdfPigPainter.Paint(document, resources, title, date, archive);
     }
 }

@@ -1,0 +1,133 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Archiving;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
+
+namespace Net.Code.Pdf.Templating.Validation;
+
+/// <summary>
+/// Checks, before anything is laid out, that a document can be written with the requested conformance level,
+/// attachments and XMP metadata.
+/// </summary>
+internal static partial class ArchivingValidator
+{
+    /// <summary>A conformant PDF embeds every font: the document's font family must be a declared TrueType font.</summary>
+    public static IReadOnlyList<string> ValidateFonts(
+        PdfConformance conformance,
+        DocumentThemeSpec? theme,
+        IReadOnlyList<DocumentFontFamilySpec> fonts)
+    {
+        ArgumentNullException.ThrowIfNull(fonts);
+
+        if (conformance == PdfConformance.None ||
+            !FontRegistry.TryResolve(theme?.FontName, fonts, out var family) ||
+            !family.IsStandard)
+        {
+            return [];
+        }
+
+        var level = PdfConformanceNames.ToDisplayName(conformance);
+        var source = string.IsNullOrWhiteSpace(theme?.FontName)
+            ? $"theme.fontName is not set, so the standard font {family.Name} is used"
+            : $"theme.fontName '{theme.FontName.Trim()}' is the standard font {family.Name}";
+
+        return
+        [
+            $"{source}, which is not embedded; {level} requires every font to be embedded: declare a TrueType font " +
+            "in the fonts section and use it as theme.fontName."
+        ];
+    }
+
+    /// <summary>
+    /// Attachments need PDF/A-3b or no conformance level; each needs a file name (unique, case-insensitive), a
+    /// <c>type/subtype</c> MIME type and a known relationship.
+    /// </summary>
+    public static IReadOnlyList<string> ValidateAttachments(
+        PdfConformance conformance,
+        IReadOnlyList<PdfAttachment>? attachments)
+    {
+        if (attachments is null || attachments.Count == 0)
+        {
+            return [];
+        }
+
+        var errors = new List<string>();
+        if (conformance == PdfConformance.PdfA2B)
+        {
+            errors.Add(
+                "Attachments require PDF/A-3b or no conformance level; PDF/A-2b doesn't allow embedded files " +
+                $"({attachments.Count} attachment(s) given).");
+        }
+
+        var names = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < attachments.Count; index++)
+        {
+            var attachment = attachments[index];
+            var label = $"attachments[{index}]";
+            if (attachment is null)
+            {
+                errors.Add($"{label} is null.");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(attachment.FileName))
+            {
+                errors.Add($"{label}: the file name is empty.");
+            }
+            else if (attachment.FileName.IndexOfAny(['/', '\\']) >= 0 || attachment.FileName.Any(char.IsControl))
+            {
+                errors.Add(
+                    $"{label}: the file name '{attachment.FileName}' must be a plain file name, without a directory " +
+                    "or control characters.");
+            }
+            else if (!names.TryAdd(attachment.FileName, index))
+            {
+                errors.Add(
+                    $"{label}: the file name '{attachment.FileName}' is already used by " +
+                    $"attachments[{names[attachment.FileName]}]; attachment file names must be unique.");
+            }
+
+            if (string.IsNullOrWhiteSpace(attachment.MimeType) || !MimeType().IsMatch(attachment.MimeType))
+            {
+                errors.Add(
+                    $"{label}: the MIME type '{attachment.MimeType}' is not a 'type/subtype' MIME type without " +
+                    "parameters, such as application/xml.");
+            }
+
+            if (!Enum.IsDefined(attachment.Relationship))
+            {
+                errors.Add($"{label}: the relationship {(int)attachment.Relationship} is not a known relationship.");
+            }
+        }
+
+        return errors;
+    }
+
+    /// <summary>Caller XMP needs a conformance level (only PDF/A has an XMP packet) and an <c>rdf:RDF</c> element.</summary>
+    public static IReadOnlyList<string> ValidateXmpMetadata(PdfConformance conformance, XDocument? xmpMetadata)
+    {
+        if (xmpMetadata is null)
+        {
+            return [];
+        }
+
+        if (conformance == PdfConformance.None)
+        {
+            return
+            [
+                "XMP metadata requires a conformance level (PDF/A-2b or PDF/A-3b); without one the PDF has no XMP " +
+                "packet to merge it into."
+            ];
+        }
+
+        return XmpMetadataWriter.FindRdf(xmpMetadata) is null
+            ? ["XMP metadata must contain an rdf:RDF element with rdf:Description elements."]
+            : [];
+    }
+
+    // RFC 6838 restricted names: type "/" subtype, no parameters.
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9!#$&^_.+\-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+\-]{0,126}$", RegexOptions.CultureInvariant)]
+    private static partial Regex MimeType();
+}
