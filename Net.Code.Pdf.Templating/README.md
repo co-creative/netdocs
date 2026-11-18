@@ -1,0 +1,78 @@
+# Net.Code.Pdf.Templating
+
+Render PDFs in-process from Markdown templates and JSON data or .NET objects: quotes, invoices, letters,
+certificates. Parse a template once, then render any number of records to a `byte[]` or a `Stream`.
+
+> Preview: the API may still change before 1.0.
+
+## Example
+
+`templates/quote.md`:
+
+```md
+---
+documentTitle: "Offerte {{ number }}"
+culture: nl-BE
+fonts:
+  Lato:
+    regular: fonts/Lato-Regular.ttf
+theme:
+  fontName: Lato
+  pageNumberText: "Pagina {page} van {pages}"
+---
+
+# Offerte {{ number }}
+
+Datum: {{ date | date:d MMMM yyyy }}
+
+:::table rowsFrom=lines
+columns:
+  - header: "Omschrijving"
+  - header: "Bedrag"
+    align: right
+cells:
+  - "{{ description }}"
+  - "{{ amount | currency:EUR }}"
+:::
+```
+
+```csharp
+using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Abstractions;
+
+var template = DocumentTemplate.Load("templates/quote.md");   // parse once; thread-safe
+
+byte[] pdf = template.Render(new
+{
+    Number = "Q-1",
+    Date = "2026-02-10",
+    Lines = new[] { new { Description = "Consultancy", Amount = 1234.5m } }
+});
+
+await template.RenderAsync(record, stream, new RenderSettings { RecordId = "Q-1" }, cancellationToken);
+```
+
+## Features
+
+- Templates: Markdown headings and paragraphs, `:::` directives for positioned text, images, tables (with repeating
+  header rows, zebra rows, `header=false`, `borders=grid|rows|none`), conditionals, spacers, dividers and page breaks.
+- Formatting: `{{ value | number:2 }}`, `currency:EUR`, `percent`, `date:d MMMM yyyy`, `default:"-"` in the
+  template's `culture` (or one set per render).
+- Records: a `JsonElement` or any object (System.Text.Json, camelCase); lookup is case-insensitive.
+- Assets: images and fonts from the template's directory (paths can't escape it), from memory
+  (`InMemoryAssetProvider`), from embedded resources (`EmbeddedResourceAssetProvider`, or
+  `DocumentTemplate.FromResource`), or a `data:` URI PNG/JPEG in the record.
+- Fonts: TrueType fonts declared in the template are embedded; output is the same on Windows, Linux, macOS and in
+  containers. Without a declared font, the PDF standard fonts (ASCII only) are used.
+- Deterministic: the same template, record and assets give byte-identical PDFs.
+- Errors: `DocumentTemplateException` naming the template, line, record and field.
+- Managed-only: depends on [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0); no native or HTML engine.
+
+## Documentation
+
+- [Library usage](https://github.com/jhgbrt/netpdf/blob/master/docs/templating/library-usage.md)
+- [Template format](https://github.com/jhgbrt/netpdf/blob/master/docs/templating/template-format.md)
+- [Examples](https://github.com/jhgbrt/netpdf/tree/master/example)
+
+Formatting with a `culture` needs ICU culture data: don't enable invariant globalization in containers that render
+such templates.

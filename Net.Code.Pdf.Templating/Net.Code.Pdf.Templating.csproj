@@ -1,7 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Net.Code.Pdf.Templating</PackageId>
+    <Description>Render PDFs in-process from Markdown templates and JSON or .NET objects: parse a template once, render records to a byte array or stream, with culture-aware number, currency, percent and date formatting, embedded TrueType fonts, PNG/JPEG images from disk, memory, embedded resources or data: URIs, and byte-deterministic output. Managed-only (PdfPig), no native or HTML engine.</Description>
+    <PackageTags>pdf;template;markdown;invoice;report;pdfpig</PackageTags>
+    <PackageProjectUrl>https://github.com/jhgbrt/netpdf</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not every public member has XML documentation yet. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="PdfPig" Version="0.1.16" />

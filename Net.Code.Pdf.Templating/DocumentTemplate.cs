@@ -126,7 +126,8 @@ public sealed partial class DocumentTemplate
     /// Renders one record and writes the PDF to <paramref name="output"/>, which is left open. Nothing is written
     /// when rendering fails or is cancelled.
     /// </summary>
-    /// <inheritdoc cref="Render" path="/param"/>
+    /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
+    /// <param name="settings">Culture, creation date and record identifier; <see langword="null"/> uses the defaults.</param>
     /// <param name="output">The stream the PDF is written to; the caller owns and disposes it.</param>
     /// <param name="cancellationToken">Cancels the render; the call then throws <see cref="OperationCanceledException"/>.</param>
     public async Task RenderAsync(
