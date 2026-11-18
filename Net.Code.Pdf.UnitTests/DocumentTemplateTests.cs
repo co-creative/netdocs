@@ -1,0 +1,383 @@
+using System.Globalization;
+using System.Text.Json;
+using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
+using UglyToad.PdfPig;
+
+namespace Net.Code.Pdf.UnitTests;
+
+/// <summary>Scenarios of specs/document-generation/spec.md: the in-process library API.</summary>
+public sealed class DocumentTemplateTests
+{
+    private const string QuoteTemplate = """
+        ---
+        documentTitle: "Quote {{ number }}"
+        ---
+
+        # Quote {{ number }}
+
+        Customer: {{ customer.name }}
+
+        :::table rowsFrom=lines
+        columns:
+          - header: "Item"
+          - header: "Price"
+            align: right
+        cells:
+          - "{{ description }}"
+          - "{{ price | number:2 }}"
+        :::
+        """;
+
+    [Fact]
+    public void Parse_RendersAnyNumberOfRecords()
+    {
+        var template = DocumentTemplate.Parse(QuoteTemplate, new TemplateOptions { Name = "quote.md" });
+
+        var first = PdfText(template.Render(Quote("Q-1", "Alice")));
+        var second = PdfText(template.Render(Quote("Q-2", "Bob")));
+
+        Assert.Contains("Quote Q-1", first);
+        Assert.Contains("Customer: Alice", first);
+        Assert.Contains("Quote Q-2", second);
+        Assert.Contains("Customer: Bob", second);
+        Assert.Equal("quote.md", template.Name);
+    }
+
+    [Fact]
+    public void Render_PlainObject_UsesCamelCaseNames()
+    {
+        var template = DocumentTemplate.Parse(QuoteTemplate);
+
+        var record = new QuoteRecord("Q-1", new CustomerRecord("Alice"), [new LineRecord("Widget", 12.5m)]);
+        var text = PdfText(template.Render(record));
+
+        Assert.Contains("Quote Q-1", text);
+        Assert.Contains("Widget", text);
+        Assert.Contains("12.50", text);
+    }
+
+    [Fact]
+    public void Render_PascalCaseJson_StillBindsCaseInsensitively()
+    {
+        var template = DocumentTemplate.Parse("Number: {{ number }}");
+        using var json = JsonDocument.Parse("""{ "Number": "Q-9" }""");
+
+        Assert.Contains("Number: Q-9", PdfText(template.Render(json.RootElement)));
+    }
+
+    [Fact]
+    public void Render_ToBytes_GivesAValidPdfWithoutWritingFiles()
+    {
+        using var scope = new TempDirectory();
+        var template = DocumentTemplate.Parse(QuoteTemplate);
+
+        var bytes = template.Render(Quote("Q-1", "Alice"));
+
+        Assert.True(bytes.AsSpan().StartsWith("%PDF-"u8));
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.Equal(1, pdf.NumberOfPages);
+        Assert.Equal("Quote Q-1", pdf.Information.Title);
+        Assert.Empty(Directory.GetFileSystemEntries(scope.Path));
+    }
+
+    [Fact]
+    public void Render_SameRecordTwice_GivesIdenticalBytes()
+    {
+        var template = DocumentTemplate.Parse(QuoteTemplate);
+
+        Assert.Equal(template.Render(Quote("Q-1", "Alice")), template.Render(Quote("Q-1", "Alice")));
+    }
+
+    [Fact]
+    public void Render_WithCreationDate_WritesThatDate()
+    {
+        var template = DocumentTemplate.Parse(QuoteTemplate);
+        var settings = new RenderSettings { CreationDate = new DateTimeOffset(2026, 3, 31, 12, 0, 0, TimeSpan.Zero) };
+
+        using var pdf = PdfDocument.Open(template.Render(Quote("Q-1", "Alice"), settings));
+
+        Assert.Equal("D:20260331120000Z", pdf.Information.CreationDate);
+    }
+
+    [Fact]
+    public async Task RenderAsync_WritesToTheCallersStream_AndLeavesItOpen()
+    {
+        var template = DocumentTemplate.Parse(QuoteTemplate);
+        using var stream = new MemoryStream();
+
+        await template.RenderAsync(Quote("Q-1", "Alice"), stream, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(stream.CanWrite);
+        Assert.Contains("Quote Q-1", PdfText(stream.ToArray()));
+    }
+
+    [Fact]
+    public async Task RenderAsync_Cancelled_ThrowsAndLeavesTheStreamOpenAndEmpty()
+    {
+        var template = DocumentTemplate.Parse(QuoteTemplate);
+        using var stream = new MemoryStream();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => template.RenderAsync(Quote("Q-1", "Alice"), stream, cancellationToken: cancellation.Token));
+
+        Assert.True(stream.CanWrite);
+        Assert.Equal(0, stream.Length);
+    }
+
+    [Fact]
+    public void Render_FiftyRecordsInParallel_EachPdfHasOnlyItsOwnValues()
+    {
+        var template = DocumentTemplate.Parse(QuoteTemplate);
+        var results = new byte[50][];
+
+        Parallel.For(0, results.Length, index => results[index] = template.Render(Quote($"Q-{index:00}", $"Customer{index:00}")));
+
+        for (var index = 0; index < results.Length; index++)
+        {
+            var text = PdfText(results[index]);
+            Assert.Contains($"Quote Q-{index:00}", text);
+            Assert.Contains($"Customer: Customer{index:00}", text);
+            var other = (index + 1) % results.Length;
+            Assert.DoesNotContain($"Customer{other:00}", text);
+        }
+    }
+
+    [Fact]
+    public void Parse_UnsupportedDirective_FailsNamingTemplateAndLine()
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse("Intro\n\n:::chart\n:::\n", new TemplateOptions { Name = "quote.md" }));
+
+        Assert.Contains("'quote.md'", exception.Message);
+        Assert.Contains("line 3", exception.Message);
+        Assert.Contains("chart", exception.Message);
+        Assert.Equal("quote.md", exception.TemplateName);
+        Assert.Equal(3, exception.Line);
+        Assert.Null(exception.Record);
+    }
+
+    [Fact]
+    public void Render_MissingField_FailsNamingTemplateLineAndField()
+    {
+        var template = DocumentTemplate.Parse("Intro\n\nTotal: {{ totals.grand }}\n", new TemplateOptions { Name = "quote.md" });
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { number = "Q-1" }));
+
+        Assert.Contains("'quote.md'", exception.Message);
+        Assert.Contains("line 3", exception.Message);
+        Assert.Contains("totals.grand", exception.Message);
+        Assert.Contains("record 1", exception.Message);
+        Assert.Equal(3, exception.Line);
+        Assert.Equal("1", exception.Record);
+    }
+
+    [Fact]
+    public void Render_WithRecordId_NamesTheRecordById()
+    {
+        var template = DocumentTemplate.Parse("Total: {{ total }}", new TemplateOptions { Name = "quote.md" });
+
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => template.Render(new { number = "Q-1" }, new RenderSettings { RecordId = "Q-1" }));
+
+        Assert.Contains("record 'Q-1'", exception.Message);
+        Assert.Equal("'Q-1'", exception.Record);
+    }
+
+    [Fact]
+    public void Render_InvalidBoundDocument_FailsNamingTemplateLineAndRecord()
+    {
+        // The image block is validated per record because its path is bound from data.
+        var parsed = DocumentTemplate.Parse("Intro\n\n:::image path=\"{{ logo }}\" width=-1\n:::\n", new TemplateOptions { Name = "doc.md" });
+        var exception = Assert.Throws<DocumentTemplateException>(() => parsed.Render(new { logo = "logo.png" }));
+
+        Assert.Contains("'doc.md' at line 3", exception.Message);
+        Assert.Contains("record 1", exception.Message);
+        Assert.Contains("widthCm", exception.Message);
+    }
+
+    [Fact]
+    public void Parse_PlaceholderInADirectiveOption_Fails()
+    {
+        Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse("Intro\n\n:::paragraph fontSize={{ size }}\ntext\n:::\n"));
+    }
+
+    [Fact]
+    public void Render_MissingImage_FailsNamingPathLineAndRecord()
+    {
+        var template = DocumentTemplate.Parse(
+            "Intro\n\n:::image path=\"{{ logo }}\" width=2\n:::\n",
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([]) });
+
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => template.Render(new { logo = "images/logo.png" }, new RenderSettings { RecordId = "INV-7" }));
+
+        Assert.Contains("images/logo.png", exception.Message);
+        Assert.Contains("was not found", exception.Message);
+        Assert.Contains("'doc.md' at line 3", exception.Message);
+        Assert.Contains("record 'INV-7'", exception.Message);
+        Assert.Equal(3, exception.Line);
+    }
+
+    [Fact]
+    public void Parse_MissingFontFile_FailsNamingTheFontAndLine()
+    {
+        const string template = """
+            ---
+            fonts:
+              Brand:
+                regular: fonts/brand.ttf
+            theme:
+              fontName: Brand
+            ---
+
+            Hello
+            """;
+
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse(template, new TemplateOptions { Name = "doc.md", Assets = InMemoryAssetProvider.Empty }));
+
+        var error = Assert.Single(exception.Errors);
+        Assert.Contains("fonts.Brand.regular 'fonts/brand.ttf' was not found", error);
+        Assert.Contains("'doc.md' at line 4", error);
+        Assert.Equal(4, exception.Line);
+    }
+
+    [Fact]
+    public void Render_LayoutError_FailsNamingTemplateLineAndRecord()
+    {
+        var template = DocumentTemplate.Parse(
+            "Intro\n\n:::table rowsFrom=rows\ncolumns:\n  - header: \"A\"\ncells:\n  - \"{{ text }}\"\n:::\n",
+            new TemplateOptions { Name = "doc.md" });
+        var text = string.Join(' ', Enumerable.Repeat("abcdefghij", 8000));
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { rows = new[] { new { text } } }));
+
+        Assert.Contains("does not fit", exception.Message);
+        Assert.Contains("'doc.md' at line 3", exception.Message);
+        Assert.Contains("record 1", exception.Message);
+    }
+
+    [Fact]
+    public void Render_RecordThatIsNotAnObject_Fails()
+    {
+        var template = DocumentTemplate.Parse("Hello");
+
+        Assert.Throws<ArgumentException>(() => template.Render(new[] { 1, 2 }));
+    }
+
+    [Fact]
+    public void Validate_SampleRecords_ReportsEveryFailingRecord()
+    {
+        var template = DocumentTemplate.Parse("Total: {{ total | number:2 }}", new TemplateOptions { Name = "doc.md" });
+
+        var result = template.Validate([new { total = 1 }, new { other = 2 }, new { total = "abc" }]);
+
+        Assert.False(result.IsValid);
+        Assert.Equal(2, result.Errors.Count);
+        Assert.Contains("record 2", result.Errors[0]);
+        Assert.Contains("record 3", result.Errors[1]);
+        Assert.True(template.Validate([new { total = 1 }]).IsValid);
+        Assert.True(template.Validate().IsValid);
+    }
+
+    [Fact]
+    public void Load_ReadsTheFile_AndResolvesAssetsInItsDirectory()
+    {
+        using var scope = new TempDirectory();
+        File.WriteAllBytes(Path.Combine(scope.Path, "logo.png"), TestPng.Build(4, 4, 8, 0, (x, y) => x * 60));
+        var path = Path.Combine(scope.Path, "letter.md");
+        File.WriteAllText(path, ":::image path=\"logo.png\" width=2\n:::\n\nHello {{ name }}\n");
+
+        var template = DocumentTemplate.Load(path);
+
+        Assert.Equal("letter.md", template.Name);
+        using var pdf = PdfDocument.Open(template.Render(new { name = "Alice" }));
+        Assert.Single(pdf.GetPage(1).GetImages());
+        Assert.Contains("Hello Alice", pdf.GetPage(1).Text);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ReadsTheFile()
+    {
+        using var scope = new TempDirectory();
+        var path = Path.Combine(scope.Path, "letter.md");
+        await File.WriteAllTextAsync(path, "Hello {{ name }}\n", TestContext.Current.CancellationToken);
+
+        var template = await DocumentTemplate.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Contains("Hello Bob", PdfText(template.Render(new { name = "Bob" })));
+    }
+
+    [Fact]
+    public void Load_ImageOutsideTheTemplateDirectory_IsNotRead()
+    {
+        using var scope = new TempDirectory();
+        var templates = Directory.CreateDirectory(Path.Combine(scope.Path, "templates")).FullName;
+        File.WriteAllBytes(Path.Combine(scope.Path, "secret.png"), TestPng.Build(4, 4, 8, 0, (x, y) => x * 60));
+        var path = Path.Combine(templates, "letter.md");
+        File.WriteAllText(path, ":::image path=\"{{ image }}\" width=2\n:::\n");
+
+        var template = DocumentTemplate.Load(path);
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { image = "../secret.png" }));
+        Assert.Contains("../secret.png", exception.Message);
+    }
+
+    [Fact]
+    public void FromResource_ReadsTheTemplateAndItsFontsFromTheAssembly()
+    {
+        var template = DocumentTemplate.FromResource(typeof(DocumentTemplateTests).Assembly, "EmbeddedQuote.md");
+
+        Assert.Equal("EmbeddedQuote.md", template.Name);
+        Assert.IsType<EmbeddedResourceAssetProvider>(template.Assets);
+        var bytes = template.Render(new { number = "Q-42", total = 1234.5m });
+
+        using var pdf = PdfDocument.Open(bytes);
+        var page = pdf.GetPage(1);
+        Assert.Contains("Quote Q-42", page.Text);
+        Assert.Contains("€ 1.234,50", page.Text);
+        Assert.All(page.Letters, letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
+        Assert.True(bytes.AsSpan().IndexOf("/FontFile2"u8) >= 0, "The TrueType font is not embedded.");
+    }
+
+    [Fact]
+    public void FromResource_UnknownName_Fails()
+    {
+        Assert.Throws<FileNotFoundException>(
+            () => DocumentTemplate.FromResource(typeof(DocumentTemplateTests).Assembly, "Missing.md"));
+    }
+
+    [Fact]
+    public void Culture_DefaultsToInvariant_AndFollowsTheFrontMatter()
+    {
+        Assert.Same(CultureInfo.InvariantCulture, DocumentTemplate.Parse("Hello").Culture);
+        Assert.Equal("nl-BE", DocumentTemplate.Parse("---\nculture: nl-BE\n---\n\nHello").Culture.Name);
+    }
+
+    private static JsonElement Quote(string number, string customer)
+    {
+        return JsonSerializer.SerializeToElement(new
+        {
+            number,
+            customer = new { name = customer },
+            lines = new[] { new { description = "Widget", price = 12.5m } }
+        });
+    }
+
+    internal static string PdfText(byte[] pdf)
+    {
+        using var document = PdfDocument.Open(pdf);
+        return string.Join("\n", document.GetPages().Select(page => page.Text));
+    }
+
+    private sealed record QuoteRecord(string Number, CustomerRecord Customer, IReadOnlyList<LineRecord> Lines);
+
+    private sealed record CustomerRecord(string Name);
+
+    private sealed record LineRecord(string Description, decimal Price);
+}

@@ -18,4 +18,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- A template and its font as embedded resources, for DocumentTemplate.FromResource. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\EmbeddedQuote.md" />
+    <EmbeddedResource Include="..\example\fiscal-certifications\fonts\Lato-Regular.ttf"
+                      LogicalName="Net.Code.Pdf.UnitTests.Resources.fonts.Lato-Regular.ttf" />
+  </ItemGroup>
+
 </Project>
