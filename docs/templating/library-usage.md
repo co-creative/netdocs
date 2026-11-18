@@ -83,9 +83,10 @@ var settings = new RenderSettings
 byte[] pdf = template.Render(record, settings);
 ```
 
-Without settings (or with `RenderSettings.Default`) the template's `culture` applies (invariant without one) and the
-creation date is fixed, so output stays byte-deterministic. Set `CreationDate` when the PDF should carry the real
-date.
+Without settings (or with `RenderSettings.Default`) the template's `culture` and `conformance` apply (invariant and
+none without them) and the creation date is fixed, so output stays byte-deterministic. Set `CreationDate` when the
+PDF should carry the real date. `Conformance`, `Attachments` and `XmpMetadata` are described in
+[Archiving and attachments](#archiving-and-attachments).
 
 ## Assets
 
@@ -121,23 +122,92 @@ Implement `IAssetProvider` (`bool TryOpen(string path, out Stream? stream)`) for
 call from several threads at once. A missing asset fails with an error naming the path, the template line and the
 record.
 
+## Archiving and Attachments
+
+Documents that are archived (invoices at posting, signed-off reports) are best kept as PDF/A, and PDF/A-3 lets a
+document carry the machine-readable data it was generated from. Both are generic: what is attached, and why, is the
+application's business; the library never reads the attached files.
+
+```csharp
+var ubl = new PdfAttachment("invoice.xml", ublBytes, "application/xml")
+{
+    Relationship = AttachmentRelationship.Alternative,   // Source, Data, Alternative, Supplement or Unspecified
+    Description = "UBL 2.1 invoice INV-2026-001",        // optional, shown by PDF readers
+    ModificationDate = invoice.IssuedAt,                 // optional; default: the document's creation date
+};
+
+byte[] pdf = template.Render(record, new RenderSettings
+{
+    Conformance = PdfConformance.PdfA3B,                 // None (default), PdfA2B or PdfA3B
+    Attachments = [ubl],
+});
+```
+
+**Conformance.** `PdfA2B` and `PdfA3B` write PDF/A-2b or PDF/A-3b (ISO 19005-2/3, level B): every font embedded, an
+sRGB output intent and an XMP packet declaring the level, title and dates. A template selects a level with the front
+matter key `conformance: pdfa-3b`; `RenderSettings.Conformance` overrides it (`PdfConformance.None` turns it off).
+Validation fails before anything is laid out when the document can't conform: the PDF standard fonts are not
+embedded, so a conformant document needs a declared TrueType font as `theme.fontName` (the error names the standard
+font). The CLI option is `--conformance pdfa-2b|pdfa-3b`. PDF/A level "a" (tagged PDF), PDF/UA and PDF/A-1 are not
+supported.
+
+**Attachments.** Any number of files, with PDF/A-3b or without a conformance level (PDF/A-2b doesn't allow embedded
+files, so attachments with `PdfA2B` fail validation). Each attachment has a file name (no directory; unique,
+case-insensitive), the content (`byte[]`/`ReadOnlyMemory<byte>`, or a stream with
+`PdfAttachment.FromStream`/`FromStreamAsync`), a `type/subtype` MIME type without parameters, a relationship, an
+optional description and an optional modification date. Each one appears in the reader's attachment list, is
+associated with the document (`/AF`) and extracts byte-for-byte. Attachments are library-only; the CLI has no option
+for them.
+
+**Custom XMP.** `XmpMetadata` takes an `XDocument` (`x:xmpmeta` or `rdf:RDF` with `rdf:Description` elements) that is
+merged into the document's XMP packet, for example a profile's properties and the PDF/A extension schema that
+describes them. The library's own entries win on conflict: the PDF/A identification (`pdfaid:*`), `dc:title`,
+`dc:format`, the `xmp:` dates, `pdf:Producer` and `pdf:PDFVersion`. Custom XMP needs a conformance level, because
+only a PDF/A render has an XMP packet.
+
+```csharp
+var xmp = XDocument.Parse("""
+    <x:xmpmeta xmlns:x="adobe:ns:meta/">
+      <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about="" xmlns:ex="urn:example:document#">
+          <ex:DocumentType>INVOICE</ex:DocumentType>
+        </rdf:Description>
+        <!-- plus an rdf:Description with the pdfaExtension:schemas entry that describes ex:DocumentType -->
+      </rdf:RDF>
+    </x:xmpmeta>
+    """);
+var settings = new RenderSettings { Conformance = PdfConformance.PdfA3B, Attachments = [ubl], XmpMetadata = xmp };
+```
+
+A Factur-X or ZUGFeRD invoice can be built the same way: attach the CII XML under the file name and relationship the
+profile prescribes, and supply the profile's XMP properties and extension schema as `XmpMetadata`. The library has no
+built-in knowledge of Factur-X, ZUGFeRD, XRechnung or Peppol.
+
+Output stays byte-deterministic with a conformance level, attachments and custom XMP. The complete, runnable example
+(including the extension schema) is `example/archiving/render-pdfa.cs`; CI validates its output with
+[veraPDF](https://verapdf.org).
+
 ## Validation
 
 ```csharp
 ValidationResult result = template.Validate(sampleRecords);
 if (!result.IsValid) { foreach (var error in result.Errors) Console.WriteLine(error); }
+
+ValidationResult archival = template.Validate(sampleRecords, new RenderSettings { Conformance = PdfConformance.PdfA2B });
 ```
 
 `Validate` binds sample records without writing PDFs and reports every failing record: missing fields, values of the
-wrong type for a filter, invalid blocks and missing or unsupported images. Template errors were already reported by
-parsing.
+wrong type for a filter, invalid blocks and missing or unsupported images. With render settings it also reports what
+prevents rendering with their conformance level, attachments and XMP metadata, and binds with their culture.
+Template errors were already reported by parsing.
 
 ## Errors
 
 Every error is a `DocumentTemplateException` whose message names the template, the line and the record (its index
 counted from 1, or `RenderSettings.RecordId`), plus the field, filter or asset path involved: a missing field
 (`Field 'customer.vat' could not be resolved`), a filter on a value of the wrong type, an invalid block, a missing
-image or a table row that doesn't fit on a page. Its properties carry the same information: `TemplateName`, `Line` (when known), `Record` (`null` at parse time) and
+image, a table row that doesn't fit on a page, or a render setting that can't be honoured (a standard font with a
+conformance level, attachments with PDF/A-2b, duplicate attachment names). Its properties carry the same information: `TemplateName`, `Line` (when known), `Record` (`null` at parse time) and
 `Errors` (all messages, when there are several). A record that isn't a JSON object throws `ArgumentException`.
 
 ## Culture and Containers

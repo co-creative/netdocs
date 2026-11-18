@@ -28,6 +28,23 @@ When the input array contains multiple records, `--output` is a directory and `-
 netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output --name "{invoiceNo}.pdf"
 ```
 
+## Render PDF/A
+
+`--conformance pdfa-2b` or `--conformance pdfa-3b` renders every record as an archival PDF/A file (overriding the
+template's `conformance`; `--conformance none` turns it off). The template needs a declared TrueType font; with a
+standard font the command fails with exit code 1 before writing anything. Attachments are library-only (see
+[library-usage.md](library-usage.md#archiving-and-attachments)).
+
+```powershell
+netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output --name "{invoiceNo}.pdf" --conformance pdfa-3b
+```
+
+`template validate` takes the same option to check that a template can be rendered as PDF/A:
+
+```powershell
+netpdf template validate --template .\templates\invoice.md --conformance pdfa-2b
+```
+
 ## Read JSON From STDIN
 
 ```powershell

@@ -49,6 +49,10 @@ Supported keys:
 - `documentTitle`
 - `culture`: an IETF tag such as `nl-BE`, `fr-BE` or `en-GB` for the formatting filters (see
   [Formatting values](#formatting-values)); without it the invariant culture applies
+- `conformance`: `pdfa-2b` or `pdfa-3b` renders an archival PDF/A file, `none` (the default) a plain PDF; it needs a
+  declared TrueType font as `theme.fontName` (see [Fonts](#fonts)). The CLI's `--conformance` and the library's
+  `RenderSettings.Conformance` override it. Attachments (PDF/A-3b) are added through the library, see
+  [Archiving and attachments](library-usage.md#archiving-and-attachments).
 - `page.size` (`A4` or `Letter`)
 - `page.marginsCm` (`[top, left, bottom, right]`)
 - `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
@@ -125,6 +129,8 @@ theme:
   Helvetica. Any other name is a validation error.
 - Standard fonts are not embedded and only support printable ASCII: text with accents or symbols (`é`, `ë`, `€`)
   needs a declared font, and validation names the field and character otherwise.
+- PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) requires every font to be embedded, so a standard font fails
+  validation with a conformance level; declare a TrueType font.
 
 The fiscal certificate example declares Lato (SIL Open Font License, `example/fiscal-certifications/fonts`).
 
@@ -305,6 +311,8 @@ The same `DocumentTemplateSpec` validator is applied after binding:
   TrueType (`.ttf`); text set in a standard font must be printable ASCII.
 - Images must be PNG or JPEG (files or `data:` URIs).
 - `culture` must be a known culture; filters must be known and have valid arguments.
+- `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
+  (embedded) font.
 - Table `borders` must be `grid`, `rows` or `none`.
 - Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.
 

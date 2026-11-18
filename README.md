@@ -6,7 +6,8 @@ plus JSON data.
 - **CLI** (`Net.Code.Pdf/`, assembly `netpdf`): `split`, `merge`, `template validate` and `template render`.
 - **Library** (`Net.Code.Pdf.Templating/`, package `Net.Code.Pdf.Templating`, preview): parse a Markdown template
   once and render records in-process to a byte array or a stream, with culture-aware formatting, embedded fonts and
-  images from disk, memory, embedded resources or `data:` URIs. The CLI's `template` commands use the same library.
+  images from disk, memory, embedded resources or `data:` URIs, PDF/A-2b/3b output and file attachments (for
+  example the UBL XML of an invoice). The CLI's `template` commands use the same library.
 
 Both are managed-only (PdfPig, Cocona) and run on Windows, Linux and macOS; rendering is byte-deterministic.
 
@@ -32,6 +33,7 @@ dotnet run --project Net.Code.Pdf -- split --help
 
 The `template render` data is always a JSON array: one record gives one file, several give a directory of files
 named with `--name` (for example `"{invoiceNo}.pdf"`). Existing files are only overwritten with `--force`.
+`--conformance pdfa-2b|pdfa-3b` renders archival PDF/A files.
 
 ## Library
 
@@ -47,7 +49,8 @@ byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 - [Template format](docs/templating/template-format.md): front matter, directives, tables, fonts, formatting filters
 - [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors
 - [CLI examples](docs/templating/cli-examples.md)
-- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers) and a fiscal certificate letter
+- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers), a fiscal certificate letter, and
+  the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`)
 - [OpenSpec changes](openspec/): current proposals and specs
 
 The package is built by CI (`dotnet pack`, uploaded as a workflow artifact) but not published to any feed yet.
