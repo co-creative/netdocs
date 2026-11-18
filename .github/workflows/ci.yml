@@ -19,3 +19,10 @@ jobs:
           global-json-file: global.json
       - run: dotnet build Net.Code.Pdf.slnx -c Release
       - run: dotnet test Net.Code.Pdf.slnx -c Release --no-build
+      # Packs the templating library; the .nupkg is only kept as a workflow artifact (not published to any feed).
+      - run: dotnet pack Net.Code.Pdf.slnx -c Release --no-build -o artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nupkg
+          path: artifacts/*.nupkg
+          if-no-files-found: error
