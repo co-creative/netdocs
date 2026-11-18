@@ -507,6 +507,31 @@ public sealed class PdfArchivingTests
     }
 
     [Fact]
+    public void Title_WithAControlCharacter_IsLeftOutOfTheXmpTitle()
+    {
+        var template = DocumentTemplate.Parse(
+            """
+            ---
+            documentTitle: "Quote {{ number }}"
+            fonts:
+              Lato:
+                regular: ../fonts/Lato-Regular.ttf
+            theme:
+              fontName: Lato
+            ---
+
+            Quote
+            """,
+            InvoiceOptions());
+
+        using var pdf = new PdfArchiveReader(template.Render(
+            new { Number = "Q\u00071" },
+            new RenderSettings { Conformance = PdfConformance.PdfA3B }));
+
+        Assert.Equal("Quote Q1", pdf.XmpTitle);
+    }
+
+    [Fact]
     public void CustomXmp_WithoutConformance_IsRejected()
     {
         var ex = Assert.Throws<DocumentTemplateException>(

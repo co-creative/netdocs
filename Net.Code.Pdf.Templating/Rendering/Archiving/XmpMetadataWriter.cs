@@ -1,3 +1,4 @@
+using System.Xml;
 using System.Xml.Linq;
 
 namespace Net.Code.Pdf.Templating.Rendering.Archiving;
@@ -57,7 +58,7 @@ internal static class XmpMetadataWriter
                 DublinCore + "title",
                 new XElement(
                     Rdf + "Alt",
-                    new XElement(Rdf + "li", new XAttribute(XNamespace.Xml + "lang", "x-default"), title))),
+                    new XElement(Rdf + "li", new XAttribute(XNamespace.Xml + "lang", "x-default"), ToXmlText(title)))),
             new XElement(XmpBasic + "CreateDate", date),
             new XElement(XmpBasic + "ModifyDate", date),
             new XElement(XmpBasic + "MetadataDate", date));
@@ -76,6 +77,14 @@ internal static class XmpMetadataWriter
 
         return new XDocument(
             new XElement(XmpMeta + "xmpmeta", new XAttribute(XNamespace.Xmlns + "x", XmpMeta), rdf));
+    }
+
+    /// <summary>The text without characters XML can't hold (control characters), which would fail serialisation.</summary>
+    private static string ToXmlText(string text)
+    {
+        return text.All(character => XmlConvert.IsXmlChar(character) || char.IsSurrogate(character))
+            ? text
+            : new string(text.Where(character => XmlConvert.IsXmlChar(character) || char.IsSurrogate(character)).ToArray());
     }
 
     private static bool IsLibraryProperty(XName name)
