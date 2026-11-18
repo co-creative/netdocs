@@ -43,3 +43,7 @@
 - 5.1: both examples were re-rendered and compared with the MigraDoc output by text and layout (same content, same
   positions of the positioned blocks; slightly tighter spacing). The owner's visual approval is still open.
 - 5.2: `openspec validate pdfpig-layout-engine --strict` passes; archiving waits for the merge.
+- Review fixes: 1/2/4-bit grayscale PNGs and interlaced palette PNGs, which PdfPig 0.1.16 can't decode, are rewritten
+  to 8-bit indexed PNGs before embedding (`PngNormalizer`); a TrueType face with more than 255 distinct characters
+  is embedded once per 255 characters instead of failing. Both are covered by tests (`PngImageTests`,
+  `PdfRenderingTests`) and described in design.md, Implementation Notes.
