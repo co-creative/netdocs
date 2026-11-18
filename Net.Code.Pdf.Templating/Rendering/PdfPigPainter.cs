@@ -45,7 +45,7 @@ internal static class PdfPigPainter
 
     private sealed class PagePainter(PdfDocumentBuilder builder, DocumentResources resources)
     {
-        private readonly Dictionary<IFontMetrics, PdfDocumentBuilder.AddedFont> _fonts = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<IFontMetrics, EmbeddedFace> _faces = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<string, PdfPageBuilder.AddedImage> _images = new(StringComparer.Ordinal);
 
         public void Paint(PdfPageBuilder page, LaidOutPage laidOut, double pageHeight)
@@ -80,9 +80,36 @@ internal static class PdfPigPainter
 
         private void PaintText(PdfPageBuilder page, TextRun text, double pageHeight)
         {
-            var font = GetFont(text.Style);
+            var metrics = resources.GetFont(text.Style);
+            var face = GetFace(metrics);
+            var baseline = pageHeight - text.Baseline;
             page.SetTextAndFillColor(text.Color.R, text.Color.G, text.Color.B);
-            page.AddText(text.Text, text.FontSize, new PdfPoint(text.X, pageHeight - text.Baseline), font);
+
+            if (text.Text.Length == 0)
+            {
+                page.AddText(text.Text, text.FontSize, new PdfPoint(text.X, baseline), face.FirstCopy());
+                return;
+            }
+
+            // A run whose characters live in different copies of the face is written as one segment per copy,
+            // each placed at the advance width of the characters before it.
+            var x = text.X;
+            var start = 0;
+            var copy = face.CopyFor(text.Text[0]);
+            for (var i = 1; i <= text.Text.Length; i++)
+            {
+                var next = i < text.Text.Length ? face.CopyFor(text.Text[i]) : -1;
+                if (next == copy)
+                {
+                    continue;
+                }
+
+                var segment = text.Text[start..i];
+                page.AddText(segment, text.FontSize, new PdfPoint(x, baseline), face.GetCopy(copy));
+                x += metrics.MeasureWidth(segment, text.FontSize);
+                start = i;
+                copy = next;
+            }
         }
 
         private void PaintImage(PdfPageBuilder page, ImageItem image, double pageHeight)
@@ -120,23 +147,74 @@ internal static class PdfPigPainter
             }
         }
 
-        private PdfDocumentBuilder.AddedFont GetFont(FontStyle style)
+        private EmbeddedFace GetFace(IFontMetrics metrics)
         {
-            var metrics = resources.GetFont(style);
-            if (_fonts.TryGetValue(metrics, out var added))
+            if (!_faces.TryGetValue(metrics, out var face))
             {
-                return added;
+                face = metrics switch
+                {
+                    TrueTypeFontMetrics trueType => new EmbeddedFace(() => builder.AddTrueTypeFont(trueType.FontBytes), EmbeddedFace.TrueTypeCapacity),
+                    StandardFontMetrics standard => new EmbeddedFace(() => builder.AddStandard14Font(standard.Font), capacity: null),
+                    _ => throw new InvalidOperationException($"Unsupported font metrics {metrics.GetType().Name}.")
+                };
+
+                _faces[metrics] = face;
             }
 
-            added = metrics switch
-            {
-                TrueTypeFontMetrics trueType => builder.AddTrueTypeFont(trueType.FontBytes),
-                StandardFontMetrics standard => builder.AddStandard14Font(standard.Font),
-                _ => throw new InvalidOperationException($"Unsupported font metrics {metrics.GetType().Name}.")
-            };
+            return face;
+        }
+    }
 
-            _fonts[metrics] = added;
-            return added;
+    /// <summary>
+    /// One font face of the document, added to the PDF as one or more copies. PdfPig 0.1.16 writes a TrueType font
+    /// as a simple font with one-byte character codes, so one added copy holds at most 255 distinct characters;
+    /// characters beyond that go to a further copy of the same file. Characters are assigned to copies in first-use
+    /// order, so the output stays deterministic. Standard fonts have no such limit and use a single copy.
+    /// </summary>
+    private sealed class EmbeddedFace(Func<PdfDocumentBuilder.AddedFont> addCopy, int? capacity)
+    {
+        public const int TrueTypeCapacity = 255;
+
+        private readonly List<PdfDocumentBuilder.AddedFont> _copies = [];
+        private readonly Dictionary<char, int> _copyByCharacter = [];
+        private int _charactersInLastCopy;
+
+        public PdfDocumentBuilder.AddedFont FirstCopy()
+        {
+            if (_copies.Count == 0)
+            {
+                _copies.Add(addCopy());
+            }
+
+            return _copies[0];
+        }
+
+        public PdfDocumentBuilder.AddedFont GetCopy(int index) => _copies[index];
+
+        /// <summary>The index of the copy that writes <paramref name="character"/>, adding a copy when needed.</summary>
+        public int CopyFor(char character)
+        {
+            if (capacity is not { } limit)
+            {
+                FirstCopy();
+                return 0;
+            }
+
+            if (_copyByCharacter.TryGetValue(character, out var index))
+            {
+                return index;
+            }
+
+            if (_copies.Count == 0 || _charactersInLastCopy == limit)
+            {
+                _copies.Add(addCopy());
+                _charactersInLastCopy = 0;
+            }
+
+            _charactersInLastCopy++;
+            index = _copies.Count - 1;
+            _copyByCharacter[character] = index;
+            return index;
         }
     }
 }

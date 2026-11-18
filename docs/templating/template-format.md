@@ -69,6 +69,8 @@ theme:
 - `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
 - Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
   font's licence allows embedding.
+- There is no limit on the number of distinct characters. A face that writes more than 255 distinct characters in
+  one document is embedded once per 255 characters (a limit of the PDF writer), which makes the file a little larger.
 - `theme.fontName` names a declared family (case-insensitive) or a PDF standard font: `Helvetica` (alias `Arial`),
   `Times` (alias `Times New Roman`) or `Courier` (alias `Courier New`). Without `theme.fontName` the document uses
   Helvetica. Any other name is a validation error.

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
@@ -34,6 +35,41 @@ public sealed class PdfRenderingTests
         var lines = Lines(pdf.GetPage(1));
         Assert.Equal(text, string.Concat(lines[0].Select(letter => letter.Value)));
         Assert.All(lines[0], letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DeclaredFont_WithMoreThan255DistinctCharacters_RendersEveryCharacterInPlace()
+    {
+        // PdfPig writes one embedded TrueType copy per 255 distinct characters; the text must not notice.
+        var lato = new TrueTypeFontMetrics(
+            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fiscal-certifications", "fonts", "Lato-Regular.ttf")),
+            "Lato");
+        var characters = Enumerable.Range(0x21, 0x7E - 0x20).Concat(Enumerable.Range(0xA1, 0x17F - 0xA0))
+            .Select(code => (char)code)
+            .Where(character => character != '­' && !@"*_`#<>[]{}|\~&:""'".Contains(character) && lato.CanRender(character))
+            .ToArray();
+        Assert.True(characters.Length > 255, $"Only {characters.Length} distinct characters.");
+        var words = characters.Chunk(12).Select(chunk => new string(chunk)).ToArray();
+        var records = JsonSerializer.Serialize(new[] { new { many = string.Join(' ', words) } });
+        using var scope = new TempDirectory();
+
+        var output = Render(scope, Template("Lato", "{{ many }}"), records);
+        var first = File.ReadAllBytes(output);
+        var second = File.ReadAllBytes(Render(scope, Template("Lato", "{{ many }}"), records));
+
+        Assert.Equal(first, second);
+        using var pdf = PdfDocument.Open(output);
+        var lines = Lines(pdf.GetPage(1));
+        Assert.Equal(new string(characters), string.Concat(lines.SelectMany(line => line).Where(letter => letter.Value != " ").Select(letter => letter.Value)));
+        Assert.All(lines.SelectMany(line => line), letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
+        foreach (var line in lines)
+        {
+            Assert.Equal(Left, line[0].StartBaseLine.X, Tolerance);
+            for (var i = 1; i < line.Count; i++)
+            {
+                Assert.Equal(line[i - 1].EndBaseLine.X, line[i].StartBaseLine.X, Tolerance);
+            }
+        }
     }
 
     [Theory]

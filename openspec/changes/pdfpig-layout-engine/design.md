@@ -107,6 +107,14 @@ Decisions taken while implementing, where the code deviates from or refines the 
   `example/fiscal-certifications/fonts/OFL.txt`), whose line height (1.2 em) is close to Century Gothic's, so the
   positioned layout of the letter is unchanged. The invoice example keeps `Arial` and shows the standard-font
   fallback. No font is bundled in the library.
+- **More than 255 distinct characters per TrueType face (refines D3).** PdfPig 0.1.16 writes an embedded TrueType
+  font as a simple font with one-byte codes, so one added font holds at most 255 distinct characters and throws
+  beyond that. The painter adds a further copy of the same face for every next 255 characters (assigned in first-use
+  order, so the output stays deterministic) and splits a text run into one segment per copy, each placed at the
+  advance width of the text before it. Text extraction and positions are unchanged; the only cost is one more
+  (subsetted) font object per extra 255 characters. A document under the limit writes exactly the same bytes as
+  before. Standard fonts are unaffected (printable ASCII only). Composite (Type 0) fonts would lift the limit
+  properly but need an upstream PdfPig change or a vendored writer.
 - **Line boxes.** TrueType fonts use the `hhea` ascender, descender and line gap. Standard fonts use the AFM font
   bounding box (Helvetica 1.156 em, close to Arial's 1.15 em), because the AFM ascender/descender (0.925 em) would
   set lines much tighter than MigraDoc did.
