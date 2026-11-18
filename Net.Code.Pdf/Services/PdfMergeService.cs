@@ -1,3 +1,4 @@
+using Net.Code.Pdf.Templating.IO;
 using UglyToad.PdfPig.Writer;
 
 namespace Net.Code.Pdf.Services;
@@ -23,44 +24,13 @@ public sealed class PdfMergeService
             throw new ArgumentException("Output path is required.", nameof(outputPath));
         }
 
-        var fullOutputPath = Path.GetFullPath(outputPath);
-        var outputDirectory = Path.GetDirectoryName(fullOutputPath);
-        if (!string.IsNullOrWhiteSpace(outputDirectory))
+        // The output itself is never opened for writing: on failure staging deletes the temporary file.
+        using var staging = new StagedOutputFiles(new TemplateFileSystem());
+        using (var stream = staging.Create(Path.GetFullPath(outputPath)))
         {
-            Directory.CreateDirectory(outputDirectory);
+            PdfMerger.Merge(stream, inputPaths.ToArray());
         }
 
-        // Same directory as the output, so the final move is a rename on the same volume.
-        var temporaryPath = Path.Combine(
-            outputDirectory ?? string.Empty,
-            $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp");
-
-        try
-        {
-            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                PdfMerger.Merge(stream, inputPaths.ToArray());
-            }
-
-            File.Move(temporaryPath, fullOutputPath, overwrite: true);
-        }
-        catch
-        {
-            // Don't leave a partial PDF behind; the output itself was never opened for writing.
-            TryDelete(temporaryPath);
-            throw;
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Keep the original failure; a leftover temporary file is not the output.
-        }
+        staging.Commit();
     }
 }

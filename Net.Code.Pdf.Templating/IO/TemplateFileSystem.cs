@@ -51,4 +51,11 @@ public sealed class TemplateFileSystem : ITemplateFileSystem
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         File.Delete(path);
     }
+
+    public void MoveFile(string sourcePath, string destinationPath, bool overwrite)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+        File.Move(sourcePath, destinationPath, overwrite);
+    }
 }

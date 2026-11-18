@@ -33,6 +33,9 @@ dotnet run --project Net.Code.Pdf -- split --help
 
 The `template render` data is always a JSON array: one record gives one file, several give a directory of files
 named with `--name` (for example `"{invoiceNo}.pdf"`). Existing files are only overwritten with `--force`.
+Writing is all or nothing for `merge`, `split` and `template render`: every output is first written to a temporary
+file next to it and moved into place only when all outputs are complete, so a failure leaves no partial files and
+existing files untouched.
 `--conformance pdfa-2b|pdfa-3b` renders archival PDF/A files.
 
 ## Library

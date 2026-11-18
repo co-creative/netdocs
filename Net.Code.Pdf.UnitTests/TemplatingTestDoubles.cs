@@ -26,6 +26,21 @@ internal sealed class ThrowingRenderer : IDocumentTemplateRenderer
     }
 }
 
+/// <summary>Renders like <see cref="StubRenderer"/>, but fails half-way through the given (1-based) call.</summary>
+internal sealed class FailingOnCallRenderer(int failingCall) : IDocumentTemplateRenderer
+{
+    private int _calls;
+
+    public void Render(DocumentTemplateSpec spec, Stream output, string? assetBaseDirectory = null)
+    {
+        output.Write(Encoding.ASCII.GetBytes("%PDF-STUB"));
+        if (++_calls == failingCall)
+        {
+            throw new InvalidOperationException($"Renderer failed on call {_calls}.");
+        }
+    }
+}
+
 internal sealed record RenderCall(DocumentTemplateSpec Spec, string? AssetBaseDirectory);
 
 internal sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
@@ -76,6 +91,28 @@ internal sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
     }
 
     public void DeleteFile(string path) => _files.Remove(NormalizePath(path));
+
+    public void MoveFile(string sourcePath, string destinationPath, bool overwrite)
+    {
+        var source = NormalizePath(sourcePath);
+        var destination = NormalizePath(destinationPath);
+
+        if (!_files.TryGetValue(source, out var bytes))
+        {
+            throw new FileNotFoundException($"File not found: '{source}'.", source);
+        }
+
+        if (!overwrite && _files.ContainsKey(destination))
+        {
+            throw new IOException($"File already exists: '{destination}'.");
+        }
+
+        _files[destination] = bytes;
+        _files.Remove(source);
+    }
+
+    /// <summary>Every file, by full path.</summary>
+    public IReadOnlyCollection<string> Files => _files.Keys;
 
     public byte[] ReadFile(string path) => _files[NormalizePath(path)];
 

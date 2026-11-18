@@ -19,4 +19,10 @@ public interface ITemplateFileSystem
     Stream OpenWrite(string path);
 
     void DeleteFile(string path);
+
+    /// <summary>
+    /// Moves (renames) <paramref name="sourcePath"/> to <paramref name="destinationPath"/>, replacing an existing
+    /// destination when <paramref name="overwrite"/> is true. Used to move a completely written temporary file into place.
+    /// </summary>
+    void MoveFile(string sourcePath, string destinationPath, bool overwrite);
 }

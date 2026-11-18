@@ -340,6 +340,107 @@ public class TemplateRenderServiceTests
                 OutputPath: V("out", "invoice.pdf"))));
 
         Assert.False(fileSystem.FileExists(V("out", "invoice.pdf")));
+        Assert.DoesNotContain(fileSystem.Files, f => f.EndsWith(".tmp", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Render_RendererFailsWithForce_KeepsTheExistingOutput()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        var existing = "%PDF-EXISTING"u8.ToArray();
+        fileSystem.SeedFile(V("out", "invoice.pdf"), existing);
+        var service = new TemplateRenderService(new ThrowingRenderer(), fileSystem);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: V("templates", "invoice.md"),
+                Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
+                OutputPath: V("out", "invoice.pdf"),
+                Force: true)));
+
+        Assert.Equal("Renderer failed.", exception.Message);
+        Assert.Equal(existing, fileSystem.ReadFile(V("out", "invoice.pdf")));
+        Assert.Equal([V("out", "invoice.pdf")], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Render_BatchFailsOnALaterRecord_WritesNothingOfTheBatchAndKeepsExistingOutputs()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        var existing = "%PDF-EXISTING"u8.ToArray();
+        fileSystem.SeedFile(V("out", "INV-1001.pdf"), existing);
+        var service = new TemplateRenderService(new FailingOnCallRenderer(failingCall: 2), fileSystem);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: V("templates", "invoice.md"),
+                Records: ParseJson("""
+                    [
+                      { "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" },
+                      { "invoiceNo": "INV-1002", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 2" },
+                      { "invoiceNo": "INV-1003", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 3" }
+                    ]
+                    """),
+                OutputPath: V("out"),
+                NamePattern: "{invoiceNo}.pdf",
+                Force: true)));
+
+        Assert.Equal("Renderer failed on call 2.", exception.Message);
+
+        // The first record rendered fine, but the batch failed: its existing output is kept, nothing else written.
+        Assert.Equal(existing, fileSystem.ReadFile(V("out", "INV-1001.pdf")));
+        Assert.Equal([V("out", "INV-1001.pdf")], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Render_Batch_MovesEveryFileIntoPlaceAndLeavesNoTemporaryFiles()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        fileSystem.SeedFile(V("out", "INV-1001.pdf"), "%PDF-EXISTING"u8.ToArray());
+        var service = new TemplateRenderService(new StubRenderer(), fileSystem);
+
+        var result = service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: V("templates", "invoice.md"),
+                Records: ParseJson("""
+                    [
+                      { "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" },
+                      { "invoiceNo": "INV-1002", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 2" }
+                    ]
+                    """),
+                OutputPath: V("out"),
+                NamePattern: "{invoiceNo}.pdf",
+                Force: true));
+
+        Assert.Equal(2, result.WrittenFiles.Count);
+        Assert.Equal(
+            [V("out", "INV-1001.pdf"), V("out", "INV-1002.pdf")],
+            fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)).Order());
+        Assert.All(result.WrittenFiles, f => Assert.Equal("%PDF-STUB"u8.ToArray(), fileSystem.ReadFile(f)));
+    }
+
+    [Fact]
+    public void Render_RendererFailsWithForceOnDisk_KeepsTheExistingFileAndLeavesNoTemporaryFile()
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "invoice.pdf");
+        File.WriteAllText(output, "existing");
+        var service = new TemplateRenderService(new ThrowingRenderer(), new TemplateFileSystem());
+
+        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: Path.Combine(scope.Path, "invoice.md"),
+                Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
+                OutputPath: output,
+                Force: true)));
+
+        Assert.Equal("Renderer failed.", exception.Message);
+        Assert.Equal("existing", File.ReadAllText(output));
+        Assert.Equal([output], Directory.GetFiles(scope.Path));
     }
 
     [Fact]

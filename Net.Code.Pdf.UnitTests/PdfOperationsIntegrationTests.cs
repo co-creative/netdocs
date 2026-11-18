@@ -96,6 +96,70 @@ public class PdfOperationsIntegrationTests
     }
 
     [Fact]
+    public void Merge_InvalidInputWithExistingOutput_KeepsItAndLeavesNoTemporaryFile()
+    {
+        using var scope = new TempDirectory();
+
+        var first = Path.Combine(scope.Path, "first.pdf");
+        var corrupt = Path.Combine(scope.Path, "corrupt.pdf");
+        var output = Path.Combine(scope.Path, "merged.pdf");
+        CreatePdf(first, 2);
+        File.WriteAllText(corrupt, "this is not a PDF");
+        CreatePdf(output, 4);
+        var original = File.ReadAllBytes(output);
+
+        Assert.ThrowsAny<Exception>(() => new PdfMergeService().Merge([first, corrupt], output));
+
+        Assert.Equal(original, File.ReadAllBytes(output));
+        Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
+    }
+
+    [Fact]
+    public void Split_FailingLaterOutput_WritesNoPartAndKeepsExistingOutputs()
+    {
+        using var scope = new TempDirectory();
+
+        var input = Path.Combine(scope.Path, "input.pdf");
+        CreatePdf(input, 4);
+        var existing = Path.Combine(scope.Path, "out.1.pdf");
+        CreatePdf(existing, 7);
+        var original = File.ReadAllBytes(existing);
+
+        // The second output's directory can't be created: a file is in the way.
+        var blocker = Path.Combine(scope.Path, "blocked");
+        File.WriteAllText(blocker, "not a directory");
+        var outputs = new[] { existing, Path.Combine(blocker, "out.2.pdf") };
+
+        Assert.ThrowsAny<IOException>(
+            () => new PdfSplitService().Split(input, [new PageRange(1, 2), new PageRange(3, 4)], outputs));
+
+        Assert.Equal(original, File.ReadAllBytes(existing));
+        Assert.Equal(
+            new[] { blocker, input, existing }.Order(StringComparer.OrdinalIgnoreCase),
+            Directory.GetFiles(scope.Path).Order(StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Split_OverExistingOutputs_ReplacesThemAndLeavesNoTemporaryFiles()
+    {
+        using var scope = new TempDirectory();
+
+        var input = Path.Combine(scope.Path, "input.pdf");
+        CreatePdf(input, 3);
+        var outputs = new[] { Path.Combine(scope.Path, "out.1.pdf"), Path.Combine(scope.Path, "out.2.pdf") };
+        CreatePdf(outputs[0], 9);
+
+        new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs);
+
+        using (var first = PdfDocument.Open(outputs[0]))
+        {
+            Assert.Equal(1, first.NumberOfPages);
+        }
+
+        Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
+    }
+
+    [Fact]
     public void Split_MultipleRanges_ProducesOneOutputPerRange()
     {
         using var scope = new TempDirectory();
