@@ -37,4 +37,7 @@
   `DocumentTemplate`.
 - 4.2: `0.1.0-preview.1`; no licence expression (no licence file in the repository) and no publish step: owner
   decisions (see design.md, Implementation Notes).
-- 4.4: `openspec validate document-generation-api --strict` passes; archiving waits for the merge.
+- 4.4: `openspec validate document-generation-api --strict` passes; archiving waits for the merge.- Review fix: the `currency` filter's process-wide cache is keyed on the culture's name, so it no longer stores
+  anything read from the culture's `NumberFormat` (symbol and decimals of the culture's own currency are read at
+  format time). A customised culture passed in `RenderSettings.Culture` no longer leaks into later renders with
+  the stock culture of the same name (`TemplateFormattingTests.Currency_WithACustomisedCulture_...`).

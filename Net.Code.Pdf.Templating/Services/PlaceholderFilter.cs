@@ -124,6 +124,9 @@ internal static class ValueFormatter
     private const char NoBreakSpace = ' ';
     private const char NarrowNoBreakSpace = ' ';
 
+    // Keyed on the culture's name only, so the cached value never holds anything from the culture's NumberFormat:
+    // a caller may pass a customised clone with the same name (another symbol or decimals), and that must not leak
+    // into later renders. Null parts mean "take it from the culture being rendered".
     private static readonly ConcurrentDictionary<(string Code, string Culture), CurrencyFormat> CurrencyFormats = new();
 
     /// <summary>
@@ -171,8 +174,8 @@ internal static class ValueFormatter
         var currency = CurrencyFormats.GetOrAdd((filter.Argument!, culture.Name), key => ResolveCurrency(key.Code, culture));
 
         var format = (NumberFormatInfo)culture.NumberFormat.Clone();
-        format.CurrencySymbol = currency.Symbol;
-        format.CurrencyDecimalDigits = currency.Decimals;
+        format.CurrencySymbol = currency.Symbol ?? format.CurrencySymbol;
+        format.CurrencyDecimalDigits = currency.Decimals ?? format.CurrencyDecimalDigits;
         return number.ToString("C", format);
     }
 
@@ -249,7 +252,8 @@ internal static class ValueFormatter
         if (TryGetRegion(culture, out var ownRegion) &&
             ownRegion.ISOCurrencySymbol.Equals(code, StringComparison.OrdinalIgnoreCase))
         {
-            return new CurrencyFormat(culture.NumberFormat.CurrencySymbol, culture.NumberFormat.CurrencyDecimalDigits);
+            // The culture's own currency: its symbol and decimals, read from the culture at format time.
+            return new CurrencyFormat(null, null);
         }
 
         var candidates = CultureInfo.GetCultures(CultureTypes.SpecificCultures)
@@ -264,7 +268,7 @@ internal static class ValueFormatter
 
         var match = candidates.FirstOrDefault();
         return match is null
-            ? new CurrencyFormat(code, culture.NumberFormat.CurrencyDecimalDigits)
+            ? new CurrencyFormat(code, null)
             : new CurrencyFormat(match.NumberFormat.CurrencySymbol, match.NumberFormat.CurrencyDecimalDigits);
     }
 
@@ -287,5 +291,6 @@ internal static class ValueFormatter
         }
     }
 
-    private sealed record CurrencyFormat(string Symbol, int Decimals);
+    /// <summary>Currency symbol and decimals; null takes the value from the culture being rendered.</summary>
+    private sealed record CurrencyFormat(string? Symbol, int? Decimals);
 }

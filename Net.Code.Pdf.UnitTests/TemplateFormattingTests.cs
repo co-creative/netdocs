@@ -277,6 +277,25 @@ public sealed class TemplateFormattingTests
     }
 
     [Fact]
+    public void Currency_WithACustomisedCulture_DoesNotLeakIntoLaterRendersWithTheStockCulture()
+    {
+        var template = DocumentTemplate.Parse("Total: {{ total | currency:USD }}");
+        var record = new { total = 5m };
+        var custom = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+        custom.NumberFormat.CurrencySymbol = "USD$";
+        custom.NumberFormat.CurrencyDecimalDigits = 0;
+
+        var customised = Text(template.Render(record, new RenderSettings { Culture = custom }));
+        var stock = Text(template.Render(record, new RenderSettings { Culture = CultureInfo.GetCultureInfo("en-US") }));
+        var customisedAgain = Text(template.Render(record, new RenderSettings { Culture = custom }));
+
+        Assert.Contains("Total: USD$5", customised);
+        Assert.Contains("Total: $5.00", stock);
+        Assert.Contains("Total: USD$5", customisedAgain);
+        Assert.DoesNotContain("USD$5.", customisedAgain);
+    }
+
+    [Fact]
     public void SettingsCulture_AppliesToATemplateWithoutCulture()
     {
         var template = DocumentTemplate.Parse("Total: {{ total | number:2 }}");
