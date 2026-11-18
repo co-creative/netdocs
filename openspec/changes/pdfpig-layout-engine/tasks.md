@@ -27,9 +27,19 @@
 - [x] 4.1 Remove PDFsharp-MigraDoc and the `System.Security.Cryptography.Pkcs` override; the Century Gothic fallback goes with them
 - [x] 4.2 Convert `example/invoices/assets/logo.bmp` to PNG; switch the fiscal example to Arial and document brand fonts in its README
 - [x] 4.3 Move CI to `ubuntu-latest`; update the agent rules (CI, licence pin note, determinism) and run `apm install` + `apm compile`
-- [ ] 4.4 Update `docs/templating/template-format.md` (fonts, image formats, breaking changes)
+- [x] 4.4 Update `docs/templating/template-format.md` (fonts, image formats, breaking changes)
 
 ## 5. Review
 
 - [ ] 5.1 Re-render both examples; owner compares them with the MigraDoc output and approves the look
 - [ ] 5.2 `openspec validate pdfpig-layout-engine` and archive after merge
+
+## Notes
+
+- 1.3: standard-font text is limited to printable ASCII, not WinAnsi (PdfPig 0.1.16 writes standard fonts with
+  StandardEncoding); see design.md, Implementation Notes.
+- 4.2: the fiscal example embeds Lato (SIL OFL) instead of switching to Arial, because Arial maps to a standard font
+  that can't write `Ethiopië`; its README documents brand fonts.
+- 5.1: both examples were re-rendered and compared with the MigraDoc output by text and layout (same content, same
+  positions of the positioned blocks; slightly tighter spacing). The owner's visual approval is still open.
+- 5.2: `openspec validate pdfpig-layout-engine --strict` passes; archiving waits for the merge.

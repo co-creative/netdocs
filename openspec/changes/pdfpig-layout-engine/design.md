@@ -92,3 +92,47 @@ Other formats fail validation in the existing asset check, before anything is wr
 
 One change, merged when the examples render and the owner approved their look. Breaking template points (BMP,
 unknown font names) are listed in the docs; rollback is reverting the merge (PDFsharp comes back with it).
+
+## Implementation Notes (2026-11-18)
+
+Decisions taken while implementing, where the code deviates from or refines the decisions above:
+
+- **Standard fonts cover printable ASCII, not WinAnsi (refines D3).** PdfPig 0.1.16 writes standard-14 fonts with
+  StandardEncoding and offers no way to set `/WinAnsiEncoding`: `é`, `ç` and `€` are rejected or come out as the
+  wrong glyphs. Validation therefore accepts only printable ASCII (U+0020 to U+007E) for text set in a standard
+  font and names the field and character, with the hint to declare a TrueType font. Lifting this needs an upstream
+  fix or a vendored writer; the spec is unaffected (it doesn't promise WinAnsi).
+- **The fiscal example embeds Lato instead of switching to Arial (refines D3).** Its text contains `Ethiopië`, which
+  a standard font can't write. It declares Lato (SIL OFL 1.1, static TrueType files from google/fonts, licence in
+  `example/fiscal-certifications/fonts/OFL.txt`), whose line height (1.2 em) is close to Century Gothic's, so the
+  positioned layout of the letter is unchanged. The invoice example keeps `Arial` and shows the standard-font
+  fallback. No font is bundled in the library.
+- **Line boxes.** TrueType fonts use the `hhea` ascender, descender and line gap. Standard fonts use the AFM font
+  bounding box (Helvetica 1.156 em, close to Arial's 1.15 em), because the AFM ascender/descender (0.925 em) would
+  set lines much tighter than MigraDoc did.
+- **Typed layout blocks.** `LayoutBlockMapper` maps the string-typed `DocumentBlockSpec` onto typed records
+  (`TextBlock`, `TableBlock`, `ImageBlock`, `DividerBlock`, `SpacerBlock`, `PageBreakBlock`) with defaults resolved
+  and lengths in points; the layout engine switches on those types. The laid-out model (D2) is typed the same way
+  (`TextRun`, `ImageItem`, `LineItem`, `RectangleItem`), with coordinates from the top-left of the page.
+- **Header and footer bands (D6).** Bands sit `min(1.25 cm, margin / 2)` from the page edge (1.25 cm was MigraDoc's
+  default); the body keeps the page margins unless a band needs more room, then it keeps a 0.2 cm gap to the band.
+  Band text is 9 pt gray, centered; the footer is the footer text followed by "X / Y".
+- **Spacing.** Headings, paragraphs, tables and images keep their spacing after (D5). Spacers advance by exactly
+  their height and dividers by 0.1 cm + 1 pt + 0.2 cm: MigraDoc also added an empty line's height for both, so the
+  new output is slightly tighter. Headings move to the next page as a whole; paragraphs split between lines.
+- **Images (D8).** Without a declared size one pixel is one point (72 dpi); with both width and height and
+  `keepAspectRatio=true` the image is fitted inside the box. Flow images wider than the content are scaled down;
+  a flow image taller than the content height is a rendering error.
+- **Assets through the file system.** `ITemplateFileSystem` gained `OpenRead`; fonts and images are read through
+  it (no direct disk access in the renderer), and validation checks file signatures (PNG, JPEG, TrueType
+  `0x00010000`/`true`; `OTTO` and `ttcf` get specific errors). Font declarations, `theme.fontName` and font files
+  are checked once per template, also by `template validate` without data.
+- **Fill-only rectangles.** PdfPig's `DrawRectangle(fill: true)` also strokes, so table shading is written as raw
+  content-stream operations (`re`, `f`) through `PdfPageBuilder.CurrentStream.Operations`.
+- **Determinism (D7).** `PdfRenderSettings(CreationDate)` is the library option (default 2000-01-01T00:00:00Z); no
+  CLI option was added. The trailer `/ID` is patched as designed; the build fails loudly if PdfPig stops writing
+  it in the expected format. Verified: the fiscal example renders to the same bytes on Windows and on Linux.
+- **Text runs (D4).** Each line is one run, justified lines one run per word plus its trailing space. No space is
+  written at line ends, so `page.Text` joins wrapped lines without a space; word extraction (`GetWords`) splits them.
+- **Linux CI.** Before switching CI to `ubuntu-latest`, the whole suite was run on Linux (WSL, .NET 11 SDK): the
+  in-memory file-system tests now build their paths with `Path.Combine` instead of `C:\` literals.
