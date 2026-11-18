@@ -1,0 +1,223 @@
+using System.CommandLine;
+
+namespace Net.Code.Pdf.Commands;
+
+/// <summary>
+/// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c> and
+/// <c>template validate</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
+/// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr.
+/// </summary>
+public static class NetPdfCommandLine
+{
+    /// <summary>Builds the root command.</summary>
+    /// <param name="input">STDIN for <c>--data -</c>; null means <see cref="Console.In"/>.</param>
+    public static RootCommand Create(TextReader? input = null)
+    {
+        var root = new RootCommand("Split, merge and render PDF files.")
+        {
+            CreateMergeCommand(),
+            CreateSplitCommand(),
+            CreateTemplateCommand(input),
+        };
+
+        return root;
+    }
+
+    /// <summary>Parses <paramref name="args"/> and runs the matching command.</summary>
+    public static int Run(string[] args, InvocationConfiguration? configuration = null, TextReader? input = null)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        return Create(input).Parse(args).Invoke(configuration);
+    }
+
+    private static Command CreateMergeCommand()
+    {
+        var inputs = new Argument<string[]>("inputs")
+        {
+            Description = "Input PDF files in merge order.",
+            Arity = ArgumentArity.OneOrMore,
+        };
+
+        // A variadic argument would otherwise swallow an unknown option such as --outptu as an input file name.
+        inputs.Validators.Add(result =>
+        {
+            foreach (var token in result.Tokens)
+            {
+                if (token.Value.Length > 1 && token.Value[0] == '-')
+                {
+                    result.AddError($"Unrecognized command or argument '{token.Value}'.");
+                }
+            }
+        });
+        var output = new Option<string>("--output")
+        {
+            Description = "Output PDF file path.",
+            Required = true,
+        };
+        var force = new Option<bool>("--force")
+        {
+            Description = "Overwrite output when it already exists.",
+        };
+
+        var command = new Command("merge", "Merge multiple PDF files into a single output file.")
+        {
+            inputs,
+            output,
+            force,
+        };
+
+        command.SetAction(parseResult => PdfCommandsFor(parseResult).Merge(
+            parseResult.GetRequiredValue(inputs),
+            parseResult.GetRequiredValue(output),
+            parseResult.GetValue(force)));
+
+        return command;
+    }
+
+    private static Command CreateSplitCommand()
+    {
+        var input = new Argument<string>("input")
+        {
+            Description = "Input PDF file path.",
+        };
+        var ranges = new Option<string>("--ranges")
+        {
+            Description = "Comma-separated ranges: 3-5, -5, 5-, or -.",
+            Required = true,
+        };
+        var output = new Option<string?>("--output")
+        {
+            Description = "Output base file path. Default: input file base name.",
+        };
+        var suffixes = new Option<string?>("--suffixes")
+        {
+            Description = "Comma-separated suffixes for outputs, one per range.",
+        };
+        var force = new Option<bool>("--force")
+        {
+            Description = "Overwrite output files when they already exist.",
+        };
+
+        var command = new Command("split", "Split a PDF file into separate files by page ranges.")
+        {
+            input,
+            ranges,
+            output,
+            suffixes,
+            force,
+        };
+
+        command.SetAction(parseResult => PdfCommandsFor(parseResult).Split(
+            parseResult.GetRequiredValue(input),
+            parseResult.GetRequiredValue(ranges),
+            parseResult.GetValue(output),
+            parseResult.GetValue(suffixes),
+            parseResult.GetValue(force)));
+
+        return command;
+    }
+
+    private static Command CreateTemplateCommand(TextReader? stdin)
+    {
+        return new Command("template", "Template-based PDF generation commands.")
+        {
+            CreateRenderCommand(stdin),
+            CreateValidateCommand(stdin),
+        };
+    }
+
+    private static Command CreateRenderCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+        var data = new Option<string>("--data")
+        {
+            Description = "Data JSON array file path or '-' for STDIN.",
+            Required = true,
+        };
+        var output = new Option<string>("--output")
+        {
+            Description = "Output PDF file path (single record) or output directory (multiple records).",
+            Required = true,
+        };
+        var name = new Option<string?>("--name")
+        {
+            Description = "Output file name pattern for multiple records, e.g. '{invoiceNo}.pdf'.",
+        };
+        var force = new Option<bool>("--force")
+        {
+            Description = "Overwrite output files when they already exist.",
+        };
+        var conformance = new Option<string?>("--conformance")
+        {
+            Description = "PDF/A conformance level of every output file: pdfa-2b, pdfa-3b or none (overrides the template's conformance).",
+        };
+
+        var command = new Command("render", "Render one or more PDFs from a template and JSON array data payload.")
+        {
+            template,
+            data,
+            output,
+            name,
+            force,
+            conformance,
+        };
+
+        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Render(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetRequiredValue(data),
+            parseResult.GetRequiredValue(output),
+            parseResult.GetValue(name),
+            parseResult.GetValue(force),
+            parseResult.GetValue(conformance)));
+
+        return command;
+    }
+
+    private static Command CreateValidateCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+        var data = new Option<string?>("--data")
+        {
+            Description = "Optional data JSON array file path or '-' for STDIN.",
+        };
+        var conformance = new Option<string?>("--conformance")
+        {
+            Description = "Also check that the template can be rendered as pdfa-2b or pdfa-3b.",
+        };
+
+        var command = new Command("validate", "Validate a template, optionally against sample JSON array data.")
+        {
+            template,
+            data,
+            conformance,
+        };
+
+        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Validate(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetValue(data),
+            parseResult.GetValue(conformance)));
+
+        return command;
+    }
+
+    private static PdfCommands PdfCommandsFor(ParseResult parseResult)
+    {
+        var configuration = parseResult.InvocationConfiguration;
+        return new PdfCommands(configuration.Output, configuration.Error);
+    }
+
+    private static TemplateCommands TemplateCommandsFor(ParseResult parseResult, TextReader? stdin)
+    {
+        var configuration = parseResult.InvocationConfiguration;
+        return new TemplateCommands(stdin, configuration.Output, configuration.Error);
+    }
+}

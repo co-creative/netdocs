@@ -1,26 +1,50 @@
 using System.Text.Json;
-using Cocona;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Services;
 using Net.Code.Pdf.Validation;
 
 namespace Net.Code.Pdf.Commands;
 
+/// <summary>
+/// The <c>template render</c> and <c>template validate</c> commands. <see cref="NetPdfCommandLine"/> maps the
+/// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
+/// (the console by default).
+/// </summary>
 public sealed class TemplateCommands
 {
     private readonly ITemplateRenderService _templateService = new TemplateRenderService();
+    private readonly TextReader? _input;
+    private readonly TextWriter? _output;
+    private readonly TextWriter? _error;
 
-    [Command("render", Description = "Render one or more PDFs from a template and JSON array data payload.")]
+    /// <summary>Reads <see cref="Console.In"/> and writes to <see cref="Console.Out"/> and <see cref="Console.Error"/>.</summary>
+    public TemplateCommands()
+        : this(input: null, output: null, error: null)
+    {
+    }
+
+    /// <summary>Uses the given reader and writers; a null one means the console.</summary>
+    public TemplateCommands(TextReader? input, TextWriter? output, TextWriter? error)
+    {
+        _input = input;
+        _output = output;
+        _error = error;
+    }
+
+    // Resolved on every use, so a redirected console is honoured.
+    private TextReader Input => _input ?? Console.In;
+
+    private TextWriter Output => _output ?? Console.Out;
+
+    private TextWriter Error => _error ?? Console.Error;
+
     public int Render(
-        [Option("template", Description = "Template file path.")] string template,
-        [Option("data", Description = "Data JSON array file path or '-' for STDIN.")] string data,
-        [Option("output", Description = "Output PDF file path (single record) or output directory (multiple records).")]
-            string output,
-        [Option("name", Description = "Output file name pattern for multiple records, e.g. '{invoiceNo}.pdf'.")]
-            string? name = null,
-        [Option("force", Description = "Overwrite output files when they already exist.")] bool force = false,
-        [Option("conformance", Description = "PDF/A conformance level of every output file: pdfa-2b, pdfa-3b or none (overrides the template's conformance).")]
-            string? conformance = null)
+        string template,
+        string data,
+        string output,
+        string? name = null,
+        bool force = false,
+        string? conformance = null)
     {
         try
         {
@@ -39,27 +63,22 @@ public sealed class TemplateCommands
                     Force: force,
                     Conformance: level));
 
-            Console.WriteLine($"Created {result.WrittenFiles.Count} file(s):");
+            Output.WriteLine($"Created {result.WrittenFiles.Count} file(s):");
             foreach (var path in result.WrittenFiles)
             {
-                Console.WriteLine(path);
+                Output.WriteLine(path);
             }
 
             return 0;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            Error.WriteLine(ex.Message);
             return 1;
         }
     }
 
-    [Command("validate", Description = "Validate a template, optionally against sample JSON array data.")]
-    public int Validate(
-        [Option("template", Description = "Template file path.")] string template,
-        [Option("data", Description = "Optional data JSON array file path or '-' for STDIN.")] string? data = null,
-        [Option("conformance", Description = "Also check that the template can be rendered as pdfa-2b or pdfa-3b.")]
-            string? conformance = null)
+    public int Validate(string template, string? data = null, string? conformance = null)
     {
         try
         {
@@ -77,21 +96,21 @@ public sealed class TemplateCommands
 
             if (result.IsValid)
             {
-                Console.WriteLine("Template is valid.");
+                Output.WriteLine("Template is valid.");
                 return 0;
             }
 
-            Console.Error.WriteLine("Template validation failed:");
+            Error.WriteLine("Template validation failed:");
             foreach (var error in result.Errors)
             {
-                Console.Error.WriteLine($"- {error}");
+                Error.WriteLine($"- {error}");
             }
 
             return 1;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            Error.WriteLine(ex.Message);
             return 1;
         }
     }
@@ -114,7 +133,7 @@ public sealed class TemplateCommands
         return fullPath;
     }
 
-    private static JsonElement LoadJsonPayload(string data)
+    private JsonElement LoadJsonPayload(string data)
     {
         if (string.IsNullOrWhiteSpace(data))
         {
@@ -125,7 +144,7 @@ public sealed class TemplateCommands
 
         if (data == "-")
         {
-            json = Console.In.ReadToEnd();
+            json = Input.ReadToEnd();
         }
         else
         {

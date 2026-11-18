@@ -1,4 +1,3 @@
-using Cocona;
 using Net.Code.Pdf.IO;
 using Net.Code.Pdf.Parsing;
 using Net.Code.Pdf.Services;
@@ -6,17 +5,36 @@ using Net.Code.Pdf.Validation;
 
 namespace Net.Code.Pdf.Commands;
 
-[HasSubCommands(typeof(TemplateCommands), "template", Description = "Template-based PDF generation commands.")]
+/// <summary>
+/// The <c>merge</c> and <c>split</c> commands. <see cref="NetPdfCommandLine"/> maps the command line onto these
+/// methods; they write their messages to the given writers (the console by default).
+/// </summary>
 public sealed class PdfCommands
 {
     private readonly PdfMergeService _mergeService = new();
     private readonly PdfSplitService _splitService = new();
+    private readonly TextWriter? _output;
+    private readonly TextWriter? _error;
 
-    [Command("merge", Description = "Merge multiple PDF files into a single output file.")]
-    public int Merge(
-        [Argument(Description = "Input PDF files in merge order.")] string[] inputs,
-        [Option("output", Description = "Output PDF file path.")] string output,
-        [Option("force", Description = "Overwrite output when it already exists.")] bool force = false)
+    /// <summary>Writes messages to <see cref="Console.Out"/> and <see cref="Console.Error"/>.</summary>
+    public PdfCommands()
+        : this(output: null, error: null)
+    {
+    }
+
+    /// <summary>Writes messages to <paramref name="output"/> and <paramref name="error"/> (null: the console).</summary>
+    public PdfCommands(TextWriter? output, TextWriter? error)
+    {
+        _output = output;
+        _error = error;
+    }
+
+    // Resolved on every write, so a redirected console is honoured.
+    private TextWriter Output => _output ?? Console.Out;
+
+    private TextWriter Error => _error ?? Console.Error;
+
+    public int Merge(string[] inputs, string output, bool force = false)
     {
         try
         {
@@ -36,23 +54,22 @@ public sealed class PdfCommands
 
             _mergeService.Merge(normalizedInputs, normalizedOutput);
 
-            Console.WriteLine($"Merged {normalizedInputs.Length} files into '{normalizedOutput}'.");
+            Output.WriteLine($"Merged {normalizedInputs.Length} files into '{normalizedOutput}'.");
             return 0;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            Error.WriteLine(ex.Message);
             return 1;
         }
     }
 
-    [Command("split", Description = "Split a PDF file into separate files by page ranges.")]
     public int Split(
-        [Argument(Description = "Input PDF file path.")] string input,
-        [Option("ranges", Description = "Comma-separated ranges: 3-5, -5, 5-, or -.")] string ranges,
-        [Option("output", Description = "Output base file path. Default: input file base name.")] string? output = null,
-        [Option("suffixes", Description = "Comma-separated suffixes for outputs, one per range.")] string? suffixes = null,
-        [Option("force", Description = "Overwrite output files when they already exist.")] bool force = false)
+        string input,
+        string ranges,
+        string? output = null,
+        string? suffixes = null,
+        bool force = false)
     {
         try
         {
@@ -75,17 +92,17 @@ public sealed class PdfCommands
 
             var writtenFiles = _splitService.Split(normalizedInput, parsedRanges, outputPaths);
 
-            Console.WriteLine($"Created {writtenFiles.Count} files:");
+            Output.WriteLine($"Created {writtenFiles.Count} files:");
             foreach (var path in writtenFiles)
             {
-                Console.WriteLine(path);
+                Output.WriteLine(path);
             }
 
             return 0;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            Error.WriteLine(ex.Message);
             return 1;
         }
     }
