@@ -29,6 +29,73 @@ public class PdfOperationsIntegrationTests
     }
 
     [Fact]
+    public void Merge_InvalidInput_LeavesNoOutputBehind()
+    {
+        using var scope = new TempDirectory();
+
+        var first = Path.Combine(scope.Path, "first.pdf");
+        var corrupt = Path.Combine(scope.Path, "corrupt.pdf");
+        var output = Path.Combine(scope.Path, "merged.pdf");
+
+        CreatePdf(first, 2);
+        File.WriteAllText(corrupt, "this is not a PDF");
+
+        var service = new PdfMergeService();
+
+        Assert.ThrowsAny<Exception>(() => service.Merge([first, corrupt], output));
+
+        Assert.False(File.Exists(output));
+        Assert.Equal(
+            [corrupt, first],
+            Directory.GetFiles(scope.Path).Order(StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Merge_InvalidInput_KeepsExistingOutputIntact()
+    {
+        using var scope = new TempDirectory();
+
+        var first = Path.Combine(scope.Path, "first.pdf");
+        var corrupt = Path.Combine(scope.Path, "corrupt.pdf");
+        var output = Path.Combine(scope.Path, "merged.pdf");
+
+        CreatePdf(first, 2);
+        File.WriteAllText(corrupt, "this is not a PDF");
+        CreatePdf(output, 3);
+        var original = File.ReadAllBytes(output);
+
+        var service = new PdfMergeService();
+
+        Assert.ThrowsAny<Exception>(() => service.Merge([first, corrupt], output));
+
+        Assert.Equal(original, File.ReadAllBytes(output));
+        Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
+    }
+
+    [Fact]
+    public void Merge_ExistingOutput_IsReplaced()
+    {
+        using var scope = new TempDirectory();
+
+        var first = Path.Combine(scope.Path, "first.pdf");
+        var second = Path.Combine(scope.Path, "second.pdf");
+        var output = Path.Combine(scope.Path, "merged.pdf");
+
+        CreatePdf(first, 1);
+        CreatePdf(second, 1);
+        CreatePdf(output, 5);
+
+        new PdfMergeService().Merge([first, second], output);
+
+        using (var merged = PdfDocument.Open(output))
+        {
+            Assert.Equal(2, merged.NumberOfPages);
+        }
+
+        Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
+    }
+
+    [Fact]
     public void Split_MultipleRanges_ProducesOneOutputPerRange()
     {
         using var scope = new TempDirectory();
