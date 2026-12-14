@@ -25,7 +25,7 @@
 - [x] 4.1 CLI `template render/validate` on top of `DocumentTemplate`; existing CLI tests unchanged and green
 - [x] 4.2 Package metadata, README, `-preview` version; `dotnet pack` artifact in CI
 - [x] 4.3 `docs/templating/library-usage.md`; update `template-format.md`; extend the invoice example with formatting, a totals table and Dutch page numbering
-- [ ] 4.4 `openspec validate document-generation-api`; archive after merge
+- [x] 4.4 `openspec validate document-generation-api`; archive after merge
 
 ## Notes
 
