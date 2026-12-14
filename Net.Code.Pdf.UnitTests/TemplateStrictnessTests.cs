@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
+using UglyToad.PdfPig;
 
 namespace Net.Code.Pdf.UnitTests;
 
@@ -134,6 +136,83 @@ public sealed class TemplateStrictnessTests
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "reference": "   " }""")));
 
         Assert.DoesNotContain("[-]", text, StringComparison.Ordinal);
+    }
+
+    // ---- literal braces ----
+
+    [Fact]
+    public void EscapedBraces_InTextHeadingsAndTableCells_WriteLiteralBraces()
+    {
+        const string markdown = """
+            ---
+            documentTitle: "Title \{{ raw \}} {{ name }}"
+            ---
+
+            # Heading \{{ h \}}
+
+            Use \{{ name \}} to print {{ name }}.
+
+            :::paragraph
+            Directive \{{body\}}
+            :::
+
+            :::table rowsFrom=lines
+            columns:
+              - header: "Head \{{x\}}"
+            cells:
+              - "Cell \{{ item \}} {{ item }}"
+            :::
+            """;
+        var template = DocumentTemplate.Parse(markdown);
+
+        var bytes = template.Render(Json("""{ "name": "Ada", "lines": [{ "item": "A1" }] }"""));
+        var text = DocumentTemplateTests.PdfText(bytes);
+
+        Assert.Contains("Heading {{ h }}", text, StringComparison.Ordinal);
+        Assert.Contains("Use {{ name }} to print Ada.", text, StringComparison.Ordinal);
+        Assert.Contains("Directive {{body}}", text, StringComparison.Ordinal);
+        Assert.Contains("Head {{x}}", text, StringComparison.Ordinal);
+        Assert.Contains("Cell {{ item }} A1", text, StringComparison.Ordinal);
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.True(pdf.Information.Title is "Title {{ raw }} Ada", pdf.Information.Title);
+    }
+
+    [Fact]
+    public void EscapedBraces_InAnImagePath_AreLiteral()
+    {
+        var png = TestPng.Build(4, 4, 8, 0, (x, y) => x * 60);
+        var assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("{{logo}}.png", png)]);
+        var template = DocumentTemplate.Parse(
+            "Intro\n\n:::image path=\"\\{{logo\\}}.png\" width=2\n:::\n",
+            new TemplateOptions { Assets = assets });
+
+        using var pdf = PdfDocument.Open(template.Render(Json("{}")));
+
+        Assert.Single(pdf.GetPage(1).GetImages());
+    }
+
+    [Fact]
+    public void EscapedBraces_AreNotMalformedPlaceholders_ButUnescapedLeftoversStillAre()
+    {
+        _ = DocumentTemplate.Parse("Only \\{{ and \\}} here, and \\{{ not a path \\}} too.");
+
+        var stray = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Text\n\nBad }} here"));
+        Assert.Contains("Malformed placeholder", stray.Message, StringComparison.Ordinal);
+        Assert.Equal(3, stray.Line);
+
+        // Both braces of a literal pair need the backslash.
+        var halfEscaped = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Write \\{{ name }} here"));
+        Assert.Contains("Malformed placeholder", halfEscaped.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RecordValues_WithBraces_RenderVerbatim()
+    {
+        var template = DocumentTemplate.Parse("Note: {{ note }}");
+
+        var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "note": "a {{ b }} \\{{ c \\}} d" }""")));
+
+        Assert.Contains(@"Note: a {{ b }} \{{ c \}} d", text, StringComparison.Ordinal);
     }
 
     private static object Json(string json)

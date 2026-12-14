@@ -16,8 +16,13 @@ Only Markdown templates are supported.
 - In Markdown templates, placeholders resolve against the current record root, case-insensitively.
 - `{{ record.some.path }}` also works, and always addresses the record, also inside a table row.
 - A path is letters, digits, `_`, `-` and `.`. A `{{` or `}}` that isn't part of a placeholder
-  (`{{ customer name }}`, `{{ total | number:2 }`) fails parsing, naming the line and the fragment; there is no
-  escape for literal double braces. Single braces (`{page}`) are plain text.
+  (`{{ customer name }}`, `{{ total | number:2 }`) fails parsing, naming the line and the fragment. Single braces
+  (`{page}`) are plain text.
+- Write `\{{` and `\}}` for literal double braces: `Use \{{ name \}} for the name` prints
+  `Use {{ name }} for the name`. Both braces of a pair need the backslash (`\{{ name }}` leaves a stray `}}` and fails
+  parsing). The escapes work wherever placeholders do: paragraphs, headings, `:::paragraph` bodies, table headers and
+  cells, the image `path` and `documentTitle`. Values from the record are never scanned for placeholders or escapes:
+  they print exactly as they are.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
 

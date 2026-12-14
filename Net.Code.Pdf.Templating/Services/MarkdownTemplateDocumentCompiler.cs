@@ -129,14 +129,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         foreach (Match match in PlaceholderPattern().Matches(text))
         {
-            if (!match.Groups[2].Success || _filters.ContainsKey(match.Groups[2].Value))
+            if (!match.Groups["filter"].Success || _filters.ContainsKey(match.Groups["filter"].Value))
             {
                 continue;
             }
 
             try
             {
-                _filters[match.Groups[2].Value] = PlaceholderFilter.Parse(match.Groups[2].Value);
+                _filters[match.Groups["filter"].Value] = PlaceholderFilter.Parse(match.Groups["filter"].Value);
             }
             catch (FormatException ex)
             {
@@ -149,7 +149,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             throw CreateBindingException(
                 lineNumber,
                 $"Malformed placeholder '{fragment}'. A placeholder is {{{{ path }}}} or {{{{ path | filter:argument }}}}, " +
-                "with a path of letters, digits, '_', '-' and '.'; '{{' and '}}' can't appear outside a placeholder.");
+                "with a path of letters, digits, '_', '-' and '.'; write '\\{{' and '\\}}' for literal '{{' and '}}'.");
         }
     }
 
@@ -158,7 +158,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         const int MaxFragmentLength = 40;
 
-        // Blank out the placeholders, keeping offsets, so only leftover braces remain.
+        // Blank out the placeholders and escaped braces, keeping offsets, so only leftover braces remain.
         var remainder = PlaceholderPattern().Replace(text, match => new string(' ', match.Length));
         var open = remainder.IndexOf("{{", StringComparison.Ordinal);
         var close = remainder.IndexOf("}}", StringComparison.Ordinal);
@@ -636,10 +636,16 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private string Interpolate(string input, BindingContext context, int lineNumber)
     {
+        // One pass over the template text: substituted values are never scanned again, so braces in data print as is.
         return PlaceholderPattern().Replace(input, match =>
         {
-            var path = match.Groups[1].Value;
-            var filter = match.Groups[2].Success ? GetFilter(match.Groups[2].Value) : null;
+            if (match.Groups["escape"].Success)
+            {
+                return match.Groups["escape"].Value[1..];
+            }
+
+            var path = match.Groups["path"].Value;
+            var filter = match.Groups["filter"].Success ? GetFilter(match.Groups["filter"].Value) : null;
             var found = TryResolvePath(path, context, out var resolved);
 
             if (filter?.Kind == PlaceholderFilterKind.Default)
@@ -904,9 +910,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             record?.ToString());
     }
 
-    // {{ path }} or {{ path | filter:argument }}; quoted filter arguments may contain '}'.
+    // An escaped brace pair (\{{ or \}}, written as {{ or }}), or {{ path }} or {{ path | filter:argument }}; quoted
+    // filter arguments may contain '}'. The escape comes first, so \{{ name }} is literal text.
     [GeneratedRegex(
-        @"\{\{\s*([A-Za-z0-9_.-]+)\s*(?:\|((?:[^}""']|""[^""]*""|'[^']*')*))?\}\}",
+        @"(?<escape>\\\{\{|\\\}\})|\{\{\s*(?<path>[A-Za-z0-9_.-]+)\s*(?:\|(?<filter>(?:[^}""']|""[^""]*""|'[^']*')*))?\}\}",
         RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderPattern();
 
