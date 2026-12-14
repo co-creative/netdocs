@@ -22,6 +22,9 @@ internal sealed class SyntheticTrueTypeFont
 
     public bool LongLoca { get; init; }
 
+    /// <summary>Writes only the (3,1) format 4 subtable, as the last bytes of the cmap table.</summary>
+    public bool Format4Only { get; init; }
+
     public string PostScriptName { get; init; } = "Synthetic-Regular";
 
     public int GlyphCount => _glyphs.Count;
@@ -270,6 +273,11 @@ internal sealed class SyntheticTrueTypeFont
 
         var format4Bytes = format4.ToArray();
         var writer = new BigEndianWriter();
+        if (Format4Only)
+        {
+            return writer.UInt16(0).UInt16(1).UInt16(3).UInt16(1).UInt32(12).Bytes(format4Bytes).ToArray();
+        }
+
         writer.UInt16(0).UInt16(2);
         writer.UInt16(3).UInt16(1).UInt32(20);
         writer.UInt16(3).UInt16(10).UInt32((uint)(20 + format4Bytes.Length));

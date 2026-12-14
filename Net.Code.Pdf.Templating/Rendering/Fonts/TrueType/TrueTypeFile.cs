@@ -419,7 +419,7 @@ internal sealed class TrueTypeFile
                 }
 
                 // endCode, reservedPad, startCode, idDelta and idRangeOffset arrays.
-                data.Slice(14, (segCountX2 * 4L) + 2 + segCountX2);
+                data.Slice(14, (segCountX2 * 4L) + 2);
                 return;
             }
 

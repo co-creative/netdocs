@@ -102,6 +102,20 @@ public sealed class TrueTypeFileTests
         Assert.Equal(0.09, metrics.LineGap);
     }
 
+    [Fact]
+    public void Format4SubtableEndingTheCmapTable_IsRead()
+    {
+        var builder = new SyntheticTrueTypeFont { Format4Only = true };
+        var a = builder.Map('A');
+        var euro = builder.Map('€');
+
+        var font = TrueTypeFile.Parse(builder.Build());
+
+        Assert.Equal(a, font.GetGlyphId('A'));
+        Assert.Equal(euro, font.GetGlyphId('€'));
+        Assert.Equal(0, font.GetGlyphId('B'));
+    }
+
     public static TheoryData<string> Damages => new()
     {
         "truncated", "not-truetype", "table-outside-file", "head-magic", "units-per-em", "no-glyphs",
