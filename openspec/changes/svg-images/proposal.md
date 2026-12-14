@@ -9,10 +9,11 @@ paths natively, so an SVG can stay vector in the PDF without a new dependency.
 - Image blocks accept SVG files (`.svg`) and `data:image/svg+xml` URIs, next to PNG and JPEG, with the same sizing,
   alignment and positioning. The SVG is written as a PDF form XObject: vector paths, embedded once however often
   it's used, the same bytes on every platform.
-- A defined subset of static SVG 1.1 is supported: shapes and paths, groups, transforms, solid fills and strokes
-  (colours, opacity, dashes, caps, joins, fill rule), `viewBox` and `preserveAspectRatio`, `<use>` of elements in
-  the same file, and presentation attributes in `style=""`.
-- Anything outside the subset (text, gradients, patterns, clip paths, masks, filters, embedded raster images,
+- A defined subset of static SVG 1.1 is supported: shapes and paths, groups, transforms, fills and strokes with
+  solid colours or linear and radial gradients (opacity, dashes, caps, joins, fill rule), `viewBox` and
+  `preserveAspectRatio`, `<use>` of elements in the same file, and presentation attributes in `style=""`.
+  Gradients become PDF shadings (axial and radial), so they stay smooth at any zoom.
+- Anything outside the subset (text, patterns, clip paths, masks, filters, embedded raster images,
   `<style>` sheets, scripts, animation, external references) fails validation, naming the element or property.
   Editor metadata (`<title>`, `<desc>`, `<metadata>`, elements and attributes in foreign namespaces such as
   Inkscape's) is ignored.
@@ -21,8 +22,8 @@ paths natively, so an SVG can stay vector in the PDF without a new dependency.
 
 Not breaking: PNG and JPEG behave as before; templates without SVG produce the same bytes.
 
-Non-goals: SVG text (fonts would bypass the declared-font rule), gradients and clipping (a possible later change,
-mapped to PDF shadings and clipping paths), CSS selectors, rasterising SVG.
+Non-goals: SVG text (fonts would bypass the declared-font rule), clipping and masks (a possible later change),
+`repeat`/`reflect` gradient spreads and stop opacity that varies along a gradient, CSS selectors, rasterising SVG.
 
 ## Capabilities
 
