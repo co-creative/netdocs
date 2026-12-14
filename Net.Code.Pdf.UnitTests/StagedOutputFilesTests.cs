@@ -2,7 +2,7 @@ using Net.Code.Pdf.Templating.IO;
 
 namespace Net.Code.Pdf.UnitTests;
 
-public class StagedOutputFilesTests
+public sealed class StagedOutputFilesTests
 {
     [Fact]
     public void Commit_TargetCreatedAfterStagingWithoutForce_FailsAndKeepsTheTarget()

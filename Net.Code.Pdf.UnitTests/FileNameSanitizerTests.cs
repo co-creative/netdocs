@@ -5,7 +5,7 @@ using Net.Code.Pdf.Templating.IO;
 namespace Net.Code.Pdf.UnitTests;
 
 /// <summary>The output-name rules are the same on every OS: the Windows rules, applied everywhere.</summary>
-public class FileNameSanitizerTests
+public sealed class FileNameSanitizerTests
 {
     [Theory]
     [InlineData("a<b>c", "a_b_c")]
