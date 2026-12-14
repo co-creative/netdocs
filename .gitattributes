@@ -68,3 +68,9 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+###############################################################################
+# Files embedded byte for byte in rendered PDFs (attachments): same bytes on
+# every OS, so the samples are byte-identical on Windows and Linux.
+###############################################################################
+example/**/*.xml text eol=lf
