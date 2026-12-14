@@ -78,7 +78,8 @@ internal sealed class PdfWriter
             throw new ArgumentException("An indirect object cannot be a reference.", nameof(value));
         }
 
-        _offsets[reference.Number - 1] = _position;
+        // Serialized completely before anything is emitted: an object that fails to serialize is not marked written.
+        var offset = _position;
         _buffer.Clear();
         Ascii(_buffer, $"{PdfNumber.Format(reference.Number)} 0 obj\n");
 
@@ -92,6 +93,8 @@ internal sealed class PdfWriter
             Ascii(_buffer, "\nendobj\n");
             Emit(_buffer.WrittenSpan);
         }
+
+        _offsets[reference.Number - 1] = offset;
     }
 
     /// <summary>
@@ -172,9 +175,9 @@ internal sealed class PdfWriter
         dictionary["Length"] = data.Length;
         dictionary.WriteTo(_buffer);
         Ascii(_buffer, "\nstream\n");
+        _buffer.Write(data.Span);
+        Ascii(_buffer, "\nendstream\nendobj\n");
         Emit(_buffer.WrittenSpan);
-        Emit(data.Span);
-        Emit("\nendstream\nendobj\n"u8);
     }
 
     // A stream that already has a filter (none of ours today) gets Flate applied on top of it.

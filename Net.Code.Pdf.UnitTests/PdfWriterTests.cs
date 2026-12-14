@@ -197,6 +197,7 @@ public sealed partial class PdfWriterTests
         Assert.Throws<InvalidOperationException>(() => new PdfArray { new PdfStream(new PdfDictionary(), Array.Empty<byte>()) }.ToString());
         Assert.Throws<ArgumentException>(() => writer.Write(allocated, catalog));
 
+        Assert.Throws<ArgumentOutOfRangeException>(() => writer.Write(allocated, PdfArray.Of(double.NaN)));
         writer.Write(allocated, PdfNull.Instance);
         writer.Finish(catalog);
         Assert.Throws<InvalidOperationException>(() => writer.Allocate());
