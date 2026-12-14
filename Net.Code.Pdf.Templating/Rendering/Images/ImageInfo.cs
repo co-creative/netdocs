@@ -52,7 +52,7 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
             throw new InvalidOperationException(UnsupportedFormatMessage(label));
         }
 
-        var header = format == ImageFormat.Png ? ReadPngHeader(bytes) : ReadJpegHeader(bytes);
+        var header = format == ImageFormat.Png ? ReadPngHeader(bytes) : ReadJpegHeader(bytes, label);
         if (header is not var (width, height, components) || width <= 0 || height <= 0)
         {
             throw new InvalidOperationException($"{label} is not a valid {format.ToString().ToUpperInvariant()} image.");
@@ -102,52 +102,10 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
         return components is { } count ? (width, height, count) : null;
     }
 
-    // JPEG: walk the marker segments until a start-of-frame (SOF0-SOF15 except DHT, JPG and DAC).
-    // The frame header: length (2), precision (1), height (2), width (2), component count (1).
-    private static (int Width, int Height, int Components)? ReadJpegHeader(ReadOnlySpan<byte> bytes)
+    // JPEG: the frame header embedding reads, so that validation rejects what rendering would.
+    private static (int Width, int Height, int Components)? ReadJpegHeader(ReadOnlySpan<byte> bytes, string label)
     {
-        var offset = 2;
-        while (offset + 4 <= bytes.Length)
-        {
-            if (bytes[offset] != 0xFF)
-            {
-                return null;
-            }
-
-            var marker = bytes[offset + 1];
-            if (marker == 0xFF)
-            {
-                offset++;
-                continue;
-            }
-
-            if (marker is 0xD8 or 0x01 or (>= 0xD0 and <= 0xD7))
-            {
-                offset += 2;
-                continue;
-            }
-
-            var segmentLength = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset + 2, 2));
-            if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC)
-            {
-                if (offset + 10 > bytes.Length)
-                {
-                    return null;
-                }
-
-                var height = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset + 5, 2));
-                var width = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset + 7, 2));
-                return (width, height, bytes[offset + 9]);
-            }
-
-            if (marker is 0xD9 or 0xDA || segmentLength < 2)
-            {
-                return null;
-            }
-
-            offset += 2 + segmentLength;
-        }
-
-        return null;
+        var header = JpegImage.ReadHeader(bytes, label);
+        return (header.Width, header.Height, header.Components);
     }
 }

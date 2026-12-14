@@ -155,3 +155,12 @@ Sections 3 to 5 (images, PDF/A, painter swap):
     `page.Text` are identical (letters within 0.01 pt); only the MediaBox is now rounded to 5 decimals.
 - **Package.** `Net.Code.Pdf.Templating` has no package references; the tests reference PdfPig directly as a
   reader. A test checks the assembly references and the project; CI checks the packed `.nuspec`.
+
+## Review fixes
+
+Section 6, from a review of the finished writer:
+
+- **JPEG coding process (6.1).** Only SOF0, SOF1 and SOF2 (baseline, extended and progressive Huffman) are embedded.
+  Lossless, arithmetic-coded and hierarchical JPEGs (other SOFn, or a DHP marker) are rejected naming the image and
+  the process, because `/DCTDecode` readers don't decode them. `JpegImage.ReadHeader` is the one frame-header reader;
+  `ImageInfo.Read` uses it.

@@ -206,7 +206,8 @@ Supported attributes:
 - `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template. Other formats (BMP, GIF, SVG, ...)
   fail validation. All standard PNG variants are accepted, including 1-bit grayscale (QR codes, scanned
   signatures), palette and interlaced images; transparency (alpha channel or `tRNS`) is kept. JPEGs need 8 bits
-  per sample and 1 (gray), 3 (RGB) or 4 (CMYK) components. The same image used several times is embedded once. An
+  per sample, 1 (gray), 3 (RGB) or 4 (CMYK) components and baseline or progressive (Huffman) coding, as cameras and
+  image editors write them; lossless, arithmetic-coded and hierarchical JPEGs fail validation. The same image used several times is embedded once. An
   image may have at most 50 megapixels (width x height); a larger one, or a file whose header claims a larger size,
   fails validation.
 - The path may come from the data (`path="{{ qrImage }}"`) and may be a `data:` URI with a base64 PNG or JPEG

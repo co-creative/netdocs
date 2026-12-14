@@ -32,3 +32,17 @@
   (open: `apm compile` with APM 0.34.0 to regenerate AGENTS.md, CLAUDE.md, `.claude/rules/` and `.github/instructions/`; only APM 0.30.0 was available)
 - [ ] 5.3 Examples render; CI green including conformance
   (local part done: all examples render, byte-identical over two runs, letters and images at the PdfPig positions; waits for CI)
+
+## 6. Review fixes
+
+- [x] 6.1 JPEG: only baseline, extended and progressive Huffman frames (SOF0, SOF1, SOF2); other SOFn rejected naming the image
+- [ ] 6.2 PNG pass-through: undefined scanline filters and palette indices beyond `PLTE` rejected
+- [ ] 6.3 Validation runs the same JPEG and PNG header checks as rendering (one shared reader)
+- [ ] 6.4 Subset tag includes a hash of the font data, so faces with the same glyph set get different tags
+- [ ] 6.5 OS/2 `fsType`: restricted-licence and bitmap-only fonts are validation errors; no-subsetting embeds the full font
+- [ ] 6.6 PDF/A limits: `/BaseFont` at most 127 bytes, Info `/Title` and attachment `/Desc` at most 32767 bytes
+- [ ] 6.7 Document that determinism assumes the runtime's zlib produces the same bytes
+- [ ] 6.8 Remove the unused `PdfFilterWithFlate`
+- [ ] 6.9 XMP: caller `rdf:Description` elements get `rdf:about=""`
+- [ ] 6.10 Symbol fonts with only a (3,0) `cmap`
+- [ ] 6.11 Soft hyphen U+00AD: invisible break opportunity, a hyphen at a line break

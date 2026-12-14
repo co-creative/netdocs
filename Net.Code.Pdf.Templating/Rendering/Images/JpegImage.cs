@@ -13,17 +13,13 @@ internal static class JpegImage
     private const byte StartOfScan = 0xDA;
     private const byte EndOfImage = 0xD9;
     private const byte AdobeSegment = 0xEE;
+    private const byte DefineHierarchicalProgression = 0xDE;
 
     public static PdfImage Create(byte[] jpeg, string label)
     {
         ArgumentNullException.ThrowIfNull(jpeg);
 
-        var (frame, adobe) = ReadHeader(jpeg);
-        if (frame is not var (precision, height, width, components) || width <= 0 || height <= 0)
-        {
-            throw new InvalidOperationException($"{label} is not a valid JPEG image.");
-        }
-
+        var (precision, width, height, components, adobe) = ReadHeader(jpeg, label);
         if (precision != 8)
         {
             throw new InvalidOperationException(
@@ -50,10 +46,27 @@ internal static class JpegImage
             decode: decode);
     }
 
+    /// <summary>
+    /// Reads the frame header that validation (<see cref="ImageInfo.Read"/>) and embedding share. Throws an
+    /// <see cref="InvalidOperationException"/> naming <paramref name="label"/> when there is no frame header, the image
+    /// has no pixels or its coding process is one <c>/DCTDecode</c> readers don't decode: only baseline (SOF0),
+    /// extended (SOF1) and progressive (SOF2) Huffman coding are accepted, not lossless, hierarchical or arithmetic.
+    /// </summary>
+    public static JpegHeader ReadHeader(ReadOnlySpan<byte> bytes, string label)
+    {
+        var (frame, adobe) = ReadSegments(bytes, label);
+        if (frame is not var (precision, height, width, components) || width <= 0 || height <= 0)
+        {
+            throw new InvalidOperationException($"{label} is not a valid JPEG image.");
+        }
+
+        return new JpegHeader(precision, width, height, components, adobe);
+    }
+
     // Walks the marker segments up to the start of scan: the frame header (SOF0-SOF15 except DHT, JPG and DAC) gives
     // precision, size and component count; an APP14 segment starting with "Adobe" marks Adobe's colour conventions.
-    // A frame header cut short after its component count is accepted, as ImageInfo does.
-    private static ((int Precision, int Height, int Width, int Components)? Frame, bool Adobe) ReadHeader(ReadOnlySpan<byte> bytes)
+    // A frame header cut short after its component count is accepted.
+    private static ((int Precision, int Height, int Width, int Components)? Frame, bool Adobe) ReadSegments(ReadOnlySpan<byte> bytes, string label)
     {
         (int, int, int, int)? frame = null;
         var adobe = false;
@@ -78,9 +91,19 @@ internal static class JpegImage
                 break;
             }
 
+            if (marker == DefineHierarchicalProgression)
+            {
+                throw UnsupportedCodingProcess(label, "hierarchical");
+            }
+
             var segmentLength = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset + 2, 2));
             if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC && frame is null)
             {
+                if (marker is not (0xC0 or 0xC1 or 0xC2))
+                {
+                    throw UnsupportedCodingProcess(label, $"SOF{marker - 0xC0}, {CodingProcess(marker)}");
+                }
+
                 if (offset + 10 > bytes.Length)
                 {
                     break;
@@ -108,4 +131,23 @@ internal static class JpegImage
 
         return (frame, adobe);
     }
+
+    private static string CodingProcess(byte marker)
+    {
+        return marker switch
+        {
+            0xC3 => "lossless",
+            0xC5 or 0xC6 or 0xC7 or 0xCD or 0xCE or 0xCF => "hierarchical",
+            _ => "arithmetic-coded"
+        };
+    }
+
+    private static InvalidOperationException UnsupportedCodingProcess(string label, string process)
+    {
+        return new InvalidOperationException(
+            $"{label} uses an unsupported JPEG coding process ({process}); only baseline, extended and progressive Huffman-coded JPEG images are supported.");
+    }
 }
+
+/// <summary>The JPEG frame header: sample precision, pixel size, component count and whether an APP14 "Adobe" segment precedes it.</summary>
+internal readonly record struct JpegHeader(int Precision, int Width, int Height, int Components, bool Adobe);

@@ -283,6 +283,49 @@ public sealed class PdfImageTests
         Assert.Contains(expected, exception.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(0xC1)]
+    [InlineData(0xC2)]
+    public void Jpeg_ExtendedAndProgressiveHuffmanFrames_AreEmbedded(int frameMarker)
+    {
+        var image = JpegImage.Create(TestJpeg.Build(3, adobe: false, frameMarker: (byte)frameMarker), "image");
+
+        Assert.Equal(200, image.Width);
+    }
+
+    [Theory]
+    [InlineData(0xC3, "SOF3, lossless")]
+    [InlineData(0xC5, "SOF5, hierarchical")]
+    [InlineData(0xC6, "SOF6, hierarchical")]
+    [InlineData(0xC7, "SOF7, hierarchical")]
+    [InlineData(0xC9, "SOF9, arithmetic-coded")]
+    [InlineData(0xCA, "SOF10, arithmetic-coded")]
+    [InlineData(0xCB, "SOF11, arithmetic-coded")]
+    [InlineData(0xCD, "SOF13, hierarchical")]
+    [InlineData(0xCE, "SOF14, hierarchical")]
+    [InlineData(0xCF, "SOF15, hierarchical")]
+    public void Jpeg_UnsupportedCodingProcess_ThrowsNamingTheImage(int frameMarker, string expected)
+    {
+        var jpeg = TestJpeg.Build(3, adobe: false, frameMarker: (byte)frameMarker);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => JpegImage.Create(jpeg, "image 'photo.jpg'"));
+        var validation = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read(jpeg, "image 'photo.jpg'"));
+
+        Assert.StartsWith("image 'photo.jpg' uses an unsupported JPEG coding process (" + expected + ")", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("only baseline, extended and progressive Huffman-coded JPEG images are supported", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(exception.Message, validation.Message);
+    }
+
+    [Fact]
+    public void Jpeg_HierarchicalWithABaselineFrame_ThrowsNamingTheImage()
+    {
+        var jpeg = TestJpeg.Build(3, adobe: false, hierarchical: true);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => JpegImage.Create(jpeg, "image 'photo.jpg'"));
+
+        Assert.StartsWith("image 'photo.jpg' uses an unsupported JPEG coding process (hierarchical)", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void SameBytes_HaveTheSameContentHash()
     {
@@ -344,7 +387,7 @@ public sealed class PdfImageTests
 /// <summary>JPEG headers for tests: SOI, an optional APP14 "Adobe" segment, a SOF0 frame header, SOS and EOI.</summary>
 internal static class TestJpeg
 {
-    public static byte[] Build(int components, bool adobe, int precision = 8)
+    public static byte[] Build(int components, bool adobe, int precision = 8, byte frameMarker = 0xC0, bool hierarchical = false)
     {
         var bytes = new List<byte> { 0xFF, 0xD8 };
         if (adobe)
@@ -353,8 +396,14 @@ internal static class TestJpeg
             bytes.AddRange([0xFF, 0xEE, 0x00, 0x0E, (byte)'A', (byte)'d', (byte)'o', (byte)'b', (byte)'e', 0x00, 0x64, 0, 0, 0, 0, (byte)(components == 3 ? 1 : 0)]);
         }
 
+        if (hierarchical)
+        {
+            // DHP: the hierarchical progression's own frame header (precision 8, 100 x 200, the component count).
+            bytes.AddRange([0xFF, 0xDE, 0x00, 0x08, 0x08, 0x00, 0x64, 0x00, 0xC8, (byte)components]);
+        }
+
         var frameLength = 8 + (3 * components);
-        bytes.AddRange([0xFF, 0xC0, 0x00, (byte)frameLength, (byte)precision, 0x00, 0x64, 0x00, 0xC8, (byte)components]);
+        bytes.AddRange([0xFF, frameMarker, 0x00, (byte)frameLength, (byte)precision, 0x00, 0x64, 0x00, 0xC8, (byte)components]);
         for (var component = 1; component <= components; component++)
         {
             bytes.AddRange([(byte)component, 0x11, 0x00]);
