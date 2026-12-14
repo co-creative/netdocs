@@ -23,6 +23,6 @@
 
 ## 4. Layout and examples
 
-- [ ] 4.1 Keep headings with the next block; LayoutEngineTests
+- [x] 4.1 Keep headings with the next block; LayoutEngineTests
 - [ ] 4.2 Fiscal example: signature block no longer overlaps the paragraph below
 - [ ] 4.3 Conformance sample with a no-subsetting font (fsType 0x0100 patched in memory in `render-pdfa.cs`), validated by veraPDF in CI

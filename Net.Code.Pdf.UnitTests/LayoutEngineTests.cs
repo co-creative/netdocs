@@ -157,6 +157,106 @@ public sealed class LayoutEngineTests
         Assert.Equal(TopMargin + 18 + (0.25 * Cm) + (0.8 * 10), runs[1].Baseline, 6);
     }
 
+    // ---- keep headings with the next block ----
+
+    // A level-1 heading is one 18 pt line plus 0.25 cm space after; a paragraph line is 10 pt.
+    private static readonly double HeadingBlock = 18 + (0.25 * Cm);
+
+    [Fact]
+    public void Heading_WhoseNextLineDoesNotFit_MovesToTheNextPageWithIt()
+    {
+        var document = Layout(FillLeaving(HeadingBlock + 5), Heading("Title"), Paragraph("Body"));
+
+        Assert.Equal(2, document.Pages.Count);
+        Assert.Equal(["Title", "Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+        Assert.Equal(TopMargin + (0.8 * 18), BodyRuns(document.Pages[1]).First().Baseline, 6);
+    }
+
+    [Fact]
+    public void Heading_WhoseNextLineFits_StaysOnThePage()
+    {
+        var document = Layout(FillLeaving(HeadingBlock + 11), Heading("Title"), Paragraph("Body one\nBody two"));
+
+        Assert.Equal(["Title", "Body one"], BodyRuns(document.Pages[0]).Select(run => run.Text));
+        Assert.Equal(["Body two"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+    }
+
+    [Fact]
+    public void ConsecutiveHeadings_MoveTogetherWithTheParagraph()
+    {
+        var subheading = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "Sub", Level = 2 };
+        var room = HeadingBlock + 14 + (0.25 * Cm) + 5;
+
+        var document = Layout(FillLeaving(room), Heading("Title"), subheading, Paragraph("Body"));
+
+        Assert.Empty(BodyRuns(document.Pages[0]));
+        Assert.Equal(["Title", "Sub", "Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+    }
+
+    [Fact]
+    public void Heading_BeforeATableWhoseFirstRowDoesNotFit_MovesWithTheTable()
+    {
+        // The header row (10 pt + 2 x 0.12 cm) fits after the heading, the first row doesn't.
+        var room = HeadingBlock + 10 + (0.24 * Cm) + 5;
+
+        var document = Layout(FillLeaving(room), Heading("Title"), Table([["a", "1"]]));
+
+        Assert.Empty(BodyRuns(document.Pages[0]));
+        Assert.Equal(["Title", "Description", "Amount", "a", "1"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+    }
+
+    [Fact]
+    public void Heading_BeforeAnImageThatDoesNotFit_MovesWithTheImage()
+    {
+        var image = new DocumentBlockSpec { Type = DocumentBlockTypes.Image, ImagePath = "x.png", WidthCm = 4 };
+
+        var document = Layout(FillLeaving(HeadingBlock + (1.5 * Cm)), Heading("Title"), image);
+
+        Assert.Empty(BodyRuns(document.Pages[0]));
+        Assert.Single(BodyRuns(document.Pages[1]));
+        Assert.Single(document.Pages[1].Items.OfType<ImageItem>());
+    }
+
+    [Fact]
+    public void Heading_SkipsPositionedBlocks_ToFindTheNextFlowBlock()
+    {
+        var positioned = new DocumentBlockSpec
+        {
+            Type = DocumentBlockTypes.Paragraph, Text = "Aside", LeftCm = 2, TopCm = 2, WidthCm = 5
+        };
+
+        var document = Layout(FillLeaving(HeadingBlock + 5), Heading("Title"), positioned, Paragraph("Body"));
+
+        Assert.DoesNotContain(BodyRuns(document.Pages[0]), run => run.Text == "Title");
+        Assert.Equal(["Title", "Aside", "Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+    }
+
+    [Theory]
+    [InlineData(DocumentBlockTypes.PageBreak)]
+    [InlineData(null)]
+    public void Heading_FollowedByAPageBreakOrNothing_StaysOnThePage(string? next)
+    {
+        DocumentBlockSpec[] blocks = next is null
+            ? [FillLeaving(HeadingBlock + 5), Heading("Title")]
+            : [FillLeaving(HeadingBlock + 5), Heading("Title"), new DocumentBlockSpec { Type = next }, Paragraph("Body")];
+
+        var document = Layout(blocks);
+
+        Assert.Equal(["Title"], BodyRuns(document.Pages[0]).Select(run => run.Text));
+    }
+
+    [Fact]
+    public void Heading_ThatCannotFitWithItsNextLineEvenOnAnEmptyPage_IsPlacedNormally()
+    {
+        // 724 pt + 0.25 cm + 10 pt is taller than the page body, so moving wouldn't help: the heading stays.
+        var huge = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "H", Level = 1, FontSize = 724 };
+
+        var document = Layout(Paragraph("Intro"), huge, Paragraph("Body"));
+
+        Assert.Equal(["Intro", "H"], BodyRuns(document.Pages[0]).Select(run => run.Text));
+        Assert.Equal(["Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+    }
+
     [Fact]
     public void Paragraphs_ContinueOnTheNextPage_InOrder()
     {
@@ -531,6 +631,21 @@ public sealed class LayoutEngineTests
     private static IEnumerable<TextRun> BodyRuns(LaidOutDocument document) => document.Pages.SelectMany(BodyRuns);
 
     private static IEnumerable<TextRun> BodyRuns(LaidOutPage page) => page.Items.OfType<TextRun>().Where(run => run.Color != RgbColor.Gray);
+
+    private static DocumentBlockSpec Heading(string text)
+    {
+        return new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = text, Level = 1 };
+    }
+
+    /// <summary>A spacer that leaves <paramref name="room"/> points of the first page's body.</summary>
+    private static DocumentBlockSpec FillLeaving(double room)
+    {
+        return new DocumentBlockSpec
+        {
+            Type = DocumentBlockTypes.Spacer,
+            SpacingCm = (BodyBottom() - TopMargin - room) / Cm
+        };
+    }
 
     private static DocumentBlockSpec Paragraph(string text, string? alignment = null)
     {

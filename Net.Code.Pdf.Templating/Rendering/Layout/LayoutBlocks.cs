@@ -22,8 +22,8 @@ internal sealed record FramePosition(double Left, double Top, double? Width, dou
 internal abstract record LayoutBlock(int Index);
 
 /// <summary>
-/// A heading or a paragraph. A heading keeps its lines together (it moves to the next page as a whole); a
-/// paragraph splits between lines.
+/// A heading or a paragraph. A heading (<see cref="KeepTogether"/>) keeps its lines together and with the first line
+/// of the next block (it moves to the next page with it); a paragraph splits between lines.
 /// </summary>
 internal sealed record TextBlock(
     int Index,

@@ -67,10 +67,11 @@ internal static class LayoutEngine
         ArgumentNullException.ThrowIfNull(resources);
 
         var state = new LayoutState(spec, resources);
-        foreach (var block in LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize))
+        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize);
+        for (var index = 0; index < blocks.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            state.Add(block);
+            state.Add(blocks[index], blocks, index);
         }
 
         return state.Finish();
@@ -227,15 +228,19 @@ internal static class LayoutEngine
 
         private bool AtPageTop => _cursor <= _top + Tolerance;
 
-        public void Add(LayoutBlock block)
+        /// <summary>Adds <paramref name="block"/>, which is <paramref name="blocks"/>[<paramref name="index"/>].</summary>
+        public void Add(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
         {
             switch (block)
             {
                 case TextBlock { Position: { } position } text:
                     AddPositionedText(text, position);
                     break;
+                case TextBlock { KeepTogether: true } heading:
+                    AddFlowText(heading, KeepWithNextHeight(blocks, index));
+                    break;
                 case TextBlock text:
-                    AddFlowText(text);
+                    AddFlowText(text, keepWithNext: null);
                     break;
                 case TableBlock table:
                     AddTable(table);
@@ -297,12 +302,81 @@ internal static class LayoutEngine
             _cursor = _top;
         }
 
-        private void AddFlowText(TextBlock block)
+        /// <summary>
+        /// The room a flow heading at <paramref name="index"/> needs below the cursor to stay on the current page: its
+        /// lines and space after, plus the first line of the next flow block (a paragraph line, a table's header and
+        /// first row, an image, a divider). Following headings and spacers count in full, so a run of headings moves
+        /// with the block after it; positioned blocks are skipped. Null when nothing follows before a page break or
+        /// the end.
+        /// </summary>
+        private double? KeepWithNextHeight(IReadOnlyList<LayoutBlock> blocks, int index)
+        {
+            var total = 0d;
+            for (var i = index; i < blocks.Count; i++)
+            {
+                switch (blocks[i])
+                {
+                    case TextBlock { Position: not null }:
+                    case ImageBlock { Position: not null }:
+                        continue;
+                    case TextBlock { KeepTogether: true } heading:
+                    {
+                        var (lines, lineHeight, _, _) = MeasureText(heading);
+                        total += (lines.Count * lineHeight) + heading.SpaceAfter;
+                        continue;
+                    }
+                    case TextBlock paragraph:
+                    {
+                        var (lines, lineHeight, _, _) = MeasureText(paragraph);
+                        return lines.Count == 0 ? null : total + lineHeight;
+                    }
+                    case TableBlock table:
+                        return total + MeasureTableStart(table);
+                    case ImageBlock image:
+                        return total + ResolveFlowImageSize(image).Height;
+                    case DividerBlock:
+                        return total + DividerSpaceBefore + DividerThickness;
+                    case SpacerBlock spacer:
+                        total += spacer.Height;
+                        continue;
+                    default:
+                        return null;
+                }
+            }
+
+            return null;
+        }
+
+        private (IReadOnlyList<TextLine> Lines, double LineHeight, IFontMetrics Font, FontStyle Style) MeasureText(TextBlock block)
         {
             var style = new FontStyle(block.Style.Bold, block.Style.Italic);
             var font = _resources.GetFont(style);
-            var lineHeight = font.LineHeight(block.Style.FontSize);
             var lines = TextLayouter.Layout(block.Text, font, block.Style.FontSize, _width, block.Alignment);
+            return (lines, font.LineHeight(block.Style.FontSize), font, style);
+        }
+
+        // A table's header row (when shown) and first row: what has to fit before the table starts on a page.
+        private double MeasureTableStart(TableBlock table)
+        {
+            var widths = ResolveColumnWidths(table.Columns, _width);
+            var header = table.HeaderRow
+                ? LayoutRow(
+                    table.Columns.Select(column => column.Header).ToArray(),
+                    table.Columns,
+                    widths,
+                    _resources.GetFont(new FontStyle(Bold: true, Italic: false)),
+                    BaseFontSize,
+                    HeaderRowVerticalPadding).Height
+                : 0;
+            var firstRow = table.Rows.Count != 0
+                ? LayoutRow(table.Rows[0], table.Columns, widths, _resources.GetFont(FontStyle.Regular), BaseFontSize, BodyRowVerticalPadding).Height
+                : 0;
+            return header + firstRow;
+        }
+
+        private void AddFlowText(TextBlock block, double? keepWithNext)
+        {
+            var (lines, lineHeight, font, style) = MeasureText(block);
 
             if (lines.Count != 0 && lineHeight > ContentHeight + Tolerance)
             {
@@ -311,10 +385,17 @@ internal static class LayoutEngine
                     $"tall; a line does not fit on a page ({ContentHeight / Cm:0.##} cm available).");
             }
 
-            // Headings move to the next page as a whole; paragraphs split between lines.
-            if (block.KeepTogether && !AtPageTop && _cursor + (lines.Count * lineHeight) > _bottom + Tolerance)
+            // Headings move to the next page as a whole, and with the first line of the next block when that fits on
+            // an empty page (otherwise moving wouldn't help); paragraphs split between lines.
+            if (block.KeepTogether && !AtPageTop)
             {
-                NewPage();
+                var needed = keepWithNext is { } withNext && withNext <= ContentHeight + Tolerance
+                    ? withNext
+                    : lines.Count * lineHeight;
+                if (_cursor + needed > _bottom + Tolerance)
+                {
+                    NewPage();
+                }
             }
 
             foreach (var line in lines)
@@ -364,7 +445,8 @@ internal static class LayoutEngine
                 RgbColor.Black);
         }
 
-        private void AddFlowImage(ImageBlock block)
+        // A flow image's size, narrowed to the body width.
+        private (double Width, double Height) ResolveFlowImageSize(ImageBlock block)
         {
             var info = _resources.GetImage(block.ImagePath);
             var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.WidthPixels, info.HeightPixels);
@@ -374,6 +456,13 @@ internal static class LayoutEngine
                 height = block.KeepAspectRatio ? height * _width / width : height;
                 width = _width;
             }
+
+            return (width, height);
+        }
+
+        private void AddFlowImage(ImageBlock block)
+        {
+            var (width, height) = ResolveFlowImageSize(block);
 
             if (height > ContentHeight + Tolerance)
             {
