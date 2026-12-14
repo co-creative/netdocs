@@ -31,6 +31,12 @@ jobs:
             echo "::error::Net.Code.Pdf.Templating has a package dependency."
             exit 1
           fi
+          # specs/package-release: the package declares the MIT licence.
+          if ! echo "$nuspec" | grep -q '<license type="expression">MIT</license>'; then
+            echo "$nuspec"
+            echo "::error::Net.Code.Pdf.Templating does not declare the MIT licence."
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nupkg

@@ -1,8 +1,8 @@
 ## 1. Licence and package metadata
 
-- [ ] 1.1 Add an MIT `LICENSE` at the repository root
-- [ ] 1.2 `Net.Code.Pdf.Templating.csproj`: `PackageLicenseExpression` MIT, symbols (`snupkg`), project URL to the site; `ContinuousIntegrationBuild` on CI
-- [ ] 1.3 Test: the packed `.nuspec` declares MIT and the package holds the bundled notices
+- [x] 1.1 Add an MIT `LICENSE` at the repository root
+- [x] 1.2 `Net.Code.Pdf.Templating.csproj`: `PackageLicenseExpression` MIT, symbols (`snupkg`), project URL to the site; `ContinuousIntegrationBuild` on CI
+- [x] 1.3 Test: the packed `.nuspec` declares MIT and the package holds the bundled notices
 
 ## 2. Release workflow
 

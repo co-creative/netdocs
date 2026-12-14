@@ -9,6 +9,11 @@
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
+  <!-- Reproducible packages on CI: deterministic source paths for SourceLink and the symbols package. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
   <!-- SemVer; stays -preview until a second consumer has used the library API. -->
   <PropertyGroup>
     <VersionPrefix>0.1.0</VersionPrefix>
