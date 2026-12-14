@@ -179,3 +179,8 @@ Section 6, from a review of the finished writer:
 - **XMP `rdf:about` (6.9).** A caller's `rdf:Description` keeps its properties but gets `rdf:about=""` (written
   first), because XMP requires every description in a packet to share the same `rdf:about`, and the library's own
   descriptions use `""`.
+- **Flate bytes and the runtime (6.7).** Determinism across operating systems rests on `ZLibStream` producing the
+  same bytes. Microsoft's .NET builds bundle zlib-ng on every OS, so the bytes match there; a distribution-built
+  runtime linked to the system zlib may compress differently (valid PDF, different bytes and `/ID`). No code change:
+  an own deflate encoder would remove the dependency but isn't worth it now. The assumption is in
+  `docs/templating/library-usage.md`, and the determinism tests and CI (Linux, Microsoft build) guard it.

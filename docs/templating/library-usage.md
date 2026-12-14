@@ -69,7 +69,11 @@ await template.RenderAsync(record, response.Body, settings, cancellationToken);
 - `RenderAsync` writes to the caller's stream and never closes or disposes it.
 - The PDF is complete before anything is written: when rendering fails or the token is cancelled, nothing is
   written and the call throws (`DocumentTemplateException` or `OperationCanceledException`).
-- Output is deterministic: the same template, record, assets and settings give the same bytes.
+- Output is deterministic: the same template, record, assets and settings give the same bytes. Streams are
+  compressed with .NET's `ZLibStream`, so this assumes the runtime's zlib compresses the same way everywhere.
+  Microsoft's .NET builds bundle the same zlib-ng on Windows, Linux and macOS; a runtime built by a Linux
+  distribution against the system zlib may compress differently. The PDF is then still correct, but its bytes
+  (and `/ID`) can differ from another runtime's.
 
 ## Render Settings
 

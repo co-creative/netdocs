@@ -41,7 +41,7 @@
 - [ ] 6.4 Subset tag includes a hash of the font data, so faces with the same glyph set get different tags
 - [ ] 6.5 OS/2 `fsType`: restricted-licence and bitmap-only fonts are validation errors; no-subsetting embeds the full font
 - [ ] 6.6 PDF/A limits: `/BaseFont` at most 127 bytes, Info `/Title` and attachment `/Desc` at most 32767 bytes
-- [ ] 6.7 Document that determinism assumes the runtime's zlib produces the same bytes
+- [x] 6.7 Document that determinism assumes the runtime's zlib produces the same bytes
 - [x] 6.8 Remove the unused `PdfFilterWithFlate`; a stream to compress may not carry its own filter
 - [x] 6.9 XMP: caller `rdf:Description` elements get `rdf:about=""`
 - [ ] 6.10 Symbol fonts with only a (3,0) `cmap`
