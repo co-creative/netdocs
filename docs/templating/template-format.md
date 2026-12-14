@@ -25,7 +25,9 @@ Only Markdown templates are supported.
   they print exactly as they are.
 - For a backslash directly before a placeholder, double it: `\\` right before `{{` or `}}` writes one backslash and
   the braces keep their meaning, so `C:\out\\{{ file }}` prints `C:\out\` followed by the value, and `\\\{{` prints
-  `\{{`. A backslash anywhere else prints as is (`a\\b` stays `a\\b`).
+  `\{{`. A backslash anywhere else prints as is (`a\\b` stays `a\\b`). Inside a quoted value (a directive
+  attribute such as `path="..."`, a quoted front matter value or table cell) `\\` is already read as one backslash,
+  so write `\\\\{{` there: `path="img\\\\{{ logo }}"` reads `img\` and the value.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
 

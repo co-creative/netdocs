@@ -219,6 +219,39 @@ public sealed class TemplateStrictnessTests
     }
 
     [Fact]
+    public void DoubleBackslash_BeforeBraces_WorksInTitleTableCellsAndImagePaths()
+    {
+        // A quoted front matter, table or attribute value already reads \\ as one backslash, so it needs \\\\ there.
+        const string markdown = """
+            ---
+            documentTitle: "Dir \\\\{{ name }}"
+            ---
+
+            Intro
+
+            :::table rowsFrom=lines
+            columns:
+              - header: Item
+            cells:
+              - C:\\{{ item }}
+            :::
+
+            :::image path="img\\\\{{ logo }}" width=2
+            :::
+            """;
+        var png = TestPng.Build(4, 4, 8, 0, (x, y) => x * 60);
+        var assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("img\\a.png", png)]);
+        var template = DocumentTemplate.Parse(markdown, new TemplateOptions { Assets = assets });
+
+        var bytes = template.Render(Json("""{ "name": "Ada", "logo": "a.png", "lines": [{ "item": "x" }] }"""));
+
+        Assert.Contains(@"C:\x", DocumentTemplateTests.PdfText(bytes), StringComparison.Ordinal);
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.True(pdf.Information.Title is @"Dir \Ada", pdf.Information.Title);
+        Assert.Single(pdf.GetPage(1).GetImages());
+    }
+
+    [Fact]
     public void DoubleBackslash_BeforeAStrayClosingBrace_StillFailsAsMalformed()
     {
         var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Bad \\\\}} here"));
