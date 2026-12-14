@@ -307,6 +307,35 @@ public sealed class DocumentTemplateTests
     }
 
     [Fact]
+    public void Render_CharacterOutsideTheBmp_RendersAndExtracts()
+    {
+        var font = new SyntheticTrueTypeFont();
+        foreach (var codePoint in " /0123456789AB".Select(character => (int)character).Append(0x1D400))
+        {
+            font.Map(codePoint);
+        }
+
+        var template = DocumentTemplate.Parse(
+            """
+            ---
+            fonts:
+              Math:
+                regular: math.ttf
+            theme:
+              fontName: Math
+            ---
+
+            A {{ symbol }} B
+            """,
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("math.ttf", font.Build())]) });
+
+        var bytes = template.Render(new { Symbol = "\U0001D400" });
+
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.Contains("A \U0001D400 B", pdf.GetPage(1).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Render_FontDamagedWhereOnlyEmbeddingReadsIt_FailsAsATemplateErrorNamingTheFont()
     {
         // The composite glyph for 'X' refers to a glyph the font doesn't have: metrics are fine, subsetting is not.
