@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.4 (2026-12-15)
 
 - Runs in the browser with Blazor WebAssembly. Before, every render failed there: the PDF file identifier was hashed
   with .NET's MD5, which the browser doesn't support. The library now has its own MD5, and PDFs keep the same bytes.
