@@ -11,7 +11,7 @@ It writes five files to `output/` (or the directory given as the first argument)
 | --- | --- | --- |
 | `invoice.pdf` | none | none |
 | `invoice.attachment.pdf` | none | `invoice.xml` |
-| `invoice.pdfa-2b.pdf` | PDF/A-2b | none (PDF/A-2 doesn't allow them) |
+| `invoice.pdfa-2b.pdf` | PDF/A-2b | none (the library allows attachments only with PDF/A-3b or no level) |
 | `invoice.pdfa-3b.pdf` | PDF/A-3b | `invoice.xml` (`application/xml`, relationship `Alternative`) plus a custom XMP property |
 | `invoice.fullfont.pdfa-2b.pdf` | PDF/A-2b | none; Lato with the OS/2 no-subsetting bit (fsType `0x0100`) set in memory, so the whole font is embedded |
 

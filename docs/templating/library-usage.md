@@ -78,6 +78,8 @@ await template.RenderAsync(record, response.Body, settings, cancellationToken);
 ## Render Settings
 
 ```csharp
+using System.Globalization;
+
 var settings = new RenderSettings
 {
     Culture = CultureInfo.GetCultureInfo("fr-BE"),            // overrides the template's culture
@@ -156,11 +158,11 @@ sRGB output intent and an XMP packet declaring the level, title and dates. A tem
 matter key `conformance: pdfa-3b`; `RenderSettings.Conformance` overrides it (`PdfConformance.None` turns it off).
 Validation fails before anything is laid out when the document can't conform: the PDF standard fonts are not
 embedded, so a conformant document needs a declared TrueType font as `theme.fontName` (the error names the standard
-font). The CLI option is `--conformance pdfa-2b|pdfa-3b`. PDF/A level "a" (tagged PDF), PDF/UA and PDF/A-1 are not
+font). The CLI option is `--conformance none|pdfa-2b|pdfa-3b`. PDF/A level "a" (tagged PDF), PDF/UA and PDF/A-1 are not
 supported.
 
-**Attachments.** Any number of files, with PDF/A-3b or without a conformance level (PDF/A-2b doesn't allow embedded
-files, so attachments with `PdfA2B` fail validation). Each attachment has a file name (no directory; unique,
+**Attachments.** Any number of files, with PDF/A-3b or without a conformance level. With `PdfA2B` the library
+accepts no attachments (PDF/A-2 only allows attachments that are PDF/A files themselves), so they fail validation. Each attachment has a file name (no directory; unique,
 case-insensitive), the content (`byte[]`/`ReadOnlyMemory<byte>`, or a stream with
 `PdfAttachment.FromStream`/`FromStreamAsync`), a `type/subtype` MIME type without parameters, a relationship, an
 optional description and an optional modification date. Each one appears in the reader's attachment list, is
@@ -177,6 +179,8 @@ only a PDF/A render has an XMP packet. `RenderSettings` keeps its own copy of th
 instance can be shared between threads.
 
 ```csharp
+using System.Xml.Linq;
+
 var xmp = XDocument.Parse("""
     <x:xmpmeta xmlns:x="adobe:ns:meta/">
       <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -233,11 +237,7 @@ The package's public types are the ones above: `DocumentTemplate` and `DocumentT
 `Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `PdfConformance`,
 `PdfAttachment` and `AttachmentRelationship` (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
 `DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`
-(`Net.Code.Pdf.Templating.Assets`). Everything else is internal: the CLI's batch layer (`TemplateRenderService`,
-`RenderOptions`, `TemplateValidationOptions`, `RenderResult`, its file system abstraction and output planning), the
-parsed models (`DocumentTemplateSpec` and the other `Document*Spec` types), the parser, validator, layout engine and
-PDF writer, and `PdfConformanceNames` and `PdfRenderSettings`. Earlier previews exposed these types; use
-`DocumentTemplate` instead (`Parse`/`Load`, then `Render`, `RenderAsync` or `Validate`).
+(`Net.Code.Pdf.Templating.Assets`). Everything else is internal and may change between versions.
 
 ## Culture and Containers
 
@@ -254,6 +254,5 @@ in the template.
 ## Dependencies
 
 The library has no package dependencies: it writes PDFs with its own writer (no third-party PDF library) and has no
-native or HTML engine, so it runs on
-Windows, Linux and macOS and in containers. Fonts are always embedded from the declared files; fonts installed on
-the machine are never used.
+native or HTML engine, so it runs on Windows, Linux and macOS and in containers. Fonts are always embedded from the
+declared files; fonts installed on the machine are never used.

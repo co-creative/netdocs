@@ -42,14 +42,18 @@ using Net.Code.Pdf.Templating.Abstractions;
 
 var template = DocumentTemplate.Load("templates/quote.md");   // parse once; thread-safe
 
-byte[] pdf = template.Render(new
+var quote = new
 {
     Number = "Q-1",
     Date = "2026-02-10",
     Lines = new[] { new { Description = "Consultancy", Amount = 1234.5m } }
-});
+};
 
-await template.RenderAsync(record, stream, new RenderSettings { RecordId = "Q-1" }, cancellationToken);
+byte[] pdf = template.Render(quote);
+
+// Or straight to a stream (a file, an HTTP response); the stream stays open.
+await using var file = File.Create("quote.pdf");
+await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" });
 ```
 
 ## Features

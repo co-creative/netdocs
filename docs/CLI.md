@@ -1,12 +1,37 @@
 # CLI reference
 
 `netpdf` renders templates from JSON files, and splits and merges PDFs. Every command returns exit code 0 on
-success and 1 on failure, with the message on stderr. For worked commands, see the [CLI examples](templating/cli-examples.md).
+success and 1 on failure, with the message on stderr. `--help` on any command lists its options. For worked
+commands, see the [CLI examples](templating/cli-examples.md).
+
+The CLI isn't published as a package yet: run it from a clone of the repository with
+`dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
 ## Template render and validate
 
-The `template render` data is always a JSON array: one record gives one file, several give a directory of files
-named with `--name` (for example `"{invoiceNo}.pdf"`). Two records whose names differ only in case
+`netpdf template render` renders one PDF per record:
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template (`.md` or `.markdown`). Required. |
+| `--data <file>` | A JSON array of records, or `-` to read it from standard input. Required. |
+| `--output <path>` | The PDF file for one record, or the output directory for several. Required. |
+| `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"`. Required with several records. |
+| `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
+| `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
+| `--force` | Replace output files that already exist. |
+
+`netpdf template validate` checks a template without writing anything:
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template. Required. |
+| `--data <file>` | Optional sample data (a JSON array, or `-` for standard input): also checks every record. |
+| `--assets <dir>` | As for `render`. |
+| `--conformance <level>` | Also checks that the template can be rendered as `pdfa-2b` or `pdfa-3b`. |
+
+The data is always a JSON array: one record gives one file, several give a directory of files named with `--name`.
+Two records whose names differ only in case
 (`INV-1.pdf` and `inv-1.pdf`) are a duplicate on every OS, also on Linux: the command fails before writing
 anything, so a batch never depends on the file system's case rules, stays portable to Windows and macOS, and can't
 overwrite one of its own outputs on a case-insensitive file system.
@@ -16,8 +41,6 @@ root, by default the template's directory; `--assets <dir>` (on `template render
 another root, such as the parent of `templates/`. A data path that escapes it (`..`, an absolute path, a drive
 letter, a UNC path, a symbolic link pointing outside) fails validation naming the record and the path, so the data
 can't read arbitrary files. `data:` URIs are unaffected.
-
-`template render --conformance pdfa-2b|pdfa-3b` renders archival PDF/A files.
 
 ## Outputs
 

@@ -1,19 +1,16 @@
 # Template Format
 
-`netpdf template` now supports a Markdown-first template format (`.md`, `.markdown`).
-The template uses:
+A template is a Markdown file (`.md` or `.markdown`), used by the library and the `netpdf` CLI alike:
 
-- YAML front matter for document/page/theme defaults.
-- Markdown for narrative paragraphs and headings.
-- `:::` directives for positioned blocks, images, tables, conditionals, and page flow.
-
-Only Markdown templates are supported.
+- YAML front matter for the document, page and theme settings.
+- Markdown for headings and paragraphs.
+- `:::` directives for positioned blocks, images, tables, conditionals and page flow.
 
 ## Data Contract
 
-- Input payload root must be a JSON array.
-- Each entry must be a JSON object.
-- In Markdown templates, placeholders resolve against the current record root, case-insensitively.
+- A template renders one record, a JSON object, at a time. The library takes the record as a .NET object or JSON
+  (see [library usage](library-usage.md#records)); with the CLI, the data file is a JSON array of records.
+- Placeholders resolve against the current record root, case-insensitively.
 - `{{ record.some.path }}` also works, and always addresses the record, also inside a table row.
 - A path is letters, digits, `_`, `-` and `.`. A `{{` or `}}` that isn't part of a placeholder
   (`{{ customer name }}`, `{{ total | number:2 }`) fails parsing, naming the line and the fragment. Single braces
@@ -30,9 +27,6 @@ Only Markdown templates are supported.
   so write `\\\\{{` there: `path="img\\\\{{ logo }}"` reads `img\` and the value.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
-
-Applications that use the library instead of the CLI render one record at a time; see
-[library-usage.md](library-usage.md).
 
 ## Front Matter
 
@@ -110,10 +104,9 @@ formats it in the template's culture:
   naming the line. A value of the wrong type (`number` on a text, `date` on a number) fails for that record, naming
   the filter, the field and the line; a missing field (without `default`) fails naming the field and the line.
 - Culture: the front matter `culture` applies to every record; an application can override it per render
-  (`RenderSettings.Culture`). Without either, the invariant culture applies (`1,234.50`, `21 %`, `02/10/2026`), so
-  templates written before `culture` existed print as before. Exact glyphs come from the operating system's ICU
-  data, which can differ slightly between versions (for example the space before `%`). Don't run with
-  `InvariantGlobalization` enabled (common in container images) when a template uses a culture: the culture is then
+  (`RenderSettings.Culture`). Without either, the invariant culture applies (`1,234.50`, `21 %`, `02/10/2026`).
+  Exact glyphs come from the operating system's ICU data, which can differ slightly between versions (for example
+  the space before `%`). Don't run with `InvariantGlobalization` enabled (common in container images) when a template uses a culture: the culture is then
   unknown and parsing fails.
 - Formatted values may contain non-ASCII characters (`€`, `£`, `é` in month names) and no-break spaces. A standard
   font writes the WinAnsi characters (see [Fonts](#fonts)), which cover most Western European formats; other
@@ -122,9 +115,9 @@ formats it in the template's culture:
 
 ## Fonts
 
-A template declares the font families it uses, with TrueType files relative to the template. Declared fonts are
-embedded in the PDF, so the output is the same on Windows, Linux, macOS and in containers; fonts installed on the
-machine are never used.
+A template declares the font families it uses, with TrueType files relative to the template (see [asset
+paths](#asset-paths) for files outside the template's folder). Declared fonts are embedded in the PDF, so the output
+is the same on Windows, Linux, macOS and in containers; fonts installed on the machine are never used.
 
 ```md
 ---
@@ -160,6 +153,15 @@ theme:
   validation with a conformance level; declare a TrueType font.
 
 The fiscal certificate example declares Lato (SIL Open Font License, `example/fiscal-certifications/fonts`).
+
+### Asset paths
+
+Font and image paths are relative to the template file. With the CLI, a path written in the template may leave the
+template's folder (`../assets/logo.png`, `../fonts/Lato-Regular.ttf`); only paths that come from the data must stay
+inside the asset root (`--assets`, by default the template's folder). With the library, every path must stay inside the
+root of the asset provider: `DocumentTemplate.Load` uses the template's folder as root, so for templates that refer to
+`../assets` pass a `DirectoryAssetProvider` rooted at the parent folder (see [library
+usage](library-usage.md#assets)).
 
 ## Rendering
 
@@ -229,20 +231,19 @@ Supported attributes:
 ```
 
 Supported attributes:
-- `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template. Other formats (BMP, GIF, SVG, ...)
-  fail validation. All standard PNG variants are accepted, including 1-bit grayscale (QR codes, scanned
-  signatures), palette and interlaced images; transparency (alpha channel or `tRNS`) is kept. JPEGs need 8 bits
-  per sample, 1 (gray), 3 (RGB) or 4 (CMYK) components and baseline or progressive (Huffman) coding, as cameras and
-  image editors write them; lossless, arithmetic-coded and hierarchical JPEGs fail validation. The same image used several times is embedded once. An
-  image may have at most 50 megapixels (width x height); a larger one, or a file whose header claims a larger size,
+- `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template (see [asset
+  paths](#asset-paths)). Other formats (BMP, GIF, SVG, ...) fail validation. All standard PNG variants are
+  accepted, including 1-bit grayscale (QR codes, scanned signatures), palette and interlaced images; transparency
+  (alpha channel or `tRNS`) is kept. JPEGs need 8 bits per sample, 1 (gray), 3 (RGB) or 4 (CMYK) components and
+  baseline or progressive (Huffman) coding, as cameras and image editors write them; lossless, arithmetic-coded and
+  hierarchical JPEGs fail validation. The same image used several times is embedded once. An image may have at most 50 megapixels (width x height); a larger one, or a file whose header claims a larger size,
   fails validation.
 - The path may come from the data (`path="{{ qrImage }}"`) and may be a `data:` URI with a base64 PNG or JPEG
   (`data:image/png;base64,iVBORw0...`), so a record can carry its own image, such as a QR code. Base64 makes the
   data about a third larger than the image; for large or shared images, use a file or the library's asset providers.
 - A file path that comes from the data must stay inside the asset root: with the CLI the template's directory or
   `--assets <dir>`, with the library the `DirectoryAssetProvider` root. `..`, absolute paths, drive letters, UNC paths
-  and symbolic links leading outside fail validation naming the record and the path. Paths written in the template
-  itself are not limited this way by the CLI (`../assets/logo.png` works).
+  and symbolic links leading outside fail validation naming the record and the path.
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
 - `keepAspectRatio` (default `true`), `alignment`
 
@@ -350,14 +351,11 @@ cells:
 
 with `"totals": [{ "label": "Subtotaal", "amount": 118.98 }, { "label": "Btw", "amount": 24.99 }, ...]`.
 
-## Full Example
+## Full Examples
 
-See:
-
-- `example/invoices/templates/invoice.md`: culture, formatting filters, a totals table and Dutch page numbering
-- `example/fiscal-certifications/templates/fiscal-certificate.md`: positioned blocks, conditionals, embedded fonts
-- `example/typography/templates/typography-*.md`: headings and justified paragraphs flowing over pages, in Lato
-  and the three standard fonts
+The [examples](../EXAMPLES.md) show complete templates and the PDFs they render: an invoice (culture, formatting
+filters, a totals table, Dutch page numbering), a letter with positioned blocks, conditionals and embedded fonts, a
+PDF/A invoice with an XML attachment, and a text in four fonts flowing over pages.
 
 ## Validation Rules
 
@@ -369,7 +367,7 @@ line, never a record, and are reported once however many records a batch has; a 
 block kind (`paragraph.alignment must be one of ...`). Record-level rules (block content such as text, image paths
 and table rows, images, characters the standard fonts can show) are checked for every record after binding:
 
-- `blocks` must contain at least one block.
+- The template body must contain at least one block (an empty file fails with "The template is empty.").
 - `page.size` must be `A4` or `Letter` when specified.
 - Margins and `theme.fontSize` must be greater than zero.
 - `theme.accentColor` must be `#RRGGBB`.
@@ -382,40 +380,3 @@ and table rows, images, characters the standard fonts can show) are checked for 
 - `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
   (embedded) font and JPEG images must not be CMYK (4 colour components).
 - Table `borders` must be `grid`, `rows` or `none`.
-- Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.
-
-## Breaking Changes (strict templates)
-
-- `default` also applies to an empty string (`""`), which used to print nothing.
-- A backslash directly before `{{` or `}}` is an escape (`\{{` prints `{{`) and no longer prints;
-  two backslashes there (`\\{{`) print one.
-- An invalid `page` or `theme` value, `defaults.paragraph.alignment` or block attribute (`alignment=sideways`,
-  `fontSize=0`) fails when the template is parsed, once and without a record, instead of for every record at render
-  time.
-- An array in `:::if` is allowed (non-empty is true); it used to be an error.
-- With the CLI, an image path from the data that leaves the asset root (the template's directory, or `--assets`)
-  fails validation; it used to be read from anywhere.
-
-## Changes with the own PDF writer
-
-The templating library now writes PDFs with its own writer instead of PdfPig's. Not breaking for templates or the
-CLI; the output bytes change:
-
-- Standard fonts accept every WinAnsi character (`é`, `€`, `–`, curly quotes, ...) instead of printable ASCII only.
-- TrueType fonts are embedded once per face as a Type 0 subset, with no limit on distinct characters and support
-  for characters outside the Basic Multilingual Plane. Files are smaller.
-- Attachments are written with the pages: a PDF has one trailer instead of an incremental update.
-- The producer in the document information and XMP is `Net.Code.Pdf.Templating` (it was `PdfPig`).
-- Text positions, images and extracted text are unchanged.
-
-## Breaking Changes (PdfPig renderer)
-
-Rendering moved from PDFsharp-MigraDoc to netpdf's own layout engine on the PdfPig writer:
-
-- BMP images are no longer accepted; convert them to PNG.
-- An unknown `theme.fontName` (for example `Century Gothic` without a `fonts` declaration) is a validation error
-  instead of a silent fallback; declare the font or use a standard font.
-- Standard fonts (`Arial`, `Helvetica`, `Times`, `Courier`, ...) only supported printable ASCII (WinAnsi since the
-  own PDF writer); declare a TrueType font for other characters.
-- Line breaks and spacing differ slightly from the MigraDoc output (different font metrics; spacers and dividers no
-  longer add an empty line's height); the text content is the same.

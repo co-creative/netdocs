@@ -59,11 +59,27 @@ from many requests at the same time. To write to a stream, use `RenderAsync`, wh
 
 ## 3. Or render it with the CLI
 
-The data is a JSON array; one record gives one file:
+The CLI reads its data from a JSON file holding an array of records; one record gives one file. `quote.json`:
+
+```json
+[
+  {
+    "number": "Q-1",
+    "date": "2026-02-10",
+    "lines": [
+      { "description": "Consultancy", "amount": 1234.5 },
+      { "description": "Travel", "amount": 80 }
+    ]
+  }
+]
+```
 
 ```shell
 netpdf template render --template templates/quote.md --data quote.json --output quote.pdf
 ```
+
+The CLI isn't published as a package yet: `netpdf` here stands for `dotnet run --project Net.Code.Pdf --` in a
+clone of the repository (see [install](INSTALL.md#the-command-line-tool)).
 
 ## Next
 

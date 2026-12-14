@@ -27,7 +27,8 @@ Lato in four styles and a transaction table on the second page.
 ## Archiving (PDF/A)
 
 The invoice rendered through the library as an archival PDF/A file. The PDF/A-3b version has the invoice's UBL XML
-attached; open the attachments panel of your PDF viewer to see it. CI validates these files with veraPDF.
+attached; open the attachments panel of your PDF viewer to see it. Every change to netpdf is tested by validating these
+files with [veraPDF](https://verapdf.org/), the reference PDF/A validator.
 
 - PDFs: [invoice.pdfa-3b.pdf](https://jhgbrt.github.io/netpdf/examples/archiving/invoice.pdfa-3b.pdf) (with the XML),
   [invoice.pdfa-2b.pdf](https://jhgbrt.github.io/netpdf/examples/archiving/invoice.pdfa-2b.pdf), [invoice.pdf](https://jhgbrt.github.io/netpdf/examples/archiving/invoice.pdf) (plain)

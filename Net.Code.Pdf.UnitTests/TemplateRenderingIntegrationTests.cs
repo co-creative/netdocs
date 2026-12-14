@@ -8,8 +8,8 @@ using UglyToad.PdfPig;
 namespace Net.Code.Pdf.UnitTests;
 
 /// <summary>
-/// Renders the shipped examples through the real layout engine and PdfPig writer and reads the PDFs back, so a
-/// dependency or renderer regression fails the build (the other templating tests use a stub renderer). CI runs
+/// Renders the shipped examples through the real layout engine and the library's PDF writer and reads the PDFs back
+/// with PdfPig, so a renderer regression fails the build (some templating tests use a stub renderer). CI runs
 /// these on Linux: the examples render without any operating-system font.
 /// </summary>
 public class TemplateRenderingIntegrationTests
