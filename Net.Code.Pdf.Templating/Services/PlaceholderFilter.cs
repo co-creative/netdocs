@@ -193,6 +193,15 @@ internal static class ValueFormatter
                 DateTimeStyles.None,
                 out var local))
             {
+                // Without an offset in the value, 'z' and 'K' would print the machine's own offset (or nothing).
+                if (HasOffsetSpecifier(format))
+                {
+                    throw new FormatException(
+                        $"Filter 'date' format '{format}' prints a time-zone offset, but field '{field}' is " +
+                        $"{Describe(value)} without an offset. Write the value with an offset or 'Z', such as " +
+                        "\"2026-02-10T14:30:00+01:00\", or remove 'z'/'K' from the format.");
+                }
+
                 return local.ToString(format, culture);
             }
 
@@ -210,6 +219,37 @@ internal static class ValueFormatter
 
         throw new FormatException(
             $"Filter 'date' needs an ISO-8601 date such as \"2026-02-10\", but field '{field}' is {Describe(value)}.");
+    }
+
+    /// <summary>
+    /// Whether a custom date format contains an offset specifier ('z', 'zz', 'zzz' or 'K') outside quoted literals
+    /// and escapes. A one-character format is a standard format, and none of those print an offset for a value
+    /// without one.
+    /// </summary>
+    private static bool HasOffsetSpecifier(string format)
+    {
+        if (format.Length == 1)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < format.Length; index++)
+        {
+            switch (format[index])
+            {
+                case '\\':
+                    index++;
+                    break;
+                case '\'' or '"':
+                    var closing = format.IndexOf(format[index], index + 1);
+                    index = closing < 0 ? format.Length : closing;
+                    break;
+                case 'z' or 'K':
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private static decimal GetNumber(PlaceholderFilter filter, JsonElement value, string field)

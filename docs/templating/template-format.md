@@ -85,6 +85,9 @@ formats it in the template's culture:
 - `date` reads ISO-8601 dates (`2026-02-10`) and date-times (`2026-02-10T14:30:00`, with an optional offset or `Z`,
   printed as written and never converted to another time zone). Without a format it uses the culture's short date
   (`d`); the format is any [.NET date format](https://learn.microsoft.com/dotnet/standard/base-types/custom-date-and-time-format-strings).
+  A format with an offset specifier (`z`, `zz`, `zzz` or `K`, outside quotes) needs a value with an offset or `Z`
+  (`2026-02-10T14:30:00+01:00`); a value without one fails for that record, so the output never depends on the
+  machine's time zone.
 - `default` prints its text when the field is missing or `null`; any other value prints as is.
 - One filter per placeholder. Filters work in paragraphs, headings, table cells and `documentTitle`.
 - An unknown filter (`{{ total | money }}`) or an invalid argument (`currency:EURO`, `number:x`) is a template error

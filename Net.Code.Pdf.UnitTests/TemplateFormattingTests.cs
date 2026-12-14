@@ -72,6 +72,40 @@ public sealed class TemplateFormattingTests
     }
 
     [Theory]
+    [InlineData("yyyy-MM-dd HH:mm zzz")]
+    [InlineData("HH:mm z")]
+    [InlineData("HH:mmK")]
+    public void Date_OffsetSpecifierWithoutAnOffsetInTheValue_FailsNamingLineAndRecord(string format)
+    {
+        var template = DocumentTemplate.Parse($"Intro\n\nTime: {{{{ at | date:{format} }}}}", new TemplateOptions { Name = "doc.md" });
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Record("""{ "at": "2026-02-10T23:30:00" }""")));
+
+        Assert.Contains("offset", exception.Message);
+        Assert.Contains("'at'", exception.Message);
+        Assert.Equal(3, exception.Line);
+        Assert.Equal("1", exception.Record);
+    }
+
+    [Theory]
+    [InlineData("HH:mm 'z'", "Time: 23:30 z")]
+    [InlineData("HH:mm \\z", "Time: 23:30 z")]
+    public void Date_QuotedOrEscapedZ_IsALiteral(string format, string expected)
+    {
+        var text = RenderAscii($"Time: {{{{ at | date:\"{format}\" }}}}", """{ "at": "2026-02-10T23:30:00" }""");
+
+        Assert.Contains(expected, text);
+    }
+
+    [Fact]
+    public void Date_OffsetSpecifierWithAnOffsetInTheValue_PrintsThatOffset()
+    {
+        var text = RenderAscii("Time: {{ at | date:yyyy-MM-dd HH:mm zzz }}", """{ "at": "2026-02-10T23:30:00+05:00" }""");
+
+        Assert.Contains("Time: 2026-02-10 23:30 +05:00", text);
+    }
+
+    [Theory]
     [InlineData("nl-BE", "1.234,57")]
     [InlineData("en-GB", "1,234.57")]
     public void Number_WithDecimals_UsesTheCulturesSeparators(string culture, string expected)
