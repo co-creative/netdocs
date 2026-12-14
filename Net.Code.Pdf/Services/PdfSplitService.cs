@@ -10,13 +10,15 @@ public sealed class PdfSplitService
     /// <summary>
     /// Writes one PDF per range, all or nothing: the parts are written to temporary files next to the outputs and
     /// moved into place only when every part is complete. Existing outputs are replaced only when
-    /// <paramref name="force"/> is true.
+    /// <paramref name="force"/> is true. Cancelling <paramref name="cancellationToken"/> stops the split with an
+    /// <see cref="OperationCanceledException"/> and writes nothing.
     /// </summary>
     public IReadOnlyList<string> Split(
         string inputPath,
         IReadOnlyList<PageRange> ranges,
         IReadOnlyList<string> outputPaths,
-        bool force = false)
+        bool force = false,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(inputPath))
         {
@@ -36,6 +38,7 @@ public sealed class PdfSplitService
             throw new ArgumentException("Range count must match output path count.", nameof(outputPaths));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         using var document = PdfDocument.Open(inputPath);
 
         var resolvedRanges = new List<PageRange>(ranges.Count);
@@ -78,6 +81,7 @@ public sealed class PdfSplitService
 
             for (var pageNumber = range.Start; pageNumber <= range.End; pageNumber++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 builder.AddPage(document, pageNumber);
             }
 
@@ -90,6 +94,7 @@ public sealed class PdfSplitService
             writtenFiles.Add(outputPaths[i]);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         staging.Commit();
 
         return writtenFiles;

@@ -44,7 +44,8 @@ public sealed class TemplateCommands
         string output,
         string? name = null,
         bool force = false,
-        string? conformance = null)
+        string? conformance = null,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -61,7 +62,8 @@ public sealed class TemplateCommands
                     OutputPath: output,
                     NamePattern: name,
                     Force: force,
-                    Conformance: level));
+                    Conformance: level),
+                cancellationToken);
 
             Output.WriteLine($"Created {result.WrittenFiles.Count} file(s):");
             foreach (var path in result.WrittenFiles)
@@ -70,6 +72,11 @@ public sealed class TemplateCommands
             }
 
             return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Error.WriteLine("Cancelled.");
+            return 1;
         }
         catch (Exception ex)
         {

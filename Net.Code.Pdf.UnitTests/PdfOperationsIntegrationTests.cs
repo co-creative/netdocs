@@ -20,7 +20,7 @@ public class PdfOperationsIntegrationTests
         CreatePdf(second, 3);
 
         var service = new PdfMergeService();
-        service.Merge([first, second], output);
+        service.Merge([first, second], output, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(output));
 
@@ -42,7 +42,7 @@ public class PdfOperationsIntegrationTests
 
         var service = new PdfMergeService();
 
-        Assert.ThrowsAny<Exception>(() => service.Merge([first, corrupt], output));
+        Assert.ThrowsAny<Exception>(() => service.Merge([first, corrupt], output, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.False(File.Exists(output));
         Assert.Equal(
@@ -66,7 +66,7 @@ public class PdfOperationsIntegrationTests
 
         var service = new PdfMergeService();
 
-        Assert.ThrowsAny<Exception>(() => service.Merge([first, corrupt], output));
+        Assert.ThrowsAny<Exception>(() => service.Merge([first, corrupt], output, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(original, File.ReadAllBytes(output));
         Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
@@ -85,7 +85,7 @@ public class PdfOperationsIntegrationTests
         CreatePdf(second, 1);
         CreatePdf(output, 5);
 
-        new PdfMergeService().Merge([first, second], output, force: true);
+        new PdfMergeService().Merge([first, second], output, force: true, TestContext.Current.CancellationToken);
 
         using (var merged = PdfDocument.Open(output))
         {
@@ -108,7 +108,7 @@ public class PdfOperationsIntegrationTests
         CreatePdf(output, 4);
         var original = File.ReadAllBytes(output);
 
-        Assert.ThrowsAny<Exception>(() => new PdfMergeService().Merge([first, corrupt], output));
+        Assert.ThrowsAny<Exception>(() => new PdfMergeService().Merge([first, corrupt], output, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(original, File.ReadAllBytes(output));
         Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
@@ -131,7 +131,7 @@ public class PdfOperationsIntegrationTests
         var outputs = new[] { existing, Path.Combine(blocker, "out.2.pdf") };
 
         Assert.ThrowsAny<IOException>(
-            () => new PdfSplitService().Split(input, [new PageRange(1, 2), new PageRange(3, 4)], outputs));
+            () => new PdfSplitService().Split(input, [new PageRange(1, 2), new PageRange(3, 4)], outputs, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(original, File.ReadAllBytes(existing));
         Assert.Equal(
@@ -149,7 +149,7 @@ public class PdfOperationsIntegrationTests
         var outputs = new[] { Path.Combine(scope.Path, "out.1.pdf"), Path.Combine(scope.Path, "out.2.pdf") };
         CreatePdf(outputs[0], 9);
 
-        new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs, force: true);
+        new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs, force: true, TestContext.Current.CancellationToken);
 
         using (var first = PdfDocument.Open(outputs[0]))
         {
@@ -170,7 +170,7 @@ public class PdfOperationsIntegrationTests
         File.WriteAllText(outputs[0], "other");
 
         Assert.Throws<IOException>(
-            () => new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs));
+            () => new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("other", File.ReadAllText(outputs[0]));
         Assert.False(File.Exists(outputs[1]));
@@ -189,10 +189,28 @@ public class PdfOperationsIntegrationTests
         CreatePdf(second, 1);
         File.WriteAllText(output, "other");
 
-        Assert.Throws<IOException>(() => new PdfMergeService().Merge([first, second], output));
+        Assert.Throws<IOException>(() => new PdfMergeService().Merge([first, second], output, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("other", File.ReadAllText(output));
         Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
+    }
+
+    [Fact]
+    public void Split_Cancelled_ThrowsAndWritesNothing()
+    {
+        using var scope = new TempDirectory();
+
+        var input = Path.Combine(scope.Path, "input.pdf");
+        CreatePdf(input, 3);
+        var outputs = new[] { Path.Combine(scope.Path, "new", "out.1.pdf"), Path.Combine(scope.Path, "new", "out.2.pdf") };
+
+        Assert.ThrowsAny<OperationCanceledException>(() => new PdfSplitService().Split(
+            input,
+            [new PageRange(1, 1), new PageRange(2, 3)],
+            outputs,
+            cancellationToken: new CancellationToken(canceled: true)));
+
+        Assert.Equal([input], Directory.GetFileSystemEntries(scope.Path));
     }
 
     [Fact]
@@ -216,7 +234,7 @@ public class PdfOperationsIntegrationTests
         };
 
         var service = new PdfSplitService();
-        var written = service.Split(input, ranges, outputs);
+        var written = service.Split(input, ranges, outputs, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, written.Count);
 
@@ -248,7 +266,7 @@ public class PdfOperationsIntegrationTests
         };
 
         var service = new PdfSplitService();
-        var written = service.Split(input, ranges, outputs);
+        var written = service.Split(input, ranges, outputs, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, written.Count);
 
@@ -273,7 +291,7 @@ public class PdfOperationsIntegrationTests
             () => service.Split(
                 input,
                 [new PageRange(1, 3)],
-                [Path.Combine(scope.Path, "out.pdf")]));
+                [Path.Combine(scope.Path, "out.pdf")], cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private static void CreatePdf(string path, int pages)

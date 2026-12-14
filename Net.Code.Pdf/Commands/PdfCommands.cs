@@ -34,7 +34,7 @@ public sealed class PdfCommands
 
     private TextWriter Error => _error ?? Console.Error;
 
-    public int Merge(string[] inputs, string output, bool force = false)
+    public int Merge(string[] inputs, string output, bool force = false, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -52,10 +52,15 @@ public sealed class PdfCommands
             PathValidator.EnsureInputFilesExist(normalizedInputs);
             PathValidator.EnsureOutputPathsWritable([normalizedOutput], force, normalizedInputs);
 
-            _mergeService.Merge(normalizedInputs, normalizedOutput, force);
+            _mergeService.Merge(normalizedInputs, normalizedOutput, force, cancellationToken);
 
             Output.WriteLine($"Merged {normalizedInputs.Length} files into '{normalizedOutput}'.");
             return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Error.WriteLine("Cancelled.");
+            return 1;
         }
         catch (Exception ex)
         {
@@ -69,7 +74,8 @@ public sealed class PdfCommands
         string ranges,
         string? output = null,
         string? suffixes = null,
-        bool force = false)
+        bool force = false,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -90,7 +96,7 @@ public sealed class PdfCommands
 
             PathValidator.EnsureOutputPathsWritable(outputPaths, force, [normalizedInput]);
 
-            var writtenFiles = _splitService.Split(normalizedInput, parsedRanges, outputPaths, force);
+            var writtenFiles = _splitService.Split(normalizedInput, parsedRanges, outputPaths, force, cancellationToken);
 
             Output.WriteLine($"Created {writtenFiles.Count} files:");
             foreach (var path in writtenFiles)
@@ -99,6 +105,11 @@ public sealed class PdfCommands
             }
 
             return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Error.WriteLine("Cancelled.");
+            return 1;
         }
         catch (Exception ex)
         {

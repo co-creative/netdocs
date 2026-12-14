@@ -91,7 +91,7 @@ public sealed class PngImageTests
 
         var result = service.Validate(new TemplateValidationOptions(template, templatePath, data.RootElement.Clone()));
         var output = Path.Combine(scope.Path, "output.pdf");
-        service.Render(new RenderOptions(template, templatePath, data.RootElement.Clone(), output, Force: true));
+        service.Render(new RenderOptions(template, templatePath, data.RootElement.Clone(), output, Force: true), TestContext.Current.CancellationToken);
 
         Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
         Assert.True(File.Exists(output));

@@ -9,9 +9,14 @@ public sealed class PdfMergeService
     /// Merges <paramref name="inputPaths"/> into <paramref name="outputPath"/>, all or nothing: the merged document
     /// is written to a temporary file next to the output and moved into place only when it is complete. On failure
     /// the temporary file is removed and an existing output file is left untouched. An existing output file is
-    /// replaced only when <paramref name="force"/> is true.
+    /// replaced only when <paramref name="force"/> is true. Cancelling <paramref name="cancellationToken"/> before the
+    /// commit throws an <see cref="OperationCanceledException"/> and writes nothing.
     /// </summary>
-    public void Merge(IReadOnlyList<string> inputPaths, string outputPath, bool force = false)
+    public void Merge(
+        IReadOnlyList<string> inputPaths,
+        string outputPath,
+        bool force = false,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(inputPaths);
 
@@ -25,6 +30,8 @@ public sealed class PdfMergeService
             throw new ArgumentException("Output path is required.", nameof(outputPath));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // The output itself is never opened for writing: on failure staging deletes the temporary file.
         using var staging = new StagedOutputFiles(new TemplateFileSystem(), force);
         using (var stream = staging.Create(Path.GetFullPath(outputPath)))
@@ -32,6 +39,7 @@ public sealed class PdfMergeService
             PdfMerger.Merge(stream, inputPaths.ToArray());
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         staging.Commit();
     }
 }

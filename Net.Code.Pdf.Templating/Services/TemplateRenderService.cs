@@ -8,7 +8,11 @@ namespace Net.Code.Pdf.Templating.Services;
 
 public interface ITemplateRenderService
 {
-    RenderResult Render(RenderOptions options);
+    /// <summary>
+    /// Renders every record and writes the outputs all or nothing. Cancelling <paramref name="cancellationToken"/>
+    /// stops the render with an <see cref="OperationCanceledException"/> and writes nothing.
+    /// </summary>
+    RenderResult Render(RenderOptions options, CancellationToken cancellationToken = default);
 
     ValidationResult Validate(TemplateValidationOptions options);
 }
@@ -36,9 +40,10 @@ public sealed class TemplateRenderService : ITemplateRenderService
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
     }
 
-    public RenderResult Render(RenderOptions options)
+    public RenderResult Render(RenderOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
 
         EnsureMarkdownTemplateName(options.TemplateName);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
@@ -54,18 +59,22 @@ public sealed class TemplateRenderService : ITemplateRenderService
         var bound = new BoundDocument[records.Count];
         for (var i = 0; i < records.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var index = i;
             bound[i] = Run(() => template.Bind(records[index], new RecordReference(index, null), culture: null));
         }
 
         // Write every PDF to a temporary file first and move them into place only when all of them are complete:
-        // a failure leaves neither partial files nor part of this batch behind, and existing outputs untouched.
+        // a failure or cancellation leaves neither partial files nor part of this batch behind, and existing outputs
+        // untouched. Once the commit starts it runs to the end.
         using var staging = new StagedOutputFiles(_fileSystem, options.Force);
         for (var i = 0; i < bound.Length; i++)
         {
-            WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], templateBaseDirectory, staging);
+            cancellationToken.ThrowIfCancellationRequested();
+            WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], templateBaseDirectory, staging, cancellationToken);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         staging.Commit();
 
         return new RenderResult(outputPaths);
@@ -143,11 +152,12 @@ public sealed class TemplateRenderService : ITemplateRenderService
         RecordReference record,
         string outputPath,
         string? templateBaseDirectory,
-        StagedOutputFiles staging)
+        StagedOutputFiles staging,
+        CancellationToken cancellationToken)
     {
         // Render before creating the file, so a layout error never creates one.
         var bytes = _renderer is null
-            ? Run(() => template.RenderBound(bound, settings, archive, record, CancellationToken.None))
+            ? Run(() => template.RenderBound(bound, settings, archive, record, cancellationToken))
             : null;
 
         using var stream = staging.Create(outputPath);

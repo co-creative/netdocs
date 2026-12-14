@@ -245,7 +245,7 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: outputPath));
+                OutputPath: outputPath), TestContext.Current.CancellationToken);
 
         Assert.Single(result.WrittenFiles);
         Assert.Equal(fileSystem.NormalizePath(outputPath), result.WrittenFiles[0]);
@@ -280,7 +280,7 @@ public class TemplateRenderServiceTests
                     ]
                     """),
                 OutputPath: V("out"),
-                NamePattern: "{invoiceNo}.pdf"));
+                NamePattern: "{invoiceNo}.pdf"), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.WrittenFiles.Count);
         Assert.Contains(fileSystem.NormalizePath(V("out", "INV-1001.pdf")), result.WrittenFiles);
@@ -311,7 +311,7 @@ public class TemplateRenderServiceTests
                     ]
                     """),
                 OutputPath: V("out"),
-                NamePattern: "{invoiceNo}.pdf")));
+                NamePattern: "{invoiceNo}.pdf"), TestContext.Current.CancellationToken));
 
         Assert.Contains("record 2", exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(renderer.RenderCalls);
@@ -337,7 +337,7 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: V("out", "invoice.pdf"))));
+                OutputPath: V("out", "invoice.pdf")), TestContext.Current.CancellationToken));
 
         Assert.False(fileSystem.FileExists(V("out", "invoice.pdf")));
         Assert.DoesNotContain(fileSystem.Files, f => f.EndsWith(".tmp", StringComparison.Ordinal));
@@ -357,7 +357,7 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
                 OutputPath: V("out", "invoice.pdf"),
-                Force: true)));
+                Force: true), TestContext.Current.CancellationToken));
 
         Assert.Equal("Renderer failed.", exception.Message);
         Assert.Equal(existing, fileSystem.ReadFile(V("out", "invoice.pdf")));
@@ -385,7 +385,7 @@ public class TemplateRenderServiceTests
                     """),
                 OutputPath: V("out"),
                 NamePattern: "{invoiceNo}.pdf",
-                Force: true)));
+                Force: true), TestContext.Current.CancellationToken));
 
         Assert.Equal("Renderer failed on call 2.", exception.Message);
 
@@ -413,7 +413,7 @@ public class TemplateRenderServiceTests
                     """),
                 OutputPath: V("out"),
                 NamePattern: "{invoiceNo}.pdf",
-                Force: true));
+                Force: true), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.WrittenFiles.Count);
         Assert.Equal(
@@ -435,7 +435,7 @@ public class TemplateRenderServiceTests
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
-                OutputPath: output)));
+                OutputPath: output), TestContext.Current.CancellationToken));
 
         Assert.Contains("--force", exception.Message, StringComparison.Ordinal);
         Assert.Equal(other, fileSystem.ReadFile(output));
@@ -457,10 +457,54 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
                 OutputPath: output,
-                Force: true));
+                Force: true), TestContext.Current.CancellationToken);
 
         Assert.Equal("%PDF-STUB"u8.ToArray(), fileSystem.ReadFile(output));
         Assert.Equal([output], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Render_CancelledBeforeStart_ThrowsAndWritesNothing()
+    {
+        using var scope = new TempDirectory();
+        var outputDirectory = Path.Combine(scope.Path, "out");
+        var service = new TemplateRenderService();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: Path.Combine(scope.Path, "invoice.md"),
+                Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
+                OutputPath: Path.Combine(outputDirectory, "invoice.pdf")),
+            new CancellationToken(canceled: true)));
+
+        Assert.Empty(Directory.GetFileSystemEntries(scope.Path));
+    }
+
+    [Fact]
+    public void Render_CancelledDuringABatch_StopsAndRemovesTemporaryFilesAndCreatedDirectories()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        using var cancellation = new CancellationTokenSource();
+        var renderer = new CallbackRenderer(cancellation.Cancel);
+        var service = new TemplateRenderService(renderer, fileSystem);
+
+        Assert.ThrowsAny<OperationCanceledException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: V("templates", "invoice.md"),
+                Records: ParseJson("""
+                    [
+                      { "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" },
+                      { "invoiceNo": "INV-1002", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 2" }
+                    ]
+                    """),
+                OutputPath: V("out"),
+                NamePattern: "{invoiceNo}.pdf"),
+            cancellation.Token));
+
+        Assert.DoesNotContain(fileSystem.Files, f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase));
+        Assert.False(fileSystem.DirectoryExists(V("out")));
     }
 
     [Fact]
@@ -477,7 +521,7 @@ public class TemplateRenderServiceTests
                 TemplateName: Path.Combine(scope.Path, "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
                 OutputPath: output,
-                Force: true)));
+                Force: true), TestContext.Current.CancellationToken));
 
         Assert.Equal("Renderer failed.", exception.Message);
         Assert.Equal("existing", File.ReadAllText(output));
@@ -500,7 +544,7 @@ public class TemplateRenderServiceTests
                           { "invoiceNo": "INV-002", "items": [{ "description": "Y", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N2" }
                         ]
                         """),
-                    OutputPath: V("output"))));
+                    OutputPath: V("output")), TestContext.Current.CancellationToken));
 
         Assert.Contains("Name pattern", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -560,7 +604,7 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: V("out", "document-with-image.pdf")));
+                OutputPath: V("out", "document-with-image.pdf")), TestContext.Current.CancellationToken);
 
         Assert.Single(result.WrittenFiles);
         Assert.Single(renderer.RenderCalls);
@@ -713,7 +757,7 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: V("out", "invoice.md.pdf")));
+                OutputPath: V("out", "invoice.md.pdf")), TestContext.Current.CancellationToken);
 
         Assert.Single(result.WrittenFiles);
         Assert.Single(renderer.RenderCalls);

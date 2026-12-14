@@ -6,7 +6,9 @@ namespace Net.Code.Pdf.Commands;
 /// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c> and
 /// <c>template validate</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
-/// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr.
+/// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
+/// <c>split</c> and <c>template render</c> take System.CommandLine's cancellation token (Ctrl+C, SIGTERM): they stop,
+/// remove their temporary files, write "Cancelled." to stderr and return 1.
 /// </summary>
 public static class NetPdfCommandLine
 {
@@ -29,6 +31,17 @@ public static class NetPdfCommandLine
     {
         ArgumentNullException.ThrowIfNull(args);
         return Create(input).Parse(args).Invoke(configuration);
+    }
+
+    /// <summary>Parses <paramref name="args"/> and runs the matching command; Ctrl+C cancels it.</summary>
+    public static Task<int> RunAsync(
+        string[] args,
+        InvocationConfiguration? configuration = null,
+        TextReader? input = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        return Create(input).Parse(args).InvokeAsync(configuration, cancellationToken);
     }
 
     private static Command CreateMergeCommand()
@@ -67,10 +80,11 @@ public static class NetPdfCommandLine
             force,
         };
 
-        command.SetAction(parseResult => PdfCommandsFor(parseResult).Merge(
+        command.SetAction((parseResult, cancellationToken) => RunInBackground(() => PdfCommandsFor(parseResult).Merge(
             parseResult.GetRequiredValue(inputs),
             parseResult.GetRequiredValue(output),
-            parseResult.GetValue(force)));
+            parseResult.GetValue(force),
+            cancellationToken)));
 
         return command;
     }
@@ -108,12 +122,13 @@ public static class NetPdfCommandLine
             force,
         };
 
-        command.SetAction(parseResult => PdfCommandsFor(parseResult).Split(
+        command.SetAction((parseResult, cancellationToken) => RunInBackground(() => PdfCommandsFor(parseResult).Split(
             parseResult.GetRequiredValue(input),
             parseResult.GetRequiredValue(ranges),
             parseResult.GetValue(output),
             parseResult.GetValue(suffixes),
-            parseResult.GetValue(force)));
+            parseResult.GetValue(force),
+            cancellationToken)));
 
         return command;
     }
@@ -167,13 +182,14 @@ public static class NetPdfCommandLine
             conformance,
         };
 
-        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Render(
+        command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Render(
             parseResult.GetRequiredValue(template),
             parseResult.GetRequiredValue(data),
             parseResult.GetRequiredValue(output),
             parseResult.GetValue(name),
             parseResult.GetValue(force),
-            parseResult.GetValue(conformance)));
+            parseResult.GetValue(conformance),
+            cancellationToken)));
 
         return command;
     }
@@ -208,6 +224,12 @@ public static class NetPdfCommandLine
 
         return command;
     }
+
+    /// <summary>
+    /// Runs a synchronous command off the invoking thread, so System.CommandLine's termination handler can signal the
+    /// token and wait for the command to clean up. The command itself observes the token and returns 1 when cancelled.
+    /// </summary>
+    private static Task<int> RunInBackground(Func<int> command) => Task.Run(command, CancellationToken.None);
 
     private static PdfCommands PdfCommandsFor(ParseResult parseResult)
     {

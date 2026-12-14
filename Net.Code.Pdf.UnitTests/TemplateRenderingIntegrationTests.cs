@@ -102,7 +102,7 @@ public class TemplateRenderingIntegrationTests
             TemplateContent: File.ReadAllText(templatePath),
             TemplateName: templatePath,
             Records: LoadJson(ExamplePath("fiscal-certifications", "data", "certificates.single.json")),
-            OutputPath: output));
+            OutputPath: output), TestContext.Current.CancellationToken);
 
         using var pdf = PdfDocument.Open(output);
         Assert.Equal(2, pdf.NumberOfPages);

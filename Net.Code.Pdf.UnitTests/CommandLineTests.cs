@@ -1,3 +1,4 @@
+using System.CommandLine;
 using Net.Code.Pdf.Commands;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Writer;
@@ -529,6 +530,72 @@ public sealed class CommandLineTests
         Assert.Equal(1, run.ExitCode);
         Assert.Contains("PDF/A-3b requires every font to be embedded", run.Error);
         Assert.Equal(0, ConsoleCapture.Run(() => new TemplateCommands().Validate(InvoiceTemplate, conformance: "pdfa-3b")).ExitCode);
+    }
+
+    // ---- cancellation ----
+
+    [Fact]
+    public void Split_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
+    {
+        using var scope = new TempDirectory();
+        var input = CreatePdf(scope, "input.pdf", 3);
+
+        var run = ConsoleCapture.Run(() => new PdfCommands().Split(
+            input, "1,2-", cancellationToken: new CancellationToken(canceled: true)));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Equal("Cancelled.", run.Error.Trim());
+        Assert.Equal([input], Directory.GetFileSystemEntries(scope.Path));
+    }
+
+    [Fact]
+    public void Merge_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
+    {
+        using var scope = new TempDirectory();
+        var first = CreatePdf(scope, "first.pdf", 1);
+        var second = CreatePdf(scope, "second.pdf", 1);
+
+        var run = ConsoleCapture.Run(() => new PdfCommands().Merge(
+            [first, second], Path.Combine(scope.Path, "merged.pdf"), cancellationToken: new CancellationToken(canceled: true)));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Equal("Cancelled.", run.Error.Trim());
+        Assert.Equal(2, Directory.GetFileSystemEntries(scope.Path).Length);
+    }
+
+    [Fact]
+    public void Render_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
+    {
+        using var scope = new TempDirectory();
+
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
+            InvoiceTemplate,
+            InvoiceData("invoices.batch.json"),
+            Path.Combine(scope.Path, "out"),
+            name: "{invoiceNo}.pdf",
+            cancellationToken: new CancellationToken(canceled: true)));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Equal("Cancelled.", run.Error.Trim());
+        Assert.Empty(Directory.GetFileSystemEntries(scope.Path));
+    }
+
+    [Fact]
+    public async Task RunAsync_Cancelled_PassesTheTokenToTheActionAndReturnsOne()
+    {
+        using var scope = new TempDirectory();
+        var input = CreatePdf(scope, "input.pdf", 3);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exitCode = await NetPdfCommandLine.RunAsync(
+            ["split", input, "--ranges", "1,2-"],
+            new InvocationConfiguration { Output = output, Error = error },
+            cancellationToken: new CancellationToken(canceled: true));
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("Cancelled.", error.ToString().Trim());
+        Assert.Equal([input], Directory.GetFileSystemEntries(scope.Path));
     }
 
     // ---- helpers ----

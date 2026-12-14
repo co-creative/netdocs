@@ -202,7 +202,7 @@ public sealed class PdfArchivingTests
             Records: records.RootElement.Clone(),
             OutputPath: scope.Path,
             NamePattern: "{invoiceNo}.pdf",
-            Conformance: PdfConformance.PdfA2B));
+            Conformance: PdfConformance.PdfA2B), TestContext.Current.CancellationToken);
 
         Assert.True(result.WrittenFiles.Count > 1);
         Assert.All(result.WrittenFiles, file =>
@@ -225,7 +225,7 @@ public sealed class PdfArchivingTests
             TemplateName: templatePath,
             Records: records.RootElement.Clone(),
             OutputPath: Path.Combine(scope.Path, "plain.pdf"),
-            Conformance: PdfConformance.PdfA3B)));
+            Conformance: PdfConformance.PdfA3B), TestContext.Current.CancellationToken));
         var validation = service.Validate(new TemplateValidationOptions(
             HelveticaTemplate, templatePath, Conformance: PdfConformance.PdfA2B));
 

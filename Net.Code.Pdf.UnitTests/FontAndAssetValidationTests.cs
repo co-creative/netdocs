@@ -110,7 +110,7 @@ public sealed class FontAndAssetValidationTests
         var fileSystem = SeededFileSystem();
         var service = new TemplateRenderService(renderer, fileSystem);
 
-        service.Render(new RenderOptions(BrandFontTemplate, V("templates", "doc.md"), ParseJson("[{}]"), V("out", "doc.pdf")));
+        service.Render(new RenderOptions(BrandFontTemplate, V("templates", "doc.md"), ParseJson("[{}]"), V("out", "doc.pdf")), TestContext.Current.CancellationToken);
 
         var font = Assert.Single(renderer.RenderCalls[0].Spec.Fonts);
         Assert.Equal("Brand Sans", font.Name);
@@ -167,7 +167,7 @@ public sealed class FontAndAssetValidationTests
             """;
 
         var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
-            new RenderOptions(template, V("templates", "doc.md"), ParseJson("[{}]"), V("out", "doc.pdf"))));
+            new RenderOptions(template, V("templates", "doc.md"), ParseJson("[{}]"), V("out", "doc.pdf")), TestContext.Current.CancellationToken));
 
         Assert.Contains("Century Gothic", exception.Message);
         Assert.Empty(renderer.RenderCalls);
