@@ -10,7 +10,7 @@ namespace Net.Code.Pdf.Templating.Rendering;
 
 /// <summary>
 /// Loads the fonts and images of one document through the template's assets: declared TrueType files and images
-/// (or <c>data:</c> URI images), standard fonts from PdfPig's built-in metrics. Each asset is read once.
+/// (or <c>data:</c> URI images), standard fonts from the Adobe Core14 metrics tables. Each asset is read once.
 /// </summary>
 internal sealed class DocumentResources : ILayoutResources
 {
