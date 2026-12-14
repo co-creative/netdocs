@@ -165,7 +165,8 @@ The fiscal certificate example declares Lato (SIL Open Font License, `example/fi
 - Every page shows `theme.headerText` at the top and `theme.footerText` plus the page number line
   (`theme.pageNumberText`, by default "page / pages", e.g. `2 / 3`) at the bottom.
 - Output is byte-deterministic: rendering the same template, data and assets twice gives identical files (fixed
-  creation date, document ID derived from the content), on any operating system.
+  creation date, document ID derived from the content), on any operating system with Microsoft's .NET builds (see
+  the compression note in [library usage](library-usage.md#output)).
 
 ## Markdown Blocks
 

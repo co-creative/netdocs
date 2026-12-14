@@ -24,7 +24,7 @@ Both `/ID` entries are the MD5 of the file bytes written before the trailer (sam
 `post`. Metrics for layout come from it (replacing PdfPig's parser behind `IFontMetrics`). The subsetter keeps glyph 0
 and every used glyph plus composite components, keeps glyph ids (empty outlines for unused glyphs, so no CIDToGIDMap
 remapping beyond Identity), and writes `head`, `hhea`, `hmtx`, `maxp`, `loca`, `glyf`, `cvt `, `fpgm`, `prep` with
-recomputed checksums. The subset tag (six letters) is derived from a hash of the used glyph ids. Text is written as
+recomputed checksums. The subset tag (six letters) is derived from a hash of the subset program (see 6.4). Text is written as
 two-byte glyph ids with Identity-H; `/W` holds the widths of the used glyphs; ToUnicode maps each glyph id to the
 code points that produced it (surrogate pairs included).
 - *Alternative:* remap glyph ids densely. Smaller file, more code; the empty-outline approach already drops the
@@ -81,9 +81,10 @@ Sections 1 and 2 (writer core and fonts), not yet wired into rendering:
 - **Numbers and compression.** Reals are rounded to 5 decimals, written without an exponent, and `-0` becomes `0`.
   Streams use `ZLibStream` at `CompressionLevel.Optimal`.
 - **`TrueTypeFile`.**
-  - The `cmap` lookup order is (3,10), (3,1), then (0,x) from the highest encoding down; formats 4 and 12 only.
+  - The `cmap` lookup order is (3,10), (3,1), then (0,x) from the highest encoding down, then (3,0) (added in
+    6.10); formats 4 and 12 only.
   - `Parse(data, requireCharacterMap: false)` accepts a font without `cmap`, such as our own subsets. Metrics always
-    require a Unicode `cmap`.
+    require a Unicode (or, since 6.10, Windows Symbol) `cmap`.
   - A damaged font throws `InvalidDataException`. `TrueTypeFontMetrics` wraps it in the existing
     `InvalidOperationException` ("is not a readable TrueType font").
   - A test compares ascent, descent, line gap, `CanRender` and the advance width with PdfPig's parser for every BMP
