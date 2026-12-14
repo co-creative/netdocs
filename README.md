@@ -99,8 +99,9 @@ byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 - [Template format](docs/templating/template-format.md): front matter, directives, tables, fonts, formatting filters
 - [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors
 - [CLI examples](docs/templating/cli-examples.md)
-- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers), a fiscal certificate letter, and
-  the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`)
+- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers), a fiscal certificate letter,
+  the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), and a lorem ipsum text in four fonts
+  showing paragraphs, headings and page breaks (`example/typography`)
 - [OpenSpec changes](openspec/): current proposals and specs
 
 The package is built by CI (`dotnet pack`, uploaded as a workflow artifact) but not published to any feed yet.

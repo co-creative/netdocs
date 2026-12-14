@@ -356,6 +356,8 @@ See:
 
 - `example/invoices/templates/invoice.md`: culture, formatting filters, a totals table and Dutch page numbering
 - `example/fiscal-certifications/templates/fiscal-certificate.md`: positioned blocks, conditionals, embedded fonts
+- `example/typography/templates/typography-*.md`: headings and justified paragraphs flowing over pages, in Lato
+  and the three standard fonts
 
 ## Validation Rules
 

@@ -114,6 +114,45 @@ public class TemplateRenderingIntegrationTests
         Assert.True(File.ReadAllBytes(output).AsSpan().IndexOf("/FontFile2"u8) >= 0, "The TrueType font is not embedded.");
     }
 
+    [Theory]
+    [InlineData("lato", "Lato")]
+    [InlineData("helvetica", "Helvetica")]
+    [InlineData("times", "Times")]
+    [InlineData("courier", "Courier")]
+    public void Render_TypographyExample_FlowsOverPagesWithoutAHeadingAtThePageBottom(string template, string font)
+    {
+        using var scope = new TempDirectory();
+        var templatePath = ExamplePath("typography", "templates", $"typography-{template}.md");
+        var content = File.ReadAllText(templatePath);
+        var output = Path.Combine(scope.Path, "typography.pdf");
+
+        new TemplateRenderService().Render(new RenderOptions(
+            TemplateContent: content,
+            TemplateName: templatePath,
+            Records: LoadJson(ExamplePath("typography", "data", "sample.json")),
+            OutputPath: output), TestContext.Current.CancellationToken);
+
+        var headings = content.Split('\n')
+            .Where(line => line.StartsWith('#'))
+            .Select(line => line.TrimStart('#').Trim())
+            .ToHashSet(StringComparer.Ordinal);
+        using var pdf = PdfDocument.Open(output);
+        Assert.True(pdf.NumberOfPages >= 2, "The sample should flow over more than one page.");
+        foreach (var page in pdf.GetPages())
+        {
+            Assert.All(page.Letters.Where(letter => !string.IsNullOrWhiteSpace(letter.Value)),
+                letter => Assert.Contains(font, letter.FontName, StringComparison.Ordinal));
+            // Lines top to bottom: the header first, the footer and page number line last.
+            var lines = page.GetWords()
+                .GroupBy(word => Math.Round(word.BoundingBox.Bottom))
+                .OrderByDescending(line => line.Key)
+                .Select(line => string.Join(" ", line.OrderBy(word => word.BoundingBox.Left).Select(word => word.Text)))
+                .ToList();
+            var lastBodyLine = lines[^3];
+            Assert.DoesNotContain(lastBodyLine, headings);
+        }
+    }
+
     private static RenderResult RenderInvoice(string output)
     {
         var templatePath = ExamplePath("invoices", "templates", "invoice.md");
