@@ -146,7 +146,8 @@ The fiscal certificate example declares Lato (SIL Open Font License, `example/fi
 - Text wraps at spaces (a word longer than the line breaks at the character that no longer fits) and is aligned
   left, center, right or justify; the last line of a justified paragraph is left-aligned.
 - Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
-  page as a whole. A table row taller than a page is a rendering error naming the table and row.
+  page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
+  rendering error naming the block.
 - Tables repeat their header row on every page they continue on.
 - Every page shows `theme.headerText` at the top and `theme.footerText` plus the page number line
   (`theme.pageNumberText`, by default "page / pages", e.g. `2 / 3`) at the bottom.

@@ -299,6 +299,13 @@ internal static class LayoutEngine
             var lineHeight = font.LineHeight(block.Style.FontSize);
             var lines = TextLayouter.Layout(block.Text, font, block.Style.FontSize, _width, block.Alignment);
 
+            if (lines.Count != 0 && lineHeight > ContentHeight + Tolerance)
+            {
+                throw new InvalidOperationException(
+                    $"blocks[{block.Index}] text at {block.Style.FontSize:0.##} pt has lines {lineHeight / Cm:0.##} cm " +
+                    $"tall; a line does not fit on a page ({ContentHeight / Cm:0.##} cm available).");
+            }
+
             // Headings move to the next page as a whole; paragraphs split between lines.
             if (block.KeepTogether && !AtPageTop && _cursor + (lines.Count * lineHeight) > _bottom + Tolerance)
             {

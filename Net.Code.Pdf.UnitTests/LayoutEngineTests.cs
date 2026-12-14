@@ -437,6 +437,24 @@ public sealed class LayoutEngineTests
     }
 
     [Fact]
+    public void TextLineTallerThanThePage_FailsNamingTheBlock()
+    {
+        var spec = new DocumentTemplateSpec
+        {
+            Blocks =
+            [
+                Paragraph("intro"),
+                new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = "huge", FontSize = 2000 }
+            ]
+        };
+
+        var exception = Assert.Throws<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources()));
+
+        Assert.Contains("blocks[1]", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("does not fit on a page", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RandomText_NeverLeavesTheContentBox()
     {
         var random = new Random(1234);
