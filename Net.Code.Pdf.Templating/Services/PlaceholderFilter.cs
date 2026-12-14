@@ -141,7 +141,7 @@ internal static class ValueFormatter
     /// <summary>
     /// Formats a non-null <paramref name="value"/>; throws <see cref="FormatException"/> naming the filter and the
     /// field when the value has the wrong type. <paramref name="asciiSpaces"/> turns no-break spaces into plain
-    /// spaces, for the standard fonts that only write printable ASCII.
+    /// spaces, for the standard fonts, which have always written plain spaces.
     /// </summary>
     public static string Format(
         PlaceholderFilter filter,
