@@ -63,13 +63,14 @@ await template.RenderAsync(record, stream, new RenderSettings { RecordId = "Q-1"
   (`InMemoryAssetProvider`), from embedded resources (`EmbeddedResourceAssetProvider`, or
   `DocumentTemplate.FromResource`), or a `data:` URI PNG/JPEG in the record.
 - Fonts: TrueType fonts declared in the template are embedded; output is the same on Windows, Linux, macOS and in
-  containers. Without a declared font, the PDF standard fonts (ASCII only) are used.
+  containers, as subsets with no limit on characters. Without a declared font, the PDF standard fonts are used
+  (WinAnsi characters: Western European letters, `€`, curly quotes).
 - Archiving: PDF/A-2b and PDF/A-3b (`RenderSettings.Conformance` or `conformance: pdfa-3b`), file attachments with
   their relationship (`PdfAttachment`, for example the UBL or CII XML of an invoice) and custom XMP metadata. The
   library knows no invoice formats: what is attached is the application's business.
 - Deterministic: the same template, record, assets and settings give byte-identical PDFs.
 - Errors: `DocumentTemplateException` naming the template, line, record and field.
-- Managed-only: depends on [PdfPig](https://github.com/UglyToad/PdfPig) (Apache-2.0); no native or HTML engine.
+- No dependencies: its own PDF writer (no third-party PDF library), no native or HTML engine.
 
 ## Documentation
 

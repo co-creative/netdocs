@@ -103,9 +103,10 @@ formats it in the template's culture:
   data, which can differ slightly between versions (for example the space before `%`). Don't run with
   `InvariantGlobalization` enabled (common in container images) when a template uses a culture: the culture is then
   unknown and parsing fails.
-- Formatted values may contain non-ASCII characters (`€`, `£`, `é` in month names) and no-break spaces: use a
-  declared TrueType font (see [Fonts](#fonts)) for them. With a standard font, no-break spaces are written as
-  plain spaces.
+- Formatted values may contain non-ASCII characters (`€`, `£`, `é` in month names) and no-break spaces. A standard
+  font writes the WinAnsi characters (see [Fonts](#fonts)), which cover most Western European formats; other
+  characters (for example `₹` or `zł`) need a declared TrueType font. With a standard font, no-break spaces are
+  written as plain spaces.
 
 ## Fonts
 
@@ -129,13 +130,15 @@ theme:
 - `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
 - Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
   font's licence allows embedding.
-- There is no limit on the number of distinct characters. A face that writes more than 255 distinct characters in
-  one document is embedded once per 255 characters (a limit of the PDF writer), which makes the file a little larger.
+- There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
+  example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only the
+  glyphs the document uses.
 - `theme.fontName` names a declared family (case-insensitive) or a PDF standard font: `Helvetica` (alias `Arial`),
   `Times` (alias `Times New Roman`) or `Courier` (alias `Courier New`). Without `theme.fontName` the document uses
   Helvetica. Any other name is a validation error.
-- Standard fonts are not embedded and only support printable ASCII: text with accents or symbols (`é`, `ë`, `€`)
-  needs a declared font, and validation names the field and character otherwise.
+- Standard fonts are not embedded and write the WinAnsi characters (printable ASCII, Latin-1 letters such as `é`,
+  `ë`, `ç`, and `€`, `–`, `—`, curly quotes, `…`, `•`, `™`). Other characters (`Ł`, `₹`, Greek, Cyrillic, emoji)
+  need a declared font, and validation names the field and character otherwise.
 - PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) requires every font to be embedded, so a standard font fails
   validation with a conformance level; declare a TrueType font.
 
@@ -320,13 +323,25 @@ The same `DocumentTemplateSpec` validator is applied after binding:
 - Margins and `theme.fontSize` must be greater than zero.
 - `theme.accentColor` must be `#RRGGBB`.
 - `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be
-  TrueType (`.ttf`); text set in a standard font must be printable ASCII.
+  TrueType (`.ttf`); text set in a standard font must use WinAnsi characters only.
 - Images must be PNG or JPEG (files or `data:` URIs) of at most 50 megapixels.
 - `culture` must be a known culture; filters must be known and have valid arguments.
 - `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
   (embedded) font and JPEG images must not be CMYK (4 colour components).
 - Table `borders` must be `grid`, `rows` or `none`.
 - Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.
+
+## Changes with the own PDF writer
+
+The templating library now writes PDFs with its own writer instead of PdfPig's. Not breaking for templates or the
+CLI; the output bytes change:
+
+- Standard fonts accept every WinAnsi character (`é`, `€`, `–`, curly quotes, ...) instead of printable ASCII only.
+- TrueType fonts are embedded once per face as a Type 0 subset, with no limit on distinct characters and support
+  for characters outside the Basic Multilingual Plane. Files are smaller.
+- Attachments are written with the pages: a PDF has one trailer instead of an incremental update.
+- The producer in the document information and XMP is `Net.Code.Pdf.Templating` (it was `PdfPig`).
+- Text positions, images and extracted text are unchanged.
 
 ## Breaking Changes (PdfPig renderer)
 
@@ -335,7 +350,7 @@ Rendering moved from PDFsharp-MigraDoc to netpdf's own layout engine on the PdfP
 - BMP images are no longer accepted; convert them to PNG.
 - An unknown `theme.fontName` (for example `Century Gothic` without a `fonts` declaration) is a validation error
   instead of a silent fallback; declare the font or use a standard font.
-- Standard fonts (`Arial`, `Helvetica`, `Times`, `Courier`, ...) only support printable ASCII; declare a TrueType
-  font for other characters.
+- Standard fonts (`Arial`, `Helvetica`, `Times`, `Courier`, ...) only supported printable ASCII (WinAnsi since the
+  own PDF writer); declare a TrueType font for other characters.
 - Line breaks and spacing differ slightly from the MigraDoc output (different font metrics; spacers and dividers no
   longer add an empty line's height); the text content is the same.

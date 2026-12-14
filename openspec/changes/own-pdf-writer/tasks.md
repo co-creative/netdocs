@@ -27,5 +27,6 @@
 ## 5. Swap and clean-up
 
 - [x] 5.1 `PdfPainter` replaces `PdfPigPainter`; remove PdfPig from `Net.Code.Pdf.Templating.csproj`
-- [ ] 5.2 Docs: AGENTS.md source (`.apm`/rules) and README/docs updated (standard fonts WinAnsi, PdfPig only in the CLI and tests); `openspec/config.yaml`
+- [x] 5.2 Docs: AGENTS.md source (`.apm`/rules) and README/docs updated (standard fonts WinAnsi, PdfPig only in the CLI and tests); `openspec/config.yaml`
+  (open: `apm compile` with APM 0.34.0 to regenerate AGENTS.md, CLAUDE.md, `.claude/rules/` and `.github/instructions/`; only APM 0.30.0 was available)
 - [ ] 5.3 Examples render; CI green including conformance

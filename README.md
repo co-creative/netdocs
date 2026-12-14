@@ -9,7 +9,8 @@ plus JSON data.
   images from disk, memory, embedded resources or `data:` URIs, PDF/A-2b/3b output and file attachments (for
   example the UBL XML of an invoice). The CLI's `template` commands use the same library.
 
-Both are managed-only (PdfPig, System.CommandLine) and run on Windows, Linux and macOS; rendering is byte-deterministic.
+Both are managed-only and run on Windows, Linux and macOS; rendering is byte-deterministic. The templating library
+writes PDFs with its own writer and has no dependencies; the CLI uses System.CommandLine and PdfPig (split and merge).
 
 ## Build, test, run
 

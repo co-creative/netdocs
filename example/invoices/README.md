@@ -17,7 +17,8 @@ The invoice is in Dutch (Belgium) and shows the formatting features:
   amounts; the template only formats them).
 - `theme.pageNumberText: "Pagina {page} van {pages}"` for Dutch page numbering in the footer.
 
-The euro sign and other non-ASCII characters need an embedded font, so the template declares Lato.
+The template declares Lato, so the font is embedded and the PDF looks the same everywhere (and PDF/A, which requires
+embedded fonts, works).
 
 `example/archiving` renders this invoice as PDF/A-3b with its UBL XML attached.
 

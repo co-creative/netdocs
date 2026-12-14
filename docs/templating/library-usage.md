@@ -224,11 +224,13 @@ with a `culture` then fails to parse. Turn invariant globalization off and insta
 `icu-libs` on Alpine) in such images. Exact glyphs can differ slightly between ICU versions (for example the space
 before `%` in some cultures).
 
-Formatted values may contain `€`, `£`, accented month names and no-break spaces; declare a TrueType font in the
-template for them, because the PDF standard fonts only write ASCII.
+Formatted values may contain `€`, `£`, accented month names and no-break spaces. The PDF standard fonts write the
+WinAnsi characters, which cover these; for other characters (`₹`, `zł`, non-Latin scripts) declare a TrueType font
+in the template.
 
 ## Dependencies
 
-The library is managed-only (PdfPig, Apache-2.0) and has no native or HTML engine dependencies, so it runs on
+The library has no package dependencies: it writes PDFs with its own writer (no third-party PDF library) and has no
+native or HTML engine, so it runs on
 Windows, Linux and macOS and in containers. Fonts are always embedded from the declared files; fonts installed on
 the machine are never used.
