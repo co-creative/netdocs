@@ -8,9 +8,11 @@ internal static class MarkdownTemplateParser
 {
     public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName)
     {
+        ArgumentNullException.ThrowIfNull(templateContent);
+
         if (string.IsNullOrWhiteSpace(templateContent))
         {
-            throw new ArgumentException("Template content is required.", nameof(templateContent));
+            throw CreateParseException(templateName, 1, "The template is empty.");
         }
 
         var normalized = templateContent

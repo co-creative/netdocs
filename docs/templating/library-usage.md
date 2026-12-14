@@ -208,7 +208,10 @@ counted from 1, or `RenderSettings.RecordId`), plus the field, filter or asset p
 (`Field 'customer.vat' could not be resolved`), a filter on a value of the wrong type, an invalid block, a missing
 image, a table row that doesn't fit on a page, or a render setting that can't be honoured (a standard font with a
 conformance level, attachments with PDF/A-2b, duplicate attachment names). Its properties carry the same information: `TemplateName`, `Line` (when known), `Record` (`null` at parse time) and
-`Errors` (all messages, when there are several). A record that isn't a JSON object throws `ArgumentException`.
+`Errors` (all messages, when there are several). An empty template, a record that isn't a JSON object or can't be
+serialised, and an unexpected failure while reading assets or writing the PDF (the original exception is the
+`InnerException`) are `DocumentTemplateException`s too. Only a `null` argument throws `ArgumentNullException`, and a
+cancelled render throws `OperationCanceledException`.
 
 ## Culture and Containers
 

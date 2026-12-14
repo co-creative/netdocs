@@ -187,15 +187,12 @@ public sealed partial class DocumentTemplate
         {
             try
             {
-                Bind(ToJsonElement(record), new RecordReference(index, null), settings?.Culture);
+                var recordReference = new RecordReference(index, null);
+                Bind(ToRecordElement(record, recordReference), recordReference, settings?.Culture);
             }
             catch (DocumentTemplateException ex)
             {
                 errors.AddRange(ex.Errors);
-            }
-            catch (ArgumentException ex)
-            {
-                errors.Add($"Record {index + 1}: {ex.Message}");
             }
 
             index++;
@@ -255,15 +252,17 @@ public sealed partial class DocumentTemplate
     /// </summary>
     internal BoundDocument Bind(JsonElement record, RecordReference recordReference, CultureInfo? culture)
     {
+        var recordLabel = recordReference.ToString();
         if (record.ValueKind != JsonValueKind.Object)
         {
-            throw new ArgumentException(
-                $"A record must be a JSON object, not {record.ValueKind}.",
-                nameof(record));
+            throw new DocumentTemplateException(
+                $"Record {recordLabel} for '{Name}' must be a JSON object, not {record.ValueKind}.",
+                Name,
+                line: null,
+                recordLabel);
         }
 
         var bound = _compiler.Bind(record, recordReference, culture ?? Culture);
-        var recordLabel = recordReference.ToString();
 
         var errors = DocumentTemplateSpecValidator.Validate(bound.Spec);
         if (errors.Count != 0)
@@ -346,6 +345,36 @@ public sealed partial class DocumentTemplate
             var message = Locate(ex.Message, bound, recordLabel);
             throw new DocumentTemplateException(message, Name, LineOf(ex.Message, bound), recordLabel, [message], ex);
         }
+        catch (Exception ex) when (IsUnexpected(ex))
+        {
+            // Anything else (an asset provider's UnauthorizedAccessException, a writer bug) is still a template error.
+            var recordLabel = recordReference.ToString();
+            var message = Locate($"Rendering failed: {ex.Message}", bound, recordLabel);
+            throw new DocumentTemplateException(message, Name, line: null, recordLabel, [message], ex);
+        }
+    }
+
+    /// <summary>
+    /// The record as JSON (<see cref="ToJsonElement"/>); a record that can't be serialised is a
+    /// <see cref="DocumentTemplateException"/> naming the record.
+    /// </summary>
+    internal JsonElement ToRecordElement(object record, RecordReference recordReference)
+    {
+        try
+        {
+            return ToJsonElement(record);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            var recordLabel = recordReference.ToString();
+            throw new DocumentTemplateException(
+                $"Record {recordLabel} for '{Name}' can't be serialised to JSON: {ex.Message}",
+                Name,
+                line: null,
+                recordLabel,
+                errors: null,
+                ex);
+        }
     }
 
     /// <summary>A record as JSON: a <see cref="JsonElement"/> as is, anything else serialised with web defaults.</summary>
@@ -366,7 +395,7 @@ public sealed partial class DocumentTemplate
     {
         var recordReference = new RecordReference(0, settings.RecordId);
         var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
-        var bound = Bind(ToJsonElement(record), recordReference, settings.Culture);
+        var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture);
         return RenderBound(bound, settings, archive, recordReference, cancellationToken);
     }
 
@@ -396,7 +425,24 @@ public sealed partial class DocumentTemplate
                 var message = Locate(ex.Message, bound, recordLabel);
                 throw new DocumentTemplateException(message, Name, bound.BlockLines[index], recordLabel, [message], ex);
             }
+            catch (Exception ex) when (IsUnexpected(ex))
+            {
+                var message = Locate(
+                    $"{label} '{AssetLoader.Describe(block.ImagePath ?? string.Empty)}' can't be read: {ex.Message}",
+                    bound,
+                    recordLabel);
+                throw new DocumentTemplateException(message, Name, bound.BlockLines[index], recordLabel, [message], ex);
+            }
         }
+    }
+
+    /// <summary>
+    /// An exception to wrap in a <see cref="DocumentTemplateException"/>: not cancellation, not already a template
+    /// error and not running out of memory.
+    /// </summary>
+    private static bool IsUnexpected(Exception exception)
+    {
+        return exception is not (OperationCanceledException or DocumentTemplateException or OutOfMemoryException);
     }
 
     private static void LoadFont(
@@ -427,6 +473,10 @@ public sealed partial class DocumentTemplate
         catch (IOException ex)
         {
             errors.Add(ex.Message);
+        }
+        catch (Exception ex) when (IsUnexpected(ex))
+        {
+            errors.Add($"{label} '{path}' can't be read: {ex.Message}");
         }
     }
 

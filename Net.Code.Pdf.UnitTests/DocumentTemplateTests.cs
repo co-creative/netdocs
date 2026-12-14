@@ -275,11 +275,108 @@ public sealed class DocumentTemplateTests
     }
 
     [Fact]
-    public void Render_RecordThatIsNotAnObject_Fails()
+    public void Render_RecordThatIsNotAnObject_FailsNamingTemplateAndRecord()
     {
-        var template = DocumentTemplate.Parse("Hello");
+        var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
 
-        Assert.Throws<ArgumentException>(() => template.Render(new[] { 1, 2 }));
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => template.Render(new[] { 1, 2 }, new RenderSettings { RecordId = "INV-7" }));
+
+        Assert.Contains("must be a JSON object", exception.Message);
+        Assert.Contains("'doc.md'", exception.Message);
+        Assert.Equal("doc.md", exception.TemplateName);
+        Assert.Equal("'INV-7'", exception.Record);
+    }
+
+    [Fact]
+    public void Validate_RecordThatIsNotAnObject_IsReportedForThatRecord()
+    {
+        var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
+
+        var result = template.Validate([new { }, 5]);
+
+        var error = Assert.Single(result.Errors);
+        Assert.Contains("record 2", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("must be a JSON object", error);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \n\n ")]
+    public void Parse_EmptyTemplate_FailsNamingTheTemplate(string markdown)
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "doc.md" }));
+
+        Assert.Contains("empty", exception.Message);
+        Assert.Equal("doc.md", exception.TemplateName);
+        Assert.Equal(1, exception.Line);
+    }
+
+    [Fact]
+    public void Render_RecordThatCantBeSerialised_FailsNamingTemplateAndRecord()
+    {
+        var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
+        var cyclic = new CyclicRecord();
+        cyclic.Self = cyclic;
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(cyclic));
+
+        Assert.Contains("can't be serialised", exception.Message);
+        Assert.Equal("1", exception.Record);
+        Assert.IsType<JsonException>(exception.InnerException);
+    }
+
+    [Fact]
+    public void Validate_RecordThatCantBeSerialised_IsReportedForThatRecord()
+    {
+        var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
+
+        var result = template.Validate([new { }, new { pointer = typeof(string) }]);
+
+        var error = Assert.Single(result.Errors);
+        Assert.Contains("record 2", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("can't be serialised", error);
+    }
+
+    [Fact]
+    public void Render_AssetProviderThrowingWhileValidatingImages_FailsNamingLineAndRecord()
+    {
+        var template = DocumentTemplate.Parse(
+            "Intro\n\n:::image path=\"logo.png\" width=2\n:::\n",
+            new TemplateOptions { Name = "doc.md", Assets = new ThrowingAssetProvider(failingOpen: 1) });
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+
+        Assert.Equal(3, exception.Line);
+        Assert.Equal("1", exception.Record);
+        Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
+    }
+
+    [Fact]
+    public void Parse_AssetProviderThrowingForAFont_FailsNamingTheFontAndLine()
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(
+            "---\nfonts:\n  Brand:\n    regular: fonts/brand.ttf\n---\n\nHello",
+            new TemplateOptions { Name = "doc.md", Assets = new ThrowingAssetProvider(failingOpen: 1) }));
+
+        Assert.Contains("fonts.Brand.regular 'fonts/brand.ttf' can't be read", exception.Message);
+        Assert.Equal(4, exception.Line);
+    }
+
+    [Fact]
+    public void Render_UnexpectedRendererException_FailsNamingTemplateAndRecord()
+    {
+        var template = DocumentTemplate.Parse(
+            "Intro\n\n:::image path=\"logo.png\" width=2\n:::\n",
+            new TemplateOptions { Name = "doc.md", Assets = new ThrowingAssetProvider(failingOpen: 2) });
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+
+        Assert.Equal("doc.md", exception.TemplateName);
+        Assert.Equal("1", exception.Record);
+        Assert.Contains("'doc.md'", exception.Message);
+        Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
     }
 
     [Fact]
@@ -385,6 +482,29 @@ public sealed class DocumentTemplateTests
     {
         using var document = PdfDocument.Open(pdf);
         return string.Join("\n", document.GetPages().Select(page => page.Text));
+    }
+
+    private sealed class CyclicRecord
+    {
+        public CyclicRecord? Self { get; set; }
+    }
+
+    /// <summary>A PNG asset whose <paramref name="failingOpen"/>-th open throws, as a denied file would.</summary>
+    private sealed class ThrowingAssetProvider(int failingOpen) : IAssetProvider
+    {
+        private static readonly byte[] Png = TestPng.Build(4, 4, 8, 0, (x, y) => (x + y) * 30);
+        private int _opens;
+
+        public bool TryOpen(string path, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Stream? stream)
+        {
+            if (Interlocked.Increment(ref _opens) == failingOpen)
+            {
+                throw new UnauthorizedAccessException($"Access to '{path}' is denied.");
+            }
+
+            stream = new MemoryStream(Png, writable: false);
+            return true;
+        }
     }
 
     private sealed record QuoteRecord(string Number, CustomerRecord Customer, IReadOnlyList<LineRecord> Lines);
