@@ -22,8 +22,8 @@
 
 ## 5. Rules and docs
 
-- [ ] 5.1 Update `.apm/instructions/netpdf.instructions.md` (packaging decided: nuget.org, MIT; site; rename still pending), then `apm compile` (APM 0.34.0)
-- [ ] 5.2 README: install from nuget.org, link to the site
+- [x] 5.1 Update `.apm/instructions/netpdf.instructions.md` (packaging decided: nuget.org, MIT; site; rename still pending), then `apm compile` (APM 0.34.0)
+- [x] 5.2 README: install from nuget.org, link to the site
 
 ## 6. Owner steps (not for an agent)
 
