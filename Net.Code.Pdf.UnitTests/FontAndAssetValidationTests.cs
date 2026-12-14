@@ -14,6 +14,14 @@ public sealed class FontAndAssetValidationTests
     private static readonly byte[] TrueTypeHeader = [0x00, 0x01, 0x00, 0x00, 0x00, 0x10];
     private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
+    // Signature and IHDR (300 x 150, 8-bit RGBA): enough for validation, which reads the size.
+    private static readonly byte[] PngWithHeader =
+        [.. PngHeader, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R', 0, 0, 1, 44, 0, 0, 0, 150, 8, 6, 0, 0, 0];
+
+    // SOI, APP0 and a SOF0 frame header (200 x 100, 3 components).
+    private static readonly byte[] JpegWithFrame =
+        [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xC8, 0x03];
+
     private const string BrandFontTemplate = """
         ---
         documentTitle: "Fonts"
@@ -325,7 +333,7 @@ public sealed class FontAndAssetValidationTests
     public void Validate_PngAndJpegImages_AreAccepted(string fileName)
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
-        fileSystem.SeedFile(V("templates", fileName), fileName.EndsWith(".png", StringComparison.Ordinal) ? PngHeader : [0xFF, 0xD8, 0xFF, 0xE0]);
+        fileSystem.SeedFile(V("templates", fileName), fileName.EndsWith(".png", StringComparison.Ordinal) ? PngWithHeader : JpegWithFrame);
         var service = new TemplateRenderService(new StubRenderer(), fileSystem);
         var template = $":::image path=\"{fileName}\" width=2.0\n:::\n";
 
@@ -341,7 +349,7 @@ public sealed class FontAndAssetValidationTests
 
         var info = ImageInfo.Read(png, "image");
 
-        Assert.Equal(new ImageInfo(ImageFormat.Png, 300, 150), info);
+        Assert.Equal(new ImageInfo(ImageFormat.Png, 300, 150, 4), info);
     }
 
     [Fact]
@@ -356,7 +364,7 @@ public sealed class FontAndAssetValidationTests
 
         var info = ImageInfo.Read(jpeg, "image");
 
-        Assert.Equal(new ImageInfo(ImageFormat.Jpeg, 200, 100), info);
+        Assert.Equal(new ImageInfo(ImageFormat.Jpeg, 200, 100, 3), info);
     }
 
     [Fact]

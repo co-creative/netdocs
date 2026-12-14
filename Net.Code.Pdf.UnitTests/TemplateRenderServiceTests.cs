@@ -13,7 +13,12 @@ public class TemplateRenderServiceTests
     // A rooted, platform-neutral base for the in-memory file system (no disk I/O happens under it).
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "netpdf-virtual");
 
-    private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    // Signature and IHDR (300 x 150, 8-bit RGBA): enough for validation, which reads the size.
+    private static readonly byte[] PngHeader =
+    [
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R', 0, 0, 1, 44, 0, 0, 0, 150, 8, 6, 0, 0, 0
+    ];
 
     private const string InvoiceMarkdownTemplate = """
         ---

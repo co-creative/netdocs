@@ -420,12 +420,9 @@ public sealed partial class DocumentTemplate
             var label = $"blocks[{index}].imagePath";
             try
             {
-                var header = _assets.ReadImageHeader(block.ImagePath ?? string.Empty, label, ImageInfo.SignatureLength);
-                if (!ImageInfo.TryDetectFormat(header, out _))
-                {
-                    throw new InvalidOperationException(
-                        ImageInfo.UnsupportedFormatMessage($"{label} '{AssetLoader.Describe(block.ImagePath!)}'"));
-                }
+                // The whole image: a JPEG's frame header (size, components) can follow large metadata segments.
+                var bytes = _assets.ReadImage(block.ImagePath ?? string.Empty, label);
+                ImageInfo.Read(bytes, $"{label} '{AssetLoader.Describe(block.ImagePath!)}'");
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException)
             {

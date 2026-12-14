@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 
 namespace Net.Code.Pdf.Templating.Rendering.Images;
 
@@ -8,11 +9,20 @@ internal enum ImageFormat
     Jpeg
 }
 
-/// <summary>Format and pixel size of a PNG or JPEG image, read from its header.</summary>
-internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int HeightPixels)
+/// <summary>
+/// Format, pixel size and colour components of a PNG or JPEG image, read from its header. <see cref="Components"/>
+/// is the JPEG frame's component count (1 gray, 3 YCbCr/RGB, 4 CMYK/YCCK) or the PNG colour type's sample count.
+/// </summary>
+internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int HeightPixels, int Components)
 {
     /// <summary>The number of leading bytes <see cref="TryDetectFormat"/> needs.</summary>
     public const int SignatureLength = 8;
+
+    /// <summary>
+    /// The largest image, in pixels (50 megapixels), that is read: decoding is bounded by this before anything is
+    /// allocated, so a small file that claims a huge size is rejected instead of exhausting memory.
+    /// </summary>
+    public const long MaxPixels = 50_000_000;
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -42,13 +52,25 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
             throw new InvalidOperationException(UnsupportedFormatMessage(label));
         }
 
-        var size = format == ImageFormat.Png ? ReadPngSize(bytes) : ReadJpegSize(bytes);
-        if (size is not var (width, height) || width <= 0 || height <= 0)
+        var header = format == ImageFormat.Png ? ReadPngHeader(bytes) : ReadJpegHeader(bytes);
+        if (header is not var (width, height, components) || width <= 0 || height <= 0)
         {
             throw new InvalidOperationException($"{label} is not a valid {format.ToString().ToUpperInvariant()} image.");
         }
 
-        return new ImageInfo(format, width, height);
+        if ((long)width * height > MaxPixels)
+        {
+            throw new InvalidOperationException(TooLargeMessage(label, width, height));
+        }
+
+        return new ImageInfo(format, width, height, components);
+    }
+
+    public static string TooLargeMessage(string label, long width, long height)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{label} is {width} x {height} pixels; images may have at most {MaxPixels} pixels (50 megapixels).");
     }
 
     public static string UnsupportedFormatMessage(string label)
@@ -56,22 +78,33 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
         return $"{label} is not a PNG or JPEG image; only PNG and JPEG images are supported.";
     }
 
-    // PNG: signature (8 bytes), then the IHDR chunk: length (4), type (4), width (4), height (4), big-endian.
-    private static (int Width, int Height)? ReadPngSize(ReadOnlySpan<byte> bytes)
+    // PNG: signature (8 bytes), then the IHDR chunk: length (4), type (4), width (4), height (4), big-endian, bit
+    // depth (1), colour type (1).
+    private static (int Width, int Height, int Components)? ReadPngHeader(ReadOnlySpan<byte> bytes)
     {
         const int ihdrDataOffset = 16;
-        if (bytes.Length < ihdrDataOffset + 8 || !bytes.Slice(12, 4).SequenceEqual("IHDR"u8))
+        if (bytes.Length < ihdrDataOffset + 10 || !bytes.Slice(12, 4).SequenceEqual("IHDR"u8))
         {
             return null;
         }
 
         var width = BinaryPrimitives.ReadInt32BigEndian(bytes.Slice(ihdrDataOffset, 4));
         var height = BinaryPrimitives.ReadInt32BigEndian(bytes.Slice(ihdrDataOffset + 4, 4));
-        return (width, height);
+        int? components = bytes[ihdrDataOffset + 9] switch
+        {
+            0 or 3 => 1, // grayscale, indexed
+            2 => 3, // RGB
+            4 => 2, // grayscale and alpha
+            6 => 4, // RGB and alpha
+            _ => null
+        };
+
+        return components is { } count ? (width, height, count) : null;
     }
 
     // JPEG: walk the marker segments until a start-of-frame (SOF0-SOF15 except DHT, JPG and DAC).
-    private static (int Width, int Height)? ReadJpegSize(ReadOnlySpan<byte> bytes)
+    // The frame header: length (2), precision (1), height (2), width (2), component count (1).
+    private static (int Width, int Height, int Components)? ReadJpegHeader(ReadOnlySpan<byte> bytes)
     {
         var offset = 2;
         while (offset + 4 <= bytes.Length)
@@ -97,14 +130,14 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
             var segmentLength = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset + 2, 2));
             if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC)
             {
-                if (offset + 9 > bytes.Length)
+                if (offset + 10 > bytes.Length)
                 {
                     return null;
                 }
 
                 var height = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset + 5, 2));
                 var width = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset + 7, 2));
-                return (width, height);
+                return (width, height, bytes[offset + 9]);
             }
 
             if (marker is 0xD9 or 0xDA || segmentLength < 2)

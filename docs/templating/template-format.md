@@ -200,7 +200,8 @@ Supported attributes:
 Supported attributes:
 - `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template. Other formats (BMP, GIF, SVG, ...)
   fail validation. All standard PNG variants are accepted, including 1-bit grayscale (QR codes, scanned
-  signatures), palette and interlaced images.
+  signatures), palette and interlaced images. An image may have at most 50 megapixels (width x height); a larger
+  one, or a file whose header claims a larger size, fails validation.
 - The path may come from the data (`path="{{ qrImage }}"`) and may be a `data:` URI with a base64 PNG or JPEG
   (`data:image/png;base64,iVBORw0...`), so a record can carry its own image, such as a QR code. Base64 makes the
   data about a third larger than the image; for large or shared images, use a file or the library's asset providers.
@@ -318,7 +319,7 @@ The same `DocumentTemplateSpec` validator is applied after binding:
 - `theme.accentColor` must be `#RRGGBB`.
 - `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be
   TrueType (`.ttf`); text set in a standard font must be printable ASCII.
-- Images must be PNG or JPEG (files or `data:` URIs).
+- Images must be PNG or JPEG (files or `data:` URIs) of at most 50 megapixels.
 - `culture` must be a known culture; filters must be known and have valid arguments.
 - `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
   (embedded) font.

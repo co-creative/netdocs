@@ -27,21 +27,6 @@ internal sealed class AssetLoader
         return DataUri.IsDataUri(path) ? DataUri.Decode(path, label) : ReadAll(path, label);
     }
 
-    /// <summary>The first <paramref name="length"/> bytes of an image (fewer when it is shorter).</summary>
-    public byte[] ReadImageHeader(string path, string label, int length)
-    {
-        if (DataUri.IsDataUri(path))
-        {
-            var bytes = DataUri.Decode(path, label);
-            return bytes.Length <= length ? bytes : bytes[..length];
-        }
-
-        using var stream = Open(path, label);
-        var buffer = new byte[length];
-        var read = stream.ReadAtLeast(buffer, length, throwOnEndOfStream: false);
-        return buffer[..read];
-    }
-
     public byte[] ReadAll(string path, string label)
     {
         using var stream = Open(path, label);

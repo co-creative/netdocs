@@ -477,7 +477,7 @@ public sealed class LayoutEngineTests
     {
         public IFontMetrics GetFont(FontStyle style) => new FixedWidthFont();
 
-        public ImageInfo GetImage(string imagePath) => new(ImageFormat.Png, 200, 100);
+        public ImageInfo GetImage(string imagePath) => new(ImageFormat.Png, 200, 100, 3);
     }
 
     private sealed class FixedWidthFont : IFontMetrics

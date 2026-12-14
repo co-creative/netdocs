@@ -79,17 +79,26 @@ internal static class PngNormalizer
             throw Invalid(label, "the IHDR chunk has an unsupported combination of bit depth, compression, filter or interlace method");
         }
 
-        if ((long)height * (width + 1L) > Array.MaxLength)
+        if ((long)width * height > ImageInfo.MaxPixels)
         {
-            throw Invalid(label, "the image is too large");
+            throw new InvalidOperationException(ImageInfo.TooLargeMessage(label, width, height));
         }
+
+        var passes = interlace == 1 ? Adam7 : SinglePass;
+        var expectedLength = ScanlineBytes(width, height, bitDepth, passes);
 
         var chunks = ReadChunks(png, label);
         var (palette, alpha) = colorType == GrayscaleColorType
             ? GrayPalette(bitDepth, chunks.Transparency, label)
             : IndexedPalette(bitDepth, chunks.Palette, chunks.Transparency, label);
 
-        var pixels = DecodeIndices(Inflate(chunks.ImageData), width, height, bitDepth, interlace == 1, label);
+        var data = Inflate(chunks.ImageData, expectedLength);
+        if (data.Length < expectedLength)
+        {
+            throw Invalid(label, "the image data is shorter than its size requires");
+        }
+
+        var pixels = DecodeIndices(data, width, height, bitDepth, passes, label);
 
         var entries = palette.Length / 3;
         foreach (var index in pixels)
@@ -202,23 +211,54 @@ internal static class PngNormalizer
         return (palette, alpha);
     }
 
-    private static byte[] Inflate(byte[] compressed)
+    // The filtered scanline bytes the image needs: per pass, one filter byte plus the packed samples of each row.
+    private static long ScanlineBytes(int width, int height, int bitDepth, (int X, int Y, int Dx, int Dy)[] passes)
+    {
+        var total = 0L;
+        foreach (var (startX, startY, stepX, stepY) in passes)
+        {
+            var passWidth = (width - startX + stepX - 1) / stepX;
+            var passHeight = (height - startY + stepY - 1) / stepY;
+            if (passWidth > 0 && passHeight > 0)
+            {
+                total += passHeight * (1 + ((((long)passWidth * bitDepth) + 7) / 8));
+            }
+        }
+
+        return total;
+    }
+
+    // Inflates at most expectedLength bytes, so a stream that expands far beyond the image (a "zip bomb") costs no
+    // more than the image itself; data past the image is ignored, as other decoders do.
+    private static byte[] Inflate(byte[] compressed, long expectedLength)
     {
         using var input = new MemoryStream(compressed);
         using var zlib = new ZLibStream(input, CompressionMode.Decompress);
         using var output = new MemoryStream();
-        zlib.CopyTo(output);
+        var buffer = new byte[81920];
+        while (output.Length < expectedLength)
+        {
+            var read = zlib.Read(buffer, 0, (int)Math.Min(buffer.Length, expectedLength - output.Length));
+            if (read == 0)
+            {
+                break;
+            }
+
+            output.Write(buffer, 0, read);
+        }
+
         return output.ToArray();
     }
 
-    // One byte per pixel: the gray level or palette index of a 1-sample-per-pixel image.
-    private static byte[] DecodeIndices(byte[] data, int width, int height, int bitDepth, bool interlaced, string label)
+    // One byte per pixel: the gray level or palette index of a 1-sample-per-pixel image. The caller has checked that
+    // data holds every scanline.
+    private static byte[] DecodeIndices(byte[] data, int width, int height, int bitDepth, (int X, int Y, int Dx, int Dy)[] passes, string label)
     {
         var pixels = new byte[width * height];
         var mask = (1 << bitDepth) - 1;
         var position = 0;
 
-        foreach (var (startX, startY, stepX, stepY) in interlaced ? Adam7 : SinglePass)
+        foreach (var (startX, startY, stepX, stepY) in passes)
         {
             var passWidth = (width - startX + stepX - 1) / stepX;
             var passHeight = (height - startY + stepY - 1) / stepY;

@@ -586,7 +586,7 @@ public sealed class TemplateFormattingTests
     {
         public IFontMetrics GetFont(FontStyle style) => new FixedFont();
 
-        public ImageInfo GetImage(string imagePath) => new(ImageFormat.Png, 10, 10);
+        public ImageInfo GetImage(string imagePath) => new(ImageFormat.Png, 10, 10, 3);
     }
 
     private sealed class FixedFont : IFontMetrics

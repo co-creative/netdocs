@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
+using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig;
@@ -120,6 +122,70 @@ public sealed class PngImageTests
         Assert.Equal("image 'qr.png' is not a valid PNG image: scanline filter type 7 is not defined.", exception.Message);
     }
 
+    [Fact]
+    public void Render_PngClaimingMoreThanTheMaximumPixels_ThrowsBeforeDecoding()
+    {
+        // A file of a few dozen bytes that claims 40000 x 40000 pixels (1.6 gigapixels).
+        var png = TestPng.BuildFromScanlines(40000, 40000, 1, colorType: 0, [0, 0]);
+        var template = DocumentTemplate.Parse(
+            ":::image path=\"huge.png\" width=2\n:::\n",
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("huge.png", png)]) });
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Contains("huge.png", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("40000 x 40000 pixels", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("at most 50000000 pixels", exception.Message, StringComparison.Ordinal);
+        Assert.True(allocated < 10_000_000, $"Rejecting the image allocated {allocated} bytes.");
+    }
+
+    [Fact]
+    public void Validate_PngClaimingMoreThanTheMaximumPixels_ReportsTheImage()
+    {
+        var png = TestPng.BuildFromScanlines(40000, 40000, 8, colorType: 2, [0, 0]);
+        var template = DocumentTemplate.Parse(
+            ":::image path=\"huge.png\" width=2\n:::\n",
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("huge.png", png)]) });
+
+        var result = template.Validate([new { }]);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, error => error.Contains("huge.png", StringComparison.Ordinal) &&
+            error.Contains("at most 50000000 pixels", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Normalize_HeaderLargerThanItsImageData_ThrowsWithoutAllocatingThePixels()
+    {
+        // 7000 x 7000 is under the limit, but the data holds two scanlines: the 49 MB pixel buffer must not be allocated.
+        var png = TestPng.BuildFromScanlines(7000, 7000, 1, colorType: 0, new byte[2 * (1 + 875)]);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var exception = Assert.Throws<InvalidOperationException>(() => PngNormalizer.Normalize(png, "image 'short.png'"));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("image 'short.png' is not a valid PNG image: the image data is shorter than its size requires.", exception.Message);
+        Assert.True(allocated < 10_000_000, $"Rejecting the image allocated {allocated} bytes.");
+    }
+
+    [Fact]
+    public void Normalize_ImageDataThatInflatesFarBeyondTheImage_ReadsOnlyTheImage()
+    {
+        // A 17 x 11 image whose IDAT inflates to 64 MB: only the 11 scanlines are inflated; the rest is ignored.
+        var stride = 1 + ((Width + 7) / 8);
+        var scanlines = new byte[64 * 1024 * 1024];
+        var png = TestPng.BuildFromScanlines(Width, Height, 1, colorType: 0, scanlines);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var normalized = PngNormalizer.Normalize(png, "image 'bomb.png'");
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.NotSame(png, normalized);
+        Assert.True(allocated < 10_000_000, $"Normalizing the image allocated {allocated} bytes ({Height * stride} bytes of scanlines).");
+    }
+
     private static int Sample(int x, int y, int maximum) => ((x * 7) + (y * 3)) % (maximum + 1);
 
     private static string RenderImage(TempDirectory scope, byte[] png)
@@ -195,6 +261,20 @@ internal static class TestPng
             }
         }
 
+        return BuildFromScanlines(width, height, bitDepth, colorType, raw.ToArray(), palette, transparency, interlaced);
+    }
+
+    /// <summary>A PNG whose IDAT holds <paramref name="scanlines"/> as given, whatever the header says.</summary>
+    public static byte[] BuildFromScanlines(
+        int width,
+        int height,
+        int bitDepth,
+        byte colorType,
+        byte[] scanlines,
+        byte[]? palette = null,
+        byte[]? transparency = null,
+        bool interlaced = false)
+    {
         var header = new byte[13];
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
@@ -205,7 +285,7 @@ internal static class TestPng
         using var compressed = new MemoryStream();
         using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
         {
-            zlib.Write(raw.ToArray());
+            zlib.Write(scanlines);
         }
 
         using var png = new MemoryStream();
