@@ -644,9 +644,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
             if (filter?.Kind == PlaceholderFilterKind.Default)
             {
-                return found && resolved.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
-                    ? ConvertToString(resolved, lineNumber, context.Record, path)
-                    : filter.Argument!;
+                // Missing, null and "" print the default; whitespace and every other value print as is.
+                var isEmpty = !found ||
+                    resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ||
+                    (resolved.ValueKind == JsonValueKind.String && resolved.GetString()!.Length == 0);
+                return isEmpty ? filter.Argument! : ConvertToString(resolved, lineNumber, context.Record, path);
             }
 
             if (!found)

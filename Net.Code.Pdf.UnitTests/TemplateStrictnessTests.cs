@@ -104,6 +104,38 @@ public sealed class TemplateStrictnessTests
         Assert.Contains("'discount'", error, StringComparison.Ordinal);
     }
 
+    // ---- default filter ----
+
+    private const string DefaultTemplate = """
+        Reference: [{{ reference | default:"-" }}]
+        """;
+
+    [Theory]
+    [InlineData("""{ "reference": null }""", "Reference: [-]")]
+    [InlineData("{}", "Reference: [-]")]
+    [InlineData("""{ "reference": "" }""", "Reference: [-]")]
+    [InlineData("""{ "reference": "R-1" }""", "Reference: [R-1]")]
+    [InlineData("""{ "reference": 0 }""", "Reference: [0]")]
+    [InlineData("""{ "reference": false }""", "Reference: [false]")]
+    public void Default_AppliesToNullMissingAndEmptyText(string record, string expected)
+    {
+        var template = DocumentTemplate.Parse(DefaultTemplate);
+
+        var text = DocumentTemplateTests.PdfText(template.Render(Json(record)));
+
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Default_DoesNotApplyToWhitespace()
+    {
+        var template = DocumentTemplate.Parse(DefaultTemplate);
+
+        var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "reference": "   " }""")));
+
+        Assert.DoesNotContain("[-]", text, StringComparison.Ordinal);
+    }
+
     private static object Json(string json)
     {
         using var document = JsonDocument.Parse(json);

@@ -79,7 +79,7 @@ formats it in the template's culture:
 | `currency:<ISO code>` | `{{ total \| currency:EUR }}` for 1234.5 | `€ 1.234,50` | `1 234,50 €` | `€1,234.50` |
 | `percent[:decimals]` | `{{ vatRate \| percent }}` for 0.21 | `21%` | `21 %` | `21%` |
 | `date[:<.NET format>]` | `{{ issueDate \| date:d MMMM yyyy }}` for "2026-02-10" | `10 februari 2026` | `10 février 2026` | `10 February 2026` |
-| `default:"<text>"` | `{{ reference \| default:"-" }}` for null or a missing field | `-` | `-` | `-` |
+| `default:"<text>"` | `{{ reference \| default:"-" }}` for null, `""` or a missing field | `-` | `-` | `-` |
 
 - `number` without decimals keeps the value's own decimals (`3` stays `3`, `19.50` stays `19.50`) and adds digit
   grouping. Numbers are read as decimals, so amounts are never rounded through binary floating point; rounding is
@@ -93,7 +93,8 @@ formats it in the template's culture:
   A format with an offset specifier (`z`, `zz`, `zzz` or `K`, outside quotes) needs a value with an offset or `Z`
   (`2026-02-10T14:30:00+01:00`); a value without one fails for that record, so the output never depends on the
   machine's time zone. The standard format `U` (universal time) is rejected for the same reason.
-- `default` prints its text when the field is missing or `null`; any other value prints as is.
+- `default` prints its text when the field is missing, `null` or an empty string (`""`); any other value, including
+  a string of only spaces, `0` and `false`, prints as is.
 - One filter per placeholder. Filters work in paragraphs, headings, table cells and `documentTitle`.
 - An unknown filter (`{{ total | money }}`) or an invalid argument (`currency:EURO`, `number:x`) is a template error
   naming the line. A value of the wrong type (`number` on a text, `date` on a number) fails for that record, naming

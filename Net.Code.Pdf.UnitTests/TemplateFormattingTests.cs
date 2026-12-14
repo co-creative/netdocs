@@ -187,9 +187,9 @@ public sealed class TemplateFormattingTests
     }
 
     [Fact]
-    public void Default_KeepsAnEmptyText()
+    public void Default_ReplacesAnEmptyText()
     {
-        Assert.DoesNotContain("-", RenderAscii("Reference: {{ reference | default:\"-\" }}", """{ "reference": "" }"""));
+        Assert.Contains("Reference: -", RenderAscii("Reference: {{ reference | default:\"-\" }}", """{ "reference": "" }"""));
     }
 
     [Fact]
