@@ -176,3 +176,6 @@ Section 6, from a review of the finished writer:
 - **No Flate on top of another filter (6.8).** `PdfFilterWithFlate` prepended Flate to an existing `/Filter` but
   left a single `/DecodeParms`, and no caller used it. It is removed: a `PdfStream` to be compressed may not carry
   its own `/Filter` or `/DecodeParms` (`ArgumentException`); encoded data is written with `compress: false`.
+- **XMP `rdf:about` (6.9).** A caller's `rdf:Description` keeps its properties but gets `rdf:about=""` (written
+  first), because XMP requires every description in a packet to share the same `rdf:about`, and the library's own
+  descriptions use `""`.

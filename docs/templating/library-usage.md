@@ -162,7 +162,8 @@ for them.
 **Custom XMP.** `XmpMetadata` takes an `XDocument` (`x:xmpmeta` or `rdf:RDF` with `rdf:Description` elements) that is
 merged into the document's XMP packet, for example a profile's properties and the PDF/A extension schema that
 describes them. The library's own entries win on conflict: the PDF/A identification (`pdfaid:*`), `dc:title`,
-`dc:format`, the `xmp:` dates, `pdf:Producer` and `pdf:PDFVersion`. Custom XMP needs a conformance level, because
+`dc:format`, the `xmp:` dates, `pdf:Producer` and `pdf:PDFVersion`. Every description gets `rdf:about=""`, as XMP
+requires all descriptions in a packet to describe the same resource. Custom XMP needs a conformance level, because
 only a PDF/A render has an XMP packet.
 
 ```csharp

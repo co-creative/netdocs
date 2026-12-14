@@ -8,7 +8,8 @@ namespace Net.Code.Pdf.Templating.Rendering.Archiving;
 /// <summary>
 /// Builds the XMP packet of a PDF/A document: the library's entries (title as a language alternative, format,
 /// creation, modification and metadata dates, producer, PDF version), the PDF/A identification, then the caller's
-/// <c>rdf:Description</c> elements without the properties the library writes itself, so library entries always win.
+/// <c>rdf:Description</c> elements without the properties the library writes itself, so library entries always win,
+/// and with the packet's empty <c>rdf:about</c>.
 /// </summary>
 internal static class XmpMetadataWriter
 {
@@ -153,7 +154,8 @@ internal static class XmpMetadataWriter
 
     /// <summary>
     /// A copy of a caller's description without library properties, declaring every namespace that was in scope
-    /// in the caller's document, so the caller's prefixes survive when the description moves into the packet.
+    /// in the caller's document, so the caller's prefixes survive when the description moves into the packet. Its
+    /// <c>rdf:about</c> becomes <c>""</c>, as XMP requires every description in a packet to share the same one.
     /// </summary>
     private static XElement CopyWithoutLibraryProperties(XElement description)
     {
@@ -182,6 +184,8 @@ internal static class XmpMetadataWriter
             attribute.Remove();
         }
 
+        var others = copy.Attributes().Where(attribute => attribute.Name != Rdf + "about").ToList();
+        copy.ReplaceAttributes(others.Prepend(new XAttribute(Rdf + "about", string.Empty)));
         return copy;
     }
 }

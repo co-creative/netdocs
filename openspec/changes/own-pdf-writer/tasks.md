@@ -43,6 +43,6 @@
 - [ ] 6.6 PDF/A limits: `/BaseFont` at most 127 bytes, Info `/Title` and attachment `/Desc` at most 32767 bytes
 - [ ] 6.7 Document that determinism assumes the runtime's zlib produces the same bytes
 - [x] 6.8 Remove the unused `PdfFilterWithFlate`; a stream to compress may not carry its own filter
-- [ ] 6.9 XMP: caller `rdf:Description` elements get `rdf:about=""`
+- [x] 6.9 XMP: caller `rdf:Description` elements get `rdf:about=""`
 - [ ] 6.10 Symbol fonts with only a (3,0) `cmap`
 - [ ] 6.11 Soft hyphen U+00AD: invisible break opportunity, a hyphen at a line break

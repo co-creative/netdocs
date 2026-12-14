@@ -534,6 +534,29 @@ public sealed class PdfArchivingTests
     }
 
     [Fact]
+    public void CustomXmp_DescriptionsGetTheEmptyAboutOfThePacket()
+    {
+        // XMP requires every rdf:Description in a packet to describe the same resource.
+        var xmp = XDocument.Parse(
+            """
+            <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+              <rdf:Description rdf:about="uuid:6f3c0f4e-1" xmlns:ex="urn:example:invoice#">
+                <ex:DocumentType>INVOICE</ex:DocumentType>
+              </rdf:Description>
+              <rdf:Description xmlns:ex2="urn:example:other#" ex2:Profile="BASIC" />
+            </rdf:RDF>
+            """);
+
+        var packet = XmpMetadataWriter.Build("Quote", PdfRenderSettings.DefaultCreationDate, xmp);
+
+        var rdf = XNamespace.Get("http://www.w3.org/1999/02/22-rdf-syntax-ns#");
+        var descriptions = packet.Descendants(rdf + "Description").ToList();
+        Assert.Equal(3, descriptions.Count);
+        Assert.All(descriptions, description => Assert.Equal(string.Empty, description.Attribute(rdf + "about")?.Value));
+        Assert.DoesNotContain("uuid:6f3c0f4e-1", packet.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void XmpTitle_WithUnpairedSurrogates_DropsThemAndKeepsValidPairs()
     {
         // A lone high surrogate, a lone low surrogate and a valid pair (U+1F600). Library callers can pass such a
