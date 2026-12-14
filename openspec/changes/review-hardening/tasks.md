@@ -1,0 +1,39 @@
+## 1. Output safety
+
+- [ ] 1.1 Commit moves without overwrite unless `--force`; test with a file created between check and commit
+- [ ] 1.2 Commit rolls back replaced outputs (backup then restore) and removes directories it created; test a failing move
+- [ ] 1.3 Cancellation: CLI actions take the token, render and split honour it, temp files removed; test
+- [ ] 1.4 OS-independent output-name sanitising (Windows-invalid characters, reserved names, trailing dots/spaces) in batch names and split suffixes
+- [ ] 1.5 README: describe the commit guarantees exactly
+
+## 2. Templating
+
+- [ ] 2.1 `record.` resolves against the record only; test inside a `rowsFrom` table
+- [ ] 2.2 Date filter: offset specifiers (`z`, `K`) need a value with an offset, else an error; test
+- [ ] 2.3 Every public error is a `DocumentTemplateException` (non-object record, empty template, record serialisation, renderer exceptions); tests
+- [ ] 2.4 Malformed placeholders (a leftover `{{` or `}}`) are parse errors with the line; test
+- [ ] 2.5 Nesting depth limit for blocks; test
+
+## 3. Rendering
+
+- [ ] 3.1 PNG: pixel-count limit, inflate stops at the expected size, data length checked before allocating; tests with hostile headers
+- [ ] 3.2 Validation rejects 4-component (CMYK) JPEGs under a conformance level; test
+- [ ] 3.3 Page number reserves the height of all its lines; test
+- [ ] 3.4 A text line taller than the content area is an error, like images and rows; test
+- [ ] 3.5 XMP text drops unpaired surrogates; test
+
+## 4. Hygiene
+
+- [ ] 4.1 Tests: no `C:\` paths (`PathValidatorTests`)
+- [ ] 4.2 `PageRangeParser` parses with the invariant culture; tests for `1-2-3`, `+3`, non-numbers; split `--suffixes` CLI tests
+- [ ] 4.3 CI: actions pinned by commit SHA, veraPDF image by digest
+- [ ] 4.4 `openspec/config.yaml`: current stack; archive `document-generation-api`
+- [ ] 4.5 Docs: split/merge options (`--ranges` syntax, `--suffixes`, default names)
+
+## Owner decisions (not done here)
+
+- Make CLI-oriented public types internal (`TemplateRenderService`, `RenderOptions`, `ITemplateFileSystem`, `Document*Spec`): breaking.
+- `::: if` on a missing path or an empty array evaluating to false; `default` applying to empty strings.
+- Case-sensitive duplicate output detection on Linux.
+- Confine image paths that come from record data to an asset root in the CLI.
+- Keep-with-next for headings.
