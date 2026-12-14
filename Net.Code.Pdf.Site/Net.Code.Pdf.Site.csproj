@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Builds the documentation website from docs/ (see Program.cs for usage). Copied from netcsv's
+       Net.Code.Csv.Site; not packable and referenced by nothing, so Markdig never reaches the package. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Net.Code.Pdf.Site</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BSD-2-Clause. -->
+    <PackageReference Include="Markdig" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Theme\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Net.Code.Pdf.UnitTests" />
+  </ItemGroup>
+
+</Project>

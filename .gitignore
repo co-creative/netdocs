@@ -364,3 +364,6 @@ FodyWeavers.xsd
 
 # APM dependencies
 apm_modules/
+
+# Documentation site output (tools/build-site.sh)
+_site/
