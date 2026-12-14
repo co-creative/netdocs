@@ -29,6 +29,9 @@ internal static class PdfPainter
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(archive);
 
+        // PDF/A caps strings at 32767 bytes; the XMP title must match the information dictionary's.
+        title = PdfString.TruncateText(title);
+
         using var output = new MemoryStream();
         var writer = new PdfWriter(output);
         var catalogReference = writer.Allocate();

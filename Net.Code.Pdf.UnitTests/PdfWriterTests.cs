@@ -197,6 +197,28 @@ public sealed partial class PdfWriterTests
         Assert.Contains("compress: false", exception.Message, StringComparison.Ordinal);
     }
 
+    public static TheoryData<string, int> LongTexts => new()
+    {
+        { "short text", 10 },
+        { new string('a', 40_000), 32_767 },
+        { new string('\u00E9', 20_000), 16_382 },
+        // U+1F600 pairs after one ASCII character: the 16382nd code unit is a high surrogate and is dropped with its pair.
+        { "x" + string.Concat(Enumerable.Repeat("\U0001F600", 10_000)), 16_381 },
+    };
+
+    [Theory]
+    [MemberData(nameof(LongTexts))]
+    public void TruncateText_KeepsTheEncodedStringWithinThePdfALimit(string text, int expectedLength)
+    {
+        var truncated = PdfString.TruncateText(text);
+
+        Assert.Equal(expectedLength, truncated.Length);
+        Assert.StartsWith(truncated, text, StringComparison.Ordinal);
+        Assert.False(char.IsHighSurrogate(truncated[^1]));
+        Assert.True(PdfString.FromText(truncated).Bytes.Length <= PdfString.MaxLength);
+        Assert.Equal(truncated, PdfString.TruncateText(truncated));
+    }
+
     [Fact]
     public void Writer_RejectsMisuse()
     {

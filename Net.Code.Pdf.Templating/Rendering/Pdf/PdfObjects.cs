@@ -135,6 +135,9 @@ internal sealed class PdfString : PdfObject
 
     public PdfString(ReadOnlySpan<byte> bytes) => _bytes = bytes.ToArray();
 
+    /// <summary>The longest string PDF/A allows, in bytes (ISO 32000-1, Annex C.2).</summary>
+    public const int MaxLength = 32767;
+
     public ReadOnlySpan<byte> Bytes => _bytes;
 
     /// <summary>
@@ -144,20 +147,53 @@ internal sealed class PdfString : PdfObject
     {
         ArgumentNullException.ThrowIfNull(text);
 
+        if (!IsPrintableAscii(text))
+        {
+            var utf16 = Encoding.BigEndianUnicode.GetBytes(text);
+            var bytes = new byte[utf16.Length + 2];
+            bytes[0] = 0xFE;
+            bytes[1] = 0xFF;
+            utf16.CopyTo(bytes, 2);
+            return new PdfString(bytes);
+        }
+
+        return new PdfString(Encoding.ASCII.GetBytes(text));
+    }
+
+    /// <summary>
+    /// The longest prefix of <paramref name="text"/> whose <see cref="FromText"/> encoding has at most
+    /// <see cref="MaxLength"/> bytes: <see cref="MaxLength"/> characters of printable ASCII, otherwise as many UTF-16
+    /// code units as fit after the byte order mark, never splitting a surrogate pair.
+    /// </summary>
+    public static string TruncateText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var length = IsPrintableAscii(text) ? MaxLength : (MaxLength - 2) / 2;
+        if (text.Length <= length)
+        {
+            return text;
+        }
+
+        if (char.IsHighSurrogate(text[length - 1]))
+        {
+            length--;
+        }
+
+        return text[..length];
+    }
+
+    private static bool IsPrintableAscii(string text)
+    {
         foreach (var character in text)
         {
             if (character is < ' ' or > '~')
             {
-                var utf16 = Encoding.BigEndianUnicode.GetBytes(text);
-                var bytes = new byte[utf16.Length + 2];
-                bytes[0] = 0xFE;
-                bytes[1] = 0xFF;
-                utf16.CopyTo(bytes, 2);
-                return new PdfString(bytes);
+                return false;
             }
         }
 
-        return new PdfString(Encoding.ASCII.GetBytes(text));
+        return true;
     }
 
     public override void WriteTo(IBufferWriter<byte> output) => PdfSyntax.WriteLiteralString(output, _bytes);

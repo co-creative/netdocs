@@ -23,7 +23,10 @@ internal static class PdfArchiveObjects
     /// <summary>The ICC's sRGB2014 profile (see <c>sRGB2014-LICENSE.txt</c>).</summary>
     public static ReadOnlyMemory<byte> SRgbProfile => SRgbProfileBytes.Value;
 
-    /// <summary>The document information dictionary: title, producer, creation and modification date.</summary>
+    /// <summary>
+    /// The document information dictionary: title (shortened to the PDF/A string limit, see
+    /// <see cref="PdfString.TruncateText"/>), producer, creation and modification date.
+    /// </summary>
     public static PdfDictionary Information(string title, DateTimeOffset date)
     {
         ArgumentNullException.ThrowIfNull(title);
@@ -31,7 +34,7 @@ internal static class PdfArchiveObjects
         var pdfDate = PdfString.FromText(PdfDates.ToPdfDate(date));
         return new PdfDictionary
         {
-            ["Title"] = PdfString.FromText(title),
+            ["Title"] = PdfString.FromText(PdfString.TruncateText(title)),
             ["Producer"] = PdfString.FromText(Producer),
             ["CreationDate"] = pdfDate,
             ["ModDate"] = pdfDate,
@@ -70,7 +73,7 @@ internal static class PdfArchiveObjects
     /// <summary>
     /// Writes each attachment as a deflated embedded file stream (MIME type as <c>/Subtype</c>, <c>/Params</c> with
     /// size, modification date and MD5 checksum) and a file specification (<c>/F</c>, <c>/UF</c>, <c>/Desc</c>,
-    /// <c>/AFRelationship</c>, <c>/EF</c>). Returns the catalog's <c>/Names</c> dictionary, whose name tree is sorted
+    /// <c>/AFRelationship</c>, <c>/EF</c>); a description longer than the PDF/A string limit is shortened. Returns the catalog's <c>/Names</c> dictionary, whose name tree is sorted
     /// by the encoded file names, and its <c>/AF</c> array, which keeps the caller's order.
     /// </summary>
     public static (PdfDictionary Names, PdfArray AssociatedFiles) WriteAttachments(
@@ -116,7 +119,7 @@ internal static class PdfArchiveObjects
             };
             if (!string.IsNullOrEmpty(attachment.Description))
             {
-                specification["Desc"] = PdfString.FromText(attachment.Description);
+                specification["Desc"] = PdfString.FromText(PdfString.TruncateText(attachment.Description));
             }
 
             specification["AFRelationship"] = PdfName.Of(attachment.Relationship.ToString());

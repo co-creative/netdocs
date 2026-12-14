@@ -19,6 +19,9 @@ internal sealed class PdfType0Font
     private const int ItalicFlag = 1 << 6;
     private const int BfCharsPerBlock = 100;
 
+    // PDF/A allows names of at most 127 bytes (ISO 32000-1, Annex C.2); the subset tag and '+' take 7 of them.
+    private const int MaxPostScriptNameLength = 127 - 7;
+
     private readonly Dictionary<ushort, string> _textByGlyph = [];
     private bool _written;
 
@@ -118,13 +121,16 @@ internal sealed class PdfType0Font
         });
     }
 
-    /// <summary>The PostScript name without characters a font name must not hold (PDF 9.6.2.1).</summary>
+    /// <summary>
+    /// The PostScript name without characters a font name must not hold (PDF 9.6.2.1), shortened so that the name
+    /// with its subset tag fits the PDF/A limit of 127 bytes.
+    /// </summary>
     private string PostScriptName()
     {
         var builder = new StringBuilder();
         foreach (var character in Font.PostScriptName ?? string.Empty)
         {
-            if (character is > ' ' and <= '~' && !PdfSyntax.IsDelimiter((byte)character))
+            if (character is > ' ' and <= '~' && !PdfSyntax.IsDelimiter((byte)character) && builder.Length < MaxPostScriptNameLength)
             {
                 builder.Append(character);
             }

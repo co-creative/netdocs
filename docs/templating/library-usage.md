@@ -136,7 +136,7 @@ application's business; the library never reads the attached files.
 var ubl = new PdfAttachment("invoice.xml", ublBytes, "application/xml")
 {
     Relationship = AttachmentRelationship.Alternative,   // Source, Data, Alternative, Supplement or Unspecified
-    Description = "UBL 2.1 invoice INV-2026-001",        // optional, shown by PDF readers
+    Description = "UBL 2.1 invoice INV-2026-001",        // optional, shown by PDF readers (at most 32767 bytes kept)
     ModificationDate = invoice.IssuedAt,                 // optional; default: the document's creation date
 };
 

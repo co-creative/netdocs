@@ -28,8 +28,10 @@ internal sealed class PdfArchiveReader : IDisposable
 
     public DictionaryToken Catalog => _document.Structure.Catalog.CatalogDictionary;
 
-    /// <summary>The XMP packet, or null when the PDF has none.</summary>
-    public XDocument? Xmp => _document.TryGetXmpMetadata(out var metadata) ? metadata.GetXDocument() : null;
+    /// <summary>The XMP packet, or null when the PDF has none; parsed as UTF-8 (PdfPig's GetXDocument isn't).</summary>
+    public XDocument? Xmp => _document.TryGetXmpMetadata(out var metadata)
+        ? XDocument.Load(new MemoryStream(metadata.GetXmlBytes().ToArray()))
+        : null;
 
     /// <summary>The XMP packet as text (empty when the PDF has none).</summary>
     public string XmpText => _document.TryGetXmpMetadata(out var metadata)

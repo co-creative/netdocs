@@ -184,3 +184,13 @@ Section 6, from a review of the finished writer:
   runtime linked to the system zlib may compress differently (valid PDF, different bytes and `/ID`). No code change:
   an own deflate encoder would remove the dependency but isn't worth it now. The assumption is in
   `docs/templating/library-usage.md`, and the determinism tests and CI (Linux, Microsoft build) guard it.
+- **PDF/A limits (6.6).** Names are at most 127 bytes and strings at most 32767 bytes.
+  - `PdfType0Font` shortens the cleaned PostScript name to 120 characters, so `ABCDEF+name` fits; the Type 0 font,
+    the CIDFont and `/FontName` share the one name.
+  - `PdfString.TruncateText` gives the longest prefix whose `FromText` encoding fits: 32767 characters when the
+    whole text is printable ASCII, otherwise 16382 UTF-16 code units (after the BOM), one fewer when the cut would
+    split a surrogate pair. A text with non-ASCII characters only past the cut is still cut at 16382: simpler, and
+    just as deterministic.
+  - `PdfPainter` shortens the title once, before the XMP packet and the information dictionary are written, so
+    `dc:title` and `/Title` stay equal (PDF/A requires them to match). Attachment `/Desc` is shortened the same way;
+    file names are not (they are names in the name tree, and a real file name is far below the limit).

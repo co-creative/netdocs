@@ -509,6 +509,43 @@ public sealed class PdfArchivingTests
     }
 
     [Fact]
+    public void LongTitleAndDescription_AreShortenedToThePdfAStringLimit()
+    {
+        var template = DocumentTemplate.Parse(
+            """
+            ---
+            documentTitle: "{{ title }}"
+            fonts:
+              Lato:
+                regular: ../fonts/Lato-Regular.ttf
+            theme:
+              fontName: Lato
+            ---
+
+            Quote
+            """,
+            InvoiceOptions());
+        var title = string.Concat(Enumerable.Repeat("Offerte \u00E9 ", 3000));
+        var description = new string('d', 40_000);
+        var settings = new RenderSettings
+        {
+            Conformance = PdfConformance.PdfA3B,
+            Attachments = [new PdfAttachment("data.json", "{}"u8.ToArray(), "application/json") { Description = description }]
+        };
+
+        var bytes = template.Render(new { Title = title }, settings);
+
+        using var pdf = new PdfArchiveReader(bytes);
+        var infoTitle = pdf.Document.Information.Title!;
+        Assert.Equal(16_382, infoTitle.Length);
+        Assert.StartsWith(infoTitle, title, StringComparison.Ordinal);
+        Assert.Equal(infoTitle, pdf.XmpTitle);
+        var specification = Assert.Single(pdf.AssociatedFiles);
+        Assert.Equal(description[..32_767], PdfArchiveReader.TextOf(specification.Data["Desc"]));
+        Assert.Equal(bytes, template.Render(new { Title = title }, settings));
+    }
+
+    [Fact]
     public void Title_WithAControlCharacter_IsLeftOutOfTheXmpTitle()
     {
         var template = DocumentTemplate.Parse(

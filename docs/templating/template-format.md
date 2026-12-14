@@ -49,7 +49,8 @@ defaults:
 
 Supported keys:
 
-- `documentTitle`
+- `documentTitle`: the PDF's title; a title longer than PDF/A's string limit (32767 bytes: 32767 ASCII
+  characters, otherwise 16382 UTF-16 code units) is shortened, in the document information and the XMP alike
 - `culture`: an IETF tag such as `nl-BE`, `fr-BE` or `en-GB` for the formatting filters (see
   [Formatting values](#formatting-values)); without it the invariant culture applies
 - `conformance`: `pdfa-2b` or `pdfa-3b` renders an archival PDF/A file, `none` (the default) a plain PDF; it needs a

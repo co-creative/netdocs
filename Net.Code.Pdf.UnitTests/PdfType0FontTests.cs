@@ -88,6 +88,21 @@ public sealed class PdfType0FontTests
     }
 
     [Fact]
+    public void LongPostScriptName_IsShortenedToThePdfANameLimit()
+    {
+        var builder = new SyntheticTrueTypeFont { PostScriptName = new string('N', 200) };
+        builder.Map('A');
+
+        var text = Encoding.Latin1.GetString(WriteDocument(TrueTypeFile.Parse(builder.Build()), ["A"]));
+
+        var names = System.Text.RegularExpressions.Regex.Matches(text, @"/(?:BaseFont|FontName) /([A-Z]{6}\+N+)")
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+        Assert.Equal(3, names.Count);
+        Assert.All(names, name => Assert.Equal(127, name.Length));
+    }
+
+    [Fact]
     public void SameText_GivesSameBytes()
     {
         var lato = TrueTypeFile.Parse(TrueTypeFileTests.Lato());
