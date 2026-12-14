@@ -536,8 +536,8 @@ public sealed class LayoutEngineTests
 
         public double LineGap => 0;
 
-        public bool CanRender(char character) => true;
+        public bool CanRender(int codePoint) => true;
 
-        public double GetAdvanceWidth(char character) => 0.5;
+        public double GetAdvanceWidth(int codePoint) => 0.5;
     }
 }

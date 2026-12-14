@@ -108,9 +108,12 @@ internal static class TextLayouter
         var piece = new StringBuilder();
         var pieceWidth = 0d;
 
-        foreach (var character in word)
+        // By code point, so a character outside the BMP (a surrogate pair) is never split.
+        var rest = word.AsSpan();
+        while (!rest.IsEmpty)
         {
-            var characterWidth = font.GetAdvanceWidth(character) * fontSize;
+            Rune.DecodeFromUtf16(rest, out var rune, out var length);
+            var characterWidth = font.GetAdvanceWidth(rune.Value) * fontSize;
             if (piece.Length != 0 && pieceWidth + characterWidth > width + Tolerance)
             {
                 pieces.Add(piece.ToString());
@@ -118,7 +121,8 @@ internal static class TextLayouter
                 pieceWidth = 0;
             }
 
-            piece.Append(character);
+            piece.Append(rest[..length]);
+            rest = rest[length..];
             pieceWidth += characterWidth;
         }
 

@@ -32,19 +32,18 @@ internal sealed class StandardFontMetrics : IFontMetrics
 
     public double LineGap => 0;
 
-    public bool CanRender(char character)
+    public bool CanRender(int codePoint)
     {
-        return FontRegistry.IsStandardFontCharacter(character) &&
-            _metrics.CharacterMetrics.ContainsKey(GlyphName(character));
+        return codePoint is >= ' ' and <= '~' && FontRegistry.IsStandardFontCharacter((char)codePoint) &&
+            _metrics.CharacterMetrics.ContainsKey(GlyphName((char)codePoint));
     }
 
-    public double GetAdvanceWidth(char character)
+    public double GetAdvanceWidth(int codePoint)
     {
-        if (!FontRegistry.IsStandardFontCharacter(character) ||
-            !_metrics.CharacterMetrics.TryGetValue(GlyphName(character), out var metric))
+        if (!CanRender(codePoint) || !_metrics.CharacterMetrics.TryGetValue(GlyphName((char)codePoint), out var metric))
         {
             throw new InvalidOperationException(
-                $"The standard font {DisplayName} cannot write '{character}' (U+{(int)character:X4}); declare a " +
+                $"The standard font {DisplayName} cannot write {FontMetricsExtensions.DescribeCodePoint(codePoint)}; declare a " +
                 "TrueType font in the fonts section and use it as theme.fontName.");
         }
 

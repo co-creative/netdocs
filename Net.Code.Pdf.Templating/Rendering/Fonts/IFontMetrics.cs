@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Net.Code.Pdf.Templating.Rendering.Fonts;
 
 /// <summary>
@@ -18,10 +20,11 @@ internal interface IFontMetrics
     /// <summary>Extra space between lines.</summary>
     double LineGap { get; }
 
-    bool CanRender(char character);
+    /// <summary>Whether the face has a glyph for a Unicode code point (characters outside the BMP included).</summary>
+    bool CanRender(int codePoint);
 
-    /// <summary>The advance width of <paramref name="character"/>; throws when the face has no glyph for it.</summary>
-    double GetAdvanceWidth(char character);
+    /// <summary>The advance width of a Unicode code point; throws when the face has no glyph for it.</summary>
+    double GetAdvanceWidth(int codePoint);
 }
 
 internal static class FontMetricsExtensions
@@ -29,12 +32,19 @@ internal static class FontMetricsExtensions
     public static double MeasureWidth(this IFontMetrics metrics, ReadOnlySpan<char> text, double fontSize)
     {
         var width = 0d;
-        foreach (var character in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            width += metrics.GetAdvanceWidth(character);
+            width += metrics.GetAdvanceWidth(rune.Value);
         }
 
         return width * fontSize;
+    }
+
+    /// <summary>A code point for error messages: <c>'é' (U+00E9)</c>.</summary>
+    public static string DescribeCodePoint(int codePoint)
+    {
+        var text = Rune.IsValid(codePoint) ? new Rune(codePoint).ToString() : "?";
+        return $"'{text}' (U+{codePoint:X4})";
     }
 
     public static double LineHeight(this IFontMetrics metrics, double fontSize)

@@ -45,15 +45,15 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
 
     public double LineGap { get; }
 
-    public bool CanRender(char character) => Font.GetGlyphId(character) != 0;
+    public bool CanRender(int codePoint) => Font.GetGlyphId(codePoint) != 0;
 
-    public double GetAdvanceWidth(char character)
+    public double GetAdvanceWidth(int codePoint)
     {
-        var glyph = Font.GetGlyphId(character);
+        var glyph = Font.GetGlyphId(codePoint);
         if (glyph == 0)
         {
             throw new InvalidOperationException(
-                $"Font {DisplayName} has no glyph for '{character}' (U+{(int)character:X4}).");
+                $"Font {DisplayName} has no glyph for {FontMetricsExtensions.DescribeCodePoint(codePoint)}.");
         }
 
         return Font.GetAdvanceWidth(glyph) / _unitsPerEm;

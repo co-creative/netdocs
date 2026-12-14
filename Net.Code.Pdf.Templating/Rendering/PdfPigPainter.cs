@@ -103,6 +103,12 @@ internal static class PdfPigPainter
 
         private void PaintText(PdfPageBuilder page, TextRun text, double pageHeight)
         {
+            if (text.Text.AsSpan().IndexOfAnyInRange('\uD800', '\uDFFF') >= 0)
+            {
+                throw new InvalidOperationException(
+                    "The PdfPig writer cannot write characters outside the Basic Multilingual Plane.");
+            }
+
             var metrics = resources.GetFont(text.Style);
             var face = GetFace(metrics);
             var baseline = pageHeight - text.Baseline;
