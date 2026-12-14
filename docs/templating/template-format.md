@@ -14,7 +14,7 @@ Only Markdown templates are supported.
 - Input payload root must be a JSON array.
 - Each entry must be a JSON object.
 - In Markdown templates, placeholders resolve against the current record root, case-insensitively.
-- `{{ record.some.path }}` also works.
+- `{{ record.some.path }}` also works, and always addresses the record, also inside a table row.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
 
@@ -271,7 +271,8 @@ Rules:
 - `rowsFrom` must resolve to an array.
 - `columns` and `cells` are required; every column needs a `header` unless `header=false`.
 - Number of `cells` must equal number of `columns`.
-- Cell placeholders resolve against the current table row first, then the record.
+- Cell placeholders resolve against the current table row first, then the record. Prefix a path with `record.`
+  to read the record even when the row has a field with the same name.
 
 A totals block is a table without header and borders over rows the data supplies (the template formats amounts;
 it doesn't calculate them):

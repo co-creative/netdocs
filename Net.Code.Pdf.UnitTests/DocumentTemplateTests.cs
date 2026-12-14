@@ -263,6 +263,18 @@ public sealed class DocumentTemplateTests
     }
 
     [Fact]
+    public void Render_RecordPrefixInATableCell_ReadsTheRecordNotTheRow()
+    {
+        var template = DocumentTemplate.Parse(
+            ":::table rowsFrom=items\ncolumns:\n  - header: \"Row\"\n  - header: \"Record\"\ncells:\n  - \"row={{ total }}\"\n  - \"record={{ record.total }}\"\n:::\n");
+
+        var text = PdfText(template.Render(new { total = 99, items = new[] { new { total = 1 } } }));
+
+        Assert.Contains("row=1", text);
+        Assert.Contains("record=99", text);
+    }
+
+    [Fact]
     public void Render_RecordThatIsNotAnObject_Fails()
     {
         var template = DocumentTemplate.Parse("Hello");

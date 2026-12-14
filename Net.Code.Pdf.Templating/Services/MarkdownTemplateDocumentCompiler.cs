@@ -655,17 +655,19 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private bool TryResolvePath(string path, BindingContext context, out JsonElement resolved)
     {
-        var effectivePath = path.StartsWith("record.", StringComparison.OrdinalIgnoreCase)
-            ? path["record.".Length..]
-            : path;
+        // A `record.` prefix always addresses the record, also inside a table row.
+        if (path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
+        {
+            return TryResolveFromElement(context.Root, path["record.".Length..], out resolved);
+        }
 
         if (context.Local is JsonElement local &&
-            TryResolveFromElement(local, effectivePath, out resolved))
+            TryResolveFromElement(local, path, out resolved))
         {
             return true;
         }
 
-        return TryResolveFromElement(context.Root, effectivePath, out resolved);
+        return TryResolveFromElement(context.Root, path, out resolved);
     }
 
     private static bool TryResolveFromElement(

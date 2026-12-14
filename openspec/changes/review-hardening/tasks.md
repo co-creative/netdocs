@@ -8,7 +8,7 @@
 
 ## 2. Templating
 
-- [ ] 2.1 `record.` resolves against the record only; test inside a `rowsFrom` table
+- [x] 2.1 `record.` resolves against the record only; test inside a `rowsFrom` table
 - [ ] 2.2 Date filter: offset specifiers (`z`, `K`) need a value with an offset, else an error; test
 - [ ] 2.3 Every public error is a `DocumentTemplateException` (non-object record, empty template, record serialisation, renderer exceptions); tests
 - [ ] 2.4 Malformed placeholders (a leftover `{{` or `}}`) are parse errors with the line; test
