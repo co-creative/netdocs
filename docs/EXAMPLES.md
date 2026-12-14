@@ -13,6 +13,7 @@ an item table with zebra rows, a totals table without borders and Dutch page num
   (no customer reference, so `default:"-"` prints `-`)
 - Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/invoices/templates/invoice.md),
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/invoices/data/invoices.batch.json)
+- Try it: [open the invoice in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=invoice)
 
 ## Archiving (PDF/A)
 
@@ -23,6 +24,7 @@ files with [veraPDF](https://verapdf.org/), the reference PDF/A validator.
 - PDFs: [invoice.pdfa-3b.pdf](https://jhgbrt.github.io/netpdf/examples/archiving/invoice.pdfa-3b.pdf) (with the XML),
   [invoice.pdfa-2b.pdf](https://jhgbrt.github.io/netpdf/examples/archiving/invoice.pdfa-2b.pdf), [invoice.pdf](https://jhgbrt.github.io/netpdf/examples/archiving/invoice.pdf) (plain)
 - Source: [render-pdfa.cs](https://github.com/jhgbrt/netpdf/blob/master/example/archiving/render-pdfa.cs)
+- Try it: [the invoice as PDF/A-3b in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=invoice&conformance=pdfa-3b)
 
 ## Typography
 
@@ -33,3 +35,4 @@ The page breaks fall in different places for each font; a heading never ends a p
   [Helvetica](https://jhgbrt.github.io/netpdf/examples/typography/typography-helvetica.pdf), [Times](https://jhgbrt.github.io/netpdf/examples/typography/typography-times.pdf),
   [Courier](https://jhgbrt.github.io/netpdf/examples/typography/typography-courier.pdf) (PDF standard fonts)
 - Source: [templates](https://github.com/jhgbrt/netpdf/tree/master/example/typography/templates)
+- Try it: [the Lato version in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=typography)

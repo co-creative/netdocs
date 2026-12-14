@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the documentation site (specs/documentation-site): renders every example with the CLI into
-# <output>/examples, then builds the pages from docs/ with Net.Code.Pdf.Site, which checks every link, including the
-# links to the rendered PDFs. Fails when a render or a link fails. Usage, from the repository root:
+# <output>/examples, publishes the playground into <output>/playground, then builds the pages from docs/ with
+# Net.Code.Pdf.Site, which checks every link, including the links to the rendered PDFs. Fails when a render, the
+# publish or a link fails. Usage, from the repository root:
 #
 #   tools/build-site.sh [output folder, default _site]
 set -euo pipefail
@@ -22,4 +23,12 @@ for font in lato helvetica times courier; do
     --data example/typography/data/sample.json --output "$examples/typography/typography-$font.pdf"
 done
 
-dotnet run --project Net.Code.Pdf.Site/Net.Code.Pdf.Site.csproj -c Release -- docs "$output" --keep examples
+# The playground (specs/playground): the Blazor WebAssembly app, published into <output>/playground. Its base href
+# is relative, so it works under any path.
+publish=$(mktemp -d)
+dotnet publish Net.Code.Pdf.Playground/Net.Code.Pdf.Playground.csproj -c Release -v q -nologo --output "$publish"
+rm -rf "$output/playground"
+mv "$publish/wwwroot" "$output/playground"
+rm -rf "$publish"
+
+dotnet run --project Net.Code.Pdf.Site/Net.Code.Pdf.Site.csproj -c Release -- docs "$output" --keep examples --keep playground

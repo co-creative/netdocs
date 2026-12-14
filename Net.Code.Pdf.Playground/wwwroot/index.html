@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Try Net.Code.Pdf in the browser: edit a Markdown template and JSON data, and see the PDF." />
+  <title>Playground · Net.Code.Pdf</title>
+  <!-- Relative, so the playground works under any path (/netpdf/playground/ on GitHub Pages). -->
+  <base href="./" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 3h11l6 6v20H8z' fill='none' stroke='%2373dca0' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M19 3v6h6M12 16h9M12 21h9' stroke='%2373dca0' stroke-width='2'/%3E%3C/svg%3E" />
+  <!-- The documentation site's stylesheet (same origin): the playground shares its palette and header. -->
+  <link rel="stylesheet" href="../assets/site.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <script>document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");</script>
+  <script type="importmap"></script>
+  <link rel="preload" id="webassembly" />
+</head>
+<body>
+  <div id="app"><p class="loading">Loading the playground: the .NET runtime and the library run in your browser…</p></div>
+  <div id="blazor-error-ui">Something went wrong. <a href="" class="reload">Reload</a></div>
+  <script src="js/playground.js"></script>
+  <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+</html>

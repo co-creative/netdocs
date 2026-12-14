@@ -1,5 +1,13 @@
 # Release Notes
 
+## Unreleased
+
+- Runs in the browser with Blazor WebAssembly. Before, every render failed there: the PDF file identifier was hashed
+  with .NET's MD5, which the browser doesn't support. The library now has its own MD5, and PDFs keep the same bytes.
+  See [library usage](templating/library-usage.md#blazor-webassembly) for culture data, assets and downloads.
+- The site has a [playground](https://jhgbrt.github.io/netpdf/playground/): edit a template and its data, and see
+  the PDF that the library renders in your browser.
+
 ## 0.1.0-preview.3 (2026-12-14)
 
 The first version published on nuget.org, under the MIT licence. Versions `0.1.0-preview.1` and `0.1.0-preview.2`

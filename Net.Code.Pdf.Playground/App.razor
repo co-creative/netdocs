@@ -1,0 +1,257 @@
+@using System.Diagnostics
+@using System.Globalization
+@using Net.Code.Pdf.Templating.Abstractions
+@implements IDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>Playground · Net.Code.Pdf</PageTitle>
+
+<header class="site-header">
+  <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>Net.Code.Pdf</a>
+  <nav class="tabs" aria-label="Site">
+    <a href="../">Get started</a>
+    <a href="../templating/template-format.html">Guide</a>
+    <a href="../RELEASE_NOTES.html">Reference</a>
+    <a href="./" aria-current="page">Playground</a>
+    <a href="https://www.nuget.org/packages/Net.Code.Pdf.Templating">NuGet</a>
+    <a href="https://github.com/jhgbrt/netpdf">GitHub</a>
+  </nav>
+  <div class="tools">
+    <button type="button" class="theme-toggle" aria-label="Switch between light and dark" @onclick="ToggleTheme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
+    </button>
+  </div>
+</header>
+
+<main class="playground">
+  <section class="editors" aria-label="Template and data">
+    <div class="toolbar">
+      <label>
+        Sample
+        <select value="@(_sample ?? "")" @onchange="SampleChanged">
+          @foreach (var sample in Samples.All)
+          {
+            <option value="@sample.Name">@sample.Title</option>
+          }
+          @if (_sample is null)
+          {
+            <option value="">Your template</option>
+          }
+        </select>
+      </label>
+      <label>
+        Conformance
+        <select value="@PlaygroundLink.ConformanceName(_conformance)" @onchange="ConformanceChanged">
+          <option value="none">Plain PDF</option>
+          <option value="pdfa-2b">PDF/A-2b</option>
+          <option value="pdfa-3b">PDF/A-3b</option>
+        </select>
+      </label>
+      @if (_recordCount > 1)
+      {
+        <label>
+          Record
+          <select value="@_record" @onchange="RecordChanged">
+            @for (var i = 1; i <= _recordCount; i++)
+            {
+              <option value="@i">@i of @_recordCount</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+
+    <label class="editor template" for="template">Template <span>Markdown with front matter and <code>{{ placeholders }}</code></span></label>
+    <textarea id="template" class="template" spellcheck="false" autocomplete="off"
+              @bind="_template" @bind:event="oninput" @bind:after="TextChanged"></textarea>
+
+    <label class="editor" for="data">Data <span>a JSON array of records; one record is previewed</span></label>
+    <textarea id="data" class="data" spellcheck="false" autocomplete="off"
+              @bind="_data" @bind:event="oninput" @bind:after="TextChanged"></textarea>
+
+    <p class="assets">
+      Fonts and images you can use: @string.Join(", ", Samples.Assets.Keys) (any path ending in one of these names),
+      the standard fonts Helvetica, Times and Courier, and <code>data:</code> URI images.
+      <a href="../templating/template-format.html">Template format</a>
+    </p>
+  </section>
+
+  <section class="preview" aria-label="PDF preview">
+    <div class="toolbar">
+      @if (_error is null)
+      {
+        <output class="status" aria-live="polite">@_status</output>
+      }
+      else
+      {
+        <output class="status error-flag" aria-live="polite">Not rendered @(_hasPdf ? "· showing the last PDF that rendered" : "")</output>
+      }
+      <span class="actions">
+        <button type="button" @onclick="CopyLink">@(_copied ? "Link copied" : "Copy link")</button>
+        <button type="button" class="primary" disabled="@(!_hasPdf)" @onclick="Download">Download PDF</button>
+      </span>
+    </div>
+    @if (_error is not null)
+    {
+      <p class="error" role="alert">@_error</p>
+    }
+    <iframe id="pdf" title="PDF preview" class="@(_hasPdf ? "" : "empty")"></iframe>
+  </section>
+</main>
+
+@code {
+    private string? _sample;
+    private string _template = string.Empty;
+    private string _data = string.Empty;
+    private int _record = 1;
+    private int _recordCount;
+    private PdfConformance _conformance;
+
+    private byte[]? _pdf;
+    private bool _pdfChanged;
+    private bool _hasPdf;
+    private string? _error;
+    private string _status = "Rendering…";
+    private bool _copied;
+    private CancellationTokenSource? _typing;
+
+    protected override void OnInitialized()
+    {
+        var link = PlaygroundLink.Parse(new Uri(Navigation.Uri).Query);
+        if (link.Template is not null)
+        {
+            _template = link.Template;
+            _data = link.Data ?? "[{}]";
+        }
+        else
+        {
+            Load(Samples.Find(link.Sample) ?? Samples.Find(Samples.DefaultName)!);
+        }
+
+        _record = link.Record;
+        _conformance = link.Conformance;
+        Render();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pdfChanged && _pdf is not null)
+        {
+            _pdfChanged = false;
+            await Js("playground.showPdf", _pdf);
+        }
+
+        if (firstRender)
+        {
+            await Js("playground.setQuery", Query());
+        }
+    }
+
+    private void Load(Sample sample)
+    {
+        _sample = sample.Name;
+        _template = sample.Template;
+        _data = sample.Data;
+        _record = 1;
+    }
+
+    private void Render()
+    {
+        var watch = Stopwatch.StartNew();
+        var result = PlaygroundRenderer.Render(_template, _data, _record - 1, _conformance);
+        watch.Stop();
+
+        _recordCount = result.RecordCount;
+        _record = Math.Clamp(_record, 1, Math.Max(1, _recordCount));
+        _error = result.Error;
+        if (result.Pdf is { } pdf)
+        {
+            _pdf = pdf;
+            _pdfChanged = true;
+            _hasPdf = true;
+            _status = string.Create(CultureInfo.InvariantCulture, $"Rendered {pdf.Length / 1024.0:0.0} KB in {watch.ElapsedMilliseconds} ms");
+        }
+    }
+
+    private async Task TextChanged()
+    {
+        if (_typing is not null)
+        {
+            await _typing.CancelAsync();
+            _typing.Dispose();
+        }
+
+        _typing = new CancellationTokenSource();
+        var token = _typing.Token;
+        try
+        {
+            await Task.Delay(400, token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        _sample = Samples.Matching(_template, _data)?.Name;
+
+        await RenderAndRemember();
+    }
+
+    private async Task SampleChanged(ChangeEventArgs e)
+    {
+        if (Samples.Find(e.Value as string) is { } sample)
+        {
+            Load(sample);
+            await RenderAndRemember();
+        }
+    }
+
+    private async Task ConformanceChanged(ChangeEventArgs e)
+    {
+        _conformance = PlaygroundLink.Parse("?conformance=" + e.Value).Conformance;
+        await RenderAndRemember();
+    }
+
+    private async Task RecordChanged(ChangeEventArgs e)
+    {
+        _record = int.TryParse(e.Value as string, NumberStyles.None, CultureInfo.InvariantCulture, out var record) ? record : 1;
+        await RenderAndRemember();
+    }
+
+    private async Task RenderAndRemember()
+    {
+        Render();
+        StateHasChanged();
+        await Js("playground.setQuery", Query());
+    }
+
+    private string Query() => new PlaygroundLink(_sample, _sample is null ? _template : null, _sample is null ? _data : null, _record, _conformance).ToQuery();
+
+    private async Task CopyLink()
+    {
+        await Js("playground.copy", Navigation.BaseUri + Query());
+        _copied = true;
+        StateHasChanged();
+        await Task.Delay(2000);
+        _copied = false;
+    }
+
+    private Task Download() => Js("playground.download", (_sample ?? "document") + ".pdf");
+
+    private Task ToggleTheme() => Js("playground.toggleTheme");
+
+    // The page keeps working when the script fails (a blocked clipboard, an old browser).
+    private async Task Js(string identifier, params object?[] args)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(identifier, args);
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    public void Dispose() => _typing?.Dispose();
+}

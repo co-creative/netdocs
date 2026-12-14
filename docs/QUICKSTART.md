@@ -31,7 +31,8 @@ cells:
 ```
 
 The front matter sets the document; Markdown gives the headings and paragraphs; `:::table` repeats a row for every
-item in `lines`. Placeholders (`{{ ... }}`) look up fields of the record, case-insensitively.
+item in `lines`. Placeholders (`{{ ... }}`) look up fields of the record, case-insensitively. [Try this template in
+the playground](https://jhgbrt.github.io/netpdf/playground/?sample=quote): change it and watch the PDF follow.
 
 ## 2. Render it
 

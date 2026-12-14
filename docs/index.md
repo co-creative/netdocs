@@ -26,9 +26,12 @@ from JSON files, and also splits and merges PDFs.
   XMP metadata.
 - **Deterministic:** the same template, record, assets and settings give byte-identical PDFs.
 - **No dependencies:** its own layout engine and PDF writer; no third-party PDF library, no native or HTML engine.
+  It runs on Windows, Linux, macOS and in the browser with Blazor WebAssembly.
 
 ## Where next
 
+- Try it without installing anything: the [playground](https://jhgbrt.github.io/netpdf/playground/) renders a
+  template in your browser while you edit it.
 - [Install](INSTALL.md) the package, then follow the [quick start](QUICKSTART.md).
 - Browse the [examples](EXAMPLES.md): their PDFs are rendered from the templates every time this site is built.
 - The [template format](templating/template-format.md) describes every directive and option; [library

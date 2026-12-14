@@ -1,0 +1,10 @@
+[
+  {
+    "number": "Q-1",
+    "date": "2026-02-10",
+    "lines": [
+      { "description": "Consultancy", "amount": 1234.5 },
+      { "description": "Travel", "amount": 80 }
+    ]
+  }
+]

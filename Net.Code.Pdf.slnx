@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="Net.Code.Pdf.Playground/Net.Code.Pdf.Playground.csproj" />
   <Project Path="Net.Code.Pdf.Site/Net.Code.Pdf.Site.csproj" />
   <Project Path="Net.Code.Pdf.Templating/Net.Code.Pdf.Templating.csproj" />
   <Project Path="Net.Code.Pdf.UnitTests/Net.Code.Pdf.UnitTests.csproj" />

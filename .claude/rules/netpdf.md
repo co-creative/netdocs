@@ -28,7 +28,11 @@ co-creative rules so that onboarding later is a small step.
     `TemplateRenderService` is a thin batch layer on top of it (JSON array, output files, `--force`).
   - `Net.Code.Pdf.Site/`: the documentation site generator (copied from netcsv's `Net.Code.Csv.Site`, Markdig): builds
     `docs/` into `_site/`, failing on pages missing from `docs/site.json` and on broken links. Not packable.
-  - `Net.Code.Pdf.UnitTests/`: unit and integration tests for the CLI, the library and the site generator.
+  - `Net.Code.Pdf.Playground/`: the Blazor WebAssembly playground on the site (`/playground/`), modelled on graph's:
+    template and JSON editors, samples embedded from `example/` (assets resolved by file name), PDF preview, share
+    links. Not packable; styled by the site's `assets/site.css`. Every sample must render (`PlaygroundTests`).
+  - `Net.Code.Pdf.UnitTests/`: unit and integration tests for the CLI, the library, the site generator and the
+    playground.
 - **Build:** `dotnet build Net.Code.Pdf.slnx` (warnings are errors). **Test:** `dotnet test Net.Code.Pdf.slnx`
   (xUnit v3 on Microsoft.Testing.Platform, opted in via `global.json`; all must pass before every push). **Run:** `dotnet run --project Net.Code.Pdf -- <command>`, for example
   `dotnet run --project Net.Code.Pdf -- template validate --template example/invoices/templates/invoice.md`.
@@ -43,10 +47,10 @@ co-creative rules so that onboarding later is a small step.
   A second job, `conformance`, renders the PDF/A samples (`example/archiving/render-pdfa.cs` and the CLI with
   `--conformance`) and validates them with veraPDF (the `verapdf/cli` Docker image, pinned; a CI-only tool, never a
   dependency); a non-compliant sample fails the build. `pages.yml` runs `tools/build-site.sh` (renders every example
-  into the site, then builds `docs/`) and deploys to GitHub Pages on every push to `master`; add a new example to
-  that script and to `docs/EXAMPLES.md`. `release.yml` publishes the package to nuget.org on a `v*` tag (see
-  `RELEASING.md`). `docs/` is the site for users of the package and the CLI: maintainer material (releasing,
-  history, design) stays outside it.
+  into the site, publishes the playground into `playground/`, then builds `docs/`) and deploys to GitHub Pages on
+  every push to `master`; add a new example to that script and to `docs/EXAMPLES.md`. `release.yml` publishes the
+  package to nuget.org on a `v*` tag (see `RELEASING.md`). `docs/` is the site for users of the package and the
+  CLI: maintainer material (releasing, history, design) stays outside it.
 - **Default branch:** `master` (the delivery rules' "main" means `master` here).
 
 ## Library-specific rules
@@ -66,9 +70,11 @@ co-creative rules so that onboarding later is a small step.
   from the operating system. Undeclared names fall back to the PDF standard fonts (Helvetica/Arial, Times,
   Courier), written with WinAnsiEncoding; validation rejects characters outside WinAnsi. TrueType faces are
   embedded once as Type 0 / Identity-H subsets (no character limit, non-BMP characters included).
-- Rendering is byte-deterministic: same template, data, assets and settings give the same bytes on every OS (fixed
-  default creation date, content-derived `/ID`). Keep it that way: no timestamps, GUIDs or unordered enumeration
-  in the output; `PdfRenderingTests` and `TemplateRenderingIntegrationTests` check it.
+- The library runs in the browser (Blazor WebAssembly): its project declares `SupportedPlatform browser`, so an API
+  the browser lacks (such as `System.Security.Cryptography.MD5`; use the own `Md5`) fails the build.
+- Rendering is byte-deterministic: same template, data, assets and settings give the same bytes on every OS and in
+  the browser (fixed default creation date, content-derived `/ID`). Keep it that way: no timestamps, GUIDs or
+  unordered enumeration in the output; `PdfRenderingTests` and `TemplateRenderingIntegrationTests` check it.
 - Archiving (`Rendering/Archiving/`): PDF/A-2b/3b written in the same pass as the pages (`PdfArchiveObjects`):
   the sRGB output intent (ICC `sRGB2014.icc`), the XMP packet (`XmpMetadataWriter`: identification, `dc:title` as a
   language alternative, dates, producer, then the caller's XMP) and attachments (`/EmbeddedFiles`, `/AF`); the

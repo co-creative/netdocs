@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!-- The live playground on the documentation site (/playground/): renders templates in the browser with the library
+       from this repository. Published by tools/build-site.sh; not packable. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- GitHub Pages compresses responses itself and never serves .br or .gz files. -->
+    <CompressionEnabled>false</CompressionEnabled>
+    <!-- All ICU culture data, not only the browser's language group: templates name their culture (nl-BE, fr-FR...). -->
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MIT. -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Gateway" Version="11.0.1" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Net.Code.Pdf.Templating\Net.Code.Pdf.Templating.csproj" />
+  </ItemGroup>
+
+  <!-- The samples come from the repository's examples, so they stay the same as what the docs show. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Samples\quote.md" LogicalName="samples/quote/template.md" />
+    <EmbeddedResource Include="Samples\quote.json" LogicalName="samples/quote/data.json" />
+    <EmbeddedResource Include="..\example\invoices\templates\invoice.md" LogicalName="samples/invoice/template.md" Link="Samples\invoice.md" />
+    <EmbeddedResource Include="..\example\invoices\data\invoices.batch.json" LogicalName="samples/invoice/data.json" Link="Samples\invoice.json" />
+    <EmbeddedResource Include="..\example\typography\templates\typography-lato.md" LogicalName="samples/typography/template.md" Link="Samples\typography.md" />
+    <EmbeddedResource Include="..\example\typography\data\sample.json" LogicalName="samples/typography/data.json" Link="Samples\typography.json" />
+    <EmbeddedResource Include="..\example\fonts\Lato-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\invoices\assets\logo.png" LogicalName="assets/logo.png" Link="Assets\logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Net.Code.Pdf.UnitTests" />
+  </ItemGroup>
+
+</Project>

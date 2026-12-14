@@ -14,7 +14,8 @@ writes PDFs with its own writer and has no dependencies; the CLI uses System.Com
 MIT licensed.
 
 **Documentation: [jhgbrt.github.io/netpdf](https://jhgbrt.github.io/netpdf/)**, with the [examples](https://jhgbrt.github.io/netpdf/EXAMPLES.html)
-rendered as PDFs.
+rendered as PDFs and a [playground](https://jhgbrt.github.io/netpdf/playground/) that renders your template in the
+browser.
 
 ```shell
 dotnet add package Net.Code.Pdf.Templating --prerelease
@@ -57,7 +58,8 @@ byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 ## Documentation
 
 The Markdown sources of the [site](https://jhgbrt.github.io/netpdf/) are in [docs/](docs/README.md); build it
-locally with `tools/build-site.sh` (Git Bash on Windows), which writes `_site/`.
+locally with `tools/build-site.sh` (Git Bash on Windows), which writes `_site/`, including the Blazor WebAssembly
+playground (`Net.Code.Pdf.Playground`).
 
 - [Template format](docs/templating/template-format.md): front matter, directives, tables, fonts, formatting filters
 - [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors

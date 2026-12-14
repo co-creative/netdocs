@@ -251,8 +251,42 @@ Formatted values may contain `€`, `£`, accented month names and no-break spac
 WinAnsi characters, which cover these; for other characters (`₹`, `zł`, non-Latin scripts) declare a TrueType font
 in the template.
 
+## Blazor WebAssembly
+
+The library runs in the browser with Blazor WebAssembly and writes the same bytes there as on a server; the
+[playground](https://jhgbrt.github.io/netpdf/playground/) is such an app. Three things differ from a server:
+
+- **Culture data.** Blazor loads only the ICU data for the browser's language group by default, so a template with
+  `culture: nl-BE` fails to parse in an English browser. To load every culture (about 1.1 MB more), set this in the
+  app's project file:
+
+  ```xml
+  <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+  ```
+
+- **Assets.** The browser has no file system with your fonts and images. Embed them in the app and use an
+  `EmbeddedResourceAssetProvider`, or download them with `HttpClient` into an `InMemoryAssetProvider`.
+- **Output.** Render to a `byte[]` and hand it to JavaScript, which shows or downloads it through a blob URL:
+
+  ```csharp
+  byte[] pdf = template.Render(record);
+  await JS.InvokeVoidAsync("downloadPdf", "quote.pdf", pdf);   // a byte[] arrives as a Uint8Array
+  ```
+
+  ```js
+  window.downloadPdf = (name, bytes) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  ```
+
+Rendering runs on the browser's single thread: a one-page document takes a few milliseconds, the two-page invoice
+example about 30 ms after the first render.
+
 ## Dependencies
 
 The library has no package dependencies: it writes PDFs with its own writer (no third-party PDF library) and has no
-native or HTML engine, so it runs on Windows, Linux and macOS and in containers. Fonts are always embedded from the
+native or HTML engine, so it runs on Windows, Linux and macOS, in containers and in the browser (Blazor
+WebAssembly). Fonts are always embedded from the
 declared files; fonts installed on the machine are never used.

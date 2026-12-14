@@ -76,7 +76,8 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 - Errors: `DocumentTemplateException` naming the template, line, record and field.
 - Small API: `DocumentTemplate`, its options and settings records, the asset providers and the archiving types;
   everything else (the CLI's batch layer, the parsed models) is internal.
-- No dependencies: its own PDF writer (no third-party PDF library), no native or HTML engine.
+- No dependencies: its own PDF writer (no third-party PDF library), no native or HTML engine. Runs in the browser
+  with Blazor WebAssembly too.
 
 ## Documentation
 
@@ -84,6 +85,7 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 - [Library usage](https://jhgbrt.github.io/netpdf/templating/library-usage.html)
 - [Template format](https://jhgbrt.github.io/netpdf/templating/template-format.html)
 - [Examples](https://jhgbrt.github.io/netpdf/EXAMPLES.html), with the PDFs they render
+- [Playground](https://jhgbrt.github.io/netpdf/playground/): edit a template and see the PDF, in the browser
 
 Formatting with a `culture` needs ICU culture data: don't enable invariant globalization in containers that render
 such templates.
