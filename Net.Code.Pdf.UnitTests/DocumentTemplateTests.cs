@@ -199,6 +199,31 @@ public sealed class DocumentTemplateTests
         Assert.Contains("widthCm", exception.Message);
     }
 
+    [Theory]
+    [InlineData("Intro\n\nDear {{ customer name }},", 3, "{{ customer name }}")]
+    [InlineData("Intro\n\nTotal: {{ total | number:2 }", 3, "{{ total | number:2 }")]
+    [InlineData("Intro\n\n# Ratio {{ a/b }}", 3, "{{ a/b }}")]
+    [InlineData("Intro\n\nTotal: total }} EUR", 3, "total }}")]
+    [InlineData("Intro\n\n:::table rowsFrom=rows\ncolumns:\n  - header: \"A\"\ncells:\n  - \"{{ a b }}\"\n:::\n", 3, "{{ a b }}")]
+    [InlineData("---\ndocumentTitle: \"Quote {{ number\"\n---\n\nHello", 2, "{{ number")]
+    public void Parse_MalformedPlaceholder_FailsNamingLineAndFragment(string markdown, int line, string fragment)
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "doc.md" }));
+
+        Assert.Contains("Malformed placeholder", exception.Message);
+        Assert.Contains($"'{fragment}'", exception.Message);
+        Assert.Equal(line, exception.Line);
+    }
+
+    [Fact]
+    public void Parse_QuotedFilterArgumentWithBraces_IsNotMalformed()
+    {
+        var template = DocumentTemplate.Parse("Ref: {{ reference | default:\"}}\" }} and {single} braces");
+
+        Assert.Contains("Ref: }} and {single} braces", PdfText(template.Render(new { })));
+    }
+
     [Fact]
     public void Parse_PlaceholderInADirectiveOption_Fails()
     {

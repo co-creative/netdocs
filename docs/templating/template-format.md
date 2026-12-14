@@ -15,6 +15,9 @@ Only Markdown templates are supported.
 - Each entry must be a JSON object.
 - In Markdown templates, placeholders resolve against the current record root, case-insensitively.
 - `{{ record.some.path }}` also works, and always addresses the record, also inside a table row.
+- A path is letters, digits, `_`, `-` and `.`. A `{{` or `}}` that isn't part of a placeholder
+  (`{{ customer name }}`, `{{ total | number:2 }`) fails parsing, naming the line and the fragment; there is no
+  escape for literal double braces. Single braces (`{page}`) are plain text.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
 

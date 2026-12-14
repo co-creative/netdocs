@@ -120,7 +120,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    /// <summary>Parses the filter of every placeholder in <paramref name="text"/>, so unknown filters fail now.</summary>
+    /// <summary>
+    /// Parses the filter of every placeholder in <paramref name="text"/>, so unknown filters fail now, and rejects a
+    /// <c>{{</c> or <c>}}</c> that isn't part of a placeholder (it would otherwise print literally).
+    /// </summary>
     private void ValidatePlaceholders(string text, int lineNumber)
     {
         foreach (Match match in PlaceholderPattern().Matches(text))
@@ -139,6 +142,50 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 throw CreateBindingException(lineNumber, $"Placeholder '{match.Value}': {ex.Message}");
             }
         }
+
+        if (FindMalformedPlaceholder(text) is { } fragment)
+        {
+            throw CreateBindingException(
+                lineNumber,
+                $"Malformed placeholder '{fragment}'. A placeholder is {{{{ path }}}} or {{{{ path | filter:argument }}}}, " +
+                "with a path of letters, digits, '_', '-' and '.'; '{{' and '}}' can't appear outside a placeholder.");
+        }
+    }
+
+    /// <summary>The text around the first <c>{{</c> or <c>}}</c> outside a placeholder, or <see langword="null"/>.</summary>
+    private static string? FindMalformedPlaceholder(string text)
+    {
+        const int MaxFragmentLength = 40;
+
+        // Blank out the placeholders, keeping offsets, so only leftover braces remain.
+        var remainder = PlaceholderPattern().Replace(text, match => new string(' ', match.Length));
+        var open = remainder.IndexOf("{{", StringComparison.Ordinal);
+        var close = remainder.IndexOf("}}", StringComparison.Ordinal);
+        if (open < 0 && close < 0)
+        {
+            return null;
+        }
+
+        if (open >= 0 && (close < 0 || open < close))
+        {
+            var closing = remainder.IndexOf("}}", open + 2, StringComparison.Ordinal);
+            var end = closing < 0 ? text.Length : closing + 2;
+            return text[open..Math.Min(end, open + MaxFragmentLength)].TrimEnd();
+        }
+
+        // A stray '}}': show it with the word before it.
+        var start = close;
+        while (start > 0 && char.IsWhiteSpace(text[start - 1]))
+        {
+            start--;
+        }
+
+        while (start > 0 && !char.IsWhiteSpace(text[start - 1]) && close - start < MaxFragmentLength)
+        {
+            start--;
+        }
+
+        return text[start..(close + 2)];
     }
 
     private void ValidateDirectiveConfiguration(MarkdownDirectiveNode node)
