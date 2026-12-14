@@ -5,7 +5,7 @@
 
 ## 2. Template semantics
 
-- [ ] 2.1 Arrays in `::: if` (non-empty true); missing field stays an error naming the field; tests
+- [x] 2.1 Arrays in `::: if` (non-empty true); missing field stays an error naming the field; tests
 - [ ] 2.2 `default` applies to empty strings; test
 - [ ] 2.3 `\{{` and `\}}` escapes; docs; tests
 - [ ] 2.4 Template-level validation once per template; test

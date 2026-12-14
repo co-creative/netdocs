@@ -623,11 +623,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 }
 
                 return true;
+            case JsonValueKind.Array:
+                // "if items": a list is true when it has at least one element.
+                return resolved.GetArrayLength() > 0;
             default:
                 throw CreateBindingException(
                     lineNumber,
                     recordIndex,
-                    $"Condition path '{sourcePath}' must resolve to a primitive value.");
+                    $"Condition path '{sourcePath}' must resolve to a boolean, number, null or array, not {resolved.ValueKind}.");
         }
     }
 

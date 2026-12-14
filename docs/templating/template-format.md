@@ -269,6 +269,16 @@ Supported condition forms:
 - `not field.path`
 - `!field.path`
 
+Conditions are strict:
+- A field that is missing from the record is an error naming the template, the line, the record and the field.
+  Add the field (`"discount": null` or `false`) to the data when it is optional.
+- `true` and `false` (also the strings `"true"` and `"false"`, case-insensitive) are themselves.
+- A number is true unless it is `0`.
+- `null` is false.
+- An array is true when it has at least one element, so `:::if condition="items"` shows a block only when there are
+  items and `not items` only when the list is empty.
+- Any other value (another string, an empty string, an object) is an error naming the field.
+
 `:::if` blocks can be nested up to 64 levels deep; deeper nesting fails parsing, naming the line.
 
 ### Table
