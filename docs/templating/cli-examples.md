@@ -32,6 +32,11 @@ same character replacement and trimming.
 netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output --name "{invoiceNo}.pdf"
 ```
 
+Every record needs its own file name. Names are compared ignoring case on every OS, Linux included: `INV-1.pdf` and
+`inv-1.pdf` are a duplicate and the command fails (exit code 1) before writing anything. On Windows and macOS those
+names are the same file, so one record would overwrite the other; comparing them the same way everywhere keeps a
+batch portable and keeps a case-insensitive file system from silently losing an output.
+
 ## Render PDF/A
 
 `--conformance pdfa-2b` or `--conformance pdfa-3b` renders every record as an archival PDF/A file (overriding the

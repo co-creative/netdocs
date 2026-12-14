@@ -98,4 +98,18 @@ public sealed class FileNameSanitizerTests
 
         Assert.Equal(Path.Combine(root, "out", expected), paths[0]);
     }
+
+    [Fact]
+    public void Plan_NamesDifferingOnlyInCase_AreDuplicatesOnEveryOS()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "netpdf-virtual");
+        var fileSystem = new InMemoryTemplateFileSystem(root);
+        var records = JsonSerializer.Deserialize<JsonElement[]>(
+            JsonSerializer.Serialize(new[] { new { name = "INV-1" }, new { name = "inv-1" } }))!;
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => OutputPathPlanner.Plan(records, Path.Combine(root, "out"), "{name}", fileSystem));
+
+        Assert.Contains("Duplicate output path", exception.Message, StringComparison.Ordinal);
+    }
 }

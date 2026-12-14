@@ -17,7 +17,7 @@
 ## 3. Safety and CLI
 
 - [x] 3.1 Data-driven image paths confined to the asset root; CLI `--assets`; docs; tests
-- [ ] 3.2 Document case-insensitive duplicate output detection (README, cli-examples)
+- [x] 3.2 Document case-insensitive duplicate output detection (README, cli-examples)
 - [ ] 3.3 Merge: inputs after `--` may start with `-`; test
 - [ ] 3.4 Ctrl+C: cancellation reaches every step (merge per page) and System.CommandLine waits for cleanup; test what can be tested
 

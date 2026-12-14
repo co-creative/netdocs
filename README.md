@@ -33,7 +33,10 @@ dotnet run --project Net.Code.Pdf -- split --help
 ```
 
 The `template render` data is always a JSON array: one record gives one file, several give a directory of files
-named with `--name` (for example `"{invoiceNo}.pdf"`).
+named with `--name` (for example `"{invoiceNo}.pdf"`). Two records whose names differ only in case
+(`INV-1.pdf` and `inv-1.pdf`) are a duplicate on every OS, also on Linux: the command fails before writing
+anything, so a batch never depends on the file system's case rules, stays portable to Windows and macOS, and can't
+overwrite one of its own outputs on a case-insensitive file system.
 Image and font paths written in the template resolve against the template's directory and may leave it
 (`../assets/logo.png`). An image path that comes from the data (`path="{{ logo }}"`) must stay inside the asset
 root, by default the template's directory; `--assets <dir>` (on `template render` and `template validate`) chooses
