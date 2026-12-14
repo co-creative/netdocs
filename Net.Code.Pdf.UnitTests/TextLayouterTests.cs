@@ -21,6 +21,23 @@ public sealed class TextLayouterTests
     }
 
     [Fact]
+    public void SoftHyphen_FontWithoutAHyphen_NeedsNoGlyphAndDoesNotBreak()
+    {
+        var builder = new SyntheticTrueTypeFont();
+        foreach (var character in " abcdefgh")
+        {
+            builder.Map(character);
+        }
+
+        var metrics = new TrueTypeFontMetrics(builder.Build(), "Synthetic");
+        var width = metrics.MeasureWidth("abcd efg", 10);
+
+        var lines = TextLayouter.Layout("abcd ef\u00ADgh", metrics, 10, width, TextAlignment.Left);
+
+        Assert.Equal(["abcd", "efgh"], lines.Select(line => Assert.Single(line.Segments).Text));
+    }
+
+    [Fact]
     public void LongWordOfNonBmpCharacters_BreaksBetweenSurrogatePairs()
     {
         var builder = new SyntheticTrueTypeFont();

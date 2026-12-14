@@ -10,14 +10,19 @@ internal sealed record TextSegment(string Text, double Offset, double Width);
 internal sealed record TextLine(IReadOnlyList<TextSegment> Segments);
 
 /// <summary>
-/// Breaks text into lines: explicit line breaks first, then greedy breaking at spaces; a word wider than the line
-/// breaks at the character that no longer fits. Each line is one segment including its spaces, except justified
-/// lines, which are written word by word (each word followed by its space) with the extra space distributed
-/// between the words. The last line of a paragraph (and of each explicit line) stays left-aligned when justified.
+/// Breaks text into lines: explicit line breaks first, then greedy breaking at spaces; a word that doesn't fit breaks
+/// at its last soft hyphen (U+00AD) where the part before it plus a hyphen still fits, and a word wider than the line
+/// that has no such soft hyphen breaks at the character that no longer fits. Soft hyphens are invisible and take no
+/// width; at a line break the line ends with <c>-</c> instead (only when the font has a hyphen). Each line is one
+/// segment including its spaces, except justified lines, which are written word by word (each word followed by its
+/// space) with the extra space distributed between the words. The last line of a paragraph (and of each explicit
+/// line) stays left-aligned when justified.
 /// </summary>
 internal static class TextLayouter
 {
     private const double Tolerance = 1e-6;
+    private const char SoftHyphen = '\u00AD';
+    private const string Hyphen = "-";
 
     public static IReadOnlyList<TextLine> Layout(
         string text,
@@ -34,7 +39,10 @@ internal static class TextLayouter
 
         foreach (var paragraphLine in normalized.Split('\n'))
         {
-            var words = paragraphLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // Words keep their soft hyphens until they are placed; a word of soft hyphens only is no word.
+            var words = paragraphLine.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Where(word => Visible(word).Length != 0)
+                .ToArray();
             if (words.Length == 0)
             {
                 lines.Add(new TextLine([]));
@@ -58,40 +66,54 @@ internal static class TextLayouter
         var current = new List<string>();
         var currentWidth = 0d;
         var spaceWidth = font.MeasureWidth(" ", fontSize);
+        double? hyphenWidth = font.CanRender('-') ? font.MeasureWidth(Hyphen, fontSize) : null;
 
         foreach (var word in words)
         {
-            var wordWidth = font.MeasureWidth(word, fontSize);
-
-            if (current.Count != 0 && currentWidth + spaceWidth + wordWidth <= width + Tolerance)
+            var rest = word;
+            while (true)
             {
-                current.Add(word);
-                currentWidth += spaceWidth + wordWidth;
-                continue;
-            }
+                var visible = Visible(rest);
+                var restWidth = font.MeasureWidth(visible, fontSize);
+                var leading = current.Count != 0 ? spaceWidth : 0;
+                if (currentWidth + leading + restWidth <= width + Tolerance)
+                {
+                    current.Add(visible);
+                    currentWidth += leading + restWidth;
+                    break;
+                }
 
-            if (current.Count != 0)
-            {
-                lines.Add(current);
-                current = [];
-            }
+                // Break at the last soft hyphen whose part plus a hyphen still fits on this line.
+                if (hyphenWidth is { } hyphen &&
+                    TrySplitAtSoftHyphen(rest, width - currentWidth - leading - hyphen, font, fontSize) is var (head, tail))
+                {
+                    current.Add(head + Hyphen);
+                    lines.Add(current);
+                    current = [];
+                    currentWidth = 0;
+                    rest = tail;
+                    continue;
+                }
 
-            if (wordWidth <= width + Tolerance)
-            {
-                current.Add(word);
-                currentWidth = wordWidth;
-                continue;
-            }
+                if (current.Count != 0)
+                {
+                    lines.Add(current);
+                    current = [];
+                    currentWidth = 0;
+                    continue;
+                }
 
-            // A word wider than the line: break it at the character that no longer fits.
-            var pieces = BreakWord(word, font, fontSize, width);
-            for (var i = 0; i < pieces.Count - 1; i++)
-            {
-                lines.Add([pieces[i]]);
-            }
+                // A word wider than the line without a usable soft hyphen: break it at the character that no longer fits.
+                var pieces = BreakWord(visible, font, fontSize, width);
+                for (var i = 0; i < pieces.Count - 1; i++)
+                {
+                    lines.Add([pieces[i]]);
+                }
 
-            current.Add(pieces[^1]);
-            currentWidth = font.MeasureWidth(pieces[^1], fontSize);
+                current.Add(pieces[^1]);
+                currentWidth = font.MeasureWidth(pieces[^1], fontSize);
+                break;
+            }
         }
 
         if (current.Count != 0)
@@ -100,6 +122,32 @@ internal static class TextLayouter
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// The visible text before the last soft hyphen of <paramref name="word"/> that fits in <paramref name="available"/>
+    /// points, and the word after it (soft hyphens kept); null when no soft hyphen with text on both sides fits.
+    /// </summary>
+    private static (string Head, string Tail)? TrySplitAtSoftHyphen(string word, double available, IFontMetrics font, double fontSize)
+    {
+        for (var index = word.LastIndexOf(SoftHyphen); index > 0; index = word.LastIndexOf(SoftHyphen, index - 1))
+        {
+            var head = Visible(word[..index]);
+            var tail = word[(index + 1)..];
+            if (head.Length != 0 && Visible(tail).Length != 0 && font.MeasureWidth(head, fontSize) <= available + Tolerance)
+            {
+                return (head, tail);
+            }
+        }
+
+        return null;
+    }
+
+    private static string Visible(string text)
+    {
+        return text.Contains(SoftHyphen, StringComparison.Ordinal)
+            ? text.Replace(SoftHyphen.ToString(), string.Empty, StringComparison.Ordinal)
+            : text;
     }
 
     private static List<string> BreakWord(string word, IFontMetrics font, double fontSize, double width)

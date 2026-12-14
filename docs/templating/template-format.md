@@ -154,6 +154,10 @@ The fiscal certificate example declares Lato (SIL Open Font License, `example/fi
 
 - Text wraps at spaces (a word longer than the line breaks at the character that no longer fits) and is aligned
   left, center, right or justify; the last line of a justified paragraph is left-aligned.
+- A soft hyphen (U+00AD, `&shy;` in HTML) marks where a word may be hyphenated: it is invisible inside a line, and
+  when the line breaks there it prints as `-`. A word that doesn't fit breaks at its last soft hyphen that fits
+  with the hyphen, before it would move to the next line or break at a character. The font needs a glyph for `-`,
+  not for the soft hyphen; without a `-` glyph soft hyphens stay invisible and never break.
 - Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
   page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
   rendering error naming the block.

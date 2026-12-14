@@ -87,6 +87,48 @@ public sealed class LayoutEngineTests
         Assert.Equal(word, string.Concat(runs.Select(run => run.Text)));
     }
 
+    [Fact]
+    public void SoftHyphen_NotAtALineBreak_IsInvisibleAndTakesNoWidth()
+    {
+        var document = Layout(Paragraph("hy\u00ADphen\u00AD word \u00AD"));
+
+        var run = Assert.Single(BodyRuns(document));
+
+        Assert.Equal("hyphen word", run.Text);
+        Assert.Equal(FixedWidthFont.Width("hyphen word", 10), run.Width, 6);
+    }
+
+    [Theory]
+    // 90 x's and a space leave 7 characters of the 98 a line holds: "abcd-" fits, "abcdefgh" doesn't.
+    [InlineData(90, "abcd\u00ADefgh", "abcd-", "efgh")]
+    // The last soft hyphen that fits with its hyphen wins.
+    [InlineData(90, "ab\u00ADcd\u00ADefgh", "abcd-", "efgh")]
+    // 92 x's leave 5 characters: "abcde" fits, but not with its hyphen, so the word moves whole.
+    [InlineData(92, "abcde\u00ADfgh", null, "abcdefgh")]
+    public void SoftHyphen_AtALineBreak_BecomesAHyphenCountedInTheWidth(int filler, string word, string? end, string next)
+    {
+        var x = new string('x', filler);
+        var document = Layout(Paragraph($"{x} {word}"));
+
+        var runs = BodyRuns(document).ToArray();
+
+        Assert.Equal([end is null ? x : $"{x} {end}", next], runs.Select(run => run.Text));
+        Assert.All(runs, run => Assert.Equal(FixedWidthFont.Width(run.Text, 10), run.Width, 6));
+        Assert.All(runs, run => Assert.True(run.X + run.Width <= Right + Tolerance));
+    }
+
+    [Fact]
+    public void WordWiderThanTheLine_BreaksAtItsSoftHyphensFirst()
+    {
+        // 150 characters with soft hyphens after 50 and 120: 50 + "-", then 70 + "-", then 30.
+        var word = new string('a', 50) + "\u00AD" + new string('b', 70) + "\u00AD" + new string('c', 30);
+        var document = Layout(Paragraph(word));
+
+        var runs = BodyRuns(document).ToArray();
+
+        Assert.Equal([new string('a', 50) + "-", new string('b', 70) + "-", new string('c', 30)], runs.Select(run => run.Text));
+    }
+
     [Theory]
     [InlineData("center")]
     [InlineData("right")]

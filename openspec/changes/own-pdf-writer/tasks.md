@@ -45,4 +45,4 @@
 - [x] 6.8 Remove the unused `PdfFilterWithFlate`; a stream to compress may not carry its own filter
 - [x] 6.9 XMP: caller `rdf:Description` elements get `rdf:about=""`
 - [x] 6.10 Symbol fonts with only a (3,0) `cmap`
-- [ ] 6.11 Soft hyphen U+00AD: invisible break opportunity, a hyphen at a line break
+- [x] 6.11 Soft hyphen U+00AD: invisible break opportunity, a hyphen at a line break

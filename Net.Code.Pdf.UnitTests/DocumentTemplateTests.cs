@@ -335,6 +335,22 @@ public sealed class DocumentTemplateTests
         Assert.Contains("A \U0001D400 B", pdf.GetPage(1).Text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Render_SoftHyphens_AreHiddenInsideALineAndAHyphenAtABreak()
+    {
+        // Helvetica at 10 pt: the paragraph's last word only fits on the first line up to its soft hyphen.
+        var filler = string.Join(' ', Enumerable.Repeat("wwwww", 12));
+        var template = DocumentTemplate.Parse($"Hy\u00ADphen\n\n{filler} sep\u00ADaration\n", new TemplateOptions { Name = "doc.md" });
+
+        using var pdf = PdfDocument.Open(template.Render(new { }));
+        var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
+
+        Assert.Contains("Hyphen", words);
+        Assert.Contains("sep-", words);
+        Assert.Contains("aration", words);
+        Assert.DoesNotContain(words, word => word.Contains('\u00AD', StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(0x0002, "doesn't permit embedding (OS/2 fsType 0x0002, restricted licence)")]
     [InlineData(0x0200, "permits embedding only bitmaps (OS/2 fsType 0x0200)")]

@@ -215,3 +215,9 @@ Section 6, from a review of the finished writer:
   of U+F000 plus the code when the subtable doesn't map them itself, as Windows and other PDF writers do.
   ToUnicode maps such a glyph to the lowest code point that used it (so `A` and U+F041 extract as `A`). The test
   builds a synthetic font with only a (3,0) subtable.
+- **Soft hyphen (6.11).** `TextLayouter` is the only place text is measured and broken (paragraphs, headings,
+  table cells, header, footer and page number), so U+00AD is handled there: it is removed from every emitted run and
+  never measured, so neither font kind needs a glyph for it. A word that doesn't fit breaks at its last soft hyphen
+  whose visible part plus the width of `-` fits; that line ends with `-`. Soft hyphens with nothing visible on one
+  side are not break points, a word of soft hyphens only is dropped, and a font without a `-` glyph gets no soft
+  hyphen breaks. The examples have no soft hyphens and render byte-identically.
