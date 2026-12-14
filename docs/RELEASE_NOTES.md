@@ -1,6 +1,6 @@
 # Release Notes
 
-## 0.1.0-preview.3 (unreleased)
+## 0.1.0-preview.3 (2026-12-14)
 
 The first version published on nuget.org, under the MIT licence. Versions `0.1.0-preview.1` and `0.1.0-preview.2`
 were only built as CI artifacts.
