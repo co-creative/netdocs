@@ -55,6 +55,21 @@ netpdf template validate --template .\templates\invoice.md --conformance pdfa-2b
 Get-Content .\data\invoices.batch.json -Raw | netpdf template render --template .\templates\invoice.md --data - --output .\output --name "{invoiceNo}.pdf"
 ```
 
+## Split And Merge
+
+The options (`--ranges` syntax, `--suffixes`, default output names, `--force`) are described in the
+[README](../../README.md#split-and-merge).
+
+```powershell
+# report.1.pdf (pages 1-2) and report.2.pdf (page 3 to the end), next to report.pdf
+netpdf split .\report.pdf --ranges "1-2,3-"
+
+# .\out\part.cover.pdf and .\out\part.body.pdf, replacing existing files
+netpdf split .\report.pdf --ranges "1,2-" --output .\out\part.pdf --suffixes "cover,body" --force
+
+netpdf merge .\cover.pdf .\report.pdf --output .\combined.pdf
+```
+
 `invoice.md` is just an example name.
 
 The CLI is a thin client of the templating library: applications can render the same templates in-process, one

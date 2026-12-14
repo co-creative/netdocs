@@ -31,6 +31,28 @@ dotnet run --project Net.Code.Pdf -- merge --help
 dotnet run --project Net.Code.Pdf -- split --help
 ```
 
+### Split and merge
+
+`merge <inputs...> --output <file> [--force]` joins two or more PDFs, in the order given, into one file. An output
+without an extension gets `.pdf`; another extension is an error. The output can't be one of the inputs, even with
+`--force`.
+
+`split <input> --ranges <ranges> [--output <file>] [--suffixes <list>] [--force]` writes one PDF per range:
+
+- `--ranges` is a comma-separated list of ranges, each one of `N` (one page), `N-M` (pages N to M), `-M` (pages 1
+  to M), `N-` (page N to the last page) or `-` (every page). Page numbers are ASCII digits, starting at 1, without a
+  sign; spaces around numbers and commas are ignored. Ranges may not overlap and must lie within the document. The
+  outputs follow the order of the ranges, so `5-,1-4` puts the last pages in the first file.
+- Output names are `<base>.<suffix>.pdf` in the directory of `--output` (default: next to the input), where `<base>`
+  is the file name of `--output` without its extension (default: the input's name). Without `--suffixes` the suffixes
+  are the range numbers `1`, `2`, ...: `split report.pdf --ranges 1-2,3-` writes `report.1.pdf` and `report.2.pdf`.
+- `--suffixes` is a comma-separated list with one suffix per range, for example `--ranges 1,2- --suffixes
+  cover,body` gives `report.cover.pdf` and `report.body.pdf`. Suffixes must be non-empty and unique (ignoring case);
+  invalid file name characters become `_` and trailing dots and spaces are removed.
+- `--output`, when given, must end in `.pdf` or have no extension.
+
+Neither command replaces an existing file without `--force`; see below.
+
 The `template render` data is always a JSON array: one record gives one file, several give a directory of files
 named with `--name` (for example `"{invoiceNo}.pdf"`).
 `merge`, `split` and `template render` write their outputs all or nothing:

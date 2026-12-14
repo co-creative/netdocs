@@ -28,7 +28,7 @@
 - [x] 4.2 `PageRangeParser` parses with the invariant culture; tests for `1-2-3`, `+3`, non-numbers; split `--suffixes` CLI tests
 - [x] 4.3 CI: actions pinned by commit SHA, veraPDF image by digest
 - [x] 4.4 `openspec/config.yaml`: current stack; archive `document-generation-api`
-- [ ] 4.5 Docs: split/merge options (`--ranges` syntax, `--suffixes`, default names)
+- [x] 4.5 Docs: split/merge options (`--ranges` syntax, `--suffixes`, default names)
 
 ## Owner decisions (not done here)
 
