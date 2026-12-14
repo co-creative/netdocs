@@ -410,6 +410,32 @@ public sealed class LayoutEngineTests
         }
     }
 
+    [Theory]
+    [InlineData("Page {page}\nof {pages}\nContoso")]
+    [InlineData("Page {page} of {pages} - this long footer note wraps onto several lines of the page number band, " +
+        "because it is much wider than the page between its left and right margins at nine points, and it goes on " +
+        "for a while longer still, so that the band needs a third and even a fourth line before it ends here")]
+    public void MultiLinePageNumber_ReservesItsHeight_AndTheBodyStaysClear(string pageNumberText)
+    {
+        var spec = new DocumentTemplateSpec
+        {
+            Theme = new DocumentThemeSpec { PageNumberText = pageNumberText, FooterText = "Contoso Ltd" },
+            Blocks = [.. Enumerable.Range(1, 200).Select(i => Paragraph($"p{i}"))]
+        };
+
+        var document = LayoutEngine.Layout(spec, new FakeResources());
+
+        Assert.True(document.Pages.Count > 1);
+        foreach (var page in document.Pages)
+        {
+            var band = page.Items.OfType<TextRun>().Where(run => run.Color == RgbColor.Gray).ToArray();
+            Assert.True(band.Length >= 4, $"Expected the footer and at least 3 page number lines, got {band.Length} lines.");
+            var footerTop = band.Min(run => run.Baseline - (0.8 * 9));
+            var bodyBottom = BodyRuns(page).Max(run => run.Baseline + (0.2 * 10));
+            Assert.True(bodyBottom <= footerTop, $"The body ends at {bodyBottom}, below the footer top {footerTop}.");
+        }
+    }
+
     [Fact]
     public void RandomText_NeverLeavesTheContentBox()
     {

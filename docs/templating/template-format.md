@@ -64,7 +64,7 @@ Supported keys:
 - `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
-  (`""`) hides the page number.
+  (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
 - `defaults.paragraph.alignment`
 
 ## Formatting Values

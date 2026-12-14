@@ -54,6 +54,9 @@ internal static class LayoutEngine
 
     private const double Tolerance = 1e-6;
 
+    // The page number used to measure the page number band before the page count is known.
+    private const int WidestPageNumber = 99999;
+
     public static LaidOutDocument Layout(DocumentTemplateSpec spec, ILayoutResources resources)
     {
         ArgumentNullException.ThrowIfNull(spec);
@@ -186,9 +189,17 @@ internal static class LayoutEngine
                 ? marginTop
                 : Math.Max(marginTop, _headerTop + (_headerLines.Count * bandLineHeight) + BandGap);
 
-            // An empty pageNumberText leaves the page number out.
+            // An empty pageNumberText leaves the page number out. The page count isn't known yet, so the band
+            // reserves the lines of the text with the widest numbers it can show; it may wrap or contain line breaks.
             _pageNumberText = spec.Theme?.PageNumberText ?? DefaultPageNumberText;
-            var pageNumberLines = string.IsNullOrWhiteSpace(_pageNumberText) ? 0 : 1;
+            var pageNumberLines = string.IsNullOrWhiteSpace(_pageNumberText)
+                ? 0
+                : TextLayouter.Layout(
+                    FormatPageNumber(_pageNumberText, WidestPageNumber, WidestPageNumber),
+                    bandFont,
+                    BandFontSize,
+                    _width,
+                    TextAlignment.Center).Count;
 
             _footerBottom = _pageHeight - Math.Min(MaxBandDistance, marginBottom / 2);
             var footerHeight = (_footerTextLines.Count + pageNumberLines) * bandLineHeight;
