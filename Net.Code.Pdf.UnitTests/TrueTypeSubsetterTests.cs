@@ -9,7 +9,7 @@ public sealed class TrueTypeSubsetterTests
 {
     [Theory]
     [MemberData(nameof(TrueTypeFileTests.LatoFaces), MemberType = typeof(TrueTypeFileTests))]
-    public void LatoSubset_ParsesBackWithTheSameGlyphIdsAndWidths(string face)
+    public void LatoSubset_ParsesBackWithTheSameGlyphIdsAndTheWidthsOfTheKeptGlyphs(string face)
     {
         var original = TrueTypeFile.Parse(TrueTypeFileTests.Lato(face));
         var used = "Café – 12 €, Ångström".EnumerateRunes().Select(rune => original.GetGlyphId(rune.Value)).ToArray();
@@ -24,7 +24,9 @@ public sealed class TrueTypeSubsetterTests
         var kept = TrueTypeSubsetter.Closure(original, used);
         for (var glyph = 0; glyph < original.NumGlyphs; glyph++)
         {
-            Assert.Equal(original.GetAdvanceWidth(glyph), subset.GetAdvanceWidth(glyph));
+            // Dropped glyphs have zero metrics, except the last long metric, whose width the glyphs after it share.
+            var keepsWidth = kept.Contains((ushort)glyph) || glyph == original.NumberOfHMetrics - 1;
+            Assert.Equal(keepsWidth ? original.GetAdvanceWidth(glyph) : 0, subset.GetAdvanceWidth(glyph));
             var expected = kept.Contains((ushort)glyph) ? original.GetGlyph(glyph).ToArray() : [];
             Assert.Equal(expected, subset.GetGlyph(glyph).ToArray());
         }

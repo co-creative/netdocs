@@ -9,12 +9,13 @@ namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 /// the used glyphs (plus glyph 0 and every composite component) keep their outlines, all other glyphs become empty.
 /// The subset holds <c>head</c>, <c>hhea</c>, <c>hmtx</c>, <c>maxp</c>, <c>loca</c>, <c>glyf</c> and, when present,
 /// <c>cvt </c>, <c>fpgm</c> and <c>prep</c> (the hinting program); every other table is dropped. Tables are 4-byte
-/// aligned with correct checksums, and <c>head.checkSumAdjustment</c> is recomputed. The output depends only on the
+/// aligned with correct checksums, and <c>head.checkSumAdjustment</c> is recomputed. The metrics of dropped glyphs
+/// are zero. The output depends only on the
 /// font and the set of glyphs, never on the order they were used in.
 /// </summary>
 internal static class TrueTypeSubsetter
 {
-    private static readonly string[] CopiedTables = ["cvt ", "fpgm", "hhea", "hmtx", "maxp", "prep"];
+    private static readonly string[] CopiedTables = ["cvt ", "fpgm", "hhea", "maxp", "prep"];
 
     /// <summary>The glyphs to keep: glyph 0, <paramref name="glyphIds"/> and their composite components, sorted.</summary>
     public static SortedSet<ushort> Closure(TrueTypeFile font, IEnumerable<ushort> glyphIds)
@@ -118,6 +119,7 @@ internal static class TrueTypeSubsetter
         {
             ["glyf"] = glyf.ToArray(),
             ["head"] = head,
+            ["hmtx"] = HorizontalMetrics(font, kept),
             ["loca"] = loca,
         };
         foreach (var tag in CopiedTables)
@@ -132,6 +134,34 @@ internal static class TrueTypeSubsetter
         var headOffset = TableOffset(output, "head");
         BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(headOffset + 8), unchecked(0xB1B0AFBA - Checksum(output)));
         return output;
+    }
+
+    /// <summary>
+    /// The <c>hmtx</c> table with the metrics of every glyph that isn't kept set to zero, so the table compresses to
+    /// almost nothing. The last long metric stays: its advance width also applies to the glyphs after it.
+    /// </summary>
+    private static byte[] HorizontalMetrics(TrueTypeFile font, SortedSet<ushort> kept)
+    {
+        font.TryGetTable("hmtx", out var original);
+        var hmtx = original.ToArray();
+        var lastLongMetric = font.NumberOfHMetrics - 1;
+        for (var glyph = 0; glyph < font.NumGlyphs; glyph++)
+        {
+            if (kept.Contains((ushort)glyph) || glyph == lastLongMetric)
+            {
+                continue;
+            }
+
+            var (offset, length) = glyph < font.NumberOfHMetrics
+                ? (glyph * 4, 4)
+                : ((font.NumberOfHMetrics * 4) + ((glyph - font.NumberOfHMetrics) * 2), 2);
+            if (offset + length <= hmtx.Length)
+            {
+                hmtx.AsSpan(offset, length).Clear();
+            }
+        }
+
+        return hmtx;
     }
 
     /// <summary>The TrueType checksum: the sum of big-endian 32-bit words, the last one zero-padded.</summary>

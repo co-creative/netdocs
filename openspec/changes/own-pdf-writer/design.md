@@ -93,6 +93,9 @@ Sections 1 and 2 (writer core and fonts), not yet wired into rendering:
   - Glyphs are 4-byte aligned. `loca` is written short when `glyf` fits in 0x1FFFE bytes, long otherwise.
   - The tag hashes (SHA-256) the sorted kept glyph ids, glyph 0 and components included.
   - The subset has no `cmap`, `name`, `OS/2` or `post` table. PdfPig 0.1.16 reads it without them.
+  - `hmtx` keeps the metrics of kept glyphs only (the others are zero, except the last long metric, which the
+    glyphs after it share), so `loca` and `hmtx` of a large font compress to little. With this the example invoice
+    is 20 KB instead of 28 KB with PdfPig's subset.
 - **Type 0 font.**
   - The descriptor has the Symbolic flag, plus FixedPitch and Italic where they apply.
   - `StemV` is estimated from the OS/2 weight class, because TrueType has no stem width.
