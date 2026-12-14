@@ -1,0 +1,206 @@
+using System.Globalization;
+using System.Text;
+using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
+
+namespace Net.Code.Pdf.Templating.Rendering.Pdf;
+
+/// <summary>
+/// One TrueType face of a document, embedded once as a Type 0 font: Identity-H encoding (text is written as
+/// two-byte glyph ids), a CIDFontType2 descendant with an identity CID-to-GID map, <c>/W</c> for the glyphs used, a
+/// subset font program and a ToUnicode CMap that maps every used glyph back to its code point(s). The reference is
+/// allocated up front so pages can use the font before it is written; <see cref="Write"/> writes it once, after
+/// the last page, with everything <see cref="Encode"/> has seen. The output depends on the text encoded and its
+/// order only through the set of glyphs (and, for a glyph several code points share, the first of them).
+/// </summary>
+internal sealed class PdfType0Font
+{
+    private const int FixedPitchFlag = 1 << 0;
+    private const int SymbolicFlag = 1 << 2;
+    private const int ItalicFlag = 1 << 6;
+    private const int BfCharsPerBlock = 100;
+
+    private readonly Dictionary<ushort, string> _textByGlyph = [];
+    private bool _written;
+
+    public PdfType0Font(TrueTypeFile font, PdfReference reference, string displayName)
+    {
+        Font = font ?? throw new ArgumentNullException(nameof(font));
+        Reference = reference ?? throw new ArgumentNullException(nameof(reference));
+        DisplayName = displayName ?? throw new ArgumentNullException(nameof(displayName));
+    }
+
+    public TrueTypeFile Font { get; }
+
+    /// <summary>The reference of the Type 0 font dictionary, for page resources.</summary>
+    public PdfReference Reference { get; }
+
+    public string DisplayName { get; }
+
+    /// <summary>The number of distinct glyphs encoded so far.</summary>
+    public int GlyphCount => _textByGlyph.Count;
+
+    /// <summary>
+    /// The glyph ids for <paramref name="text"/>, by code point; records them for the subset, <c>/W</c> and
+    /// ToUnicode. Throws when the face has no glyph for a character.
+    /// </summary>
+    public ushort[] Encode(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (_written)
+        {
+            throw new InvalidOperationException("The font has already been written.");
+        }
+
+        var glyphs = new List<ushort>(text.Length);
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var glyph = Font.GetGlyphId(rune.Value);
+            if (glyph == 0)
+            {
+                throw new InvalidOperationException(
+                    $"Font {DisplayName} has no glyph for {Fonts.FontMetricsExtensions.DescribeCodePoint(rune.Value)}.");
+            }
+
+            _textByGlyph.TryAdd(glyph, rune.ToString());
+            glyphs.Add(glyph);
+        }
+
+        return [.. glyphs];
+    }
+
+    /// <summary>Writes the font program, descriptor, descendant font, ToUnicode CMap and the Type 0 dictionary.</summary>
+    public void Write(PdfWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        if (_written)
+        {
+            throw new InvalidOperationException("The font has already been written.");
+        }
+
+        _written = true;
+        var used = _textByGlyph.Keys.Order().ToArray();
+        var kept = TrueTypeSubsetter.Closure(Font, used);
+        var baseFont = $"{TrueTypeSubsetter.SubsetTag(kept)}+{PostScriptName()}";
+        var program = TrueTypeSubsetter.Subset(Font, kept);
+
+        var fontFile = writer.Add(new PdfStream(new PdfDictionary { ["Length1"] = program.Length }, program));
+        var descriptor = writer.Add(Descriptor(baseFont, fontFile));
+        var toUnicode = writer.Add(new PdfStream(new PdfDictionary(), ToUnicode(used)));
+        var descendant = writer.Add(new PdfDictionary
+        {
+            ["Type"] = PdfName.Of("Font"),
+            ["Subtype"] = PdfName.Of("CIDFontType2"),
+            ["BaseFont"] = PdfName.Of(baseFont),
+            ["CIDSystemInfo"] = new PdfDictionary
+            {
+                ["Registry"] = PdfString.FromText("Adobe"),
+                ["Ordering"] = PdfString.FromText("Identity"),
+                ["Supplement"] = 0,
+            },
+            ["FontDescriptor"] = descriptor,
+            ["W"] = Widths(used),
+            ["CIDToGIDMap"] = PdfName.Of("Identity"),
+        });
+
+        writer.Write(Reference, new PdfDictionary
+        {
+            ["Type"] = PdfName.Of("Font"),
+            ["Subtype"] = PdfName.Of("Type0"),
+            ["BaseFont"] = PdfName.Of(baseFont),
+            ["Encoding"] = PdfName.Of("Identity-H"),
+            ["DescendantFonts"] = PdfArray.Of(descendant),
+            ["ToUnicode"] = toUnicode,
+        });
+    }
+
+    /// <summary>The PostScript name without characters a font name must not hold (PDF 9.6.2.1).</summary>
+    private string PostScriptName()
+    {
+        var builder = new StringBuilder();
+        foreach (var character in Font.PostScriptName ?? string.Empty)
+        {
+            if (character is > ' ' and <= '~' && !PdfSyntax.IsDelimiter((byte)character))
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.Length == 0 ? "TrueTypeFont" : builder.ToString();
+    }
+
+    private PdfDictionary Descriptor(string baseFont, PdfReference fontFile)
+    {
+        var italic = Font.ItalicAngle != 0 || (Font.MacStyle & 0x2) != 0;
+        var flags = SymbolicFlag | (Font.IsFixedPitch ? FixedPitchFlag : 0) | (italic ? ItalicFlag : 0);
+        var weight = Font.WeightClass == 0 ? 400 : Font.WeightClass;
+
+        return new PdfDictionary
+        {
+            ["Type"] = PdfName.Of("FontDescriptor"),
+            ["FontName"] = PdfName.Of(baseFont),
+            ["Flags"] = flags,
+            ["FontBBox"] = PdfArray.Of(Scale(Font.XMin), Scale(Font.YMin), Scale(Font.XMax), Scale(Font.YMax)),
+            ["ItalicAngle"] = Font.ItalicAngle,
+            ["Ascent"] = Scale(Font.Ascender),
+            ["Descent"] = Scale(Font.Descender),
+            ["CapHeight"] = Scale(Font.CapHeight ?? Font.Ascender),
+
+            // No stem width in TrueType; the usual estimate from the weight class.
+            ["StemV"] = Math.Round(10 + (220 * (Math.Max(weight, 50) - 50) / 900d)),
+            ["FontFile2"] = fontFile,
+        };
+    }
+
+    private PdfArray Widths(ushort[] sortedGlyphs)
+    {
+        var widths = new PdfArray();
+        var index = 0;
+        while (index < sortedGlyphs.Length)
+        {
+            var first = sortedGlyphs[index];
+            var run = new PdfArray();
+            do
+            {
+                run.Add(Scale(Font.GetAdvanceWidth(sortedGlyphs[index])));
+                index++;
+            }
+            while (index < sortedGlyphs.Length && sortedGlyphs[index] == sortedGlyphs[index - 1] + 1);
+
+            widths.Add((int)first);
+            widths.Add(run);
+        }
+
+        return widths;
+    }
+
+    private byte[] ToUnicode(ushort[] sortedGlyphs)
+    {
+        var cmap = new StringBuilder();
+        cmap.Append("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n");
+        cmap.Append("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n");
+        cmap.Append("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n");
+        cmap.Append("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
+
+        foreach (var block in sortedGlyphs.Chunk(BfCharsPerBlock))
+        {
+            cmap.Append(CultureInfo.InvariantCulture, $"{block.Length} beginbfchar\n");
+            foreach (var glyph in block)
+            {
+                cmap.Append(CultureInfo.InvariantCulture, $"<{glyph:X4}> <");
+                foreach (var b in Encoding.BigEndianUnicode.GetBytes(_textByGlyph[glyph]))
+                {
+                    cmap.Append(CultureInfo.InvariantCulture, $"{b:X2}");
+                }
+
+                cmap.Append(">\n");
+            }
+
+            cmap.Append("endbfchar\n");
+        }
+
+        cmap.Append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
+        return Encoding.ASCII.GetBytes(cmap.ToString());
+    }
+
+    private double Scale(int fontUnits) => fontUnits * 1000d / Font.UnitsPerEm;
+}
