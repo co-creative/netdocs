@@ -10,7 +10,8 @@ standalone library, **not yet onboarded** as a co-creative library (see "Pending
 co-creative rules so that onboarding later is a small step.
 
 - **Stack:** .NET (SDK pinned in `global.json`, shared properties in `Directory.Build.props`), System.CommandLine (CLI),
-  PdfPig (split/merge and the PDF writer for rendering), xUnit (tests).
+  PdfPig (only in the CLI for split/merge, and in the tests as an independent reader), xUnit (tests). The templating
+  library has no package dependencies: it writes PDFs with its own writer.
 - **Solution `Net.Code.Pdf.slnx`:**
   - `Net.Code.Pdf/`: the CLI (assembly `netpdf`): `Commands/` (`NetPdfCommandLine` builds the System.CommandLine
     commands and calls `PdfCommands`/`TemplateCommands`), `Services/` (split, merge), `Parsing/`, `Validation/`,
@@ -18,7 +19,9 @@ co-creative rules so that onboarding later is a small step.
   - `Net.Code.Pdf.Templating/`: the templating library: Markdown template, then `DocumentTemplateSpec`
     (`Services/`, `Models/`), then validation (`Validation/`), then rendering (`Rendering/`): `Layout/` (our own
     layout engine: typed layout blocks to laid-out pages, tested without writing a PDF), `Fonts/` (declared
-    TrueType fonts and standard fonts, never OS fonts), `PdfPigPainter` (writes the pages with PdfPig). No CLI or
+    TrueType fonts, own reader and subsetter in `Fonts/TrueType/`, and standard fonts, never OS fonts), `Images/`
+    (PNG and JPEG as image XObjects), `Pdf/` (our own PDF writer: objects, xref, content streams, Type 0 and
+    standard fonts), `PdfPainter` (writes the laid-out pages with it). No CLI or
     console concerns here. The public API is `DocumentTemplate` (parse once from a string, file or embedded
     resource; render records to `byte[]` or a `Stream`), with `Abstractions/` (`TemplateOptions`, `RenderSettings`)
     and `Assets/` (`IAssetProvider`: directory, in-memory, embedded resources; `data:` URI images). The CLI's
@@ -48,20 +51,24 @@ co-creative rules so that onboarding later is a small step.
   without `--force`.
 - Managed-only dependencies (no native or HTML-to-PDF engines), permissive licences only (MIT, Apache-2.0, BSD;
   SIL OFL for fonts, with the licence file next to the font). Check the licence of every new version before
-  upgrading. PdfPig is pinned to 0.1.16 and is the only PDF library: don't bring back PDFsharp-MigraDoc (6.5.0
-  and later are AGPL-3.0) or other PDF engines.
+  upgrading. `Net.Code.Pdf.Templating` must not depend on any PDF library (a test and a CI step on the packed
+  `.nuspec` check it). PdfPig, pinned to 0.1.16, is only used by the CLI (split, merge) and the tests (reader):
+  don't bring back PDFsharp-MigraDoc (6.5.0 and later are AGPL-3.0) or other PDF engines. Bundled data keeps its
+  licence file next to it (`ADOBE-CORE14-NOTICE.txt`, `sRGB2014-LICENSE.txt`, packed into the NuGet package).
 - Fonts are declared in the template (`fonts:` front matter, TrueType `.ttf` only) and embedded; never read fonts
   from the operating system. Undeclared names fall back to the PDF standard fonts (Helvetica/Arial, Times,
-  Courier), which PdfPig 0.1.16 can only write for printable ASCII; validation rejects other characters.
+  Courier), written with WinAnsiEncoding; validation rejects characters outside WinAnsi. TrueType faces are
+  embedded once as Type 0 / Identity-H subsets (no character limit, non-BMP characters included).
 - Rendering is byte-deterministic: same template, data, assets and settings give the same bytes on every OS (fixed
   default creation date, content-derived `/ID`). Keep it that way: no timestamps, GUIDs or unordered enumeration
   in the output; `PdfRenderingTests` and `TemplateRenderingIntegrationTests` check it.
-- Archiving (`Rendering/Archiving/`): PDF/A-2b/3b through PdfPig's `ArchiveStandard`, plus our own XMP entries
-  (`dc:title` as a language alternative, dates) and the caller's XMP; attachments are appended as one incremental
-  update (`AttachmentWriter`), after which `DeterministicPdfId` patches every trailer. Attachments are generic: the
+- Archiving (`Rendering/Archiving/`): PDF/A-2b/3b written in the same pass as the pages (`PdfArchiveObjects`):
+  the sRGB output intent (ICC `sRGB2014.icc`), the XMP packet (`XmpMetadataWriter`: identification, `dc:title` as a
+  language alternative, dates, producer, then the caller's XMP) and attachments (`/EmbeddedFiles`, `/AF`); the
+  writer derives `/ID` from the content and every PDF has one trailer. Attachments are generic: the
   library must never know UBL, Factur-X or any other format (they appear only in docs and examples). A change to
   the PDF/A output must keep veraPDF passing; `PdfArchivingTests` check the structure locally.
-- `TemplateRenderingIntegrationTests` and `PdfRenderingTests` render through the real layout engine and PdfPig
+- `TemplateRenderingIntegrationTests` and `PdfRenderingTests` render through the real layout engine and our PDF
   writer and read the PDFs back with PdfPig (`page.Text` keeps the spaces). Keep the examples rendering.
 - C#: nullable enabled, file-scoped namespaces, classes `sealed` (or `static`) by default. Options and results are
   immutable `sealed record`s (`Abstractions/`); the `Document*Spec` models are mutable classes because they're
