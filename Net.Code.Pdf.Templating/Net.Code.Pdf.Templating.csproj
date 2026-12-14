@@ -16,6 +16,9 @@
     <None Include="README.md" Pack="true" PackagePath="\" />
     <!-- The standard font metrics are derived from Adobe's Core14 AFM files, whose notice travels with them. -->
     <None Include="Rendering\Fonts\Standard14\ADOBE-CORE14-NOTICE.txt" Pack="true" PackagePath="\" />
+    <!-- The ICC's sRGB profile, the PDF/A output intent's destination profile, with its licence. -->
+    <EmbeddedResource Include="Rendering\Archiving\sRGB2014.icc" LogicalName="Net.Code.Pdf.Templating.sRGB2014.icc" />
+    <None Include="Rendering\Archiving\sRGB2014-LICENSE.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>

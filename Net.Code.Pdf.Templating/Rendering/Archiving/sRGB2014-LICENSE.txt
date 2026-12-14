@@ -1,0 +1,13 @@
+sRGB2014.icc - licence
+
+sRGB2014.icc in this directory is the sRGB IEC61966-2.1 ICC profile published by the International Color
+Consortium (ICC) at https://registry.color.org/rgb-registry/srgbprofiles. The library embeds it, unmodified, as the
+destination profile of the PDF/A output intent. Its copyright tag reads "Copyright International Color Consortium,
+2015". The file was taken unmodified from the embedded resources of PdfPig 0.1.16 (Apache-2.0); SHA-256
+384b832de3412066743b52a75ee906b6fb9fb8d9e09e936fc2c43223815c6e0a.
+
+The ICC's general licensing terms for its profiles (https://registry.color.org/profile-library/#license):
+
+This profile is made available by the International Color Consortium, and may be copied, distributed, embedded,
+made, used, and sold without restriction. Altered versions of this profile shall have the original identification
+and copyright information removed and shall not be misrepresented as the original profile.

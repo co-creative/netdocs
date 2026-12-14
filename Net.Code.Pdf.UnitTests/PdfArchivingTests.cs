@@ -545,6 +545,35 @@ public sealed class PdfArchivingTests
     }
 
     [Fact]
+    public void XmpPacket_HoldsTheIdentificationAndProducerWithUnixLineEnds()
+    {
+        var packet = Encoding.UTF8.GetString(XmpMetadataWriter.BuildPacket(
+            "Title", PdfRenderSettings.DefaultCreationDate, PdfConformance.PdfA3B, "Producer 1", ExampleXmp()));
+
+        Assert.StartsWith("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n", packet, StringComparison.Ordinal);
+        Assert.EndsWith("\n<?xpacket end=\"r\"?>", packet, StringComparison.Ordinal);
+        Assert.DoesNotContain('\r', packet);
+        Assert.Contains("<pdfaid:part>3</pdfaid:part>", packet, StringComparison.Ordinal);
+        Assert.Contains("<pdfaid:conformance>B</pdfaid:conformance>", packet, StringComparison.Ordinal);
+        Assert.Contains("<pdf:Producer>Producer 1</pdf:Producer>", packet, StringComparison.Ordinal);
+        Assert.Contains("<dc:format>application/pdf</dc:format>", packet, StringComparison.Ordinal);
+        Assert.Contains("<ex:DocumentType>INVOICE</ex:DocumentType>", packet, StringComparison.Ordinal);
+        Assert.NotNull(XDocument.Parse(packet[packet.IndexOf("<x:xmpmeta", StringComparison.Ordinal)..packet.LastIndexOf("<?xpacket", StringComparison.Ordinal)]));
+    }
+
+    [Fact]
+    public void OutputIntentProfile_IsTheUnmodifiedIccSRgb2014Profile()
+    {
+        var profile = PdfArchiveObjects.SRgbProfile.ToArray();
+
+        Assert.Equal(3024, profile.Length);
+        Assert.Equal("acsp"u8.ToArray(), profile[36..40]);
+        Assert.Equal(
+            "384B832DE3412066743B52A75EE906B6FB9FB8D9E09E936FC2C43223815C6E0A",
+            Convert.ToHexString(SHA256.HashData(profile)));
+    }
+
+    [Fact]
     public void CustomXmp_WithoutConformance_IsRejected()
     {
         var ex = Assert.Throws<DocumentTemplateException>(

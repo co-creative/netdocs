@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Net.Code.Pdf.Templating.Abstractions;
 
 namespace Net.Code.Pdf.Templating.Rendering.Archiving;
 
@@ -78,6 +79,48 @@ internal static class XmpMetadataWriter
 
         return new XDocument(
             new XElement(XmpMeta + "xmpmeta", new XAttribute(XNamespace.Xmlns + "x", XmpMeta), rdf));
+    }
+
+    /// <summary>
+    /// The complete XMP packet of a PDF/A document, as UTF-8 bytes: the library's description (<see cref="Build"/>'s
+    /// entries plus <c>dc:format</c>, <c>pdf:Producer</c> and <c>pdf:PDFVersion</c>), the PDF/A identification
+    /// (<c>pdfaid:part</c>, <c>pdfaid:conformance</c>) in a description of its own, then the caller's descriptions;
+    /// wrapped in an <c>xpacket</c> header and trailer, with <c>\n</c> line ends on every OS.
+    /// </summary>
+    public static byte[] BuildPacket(
+        string title,
+        DateTimeOffset creationDate,
+        PdfConformance conformance,
+        string producer,
+        XDocument? callerMetadata)
+    {
+        ArgumentNullException.ThrowIfNull(producer);
+
+        var part = conformance switch
+        {
+            PdfConformance.PdfA2B => 2,
+            PdfConformance.PdfA3B => 3,
+            _ => throw new ArgumentOutOfRangeException(nameof(conformance), conformance, "An XMP packet needs a PDF/A level.")
+        };
+
+        var document = Build(title, creationDate, callerMetadata);
+        var rdf = FindRdf(document)!;
+        var library = rdf.Element(Rdf + "Description")!;
+        library.Add(new XAttribute(XNamespace.Xmlns + "pdf", AdobePdf));
+        library.Element(DublinCore + "title")!.AddAfterSelf(new XElement(DublinCore + "format", "application/pdf"));
+        library.Add(
+            new XElement(AdobePdf + "Producer", producer),
+            new XElement(AdobePdf + "PDFVersion", "1.7"));
+        library.AddAfterSelf(new XElement(
+            Rdf + "Description",
+            new XAttribute(Rdf + "about", string.Empty),
+            new XAttribute(XNamespace.Xmlns + "pdfaid", PdfAIdentification),
+            new XElement(PdfAIdentification + "part", part),
+            new XElement(PdfAIdentification + "conformance", "B")));
+
+        var xml = document.ToString(SaveOptions.None).Replace("\r\n", "\n", StringComparison.Ordinal);
+        return Encoding.UTF8.GetBytes(
+            "<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n" + xml + "\n<?xpacket end=\"r\"?>");
     }
 
     /// <summary>

@@ -49,6 +49,7 @@
 *.jpg   binary
 *.jpeg  binary
 *.ttf   binary
+*.icc   binary
 
 ###############################################################################
 # diff behavior for common document formats
