@@ -63,7 +63,7 @@ jobs:
         shell: bash
         run: |
           samples=(
-            /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf
+            /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf /data/invoice.fullfont.pdfa-2b.pdf
             /data/fiscal/AT-2026-000145.pdf /data/fiscal/AT-2026-000146.pdf
           )
           docker run --rm -v "$RUNNER_TEMP/samples:/data" \
