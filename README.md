@@ -53,12 +53,13 @@ can't read arbitrary files. `data:` URIs are unaffected.
   `--force` an existing output is first moved aside to a backup next to it, which is deleted after a successful commit.
 - On failure, the temporary files and the directories the command created are removed. A directory that is not
   empty stays.
-- Ctrl+C is checked between records, ranges and pages and before the files are moved into place; the command then
-  cleans up the same way, writes `Cancelled.` to stderr and returns 1. Once the moves have started they run to the end.
-- The cleanup is best effort and not crash-safe. If the process is killed, or a step (one page, or the whole of a
-  `merge`) is still running two seconds after Ctrl+C (System.CommandLine then ends the process with exit code 130),
-  temporary files (`.<name>.<id>.tmp`) can remain. If that happens while the files are being moved, or a restore
-  itself fails, a backup file (`.<name>.<id>.bak`) can remain next to the output.
+- Ctrl+C (or SIGTERM) is checked before every input, page, range, record and laid-out block and before the files are
+  moved into place, not in the middle of one step: writing out one finished PDF can't be interrupted. The command then
+  cleans up the same way, writes `Cancelled.` to stderr and returns 1, and the process waits for that however long the
+  current step takes. Once the moves have started they run to the end. A second Ctrl+C ends the process at once.
+- The cleanup is best effort and not crash-safe. If the process is killed (a second Ctrl+C, `kill -9`, closing the
+  console window), temporary files (`.<name>.<id>.tmp`) can remain. If that happens while the files are being moved,
+  or a restore itself fails, a backup file (`.<name>.<id>.bak`) can remain next to the output.
 `--conformance pdfa-2b|pdfa-3b` renders archival PDF/A files.
 
 ### Split and merge

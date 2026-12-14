@@ -308,7 +308,7 @@ public sealed class LayoutEngineTests
         var tallCell = string.Join('\n', Enumerable.Range(1, 200).Select(i => $"line {i}"));
         var spec = new DocumentTemplateSpec { Blocks = [Paragraph("intro"), Table([new() { "ok", "1" }, new() { tallCell, "2" }])] };
 
-        var exception = Assert.Throws<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources()));
+        var exception = Assert.Throws<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken));
 
         Assert.Contains("blocks[1]", exception.Message, StringComparison.Ordinal);
         Assert.Contains("row 2", exception.Message, StringComparison.Ordinal);
@@ -427,7 +427,7 @@ public sealed class LayoutEngineTests
             ]
         };
 
-        var document = LayoutEngine.Layout(spec, new FakeResources());
+        var document = LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken);
 
         Assert.Equal(3, document.Pages.Count);
         for (var i = 0; i < 3; i++)
@@ -465,7 +465,7 @@ public sealed class LayoutEngineTests
             Blocks = [.. Enumerable.Range(1, 200).Select(i => Paragraph($"p{i}"))]
         };
 
-        var document = LayoutEngine.Layout(spec, new FakeResources());
+        var document = LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken);
 
         Assert.True(document.Pages.Count > 1);
         foreach (var page in document.Pages)
@@ -490,7 +490,7 @@ public sealed class LayoutEngineTests
             ]
         };
 
-        var exception = Assert.Throws<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources()));
+        var exception = Assert.Throws<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken));
 
         Assert.Contains("blocks[1]", exception.Message, StringComparison.Ordinal);
         Assert.Contains("does not fit on a page", exception.Message, StringComparison.Ordinal);
@@ -525,7 +525,7 @@ public sealed class LayoutEngineTests
         return Layout(new DocumentTemplateSpec { Blocks = [.. blocks] });
     }
 
-    private static LaidOutDocument Layout(DocumentTemplateSpec spec) => LayoutEngine.Layout(spec, new FakeResources());
+    private static LaidOutDocument Layout(DocumentTemplateSpec spec) => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken);
 
     // Body text is black or white (table header); header and footer bands are gray.
     private static IEnumerable<TextRun> BodyRuns(LaidOutDocument document) => document.Pages.SelectMany(BodyRuns);

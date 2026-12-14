@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using System.Runtime.InteropServices;
 
 namespace Net.Code.Pdf.Commands;
 
@@ -8,8 +9,9 @@ namespace Net.Code.Pdf.Commands;
 /// <c>template validate</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
-/// <c>split</c> and <c>template render</c> take System.CommandLine's cancellation token (Ctrl+C, SIGTERM): they stop,
-/// remove their temporary files, write "Cancelled." to stderr and return 1.
+/// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
+/// <see cref="RunProcessAsync"/>), they stop at the next page, input or record, remove their temporary files, write
+/// "Cancelled." to stderr and return 1.
 /// </summary>
 public static class NetPdfCommandLine
 {
@@ -34,7 +36,41 @@ public static class NetPdfCommandLine
         return Create(input).Parse(args).Invoke(configuration);
     }
 
-    /// <summary>Parses <paramref name="args"/> and runs the matching command; Ctrl+C cancels it.</summary>
+    /// <summary>
+    /// Runs <paramref name="args"/> as the <c>netpdf</c> process. The first Ctrl+C (SIGINT) or SIGTERM cancels the
+    /// command, and the process waits for it to clean up and return (System.CommandLine's own handler, which ends the
+    /// process two seconds after Ctrl+C, is turned off). A second Ctrl+C ends the process at once.
+    /// </summary>
+    public static async Task<int> RunProcessAsync(string[] args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+
+        using var cancellation = new CancellationTokenSource();
+        var requests = 0;
+        void OnTerminationRequest(PosixSignalContext context)
+        {
+            if (Interlocked.Increment(ref requests) == 1)
+            {
+                context.Cancel = true;
+                cancellation.Cancel();
+            }
+        }
+
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnTerminationRequest);
+        using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnTerminationRequest);
+
+        return await RunAsync(
+            args,
+            new InvocationConfiguration { ProcessTerminationTimeout = null },
+            input: null,
+            cancellation.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Parses <paramref name="args"/> and runs the matching command; <paramref name="cancellationToken"/> cancels it.
+    /// With the default <paramref name="configuration"/>, System.CommandLine also handles Ctrl+C (and ends the process
+    /// two seconds later); <see cref="RunProcessAsync"/> waits instead.
+    /// </summary>
     public static Task<int> RunAsync(
         string[] args,
         InvocationConfiguration? configuration = null,
@@ -269,8 +305,8 @@ public static class NetPdfCommandLine
     }
 
     /// <summary>
-    /// Runs a synchronous command off the invoking thread, so System.CommandLine's termination handler can signal the
-    /// token and wait for the command to clean up. The command itself observes the token and returns 1 when cancelled.
+    /// Runs a synchronous command off the invoking thread, so a termination handler can signal the token while the
+    /// command runs. The command itself observes the token and returns 1 when cancelled.
     /// </summary>
     private static Task<int> RunInBackground(Func<int> command) => Task.Run(command, CancellationToken.None);
 

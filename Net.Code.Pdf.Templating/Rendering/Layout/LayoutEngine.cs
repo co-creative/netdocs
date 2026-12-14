@@ -57,7 +57,11 @@ internal static class LayoutEngine
     // The page number used to measure the page number band before the page count is known.
     private const int WidestPageNumber = 99999;
 
-    public static LaidOutDocument Layout(DocumentTemplateSpec spec, ILayoutResources resources)
+    /// <summary>Lays out every block; <paramref name="cancellationToken"/> is checked before every block.</summary>
+    public static LaidOutDocument Layout(
+        DocumentTemplateSpec spec,
+        ILayoutResources resources,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(resources);
@@ -65,6 +69,7 @@ internal static class LayoutEngine
         var state = new LayoutState(spec, resources);
         foreach (var block in LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             state.Add(block);
         }
 

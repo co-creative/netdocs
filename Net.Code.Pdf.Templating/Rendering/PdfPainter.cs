@@ -22,7 +22,8 @@ internal static class PdfPainter
         DocumentResources resources,
         string title,
         DateTimeOffset creationDate,
-        PdfArchiveOptions archive)
+        PdfArchiveOptions archive,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(resources);
@@ -41,6 +42,7 @@ internal static class PdfPainter
         var kids = new PdfArray();
         foreach (var page in document.Pages)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             kids.Add(painter.PaintPage(page, pagesReference, document.PageWidth, document.PageHeight));
         }
 

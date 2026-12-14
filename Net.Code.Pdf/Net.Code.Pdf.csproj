@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Net.Code.Pdf.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Net.Code.Pdf.Templating\Net.Code.Pdf.Templating.csproj" />
   </ItemGroup>
 

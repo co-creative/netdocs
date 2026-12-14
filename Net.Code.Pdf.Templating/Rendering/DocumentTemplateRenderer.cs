@@ -50,11 +50,11 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
     {
         cancellationToken.ThrowIfCancellationRequested();
         var resources = new DocumentResources(spec, assets, archive.Conformance);
-        var document = LayoutEngine.Layout(spec, resources);
+        var document = LayoutEngine.Layout(spec, resources, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
         var title = string.IsNullOrWhiteSpace(spec.DocumentTitle) ? DefaultTitle : spec.DocumentTitle;
         var date = creationDate ?? PdfRenderSettings.DefaultCreationDate;
-        return PdfPainter.Paint(document, resources, title, date, archive);
+        return PdfPainter.Paint(document, resources, title, date, archive, cancellationToken);
     }
 }

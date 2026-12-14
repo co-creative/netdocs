@@ -1,16 +1,30 @@
 using Net.Code.Pdf.Templating.IO;
+using UglyToad.PdfPig;
 using UglyToad.PdfPig.Writer;
 
 namespace Net.Code.Pdf.Services;
 
 public sealed class PdfMergeService
 {
+    private readonly Action? _pageCopied;
+
+    public PdfMergeService()
+    {
+    }
+
+    /// <summary>Calls <paramref name="pageCopied"/> after every copied page (tests cancel from it).</summary>
+    internal PdfMergeService(Action? pageCopied)
+    {
+        _pageCopied = pageCopied;
+    }
+
     /// <summary>
     /// Merges <paramref name="inputPaths"/> into <paramref name="outputPath"/>, all or nothing: the merged document
     /// is written to a temporary file next to the output and moved into place only when it is complete. On failure
     /// the temporary file is removed and an existing output file is left untouched. An existing output file is
-    /// replaced only when <paramref name="force"/> is true. Cancelling <paramref name="cancellationToken"/> before the
-    /// commit throws an <see cref="OperationCanceledException"/> and writes nothing.
+    /// replaced only when <paramref name="force"/> is true. <paramref name="cancellationToken"/> is checked before
+    /// every input and every page and before the commit; cancelling throws an <see cref="OperationCanceledException"/>
+    /// and writes nothing.
     /// </summary>
     public void Merge(
         IReadOnlyList<string> inputPaths,
@@ -32,14 +46,47 @@ public sealed class PdfMergeService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // The output itself is never opened for writing: on failure staging deletes the temporary file.
-        using var staging = new StagedOutputFiles(new TemplateFileSystem(), force);
-        using (var stream = staging.Create(Path.GetFullPath(outputPath)))
+        // The sources stay open until the builder has written the merged document.
+        var documents = new List<PdfDocument>(inputPaths.Count);
+        try
         {
-            PdfMerger.Merge(stream, inputPaths.ToArray());
-        }
+            byte[] bytes;
+            using (var builder = new PdfDocumentBuilder())
+            {
+                foreach (var inputPath in inputPaths)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var document = PdfDocument.Open(inputPath);
+                    documents.Add(document);
 
-        cancellationToken.ThrowIfCancellationRequested();
-        staging.Commit();
+                    for (var pageNumber = 1; pageNumber <= document.NumberOfPages; pageNumber++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        builder.AddPage(document, pageNumber);
+                        _pageCopied?.Invoke();
+                    }
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                bytes = builder.Build();
+            }
+
+            // The output itself is never opened for writing: on failure staging deletes the temporary file.
+            using var staging = new StagedOutputFiles(new TemplateFileSystem(), force);
+            using (var stream = staging.Create(Path.GetFullPath(outputPath)))
+            {
+                stream.Write(bytes);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            staging.Commit();
+        }
+        finally
+        {
+            foreach (var document in documents)
+            {
+                document.Dispose();
+            }
+        }
     }
 }
