@@ -12,7 +12,7 @@
 - [x] 2.2 Date filter: offset specifiers (`z`, `K`) need a value with an offset, else an error; test
 - [x] 2.3 Every public error is a `DocumentTemplateException` (non-object record, empty template, record serialisation, renderer exceptions); tests
 - [x] 2.4 Malformed placeholders (a leftover `{{` or `}}`) are parse errors with the line; test
-- [ ] 2.5 Nesting depth limit for blocks; test
+- [x] 2.5 Nesting depth limit for blocks; test
 
 ## 3. Rendering
 

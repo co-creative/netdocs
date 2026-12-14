@@ -6,6 +6,9 @@ namespace Net.Code.Pdf.Templating.Services;
 
 internal static class MarkdownTemplateParser
 {
+    /// <summary>The deepest nesting of blocks (<c>:::if</c>) a template may have; deeper would risk the stack.</summary>
+    public const int MaxNestingDepth = 64;
+
     public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName)
     {
         ArgumentNullException.ThrowIfNull(templateContent);
@@ -33,7 +36,7 @@ internal static class MarkdownTemplateParser
 
         var bodyLines = lines.Skip(frontMatter.BodyStartIndex).ToArray();
         var cursor = 0;
-        var nodes = ParseNodes(bodyLines, ref cursor, stopOnDirectiveClose: false, templateName);
+        var nodes = ParseNodes(bodyLines, ref cursor, stopOnDirectiveClose: false, templateName, depth: 0);
 
         if (cursor != bodyLines.Length)
         {
@@ -309,7 +312,8 @@ internal static class MarkdownTemplateParser
         IReadOnlyList<TemplateLine> lines,
         ref int cursor,
         bool stopOnDirectiveClose,
-        string? templateName)
+        string? templateName,
+        int depth)
     {
         var nodes = new List<MarkdownTemplateNode>();
         var paragraphLines = new List<TemplateLine>();
@@ -352,7 +356,7 @@ internal static class MarkdownTemplateParser
             if (trimmed.StartsWith(":::", StringComparison.Ordinal))
             {
                 FlushParagraph();
-                var directive = ParseDirective(lines, ref cursor, templateName);
+                var directive = ParseDirective(lines, ref cursor, templateName, depth);
                 nodes.Add(directive);
                 continue;
             }
@@ -390,7 +394,8 @@ internal static class MarkdownTemplateParser
     private static MarkdownTemplateNode ParseDirective(
         IReadOnlyList<TemplateLine> lines,
         ref int cursor,
-        string? templateName)
+        string? templateName,
+        int depth)
     {
         var line = lines[cursor];
         var payload = line.Text.Trim()[3..].Trim();
@@ -424,7 +429,15 @@ internal static class MarkdownTemplateParser
                     "Directive 'if' requires a non-empty condition attribute.");
             }
 
-            var childNodes = ParseNodes(lines, ref cursor, stopOnDirectiveClose: true, templateName);
+            if (depth >= MaxNestingDepth)
+            {
+                throw CreateParseException(
+                    templateName,
+                    line.LineNumber,
+                    $"Blocks are nested more than {MaxNestingDepth} levels deep.");
+            }
+
+            var childNodes = ParseNodes(lines, ref cursor, stopOnDirectiveClose: true, templateName, depth + 1);
             return new MarkdownIfNode(line.LineNumber, condition.Trim(), childNodes);
         }
 

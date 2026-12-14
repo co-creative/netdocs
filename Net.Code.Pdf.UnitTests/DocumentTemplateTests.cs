@@ -225,6 +225,40 @@ public sealed class DocumentTemplateTests
     }
 
     [Fact]
+    public void Parse_IfBlocksNestedSixtyFourDeep_Render()
+    {
+        var template = DocumentTemplate.Parse(NestedIfs(64));
+
+        Assert.Contains("deepest", PdfText(template.Render(new { show = true })));
+    }
+
+    [Fact]
+    public void Parse_IfBlocksNestedSixtyFiveDeep_FailNamingTheLine()
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse(NestedIfs(65), new TemplateOptions { Name = "doc.md" }));
+
+        Assert.Contains("nested more than 64", exception.Message);
+        Assert.Equal(66, exception.Line);
+    }
+
+    [Fact]
+    public void Parse_IfBlocksNestedThousandsDeep_FailWithoutOverflowingTheStack()
+    {
+        Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(NestedIfs(100_000)));
+    }
+
+    /// <summary><paramref name="depth"/> nested <c>:::if</c> blocks after an intro line; the first is on line 2.</summary>
+    private static string NestedIfs(int depth)
+    {
+        var builder = new System.Text.StringBuilder("Intro\n");
+        builder.Insert(builder.Length, ":::if condition=\"show\"\n", depth);
+        builder.Append("deepest\n");
+        builder.Insert(builder.Length, ":::\n", depth);
+        return builder.ToString();
+    }
+
+    [Fact]
     public void Parse_PlaceholderInADirectiveOption_Fails()
     {
         Assert.Throws<DocumentTemplateException>(

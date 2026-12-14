@@ -249,6 +249,8 @@ Supported condition forms:
 - `not field.path`
 - `!field.path`
 
+`:::if` blocks can be nested up to 64 levels deep; deeper nesting fails parsing, naming the line.
+
 ### Table
 
 ```md
