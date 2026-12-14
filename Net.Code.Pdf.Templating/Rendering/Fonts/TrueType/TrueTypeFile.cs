@@ -23,9 +23,9 @@ internal sealed class TrueTypeFile
     private readonly TableRecord _hmtx;
     private readonly TableRecord _glyf;
     private readonly uint[] _glyphOffsets;
-    private readonly CharacterMap _cmap;
+    private readonly CharacterMap? _cmap;
 
-    private TrueTypeFile(byte[] data)
+    private TrueTypeFile(byte[] data, bool requireCharacterMap)
     {
         _data = data;
         var file = new FontData(data, "table directory");
@@ -99,7 +99,10 @@ internal sealed class TrueTypeFile
 
         _glyf = Record("glyf");
         _glyphOffsets = ReadGlyphOffsets(Table("loca"), _glyf.Length);
-        _cmap = CharacterMap.Read(Table("cmap"), NumGlyphs);
+        if (requireCharacterMap || _tables.ContainsKey("cmap"))
+        {
+            _cmap = CharacterMap.Read(Table("cmap"), NumGlyphs);
+        }
 
         if (_tables.ContainsKey("name"))
         {
@@ -181,14 +184,18 @@ internal sealed class TrueTypeFile
     /// <summary>The complete font file.</summary>
     public ReadOnlyMemory<byte> Data => _data;
 
-    /// <summary>Parses a font file; throws <see cref="InvalidDataException"/> when it is not a usable TrueType font.</summary>
-    public static TrueTypeFile Parse(byte[] data)
+    /// <summary>
+    /// Parses a font file; throws <see cref="InvalidDataException"/> when it is not a usable TrueType font. Without
+    /// <paramref name="requireCharacterMap"/> a font without <c>cmap</c> (such as a subset) is accepted and maps no
+    /// code point.
+    /// </summary>
+    public static TrueTypeFile Parse(byte[] data, bool requireCharacterMap = true)
     {
         ArgumentNullException.ThrowIfNull(data);
 
         try
         {
-            return new TrueTypeFile(data);
+            return new TrueTypeFile(data, requireCharacterMap);
         }
         catch (OverflowException ex)
         {
@@ -197,7 +204,7 @@ internal sealed class TrueTypeFile
     }
 
     /// <summary>The glyph for a Unicode code point, or 0 (.notdef) when the font has none.</summary>
-    public ushort GetGlyphId(int codePoint) => _cmap.Lookup(codePoint);
+    public ushort GetGlyphId(int codePoint) => _cmap?.Lookup(codePoint) ?? 0;
 
     /// <summary>The advance width of a glyph in font units; glyphs past the last full metric share its width.</summary>
     public ushort GetAdvanceWidth(int glyphId)

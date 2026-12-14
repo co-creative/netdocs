@@ -167,6 +167,8 @@ public sealed class TrueTypeFileTests
                 {
                     font.GetComponents(glyph);
                 }
+
+                TrueTypeSubsetter.Subset(font, Enumerable.Range(0, font.NumGlyphs).Select(glyph => (ushort)glyph));
             }
             catch (InvalidDataException)
             {
