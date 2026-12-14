@@ -15,9 +15,9 @@
 
 ## 3. Images
 
-- [ ] 3.1 JPEG: SOF component count, colour space, APP14 inversion; CMYK rejected under conformance
-- [ ] 3.2 PNG: IDAT pass-through with predictor parameters; decode + `/SMask` for alpha, 16-bit, interlaced, low bit depth, palette transparency
-- [ ] 3.3 Tests per PNG and JPEG variant (read back with PdfPig)
+- [x] 3.1 JPEG: SOF component count, colour space, APP14 inversion; CMYK rejected under conformance
+- [x] 3.2 PNG: IDAT pass-through with predictor parameters; decode + `/SMask` for alpha, 16-bit, interlaced, low bit depth, palette transparency
+- [x] 3.3 Tests per PNG and JPEG variant (read back with PdfPig)
 
 ## 4. PDF/A and attachments
 

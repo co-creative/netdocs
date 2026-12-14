@@ -213,7 +213,7 @@ public sealed class PngImageTests
     }
 }
 
-/// <summary>A minimal PNG encoder for tests: one sample per pixel or 8-bit RGB, optional Adam7 interlacing.</summary>
+/// <summary>A minimal PNG encoder for tests: every colour type and bit depth, optional Adam7 interlacing.</summary>
 internal static class TestPng
 {
     private static readonly (int X, int Y, int Dx, int Dy)[] Adam7 =
@@ -228,9 +228,10 @@ internal static class TestPng
         byte[]? palette = null,
         byte[]? transparency = null,
         bool interlaced = false,
-        byte filter = 0)
+        byte filter = 0,
+        Func<int, int, int, int>? channelSample = null)
     {
-        var channels = colorType == 2 ? 3 : 1;
+        var channels = colorType switch { 2 => 3, 4 => 2, 6 => 4, _ => 1 };
         using var raw = new MemoryStream();
         foreach (var (startX, startY, stepX, stepY) in interlaced ? Adam7 : [(0, 0, 1, 1)])
         {
@@ -247,11 +248,21 @@ internal static class TestPng
                 var line = new byte[((passWidth * channels * bitDepth) + 7) / 8];
                 for (var column = 0; column < passWidth; column++)
                 {
-                    var value = sample(startX + (column * stepX), startY + (row * stepY));
+                    var x = startX + (column * stepX);
+                    var y = startY + (row * stepY);
                     for (var channel = 0; channel < channels; channel++)
                     {
+                        var value = channelSample?.Invoke(x, y, channel) ?? sample(x, y);
                         var bit = ((column * channels) + channel) * bitDepth;
-                        line[bit / 8] |= (byte)(value << (8 - bitDepth - (bit % 8)));
+                        if (bitDepth == 16)
+                        {
+                            line[bit / 8] = (byte)(value >> 8);
+                            line[(bit / 8) + 1] = (byte)value;
+                        }
+                        else
+                        {
+                            line[bit / 8] |= (byte)(value << (8 - bitDepth - (bit % 8)));
+                        }
                     }
                 }
 
