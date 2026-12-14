@@ -37,3 +37,10 @@
 - Case-sensitive duplicate output detection on Linux.
 - Confine image paths that come from record data to an asset root in the CLI.
 - Keep-with-next for headings.
+
+## Notes
+
+- 2.3: left unwrapped on purpose: `ArgumentNullException` for null arguments, `OperationCanceledException`, and
+  the file errors of reading the template itself (`Load`/`LoadAsync`/`FromResource`). `TemplateRenderService`
+  (CLI batch layer) still turns template errors into `InvalidOperationException` and throws `ArgumentException`
+  for a non-array payload or a non-object record; it is one of the CLI-oriented public types under owner decisions.

@@ -210,8 +210,11 @@ image, a table row that doesn't fit on a page, or a render setting that can't be
 conformance level, attachments with PDF/A-2b, duplicate attachment names). Its properties carry the same information: `TemplateName`, `Line` (when known), `Record` (`null` at parse time) and
 `Errors` (all messages, when there are several). An empty template, a record that isn't a JSON object or can't be
 serialised, and an unexpected failure while reading assets or writing the PDF (the original exception is the
-`InnerException`) are `DocumentTemplateException`s too. Only a `null` argument throws `ArgumentNullException`, and a
-cancelled render throws `OperationCanceledException`.
+`InnerException`) are `DocumentTemplateException`s too. `Validate` reports such records in its result instead.
+Exceptions of other types: a `null` argument throws `ArgumentNullException`, a cancelled render throws
+`OperationCanceledException`, and reading the template itself (`Load`, `LoadAsync`, `FromResource`) throws the
+usual file errors (`FileNotFoundException`, `IOException`, `UnauthorizedAccessException`, `ArgumentException` for
+an empty path).
 
 ## Culture and Containers
 

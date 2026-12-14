@@ -359,6 +359,19 @@ public sealed class DocumentTemplateTests
         Assert.Contains("must be a JSON object", error);
     }
 
+    [Fact]
+    public void Validate_NullRecord_IsReportedForThatRecord()
+    {
+        var template = DocumentTemplate.Parse("Total: {{ total }}", new TemplateOptions { Name = "doc.md" });
+
+        var result = template.Validate([new { other = 1 }, null!]);
+
+        Assert.Equal(2, result.Errors.Count);
+        Assert.Contains("record 1", result.Errors[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Record 2", result.Errors[1]);
+        Assert.Contains("is null", result.Errors[1]);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("  \n\n ")]

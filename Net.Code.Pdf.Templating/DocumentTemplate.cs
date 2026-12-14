@@ -185,9 +185,16 @@ public sealed partial class DocumentTemplate
         var index = 0;
         foreach (var record in sampleRecords)
         {
+            var recordReference = new RecordReference(index, null);
+            if (record is null)
+            {
+                errors.Add($"Record {recordReference} for '{Name}' is null; a record must be a JSON object.");
+                index++;
+                continue;
+            }
+
             try
             {
-                var recordReference = new RecordReference(index, null);
                 Bind(ToRecordElement(record, recordReference), recordReference, settings?.Culture);
             }
             catch (DocumentTemplateException ex)
