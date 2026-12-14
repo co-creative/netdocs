@@ -23,6 +23,7 @@
 
 - [x] 4.1 Output intent, XMP, `/AF`, `/EmbeddedFiles` in the single pass; remove `AttachmentWriter` and `DeterministicPdfId`
 - [ ] 4.2 `PdfArchivingTests` pass unchanged in intent; veraPDF job green in CI
+  (local part done: `PdfArchivingTests` green, adapted to one trailer and the new producer; veraPDF not run locally, no Docker: waits for CI)
 
 ## 5. Swap and clean-up
 
@@ -30,3 +31,4 @@
 - [x] 5.2 Docs: AGENTS.md source (`.apm`/rules) and README/docs updated (standard fonts WinAnsi, PdfPig only in the CLI and tests); `openspec/config.yaml`
   (open: `apm compile` with APM 0.34.0 to regenerate AGENTS.md, CLAUDE.md, `.claude/rules/` and `.github/instructions/`; only APM 0.30.0 was available)
 - [ ] 5.3 Examples render; CI green including conformance
+  (local part done: all examples render, byte-identical over two runs, letters and images at the PdfPig positions; waits for CI)
