@@ -15,4 +15,4 @@
 - [x] 3.1 `tools/build-site.sh` publishes the playground into the site; `site.json` tab and optional folder
 - [x] 3.2 Docs: Blazor WebAssembly section in `library-usage.md`, links to the playground, release notes
 - [x] 3.3 Repository rules (`.apm`), then `apm compile`
-- [ ] 3.4 Local check under a `/netpdf/` path prefix; CI and Pages green after the push
+- [x] 3.4 Local check under a `/netpdf/` path prefix; CI and Pages green after the push
