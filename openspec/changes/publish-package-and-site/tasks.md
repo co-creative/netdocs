@@ -6,8 +6,8 @@
 
 ## 2. Release workflow
 
-- [ ] 2.1 `.github/workflows/release.yml` on `v*` tags (environment `release`, trusted publishing, tag/version check, test, pack, dependency check, push with `--skip-duplicate`), actions pinned by SHA
-- [ ] 2.2 Document the release steps (README or `docs/`), including the owner's one-time setup
+- [x] 2.1 `.github/workflows/release.yml` on `v*` tags (environment `release`, trusted publishing, tag/version check, test, pack, dependency check, push with `--skip-duplicate`), actions pinned by SHA
+- [x] 2.2 Document the release steps (README or `docs/`), including the owner's one-time setup
 
 ## 3. Site generator
 
