@@ -47,3 +47,10 @@
   to 8-bit indexed PNGs before embedding (`PngNormalizer`); a TrueType face with more than 255 distinct characters
   is embedded once per 255 characters instead of failing. Both are covered by tests (`PngImageTests`,
   `PdfRenderingTests`) and described in design.md, Implementation Notes.
+
+## Superseded in part (2026-12-14)
+
+The PdfPig writer (D1) was replaced by the own writer (`openspec/changes/archive/2026-12-14-own-pdf-writer`). The
+layout engine, fonts-declared rule and the spec stay valid; the notes above about PdfPig 0.1.16 limits (printable
+ASCII standard fonts, 255 characters per TrueType copy, `PngNormalizer`) no longer apply. Rendered pages are
+pixel-identical to the PdfPig output under pdfium, so 5.1 can be judged on the current output.
