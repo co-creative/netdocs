@@ -17,7 +17,7 @@
 ## 3. Rendering
 
 - [x] 3.1 PNG: pixel-count limit, inflate stops at the expected size, data length checked before allocating; tests with hostile headers
-- [ ] 3.2 Validation rejects 4-component (CMYK) JPEGs under a conformance level; test
+- [x] 3.2 Validation rejects 4-component (CMYK) JPEGs under a conformance level; test
 - [ ] 3.3 Page number reserves the height of all its lines; test
 - [ ] 3.4 A text line taller than the content area is an error, like images and rows; test
 - [ ] 3.5 XMP text drops unpaired surrogates; test

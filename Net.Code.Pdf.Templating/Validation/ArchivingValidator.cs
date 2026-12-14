@@ -4,6 +4,7 @@ using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Images;
 
 namespace Net.Code.Pdf.Templating.Validation;
 
@@ -103,6 +104,25 @@ internal static partial class ArchivingValidator
         }
 
         return errors;
+    }
+
+    /// <summary>
+    /// A conformant PDF has an sRGB output intent, so device CMYK colour isn't allowed: a JPEG with four components
+    /// (CMYK or YCCK) is rejected. Returns the error, or <see langword="null"/> when the image is allowed.
+    /// </summary>
+    public static string? ValidateImage(PdfConformance conformance, ImageInfo image, string label)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+
+        // An unknown level is reported by ResolveArchiving.
+        if (conformance == PdfConformance.None || !Enum.IsDefined(conformance) ||
+            image.Format != ImageFormat.Jpeg || image.Components != 4)
+        {
+            return null;
+        }
+
+        return $"{label} is a CMYK JPEG (4 colour components), which {PdfConformanceNames.ToDisplayName(conformance)} " +
+            "doesn't allow (the document's output intent is sRGB); convert the image to RGB or grayscale.";
     }
 
     /// <summary>Caller XMP needs a conformance level (only PDF/A has an XMP packet) and an <c>rdf:RDF</c> element.</summary>

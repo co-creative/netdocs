@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
@@ -367,12 +369,77 @@ public sealed class FontAndAssetValidationTests
         Assert.Equal(new ImageInfo(ImageFormat.Jpeg, 200, 100, 3), info);
     }
 
+    [Theory]
+    [InlineData(PdfConformance.PdfA2B, "PDF/A-2b")]
+    [InlineData(PdfConformance.PdfA3B, "PDF/A-3b")]
+    public void Validate_CmykJpegWithConformance_ReportsTheImage(PdfConformance conformance, string level)
+    {
+        var template = ImageTemplate("cmyk.jpg", Jpeg(components: 4));
+
+        var result = template.Validate([new { }], new RenderSettings { Conformance = conformance });
+
+        Assert.False(result.IsValid);
+        Assert.Contains(
+            result.Errors,
+            error => error.Contains("blocks[0].imagePath 'cmyk.jpg' is a CMYK JPEG (4 colour components)", StringComparison.Ordinal) &&
+                error.Contains(level, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Render_CmykJpegWithConformance_ThrowsNamingTheImage()
+    {
+        // An embedded font, so that the image is the only thing PDF/A rejects.
+        var lato = File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("invoices", "fonts", "Lato-Regular.ttf"));
+        var template = DocumentTemplate.Parse(
+            "---\nfonts:\n  Lato:\n    regular: Lato-Regular.ttf\ntheme:\n  fontName: Lato\n---\n\n:::image path=\"cmyk.jpg\" width=2\n:::\n",
+            new TemplateOptions
+            {
+                Name = "doc.md",
+                Assets = new InMemoryAssetProvider([new("Lato-Regular.ttf", lato), new("cmyk.jpg", Jpeg(components: 4))])
+            });
+
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
+
+        Assert.Contains("'cmyk.jpg' is a CMYK JPEG", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(4, PdfConformance.None)]
+    [InlineData(3, PdfConformance.PdfA2B)]
+    [InlineData(1, PdfConformance.PdfA3B)]
+    public void Validate_JpegAllowedByTheConformanceLevel_HasNoImageError(int components, PdfConformance conformance)
+    {
+        var template = ImageTemplate("photo.jpg", Jpeg(components));
+
+        var result = template.Validate([new { }], new RenderSettings { Conformance = conformance });
+
+        Assert.DoesNotContain(result.Errors, error => error.Contains("photo.jpg", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ImageInfo_Jpeg_ReadsTheComponentCount()
+    {
+        Assert.Equal(4, ImageInfo.Read(Jpeg(components: 4), "image").Components);
+    }
+
     [Fact]
     public void ImageInfo_OtherFormat_Throws()
     {
         var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read("GIF89a.."u8, "blocks[0].imagePath"));
 
         Assert.Contains("only PNG and JPEG", exception.Message, StringComparison.Ordinal);
+    }
+
+    // SOI, then a SOF0 frame header: precision 8, 100 x 200 pixels, the given number of components.
+    private static byte[] Jpeg(int components) =>
+        [0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xC8, (byte)components];
+
+    private static DocumentTemplate ImageTemplate(string fileName, byte[] image)
+    {
+        return DocumentTemplate.Parse(
+            $":::image path=\"{fileName}\" width=2\n:::\n",
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new(fileName, image)]) });
     }
 
     private static InMemoryTemplateFileSystem SeededFileSystem()

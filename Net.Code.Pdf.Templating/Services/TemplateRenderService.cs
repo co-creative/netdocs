@@ -61,7 +61,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var index = i;
-            bound[i] = Run(() => template.Bind(records[index], new RecordReference(index, null), culture: null));
+            bound[i] = Run(() => template.Bind(records[index], new RecordReference(index, null), culture: null, archive.Conformance));
         }
 
         // Write every PDF to a temporary file first and move them into place only when all of them are complete:
@@ -97,10 +97,13 @@ public sealed class TemplateRenderService : ITemplateRenderService
 
         DocumentTemplate template;
         IReadOnlyList<JsonElement> records;
+        PdfConformance conformance;
         try
         {
             template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory);
-            template.ResolveArchiving(new RenderSettings { Conformance = options.Conformance }, recordLabel: null);
+            conformance = template
+                .ResolveArchiving(new RenderSettings { Conformance = options.Conformance }, recordLabel: null)
+                .Conformance;
             if (options.Records is null)
             {
                 return ValidationResult.Success();
@@ -122,7 +125,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
         {
             try
             {
-                template.Bind(records[i], new RecordReference(i, null), culture: null);
+                template.Bind(records[i], new RecordReference(i, null), culture: null, conformance);
             }
             catch (Exception ex)
             {

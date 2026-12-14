@@ -165,11 +165,12 @@ public sealed partial class DocumentTemplate
     public ValidationResult Validate(IEnumerable<object>? sampleRecords = null, RenderSettings? settings = null)
     {
         var errors = new List<string>();
+        var conformance = settings?.Conformance ?? Conformance;
         if (settings is not null)
         {
             try
             {
-                ResolveArchiving(settings, recordLabel: null);
+                conformance = ResolveArchiving(settings, recordLabel: null).Conformance;
             }
             catch (DocumentTemplateException ex)
             {
@@ -195,7 +196,7 @@ public sealed partial class DocumentTemplate
 
             try
             {
-                Bind(ToRecordElement(record, recordReference), recordReference, settings?.Culture);
+                Bind(ToRecordElement(record, recordReference), recordReference, settings?.Culture, conformance);
             }
             catch (DocumentTemplateException ex)
             {
@@ -254,10 +255,14 @@ public sealed partial class DocumentTemplate
     }
 
     /// <summary>
-    /// Binds one record and validates the result, including that every image exists and is a PNG or JPEG, so a
-    /// batch can check all records before writing anything.
+    /// Binds one record and validates the result, including that every image exists, is a PNG or JPEG within the
+    /// pixel limit and suits <paramref name="conformance"/>, so a batch can check all records before writing anything.
     /// </summary>
-    internal BoundDocument Bind(JsonElement record, RecordReference recordReference, CultureInfo? culture)
+    internal BoundDocument Bind(
+        JsonElement record,
+        RecordReference recordReference,
+        CultureInfo? culture,
+        PdfConformance conformance)
     {
         var recordLabel = recordReference.ToString();
         if (record.ValueKind != JsonValueKind.Object)
@@ -284,7 +289,7 @@ public sealed partial class DocumentTemplate
                 located);
         }
 
-        ValidateImages(bound, recordLabel);
+        ValidateImages(bound, recordLabel, conformance);
         return bound;
     }
 
@@ -402,11 +407,11 @@ public sealed partial class DocumentTemplate
     {
         var recordReference = new RecordReference(0, settings.RecordId);
         var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
-        var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture);
+        var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance);
         return RenderBound(bound, settings, archive, recordReference, cancellationToken);
     }
 
-    private void ValidateImages(BoundDocument bound, string recordLabel)
+    private void ValidateImages(BoundDocument bound, string recordLabel, PdfConformance conformance)
     {
         var blocks = bound.Spec.Blocks;
         for (var index = 0; index < blocks.Count; index++)
@@ -422,7 +427,12 @@ public sealed partial class DocumentTemplate
             {
                 // The whole image: a JPEG's frame header (size, components) can follow large metadata segments.
                 var bytes = _assets.ReadImage(block.ImagePath ?? string.Empty, label);
-                ImageInfo.Read(bytes, $"{label} '{AssetLoader.Describe(block.ImagePath!)}'");
+                var described = $"{label} '{AssetLoader.Describe(block.ImagePath!)}'";
+                var error = ArchivingValidator.ValidateImage(conformance, ImageInfo.Read(bytes, described), described);
+                if (error is not null)
+                {
+                    throw new InvalidOperationException(error);
+                }
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException)
             {

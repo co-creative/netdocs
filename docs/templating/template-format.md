@@ -53,7 +53,8 @@ Supported keys:
 - `culture`: an IETF tag such as `nl-BE`, `fr-BE` or `en-GB` for the formatting filters (see
   [Formatting values](#formatting-values)); without it the invariant culture applies
 - `conformance`: `pdfa-2b` or `pdfa-3b` renders an archival PDF/A file, `none` (the default) a plain PDF; it needs a
-  declared TrueType font as `theme.fontName` (see [Fonts](#fonts)). The CLI's `--conformance` and the library's
+  declared TrueType font as `theme.fontName` (see [Fonts](#fonts)) and RGB or grayscale JPEGs (a CMYK JPEG fails
+  validation). The CLI's `--conformance` and the library's
   `RenderSettings.Conformance` override it. Attachments (PDF/A-3b) are added through the library, see
   [Archiving and attachments](library-usage.md#archiving-and-attachments).
 - `page.size` (`A4` or `Letter`)
@@ -322,7 +323,7 @@ The same `DocumentTemplateSpec` validator is applied after binding:
 - Images must be PNG or JPEG (files or `data:` URIs) of at most 50 megapixels.
 - `culture` must be a known culture; filters must be known and have valid arguments.
 - `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
-  (embedded) font.
+  (embedded) font and JPEG images must not be CMYK (4 colour components).
 - Table `borders` must be `grid`, `rows` or `none`.
 - Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.
 

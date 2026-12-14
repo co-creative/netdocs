@@ -1,8 +1,10 @@
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Layout;
+using Net.Code.Pdf.Templating.Validation;
 
 namespace Net.Code.Pdf.Templating.Rendering;
 
@@ -14,16 +16,18 @@ internal sealed class DocumentResources : ILayoutResources
 {
     private readonly ResolvedFontFamily _family;
     private readonly AssetLoader _assets;
+    private readonly PdfConformance _conformance;
     private readonly Dictionary<FontStyle, IFontMetrics> _fontsByStyle = [];
     private readonly Dictionary<string, IFontMetrics> _fontsByPath = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedImage> _images = new(StringComparer.Ordinal);
 
-    public DocumentResources(DocumentTemplateSpec spec, AssetLoader assets)
+    public DocumentResources(DocumentTemplateSpec spec, AssetLoader assets, PdfConformance conformance)
     {
         ArgumentNullException.ThrowIfNull(spec);
 
         _family = FontRegistry.Resolve(spec.Theme?.FontName, spec.Fonts);
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
+        _conformance = conformance;
     }
 
     public IFontMetrics GetFont(FontStyle style)
@@ -70,6 +74,11 @@ internal sealed class DocumentResources : ILayoutResources
         var label = $"image '{AssetLoader.Describe(imagePath)}'";
         var bytes = _assets.ReadImage(imagePath, "image");
         var info = ImageInfo.Read(bytes, label);
+        if (ArchivingValidator.ValidateImage(_conformance, info, label) is { } error)
+        {
+            throw new InvalidOperationException(error);
+        }
+
         if (info.Format == ImageFormat.Png)
         {
             bytes = PngNormalizer.Normalize(bytes, label);

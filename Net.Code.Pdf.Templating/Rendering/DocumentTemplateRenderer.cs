@@ -49,7 +49,7 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var resources = new DocumentResources(spec, assets);
+        var resources = new DocumentResources(spec, assets, archive.Conformance);
         var document = LayoutEngine.Layout(spec, resources);
 
         cancellationToken.ThrowIfCancellationRequested();
