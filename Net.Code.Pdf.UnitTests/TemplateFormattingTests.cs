@@ -98,6 +98,16 @@ public sealed class TemplateFormattingTests
     }
 
     [Fact]
+    public void Date_UniversalFullFormat_FailsWhenParsing()
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse("Intro\n\nTime: {{ at | date:U }}", new TemplateOptions { Name = "doc.md" }));
+
+        Assert.Contains("format 'U'", exception.Message);
+        Assert.Equal(3, exception.Line);
+    }
+
+    [Fact]
     public void Date_OffsetSpecifierWithAnOffsetInTheValue_PrintsThatOffset()
     {
         var text = RenderAscii("Time: {{ at | date:yyyy-MM-dd HH:mm zzz }}", """{ "at": "2026-02-10T23:30:00+05:00" }""");

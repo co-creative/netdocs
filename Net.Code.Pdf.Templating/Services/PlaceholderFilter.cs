@@ -58,6 +58,15 @@ internal sealed record PlaceholderFilter(PlaceholderFilterKind Kind, string Name
             case "date":
             {
                 var format = string.IsNullOrWhiteSpace(argument) ? null : argument;
+
+                // 'U' converts to UTC through the machine's time zone, so the output would differ per machine.
+                if (format == "U")
+                {
+                    throw new FormatException(
+                        "Filter 'date' format 'U' converts to universal time with the machine's time zone. Use a " +
+                        "custom format, with 'zzz' and a value that has an offset to show the offset.");
+                }
+
                 if (format is not null)
                 {
                     try
@@ -223,8 +232,8 @@ internal static class ValueFormatter
 
     /// <summary>
     /// Whether a custom date format contains an offset specifier ('z', 'zz', 'zzz' or 'K') outside quoted literals
-    /// and escapes. A one-character format is a standard format, and none of those print an offset for a value
-    /// without one.
+    /// and escapes. A one-character format is a standard format: 'U' is rejected when the template is parsed, and
+    /// the others don't print or apply an offset for a value without one.
     /// </summary>
     private static bool HasOffsetSpecifier(string format)
     {

@@ -90,7 +90,7 @@ formats it in the template's culture:
   (`d`); the format is any [.NET date format](https://learn.microsoft.com/dotnet/standard/base-types/custom-date-and-time-format-strings).
   A format with an offset specifier (`z`, `zz`, `zzz` or `K`, outside quotes) needs a value with an offset or `Z`
   (`2026-02-10T14:30:00+01:00`); a value without one fails for that record, so the output never depends on the
-  machine's time zone.
+  machine's time zone. The standard format `U` (universal time) is rejected for the same reason.
 - `default` prints its text when the field is missing or `null`; any other value prints as is.
 - One filter per placeholder. Filters work in paragraphs, headings, table cells and `documentTitle`.
 - An unknown filter (`{{ total | money }}`) or an invalid argument (`currency:EURO`, `number:x`) is a template error
