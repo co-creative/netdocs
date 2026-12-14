@@ -304,6 +304,7 @@ public sealed partial class DocumentTemplate
 
         var conformance = settings.Conformance ?? Conformance;
         var attachments = settings.Attachments?.ToArray() ?? [];
+        var xmpMetadata = settings.XmpMetadataSnapshot;
 
         var errors = new List<string>();
         if (!Enum.IsDefined(conformance))
@@ -314,7 +315,7 @@ public sealed partial class DocumentTemplate
         {
             errors.AddRange(ArchivingValidator.ValidateFonts(conformance, _compiler.Definition.Theme, _compiler.Definition.Fonts));
             errors.AddRange(ArchivingValidator.ValidateAttachments(conformance, attachments));
-            errors.AddRange(ArchivingValidator.ValidateXmpMetadata(conformance, settings.XmpMetadata));
+            errors.AddRange(ArchivingValidator.ValidateXmpMetadata(conformance, xmpMetadata));
         }
 
         if (errors.Count != 0)
@@ -331,7 +332,7 @@ public sealed partial class DocumentTemplate
 
         return conformance == PdfConformance.None && attachments.Length == 0
             ? PdfArchiveOptions.None
-            : new PdfArchiveOptions(conformance, attachments, settings.XmpMetadata);
+            : new PdfArchiveOptions(conformance, attachments, xmpMetadata);
     }
 
     /// <summary>Lays out and writes a bound record; layout and asset errors name the template, line and record.</summary>

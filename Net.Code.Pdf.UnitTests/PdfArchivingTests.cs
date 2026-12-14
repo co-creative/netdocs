@@ -457,6 +457,22 @@ public sealed class PdfArchivingTests
     }
 
     [Fact]
+    public void CustomXmp_MutatingTheOriginalOrTheReturnedDocument_DoesNotChangeRendering()
+    {
+        var xmp = ExampleXmp();
+        var settings = new RenderSettings { Conformance = PdfConformance.PdfA3B, XmpMetadata = xmp };
+        var before = Invoice().Render(InvoiceRecord(), settings);
+
+        XNamespace ex = "urn:example:invoice#";
+        xmp.Descendants(ex + "DocumentType").Single().Value = "CHANGED-ORIGINAL";
+        settings.XmpMetadata!.Descendants(ex + "DocumentType").Single().Value = "CHANGED-RETURNED";
+
+        Assert.Equal("INVOICE", settings.XmpMetadata!.Descendants(ex + "DocumentType").Single().Value);
+        Assert.Equal(before, Invoice().Render(InvoiceRecord(), settings));
+        Assert.Equal(before, Invoice().Render(InvoiceRecord(), settings with { }));
+    }
+
+    [Fact]
     public void CustomXmp_LibraryEntriesWinOnConflict()
     {
         var xmp = XDocument.Parse("""

@@ -46,7 +46,17 @@ public sealed record RenderSettings
     /// XMP metadata merged into the document's XMP packet, for example a profile's extension schema and properties:
     /// an <c>x:xmpmeta</c> or <c>rdf:RDF</c> document with <c>rdf:Description</c> elements. The library's own entries
     /// (PDF/A identification, title, dates, producer) win on conflict. Needs a conformance level, because only a
-    /// PDF/A render has an XMP packet.
+    /// PDF/A render has an XMP packet. The settings keep their own copy: changing the document after setting it, or
+    /// the copy this property returns, doesn't change the settings.
     /// </summary>
-    public XDocument? XmpMetadata { get; init; }
+    public XDocument? XmpMetadata
+    {
+        get => _xmpMetadata is null ? null : new XDocument(_xmpMetadata);
+        init => _xmpMetadata = value is null ? null : new XDocument(value);
+    }
+
+    /// <summary>The settings' own copy of <see cref="XmpMetadata"/>, without copying it again; never modify it.</summary>
+    internal XDocument? XmpMetadataSnapshot => _xmpMetadata;
+
+    private readonly XDocument? _xmpMetadata;
 }
