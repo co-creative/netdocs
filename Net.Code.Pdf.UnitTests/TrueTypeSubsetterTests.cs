@@ -77,10 +77,34 @@ public sealed class TrueTypeSubsetterTests
         ushort[] reordered = [original.GetGlyphId('a'), original.GetGlyphId('b')];
 
         Assert.Equal(TrueTypeSubsetter.Subset(original, glyphs), TrueTypeSubsetter.Subset(original, reordered));
-        var tag = TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Closure(original, glyphs));
+        var tag = TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, glyphs));
         Assert.Matches("^[A-Z]{6}$", tag);
-        Assert.Equal(tag, TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Closure(original, reordered)));
-        Assert.NotEqual(tag, TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Closure(original, [original.GetGlyphId('c')])));
+        Assert.Equal(tag, TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, reordered)));
+        Assert.NotEqual(tag, TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, [original.GetGlyphId('c')])));
+    }
+
+    [Fact]
+    public void SubsetTag_DiffersBetweenFacesWithTheSameGlyphSet()
+    {
+        // Lato-Regular and Lato-Bold have the same glyph order: the same glyph ids are different outlines.
+        var regular = TrueTypeFile.Parse(TrueTypeFileTests.Lato());
+        var bold = TrueTypeFile.Parse(TrueTypeFileTests.Lato("Lato-Bold.ttf"));
+        ushort[] glyphs = [regular.GetGlyphId('a'), regular.GetGlyphId('b')];
+        Assert.Equal(glyphs, new[] { bold.GetGlyphId('a'), bold.GetGlyphId('b') });
+
+        var regularTag = Assert.Single(BaseFontTags(PdfType0FontTests.WriteDocument(regular, ["ab"])));
+        var boldTag = Assert.Single(BaseFontTags(PdfType0FontTests.WriteDocument(bold, ["ab"])));
+
+        Assert.NotEqual(regularTag, boldTag);
+        Assert.Equal(regularTag, Assert.Single(BaseFontTags(PdfType0FontTests.WriteDocument(regular, ["ba"]))));
+    }
+
+    private static IEnumerable<string> BaseFontTags(byte[] pdf)
+    {
+        return System.Text.RegularExpressions.Regex
+            .Matches(System.Text.Encoding.Latin1.GetString(pdf), @"/BaseFont /([A-Z]{6})\+")
+            .Select(match => match.Groups[1].Value)
+            .Distinct();
     }
 
     [Fact]

@@ -87,9 +87,8 @@ internal sealed class PdfType0Font
 
         _written = true;
         var used = _textByGlyph.Keys.Order().ToArray();
-        var kept = TrueTypeSubsetter.Closure(Font, used);
-        var baseFont = $"{TrueTypeSubsetter.SubsetTag(kept)}+{PostScriptName()}";
-        var program = TrueTypeSubsetter.Subset(Font, kept);
+        var program = TrueTypeSubsetter.Subset(Font, used);
+        var baseFont = $"{TrueTypeSubsetter.SubsetTag(program)}+{PostScriptName()}";
 
         var fontFile = writer.Add(new PdfStream(new PdfDictionary { ["Length1"] = program.Length }, program));
         var descriptor = writer.Add(Descriptor(baseFont, fontFile));

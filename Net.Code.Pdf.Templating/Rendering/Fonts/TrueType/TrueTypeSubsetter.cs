@@ -52,20 +52,14 @@ internal static class TrueTypeSubsetter
         return kept;
     }
 
-    /// <summary>Six upper-case letters derived from the glyph set, e.g. <c>QWERTY</c> in <c>QWERTY+Lato-Regular</c>.</summary>
-    public static string SubsetTag(IReadOnlyCollection<ushort> sortedGlyphIds)
+    /// <summary>
+    /// Six upper-case letters derived from the subset font program (<see cref="Subset"/>), e.g. <c>QWERTY</c> in
+    /// <c>QWERTY+Lato-Regular</c>. The program depends on the font and the glyph set, so two faces with the same glyph
+    /// set (regular and bold) get different tags, and the same font and glyphs always get the same tag.
+    /// </summary>
+    public static string SubsetTag(ReadOnlySpan<byte> subsetProgram)
     {
-        ArgumentNullException.ThrowIfNull(sortedGlyphIds);
-
-        var bytes = new byte[sortedGlyphIds.Count * 2];
-        var index = 0;
-        foreach (var glyph in sortedGlyphIds)
-        {
-            BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(index), glyph);
-            index += 2;
-        }
-
-        var hash = SHA256.HashData(bytes);
+        var hash = SHA256.HashData(subsetProgram);
         var tag = new char[6];
         for (var i = 0; i < tag.Length; i++)
         {

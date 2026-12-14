@@ -91,7 +91,8 @@ Sections 1 and 2 (writer core and fonts), not yet wired into rendering:
 - **Subset.**
   - Components are collected with a worklist, so a cyclic composite cannot loop.
   - Glyphs are 4-byte aligned. `loca` is written short when `glyf` fits in 0x1FFFE bytes, long otherwise.
-  - The tag hashes (SHA-256) the sorted kept glyph ids, glyph 0 and components included.
+  - The tag hashes (SHA-256) the sorted kept glyph ids, glyph 0 and components included (replaced in 6.4 by a
+    hash of the subset program).
   - The subset has no `cmap`, `name`, `OS/2` or `post` table. PdfPig 0.1.16 reads it without them.
   - `hmtx` keeps the metrics of kept glyphs only (the others are zero, except the last long metric, which the
     glyphs after it share), so `loca` and `hmtx` of a large font compress to little. With this the example invoice
@@ -194,3 +195,7 @@ Section 6, from a review of the finished writer:
   - `PdfPainter` shortens the title once, before the XMP packet and the information dictionary are written, so
     `dc:title` and `/Title` stay equal (PDF/A requires them to match). Attachment `/Desc` is shortened the same way;
     file names are not (they are names in the name tree, and a real file name is far below the limit).
+- **Subset tag (6.4).** The tag hashed only the glyph ids, so Lato-Regular and Lato-Bold with the same glyph set
+  got the same tag. It is now the SHA-256 of the subset program, which depends on the font data and the glyph set:
+  faces differ, the same font and glyphs keep the same tag, and the output stays deterministic. The example PDFs'
+  bytes change (the tags), nothing else.
