@@ -1,3 +1,4 @@
+using System.Globalization;
 using Net.Code.Pdf.Models;
 
 namespace Net.Code.Pdf.Parsing;
@@ -60,7 +61,8 @@ public static class PageRangeParser
 
     private static int ParsePositivePage(string value, string token)
     {
-        if (!int.TryParse(value, out var page))
+        // Digits only: no sign, separators or whitespace (tokens are trimmed), the same on every culture.
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var page))
         {
             throw new ArgumentException($"Invalid range token '{token}'. '{value}' is not a valid page number.");
         }

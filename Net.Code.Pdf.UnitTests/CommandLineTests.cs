@@ -172,6 +172,29 @@ public sealed class CommandLineTests
         Assert.Equal(3, PageCount(expected[1]));
     }
 
+    [Theory]
+    [InlineData("a", "Suffix count (1) must match range count (2)")]
+    [InlineData("a,b,c", "Suffix count (3) must match range count (2)")]
+    [InlineData("a,A", "Duplicate suffix 'A' is not allowed")]
+    [InlineData("a,,b", "Suffix list contains an empty value")]
+    [InlineData("a,...", "Suffix '...' is empty without its trailing dots and spaces")]
+    public void Split_InvalidSuffixes_ReturnsOneWithMessageOnStderrAndWritesNothing(string suffixes, string message)
+    {
+        using var scope = new TempDirectory();
+        var input = CreatePdf(scope, "input.pdf", 3);
+
+        var run = ConsoleCapture.Run(() => new PdfCommands().Split(
+            input,
+            "1,2-",
+            output: Path.Combine(scope.Path, "part.pdf"),
+            suffixes: suffixes));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains(message, run.Error, StringComparison.Ordinal);
+        Assert.Empty(run.Output);
+        Assert.Equal([input], Directory.GetFiles(scope.Path));
+    }
+
     [Fact]
     public void Split_InvalidRanges_ReturnsOneWithMessageOnStderr()
     {
