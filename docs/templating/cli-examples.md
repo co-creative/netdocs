@@ -78,7 +78,7 @@ Get-Content .\data\invoices.batch.json -Raw | netpdf template render --template 
 ## Split And Merge
 
 The options (`--ranges` syntax, `--suffixes`, default output names, `--force`) are described in the
-[README](../../README.md#split-and-merge).
+[CLI reference](../CLI.md#split-and-merge).
 
 ```powershell
 # report.1.pdf (pages 1-2) and report.2.pdf (page 3 to the end), next to report.pdf

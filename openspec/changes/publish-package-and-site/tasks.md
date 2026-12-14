@@ -11,14 +11,14 @@
 
 ## 3. Site generator
 
-- [ ] 3.1 Copy netcsv's `Net.Code.Csv.Site` to `Net.Code.Pdf.Site`, rename, add to `Net.Code.Pdf.slnx` (`IsPackable=false`, warnings as errors)
-- [ ] 3.2 `docs/site.json` and the new pages: overview (`index.md`), install, quick start, examples, release notes; `adr/*` and `design/*` unlisted
-- [ ] 3.3 Build the site locally; fix broken links and unlisted pages
+- [x] 3.1 Copy netcsv's `Net.Code.Csv.Site` to `Net.Code.Pdf.Site`, rename, add to `Net.Code.Pdf.slnx` (`IsPackable=false`, warnings as errors)
+- [x] 3.2 `docs/site.json` and the new pages: overview (`index.md`), install, quick start, examples, release notes; `adr/*` and `design/*` unlisted
+- [x] 3.3 Build the site locally; fix broken links and unlisted pages
 
 ## 4. Examples and Pages workflow
 
-- [ ] 4.1 Render the examples during the site build and publish the PDFs under `examples/`, linked from the examples page
-- [ ] 4.2 `.github/workflows/pages.yml` (test, render examples, build site, deploy), actions pinned by SHA
+- [x] 4.1 Render the examples during the site build and publish the PDFs under `examples/`, linked from the examples page
+- [x] 4.2 `.github/workflows/pages.yml` (test, render examples, build site, deploy), actions pinned by SHA
 
 ## 5. Rules and docs
 
