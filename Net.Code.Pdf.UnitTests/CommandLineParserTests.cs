@@ -81,6 +81,60 @@ public sealed class CommandLineParserTests
     }
 
     [Fact]
+    public void Merge_InputsAfterDoubleDash_MayStartWithADash()
+    {
+        // Relative names: an absolute path never starts with '-'. They live in the current directory for this test.
+        using var scope = new TempDirectory();
+        var id = Guid.NewGuid().ToString("N");
+        var first = $"-netpdf-{id}-a.pdf";
+        var second = $"-netpdf-{id}-b.pdf";
+        var output = Path.Combine(scope.Path, "merged.pdf");
+        try
+        {
+            File.Copy(CreatePdf(scope, "a.pdf", 2), first);
+            File.Copy(CreatePdf(scope, "b.pdf", 1), second);
+
+            var run = Cli.Run("merge", "--output", output, "--", first, second);
+
+            Assert.Equal(0, run.ExitCode);
+            Assert.Empty(run.Error);
+            Assert.Equal(3, PageCount(output));
+        }
+        finally
+        {
+            File.Delete(first);
+            File.Delete(second);
+        }
+    }
+
+    [Fact]
+    public void Merge_DashTokenBeforeDoubleDash_IsStillAnUnknownOption()
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "merged.pdf");
+
+        var run = Cli.Run("merge", "-first.pdf", "--output", output, "--", "-second.pdf");
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("Unrecognized command or argument '-first.pdf'", run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("'-second.pdf'", run.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    [Fact]
+    public void Merge_MisspelledOption_IsAnUnknownOptionNotAnInput()
+    {
+        using var scope = new TempDirectory();
+        var first = CreatePdf(scope, "first.pdf", 1);
+        var second = CreatePdf(scope, "second.pdf", 1);
+
+        var run = Cli.Run("merge", first, second, "--outptu", Path.Combine(scope.Path, "x.pdf"), "--output", Path.Combine(scope.Path, "o.pdf"));
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("Unrecognized command or argument '--outptu'", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Merge_ExistingOutput_FailsWithoutForceAndOverwritesWithForce()
     {
         using var scope = new TempDirectory();

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Parsing;
 
 namespace Net.Code.Pdf.Commands;
 
@@ -52,17 +53,6 @@ public static class NetPdfCommandLine
             Arity = ArgumentArity.OneOrMore,
         };
 
-        // A variadic argument would otherwise swallow an unknown option such as --outptu as an input file name.
-        inputs.Validators.Add(result =>
-        {
-            foreach (var token in result.Tokens)
-            {
-                if (token.Value.Length > 1 && token.Value[0] == '-')
-                {
-                    result.AddError($"Unrecognized command or argument '{token.Value}'.");
-                }
-            }
-        });
         var output = new Option<string>("--output")
         {
             Description = "Output PDF file path.",
@@ -80,11 +70,21 @@ public static class NetPdfCommandLine
             force,
         };
 
-        command.SetAction((parseResult, cancellationToken) => RunInBackground(() => PdfCommandsFor(parseResult).Merge(
-            parseResult.GetRequiredValue(inputs),
-            parseResult.GetRequiredValue(output),
-            parseResult.GetValue(force),
-            cancellationToken)));
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            // A variadic argument would otherwise swallow an unknown option such as --outptu as an input file name.
+            if (FindOptionLikeInput(parseResult, inputs) is { } unknown)
+            {
+                parseResult.InvocationConfiguration.Error.WriteLine($"Unrecognized command or argument '{unknown}'.");
+                return Task.FromResult(1);
+            }
+
+            return RunInBackground(() => PdfCommandsFor(parseResult).Merge(
+                parseResult.GetRequiredValue(inputs),
+                parseResult.GetRequiredValue(output),
+                parseResult.GetValue(force),
+                cancellationToken));
+        });
 
         return command;
     }
@@ -237,6 +237,35 @@ public static class NetPdfCommandLine
             parseResult.GetValue(assets)));
 
         return command;
+    }
+
+    /// <summary>
+    /// The first value of <paramref name="argument"/> that looks like an option (starts with <c>-</c>) and comes before
+    /// <c>--</c>; values after <c>--</c> are file names, whatever they start with. Validators can't see where a value
+    /// stands relative to <c>--</c>, so this runs on the parse result's tokens (the argument's tokens are the same
+    /// instances).
+    /// </summary>
+    private static string? FindOptionLikeInput(ParseResult parseResult, Argument argument)
+    {
+        var tokens = parseResult.Tokens.ToList();
+        var doubleDash = tokens.FindIndex(token => token.Type == TokenType.DoubleDash);
+        var values = parseResult.GetResult(argument)?.Tokens ?? [];
+
+        foreach (var value in values)
+        {
+            if (value.Value.Length < 2 || value.Value[0] != '-')
+            {
+                continue;
+            }
+
+            var position = tokens.FindIndex(token => ReferenceEquals(token, value));
+            if (doubleDash < 0 || position < doubleDash)
+            {
+                return value.Value;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
