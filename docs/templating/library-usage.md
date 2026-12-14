@@ -254,7 +254,9 @@ in the template.
 ## Blazor WebAssembly
 
 The library runs in the browser with Blazor WebAssembly and writes the same bytes there as on a server; the
-[playground](https://jhgbrt.github.io/netpdf/playground/) is such an app. Three things differ from a server:
+[playground](https://jhgbrt.github.io/netpdf/playground/) is such an app. This needs the version after
+`0.1.0-preview.3`: in `0.1.0-preview.3` every render fails in the browser (see the [release
+notes](../RELEASE_NOTES.md)). Three things differ from a server:
 
 - **Culture data.** Blazor loads only the ICU data for the browser's language group by default, so a template with
   `culture: nl-BE` fails to parse in an English browser. To load every culture (about 1.1 MB more), set this in the
@@ -287,6 +289,6 @@ example about 30 ms after the first render.
 ## Dependencies
 
 The library has no package dependencies: it writes PDFs with its own writer (no third-party PDF library) and has no
-native or HTML engine, so it runs on Windows, Linux and macOS, in containers and in the browser (Blazor
-WebAssembly). Fonts are always embedded from the
-declared files; fonts installed on the machine are never used.
+native or HTML engine, so it runs on Windows, Linux and macOS, in containers and (from the version after
+`0.1.0-preview.3`) in the browser with Blazor WebAssembly. Fonts are always embedded from the declared files; fonts
+installed on the machine are never used.

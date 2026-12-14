@@ -26,7 +26,8 @@ from JSON files, and also splits and merges PDFs.
   XMP metadata.
 - **Deterministic:** the same template, record, assets and settings give byte-identical PDFs.
 - **No dependencies:** its own layout engine and PDF writer; no third-party PDF library, no native or HTML engine.
-  It runs on Windows, Linux, macOS and in the browser with Blazor WebAssembly.
+  It runs on Windows, Linux, macOS and, from the version after `0.1.0-preview.3`, in the browser with Blazor
+  WebAssembly.
 
 ## Where next
 
