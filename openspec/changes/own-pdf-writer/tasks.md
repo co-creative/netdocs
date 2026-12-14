@@ -6,7 +6,7 @@
 
 ## 2. Fonts
 
-- [ ] 2.1 `TrueTypeFile` reader (head, hhea, hmtx, maxp, cmap 4/12, loca, glyf, name, OS/2, post); `TrueTypeFontMetrics` on top of it
+- [x] 2.1 `TrueTypeFile` reader (head, hhea, hmtx, maxp, cmap 4/12, loca, glyf, name, OS/2, post); `TrueTypeFontMetrics` on top of it
 - [ ] 2.2 Subsetter (used glyphs + composite components, empty outlines elsewhere, checksums, subset tag)
 - [ ] 2.3 Type 0 / CIDFontType2 with Identity-H, `/W`, ToUnicode (surrogate pairs); text layout and metrics by code point
 - [ ] 2.4 Standard-14 width tables generated from Adobe Core14 AFM (notice file next to them); WinAnsi encoding; validation accepts WinAnsi

@@ -1,12 +1,13 @@
-using UglyToad.PdfPig.Fonts.TrueType;
-using UglyToad.PdfPig.Fonts.TrueType.Parser;
+using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
 namespace Net.Code.Pdf.Templating.Rendering.Fonts;
 
-/// <summary>Metrics of an embedded TrueType font, read from its hhea, head, cmap and hmtx tables.</summary>
+/// <summary>
+/// Metrics of an embedded TrueType font, read with <see cref="TrueTypeFile"/>: ascent, descent and line gap from
+/// hhea, advance widths from hmtx through the Unicode cmap.
+/// </summary>
 internal sealed class TrueTypeFontMetrics : IFontMetrics
 {
-    private readonly TrueTypeFont _font;
     private readonly double _unitsPerEm;
 
     public TrueTypeFontMetrics(byte[] fontBytes, string displayName)
@@ -18,28 +19,23 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
 
         try
         {
-            _font = TrueTypeFontParser.Parse(new TrueTypeDataBytes(fontBytes));
+            Font = TrueTypeFile.Parse(fontBytes);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
+        catch (InvalidDataException ex)
         {
             throw new InvalidOperationException($"Font {displayName} is not a readable TrueType font: {ex.Message}", ex);
         }
 
-        var horizontalHeader = _font.TableRegister.HorizontalHeaderTable
-            ?? throw new InvalidOperationException($"Font {displayName} has no hhea table.");
-
-        if (_font.WindowsUnicodeCMap is null)
-        {
-            throw new InvalidOperationException($"Font {displayName} has no Windows Unicode cmap.");
-        }
-
-        _unitsPerEm = _font.GetUnitsPerEm();
-        Ascent = horizontalHeader.Ascent / _unitsPerEm;
-        Descent = horizontalHeader.Descent / _unitsPerEm;
-        LineGap = horizontalHeader.LineGap / _unitsPerEm;
+        _unitsPerEm = Font.UnitsPerEm;
+        Ascent = Font.Ascender / _unitsPerEm;
+        Descent = Font.Descender / _unitsPerEm;
+        LineGap = Font.LineGap / _unitsPerEm;
     }
 
     public byte[] FontBytes { get; }
+
+    /// <summary>The parsed font, for embedding.</summary>
+    public TrueTypeFile Font { get; }
 
     public string DisplayName { get; }
 
@@ -49,19 +45,17 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
 
     public double LineGap { get; }
 
-    public bool CanRender(char character)
-    {
-        return _font.WindowsUnicodeCMap!.CharacterCodeToGlyphIndex(character) != 0;
-    }
+    public bool CanRender(char character) => Font.GetGlyphId(character) != 0;
 
     public double GetAdvanceWidth(char character)
     {
-        if (!CanRender(character) || !_font.TryGetAdvanceWidth(character, out var width))
+        var glyph = Font.GetGlyphId(character);
+        if (glyph == 0)
         {
             throw new InvalidOperationException(
                 $"Font {DisplayName} has no glyph for '{character}' (U+{(int)character:X4}).");
         }
 
-        return width / _unitsPerEm;
+        return Font.GetAdvanceWidth(glyph) / _unitsPerEm;
     }
 }
