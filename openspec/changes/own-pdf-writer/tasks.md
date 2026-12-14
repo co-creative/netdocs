@@ -1,8 +1,8 @@
 ## 1. Writer core
 
-- [ ] 1.1 `PdfWriter`: objects, names (full `#xx` escaping), strings, numbers (invariant), streams with Flate, xref, trailer, content-derived `/ID`
-- [ ] 1.2 Content stream builder: text (Identity-H and WinAnsi), lines, rectangles, colours, images
-- [ ] 1.3 Structural tests: xref offsets match, PdfPig opens the file, determinism
+- [x] 1.1 `PdfWriter`: objects, names (full `#xx` escaping), strings, numbers (invariant), streams with Flate, xref, trailer, content-derived `/ID`
+- [x] 1.2 Content stream builder: text (Identity-H and WinAnsi), lines, rectangles, colours, images
+- [x] 1.3 Structural tests: xref offsets match, PdfPig opens the file, determinism
 
 ## 2. Fonts
 
