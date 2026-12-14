@@ -221,15 +221,19 @@ public sealed partial class DocumentTemplate
         var definition = compiler.Definition;
         var loader = new AssetLoader(assets);
 
-        // Template-level checks run once here; Bind only checks what depends on the record.
-        var errors = DocumentTemplateSpecValidator.ValidateTemplate(definition.Theme, definition.Page, definition.Fonts).ToList();
-        if (errors.Count == 0 && definition.Conformance is { } conformance)
+        // Template-level checks run once here; Bind only checks what depends on the record. Font files are only
+        // checked and read when the font declarations are valid; theme and page errors don't hold that back.
+        var fontErrors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
+        if (fontErrors.Count == 0 && definition.Conformance is { } conformance)
         {
-            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts));
+            fontErrors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts));
         }
 
+        var errors = DocumentTemplateSpecValidator.ValidateTemplate(definition.Theme, definition.Page, definition.Fonts)
+            .Union(fontErrors, StringComparer.Ordinal)
+            .ToList();
         var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        if (errors.Count == 0)
+        if (fontErrors.Count == 0)
         {
             foreach (var font in definition.Fonts)
             {

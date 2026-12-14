@@ -239,6 +239,29 @@ public sealed class TemplateStrictnessTests
         Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Parse_InvalidThemeAndMissingFontFile_ReportsBoth()
+    {
+        const string markdown = """
+            ---
+            fonts:
+              Body:
+                regular: fonts/Missing.ttf
+            theme:
+              fontName: Body
+              accentColor: "red"
+            ---
+
+            Hello
+            """;
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown));
+
+        Assert.Equal(2, exception.Errors.Count);
+        Assert.Contains(exception.Errors, error => error.Contains("theme.accentColor", StringComparison.Ordinal));
+        Assert.Contains(exception.Errors, error => error.Contains("fonts.Body.regular", StringComparison.Ordinal));
+    }
+
     private static object Json(string json)
     {
         using var document = JsonDocument.Parse(json);

@@ -40,6 +40,16 @@ internal static partial class DocumentTemplateSpecValidator
         return errors;
     }
 
+    /// <summary>The font checks of <see cref="ValidateTemplate"/> alone: declarations and <c>theme.fontName</c>.</summary>
+    public static IReadOnlyList<string> ValidateFonts(DocumentThemeSpec? theme, IReadOnlyList<DocumentFontFamilySpec> fonts)
+    {
+        ArgumentNullException.ThrowIfNull(fonts);
+
+        var errors = new List<string>();
+        ValidateFonts(theme, fonts, errors);
+        return errors;
+    }
+
     private static void ValidateFonts(
         DocumentThemeSpec? theme,
         IReadOnlyList<DocumentFontFamilySpec> fonts,
