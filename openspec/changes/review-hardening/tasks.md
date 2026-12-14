@@ -20,7 +20,7 @@
 - [x] 3.2 Validation rejects 4-component (CMYK) JPEGs under a conformance level; test
 - [x] 3.3 Page number reserves the height of all its lines; test
 - [x] 3.4 A text line taller than the content area is an error, like images and rows; test
-- [ ] 3.5 XMP text drops unpaired surrogates; test
+- [x] 3.5 XMP text drops unpaired surrogates; test
 
 ## 4. Hygiene
 
@@ -44,3 +44,5 @@
   the file errors of reading the template itself (`Load`/`LoadAsync`/`FromResource`). `TemplateRenderService`
   (CLI batch layer) still turns template errors into `InvalidOperationException` and throws `ArgumentException`
   for a non-array payload or a non-object record; it is one of the CLI-oriented public types under owner decisions.
+- 3.5: only a title from the template text (library callers passing a string) can hold a lone surrogate; record
+  values can't, because JSON serialisation of the record already replaces lone surrogates with U+FFFD.

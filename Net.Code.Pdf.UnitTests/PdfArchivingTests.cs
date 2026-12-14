@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
+using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig.Tokens;
 
@@ -529,6 +530,18 @@ public sealed class PdfArchivingTests
             new RenderSettings { Conformance = PdfConformance.PdfA3B }));
 
         Assert.Equal("Quote Q1", pdf.XmpTitle);
+    }
+
+    [Fact]
+    public void XmpTitle_WithUnpairedSurrogates_DropsThemAndKeepsValidPairs()
+    {
+        // A lone high surrogate, a lone low surrogate and a valid pair (U+1F600). Library callers can pass such a
+        // title in a template string; record values can't, as JSON serialisation replaces lone surrogates.
+        var xmp = XmpMetadataWriter.Build("Q\uD8001\uDC00-\uD83D\uDE00\uD800", PdfRenderSettings.DefaultCreationDate, null);
+
+        var text = xmp.ToString(SaveOptions.DisableFormatting);
+
+        Assert.Contains("\">Q1-\uD83D\uDE00</rdf:li>", text, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -79,12 +80,28 @@ internal static class XmpMetadataWriter
             new XElement(XmpMeta + "xmpmeta", new XAttribute(XNamespace.Xmlns + "x", XmpMeta), rdf));
     }
 
-    /// <summary>The text without characters XML can't hold (control characters), which would fail serialisation.</summary>
+    /// <summary>
+    /// The text without characters XML can't hold: control characters and unpaired surrogates (a valid surrogate
+    /// pair is kept), which would fail serialisation or be written as replacement characters.
+    /// </summary>
     private static string ToXmlText(string text)
     {
-        return text.All(character => XmlConvert.IsXmlChar(character) || char.IsSurrogate(character))
-            ? text
-            : new string(text.Where(character => XmlConvert.IsXmlChar(character) || char.IsSurrogate(character)).ToArray());
+        var result = new StringBuilder(text.Length);
+        for (var index = 0; index < text.Length; index++)
+        {
+            var character = text[index];
+            if (char.IsHighSurrogate(character) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))
+            {
+                result.Append(character).Append(text[index + 1]);
+                index++;
+            }
+            else if (XmlConvert.IsXmlChar(character))
+            {
+                result.Append(character);
+            }
+        }
+
+        return result.Length == text.Length ? text : result.ToString();
     }
 
     private static bool IsLibraryProperty(XName name)
