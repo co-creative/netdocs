@@ -23,6 +23,9 @@ Only Markdown templates are supported.
   parsing). The escapes work wherever placeholders do: paragraphs, headings, `:::paragraph` bodies, table headers and
   cells, the image `path` and `documentTitle`. Values from the record are never scanned for placeholders or escapes:
   they print exactly as they are.
+- For a backslash directly before a placeholder, double it: `\\` right before `{{` or `}}` writes one backslash and
+  the braces keep their meaning, so `C:\out\\{{ file }}` prints `C:\out\` followed by the value, and `\\\{{` prints
+  `\{{`. A backslash anywhere else prints as is (`a\\b` stays `a\\b`).
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
 
@@ -370,7 +373,8 @@ every record after binding:
 ## Breaking Changes (strict templates)
 
 - `default` also applies to an empty string (`""`), which used to print nothing.
-- A backslash directly before `{{` or `}}` is an escape (`\{{` prints `{{`) and no longer prints.
+- A backslash directly before `{{` or `}}` is an escape (`\{{` prints `{{`) and no longer prints;
+  two backslashes there (`\\{{`) print one.
 - An invalid `page` or `theme` value fails when the template is parsed, once and without a record, instead of for
   every record at render time.
 - An array in `:::if` is allowed (non-empty is true); it used to be an error.

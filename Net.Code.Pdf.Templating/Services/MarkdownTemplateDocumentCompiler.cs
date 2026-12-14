@@ -639,6 +639,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         // One pass over the template text: substituted values are never scanned again, so braces in data print as is.
         return PlaceholderPattern().Replace(input, match =>
         {
+            if (match.Groups["backslash"].Success)
+            {
+                return "\\";
+            }
+
             if (match.Groups["escape"].Success)
             {
                 return match.Groups["escape"].Value[1..];
@@ -910,10 +915,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             record?.ToString());
     }
 
-    // An escaped brace pair (\{{ or \}}, written as {{ or }}), or {{ path }} or {{ path | filter:argument }}; quoted
-    // filter arguments may contain '}'. The escape comes first, so \{{ name }} is literal text.
+    // An escaped backslash (\\ in a run of backslashes directly before {{ or }}, written as one \), an escaped brace
+    // pair (\{{ or \}}, written as {{ or }}), or {{ path }} or {{ path | filter:argument }}; quoted filter arguments
+    // may contain '}'. Runs are read left to right: \\{{ name }} is a backslash and a placeholder, \\\{{ a backslash
+    // and literal braces. Backslashes anywhere else are plain text.
     [GeneratedRegex(
-        @"(?<escape>\\\{\{|\\\}\})|\{\{\s*(?<path>[A-Za-z0-9_.-]+)\s*(?:\|(?<filter>(?:[^}""']|""[^""]*""|'[^']*')*))?\}\}",
+        @"(?<backslash>\\\\(?=\\*(?:\{\{|\}\})))|(?<escape>\\\{\{|\\\}\})|\{\{\s*(?<path>[A-Za-z0-9_.-]+)\s*(?:\|(?<filter>(?:[^}""']|""[^""]*""|'[^']*')*))?\}\}",
         RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderPattern();
 

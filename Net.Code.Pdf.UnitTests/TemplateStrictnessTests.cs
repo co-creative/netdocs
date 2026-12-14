@@ -206,6 +206,27 @@ public sealed class TemplateStrictnessTests
     }
 
     [Fact]
+    public void DoubleBackslash_BeforeBraces_WritesOneBackslashAndKeepsThePlaceholder()
+    {
+        var template = DocumentTemplate.Parse(
+            "Path C:\\out\\\\{{ file }} and \\\\\\{{ literal \\}} and a\\\\b end",
+            new TemplateOptions { Name = "t.md" });
+
+        var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "file": "x.pdf" }""")));
+
+        // \\{{ file }} -> \ + value; \\\{{ -> \ + literal {{; \\ elsewhere stays two backslashes.
+        Assert.Contains(@"Path C:\out\x.pdf and \{{ literal }} and a\\b end", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DoubleBackslash_BeforeAStrayClosingBrace_StillFailsAsMalformed()
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Bad \\\\}} here"));
+
+        Assert.Contains("Malformed placeholder", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RecordValues_WithBraces_RenderVerbatim()
     {
         var template = DocumentTemplate.Parse("Note: {{ note }}");
