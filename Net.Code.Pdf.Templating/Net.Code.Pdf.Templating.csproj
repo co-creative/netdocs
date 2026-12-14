@@ -32,4 +32,9 @@
     <InternalsVisibleTo Include="netpdf" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Runs in Blazor WebAssembly: the platform analyzer (CA1416) fails the build on APIs the browser lacks. -->
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
 </Project>

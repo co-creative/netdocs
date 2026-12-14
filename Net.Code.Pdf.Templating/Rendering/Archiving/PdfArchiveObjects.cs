@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Pdf;
 
@@ -91,9 +90,7 @@ internal static class PdfArchiveObjects
             var content = attachment.Content;
 
             // MD5 is what the PDF format prescribes for /CheckSum; an integrity check, not a security measure.
-#pragma warning disable CA5351
-            var checksum = MD5.HashData(content.Span);
-#pragma warning restore CA5351
+            var checksum = Md5.HashData(content.Span);
 
             var modificationDate = PdfDates.ToPdfDate(attachment.ModificationDate ?? defaultModificationDate);
             var embeddedFile = writer.Add(new PdfStream(

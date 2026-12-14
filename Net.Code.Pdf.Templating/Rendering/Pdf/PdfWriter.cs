@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
-using System.Security.Cryptography;
 
 namespace Net.Code.Pdf.Templating.Rendering.Pdf;
 
@@ -19,7 +18,7 @@ internal sealed class PdfWriter
     private static readonly byte[] Header = [.. "%PDF-1.7\n%"u8, 0xE2, 0xE3, 0xCF, 0xD3, (byte)'\n'];
 
     private readonly Stream _output;
-    private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+    private readonly Md5 _hash = new();
     private readonly List<long> _offsets = [];
     private readonly ArrayBufferWriter<byte> _buffer = new();
     private long _position;
@@ -121,7 +120,7 @@ internal sealed class PdfWriter
 
         Emit(_buffer.WrittenSpan);
 
-        var id = new PdfHexString(_hash.GetHashAndReset());
+        var id = new PdfHexString(_hash.GetHash());
         var trailer = new PdfDictionary
         {
             ["Size"] = _offsets.Count + 1,
@@ -183,7 +182,7 @@ internal sealed class PdfWriter
     private void Emit(ReadOnlySpan<byte> bytes)
     {
         _output.Write(bytes);
-        _hash.AppendData(bytes);
+        _hash.Append(bytes);
         _position += bytes.Length;
     }
 
