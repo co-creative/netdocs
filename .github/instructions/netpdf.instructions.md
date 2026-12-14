@@ -90,7 +90,7 @@ co-creative rules so that onboarding later is a small step.
 
 - Rename to `CoCreative.<Area>` and move the repository to the `co-creative` organization.
 - Packaging: `Net.Code.Pdf.Templating` already has package metadata, a package README and version
-  `0.1.0-preview.1`, and CI packs it as a workflow artifact. Still open: the final package name, a licence (the
+  `0.1.0-preview.2`, and CI packs it as a workflow artifact. Still open: the final package name, a licence (the
   repository has no licence file, so the package has no licence expression) and a `v*` tag workflow publishing to
   `https://nuget.pkg.github.com/co-creative/index.json` (see the co-creative packages rules). Until then nothing is
   published.

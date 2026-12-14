@@ -12,6 +12,6 @@
   <!-- SemVer; stays -preview until a second consumer has used the library API. -->
   <PropertyGroup>
     <VersionPrefix>0.1.0</VersionPrefix>
-    <VersionSuffix>preview.1</VersionSuffix>
+    <VersionSuffix>preview.2</VersionSuffix>
   </PropertyGroup>
 </Project>
