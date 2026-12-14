@@ -122,7 +122,7 @@ internal static class PngImage
 
         if (IsPassThrough(bitDepth, colorType, interlace, chunks.Transparency is not null))
         {
-            CheckScanlines(chunks.ImageData, width, height, channels, palette is null ? 256 : palette.Length / 3, label);
+            CheckScanlines(chunks.ImageData, width, height, channels, palette is null ? 256 : palette.Length / 3, expectedLength, label);
 
             var parameters = new PdfDictionary
             {
@@ -226,13 +226,21 @@ internal static class PngImage
 
     // Checks the rows of a pass-through image (8 bits, not interlaced) as they are inflated, keeping at most two rows:
     // every row is there, its filter type is defined and, with fewer than 256 palette entries, every index is in the
-    // palette. Only the indices need the rows unfiltered; otherwise the row bytes are read and dropped.
-    private static void CheckScanlines(byte[] compressed, int width, int height, int channels, int paletteEntries, string label)
+    // palette. Only the indices need the rows unfiltered; otherwise the row bytes are read and dropped. The rows are
+    // allocated only after a first pass has counted that the data holds them, so a small file claiming a wide image
+    // costs no more than its data.
+    private static void CheckScanlines(
+        byte[] compressed, int width, int height, int channels, int paletteEntries, long expectedLength, string label)
     {
-        using var input = new MemoryStream(compressed);
-        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
         var stride = (long)width * channels;
         var checkIndices = paletteEntries < 256;
+        if (checkIndices && InflatedLength(compressed, expectedLength) < expectedLength)
+        {
+            throw Invalid(label, "the image data is shorter than its size requires");
+        }
+
+        using var input = new MemoryStream(compressed);
+        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
         var current = checkIndices ? new byte[stride] : new byte[Math.Min(stride, 81920)];
         var previous = checkIndices ? new byte[stride] : [];
         Span<byte> filter = stackalloc byte[1];
@@ -267,6 +275,27 @@ internal static class PngImage
 
             (previous, current) = (current, previous);
         }
+    }
+
+    // Counts at most expectedLength inflated bytes without keeping them.
+    private static long InflatedLength(byte[] compressed, long expectedLength)
+    {
+        using var input = new MemoryStream(compressed);
+        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+        var buffer = new byte[81920];
+        var total = 0L;
+        while (total < expectedLength)
+        {
+            var read = zlib.Read(buffer, 0, (int)Math.Min(buffer.Length, expectedLength - total));
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+        }
+
+        return total;
     }
 
     private static void ReadExactly(Stream stream, Span<byte> buffer, string label)

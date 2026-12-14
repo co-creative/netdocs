@@ -259,6 +259,21 @@ public sealed class PdfImageTests
         Assert.True(allocated < 10_000_000, $"Rejecting the image allocated {allocated} bytes.");
     }
 
+    [Fact]
+    public void Png_PassThroughPaletteHeaderLargerThanItsImageData_ThrowsWithoutAllocatingTheRows()
+    {
+        // 40,000,000 x 1 is under the limit, but the data holds two bytes: the row buffers must not be allocated.
+        var palette = new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 255 };
+        var png = TestPng.BuildFromScanlines(40_000_000, 1, 8, colorType: 3, new byte[2], palette);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var exception = Assert.Throws<InvalidOperationException>(() => PngImage.Create(png, "image 'short.png'"));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("image 'short.png' is not a valid PNG image: the image data is shorter than its size requires.", exception.Message);
+        Assert.True(allocated < 10_000_000, $"Rejecting the image allocated {allocated} bytes.");
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(8)]
