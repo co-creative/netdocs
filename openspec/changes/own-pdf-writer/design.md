@@ -169,3 +169,7 @@ Section 6, from a review of the finished writer:
   (IHDR colour type and bit depth combination, compression, filter, interlace method). Both need only the header, so
   validation still doesn't walk the chunks or inflate. Data errors (truncated or corrupt image data) still surface
   only when the image is prepared for layout.
+- **PNG pass-through checks (6.2).** The pass-through inflates the IDAT data a row at a time (at most two rows
+  held) and rejects an undefined filter type; for a palette with fewer than 256 entries it unfilters the rows to
+  check every index against `PLTE`. The original IDAT bytes are still embedded unchanged: unfiltering is only for
+  checking, so the output bytes don't change and stay deterministic.

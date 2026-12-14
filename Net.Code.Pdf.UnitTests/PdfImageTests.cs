@@ -198,6 +198,53 @@ public sealed class PdfImageTests
         Assert.Equal("image 'qr.png' is not a valid PNG image: scanline filter type 7 is not defined.", exception.Message);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Png_PassThroughWithAnUndefinedScanlineFilter_ThrowsNamingTheImage(byte colorType)
+    {
+        var palette = new byte[256 * 3];
+        var png = TestPng.Build(Width, Height, 8, colorType, (x, y) => x, palette: colorType == 3 ? palette : null, filter: 5);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => PngImage.Create(png, "image 'photo.png'"));
+
+        Assert.Equal("image 'photo.png' is not a valid PNG image: scanline filter type 5 is not defined.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void Png_PassThroughPaletteIndexBeyondThePalette_ThrowsNamingTheImage(byte filter)
+    {
+        // Three palette entries; the last pixel of the image uses index 3.
+        var palette = new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 255 };
+        var png = TestPng.Build(
+            Width, Height, 8, colorType: 3, (x, y) => x == Width - 1 && y == Height - 1 ? 3 : Sample(x, y, 2), palette, filter: filter);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => PngImage.Create(png, "image 'logo.png'"));
+
+        Assert.Equal(
+            "image 'logo.png' is not a valid PNG image: palette index 3 is out of range (the palette has 3 entries).",
+            exception.Message);
+    }
+
+    [Fact]
+    public void Png_PassThroughPaletteWithFilteredRows_KeepsTheOriginalImageData()
+    {
+        var palette = new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 255 };
+        var png = TestPng.Build(Width, Height, 8, colorType: 3, (x, y) => Sample(x, y, 2), palette, filter: 4);
+
+        var image = ReadBack(PngImage.Create(png, "image"), out var document);
+
+        using (document)
+        {
+            Assert.Equal("FlateDecode", Name(image.ImageDictionary, "Filter"));
+            Assert.Equal(Expected(Width, Height, 1, (x, y, _) => Sample(x, y, 2)), Samples(image));
+        }
+    }
+
     [Fact]
     public void Png_HeaderLargerThanItsImageData_ThrowsWithoutAllocatingThePixels()
     {

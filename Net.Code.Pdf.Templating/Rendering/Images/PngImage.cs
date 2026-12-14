@@ -7,8 +7,9 @@ namespace Net.Code.Pdf.Templating.Rendering.Images;
 /// <summary>
 /// A PNG prepared for PDF. Non-interlaced 8-bit grayscale, RGB and indexed images without transparency keep their
 /// compressed image data: PNG's zlib stream with its per-row filters is exactly <c>/FlateDecode</c> with
-/// <c>/Predictor 15</c>, so the pixels are never decoded (the data is only inflated once, without being kept, to
-/// check that it holds every row). Every other image (alpha channel, <c>tRNS</c> transparency, 16 bits, 1, 2 or 4
+/// <c>/Predictor 15</c>, so the pixels are never decoded. The data is only inflated once, a row at a time and
+/// without being kept, to check that it holds every row, that every row's filter type is defined and, for a palette
+/// with fewer than 256 entries, that every index is in the palette (which needs the rows unfiltered). Every other image (alpha channel, <c>tRNS</c> transparency, 16 bits, 1, 2 or 4
 /// bits, Adam7 interlacing) is decoded to 8-bit gray, RGB or palette indices plus, when any pixel is not fully
 /// opaque, an 8-bit soft mask. 16-bit samples keep their high byte; a 16-bit transparent colour is compared on all
 /// 16 bits. Decoding is bounded: at most <see cref="ImageInfo.MaxPixels"/> pixels and only as much inflated data as
@@ -121,10 +122,7 @@ internal static class PngImage
 
         if (IsPassThrough(bitDepth, colorType, interlace, chunks.Transparency is not null))
         {
-            if (InflatedLength(chunks.ImageData, expectedLength) < expectedLength)
-            {
-                throw Invalid(label, "the image data is shorter than its size requires");
-            }
+            CheckScanlines(chunks.ImageData, width, height, channels, palette is null ? 256 : palette.Length / 3, label);
 
             var parameters = new PdfDictionary
             {
@@ -226,25 +224,125 @@ internal static class PngImage
         return total;
     }
 
-    // Counts at most expectedLength inflated bytes without keeping them.
-    private static long InflatedLength(byte[] compressed, long expectedLength)
+    // Checks the rows of a pass-through image (8 bits, not interlaced) as they are inflated, keeping at most two rows:
+    // every row is there, its filter type is defined and, with fewer than 256 palette entries, every index is in the
+    // palette. Only the indices need the rows unfiltered; otherwise the row bytes are read and dropped.
+    private static void CheckScanlines(byte[] compressed, int width, int height, int channels, int paletteEntries, string label)
     {
         using var input = new MemoryStream(compressed);
         using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-        var buffer = new byte[81920];
-        var total = 0L;
-        while (total < expectedLength)
+        var stride = (long)width * channels;
+        var checkIndices = paletteEntries < 256;
+        var current = checkIndices ? new byte[stride] : new byte[Math.Min(stride, 81920)];
+        var previous = checkIndices ? new byte[stride] : [];
+        Span<byte> filter = stackalloc byte[1];
+
+        for (var row = 0; row < height; row++)
         {
-            var read = zlib.Read(buffer, 0, (int)Math.Min(buffer.Length, expectedLength - total));
-            if (read == 0)
+            ReadExactly(zlib, filter, label);
+            if (filter[0] > 4)
             {
-                break;
+                throw UndefinedFilter(label, filter[0]);
             }
 
-            total += read;
+            if (!checkIndices)
+            {
+                for (var remaining = stride; remaining > 0; remaining -= current.Length)
+                {
+                    ReadExactly(zlib, current.AsSpan(0, (int)Math.Min(remaining, current.Length)), label);
+                }
+
+                continue;
+            }
+
+            ReadExactly(zlib, current, label);
+            Unfilter(filter[0], current, previous, unit: 1, label);
+            foreach (var index in current)
+            {
+                if (index >= paletteEntries)
+                {
+                    throw PaletteIndexOutOfRange(label, index, paletteEntries);
+                }
+            }
+
+            (previous, current) = (current, previous);
+        }
+    }
+
+    private static void ReadExactly(Stream stream, Span<byte> buffer, string label)
+    {
+        if (stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false) < buffer.Length)
+        {
+            throw Invalid(label, "the image data is shorter than its size requires");
+        }
+    }
+
+    // Reverses the PNG scanline filter; `unit` is the bytes per complete pixel (at least one).
+    private static void Unfilter(byte filter, Span<byte> current, ReadOnlySpan<byte> previous, int unit, string label)
+    {
+        switch (filter)
+        {
+            case 0:
+                break;
+            case 1:
+                for (var i = unit; i < current.Length; i++)
+                {
+                    current[i] += current[i - unit];
+                }
+
+                break;
+            case 2:
+                for (var i = 0; i < current.Length; i++)
+                {
+                    current[i] += previous[i];
+                }
+
+                break;
+            case 3:
+                for (var i = 0; i < current.Length; i++)
+                {
+                    var left = i >= unit ? current[i - unit] : 0;
+                    current[i] += (byte)((left + previous[i]) / 2);
+                }
+
+                break;
+            case 4:
+                for (var i = 0; i < current.Length; i++)
+                {
+                    var left = i >= unit ? current[i - unit] : 0;
+                    var upLeft = i >= unit ? previous[i - unit] : 0;
+                    current[i] += (byte)Paeth(left, previous[i], upLeft);
+                }
+
+                break;
+            default:
+                throw UndefinedFilter(label, filter);
+        }
+    }
+
+    private static int Paeth(int left, int up, int upLeft)
+    {
+        var estimate = left + up - upLeft;
+        var distanceLeft = Math.Abs(estimate - left);
+        var distanceUp = Math.Abs(estimate - up);
+        var distanceUpLeft = Math.Abs(estimate - upLeft);
+
+        if (distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft)
+        {
+            return left;
         }
 
-        return total;
+        return distanceUp <= distanceUpLeft ? up : upLeft;
+    }
+
+    private static InvalidOperationException UndefinedFilter(string label, byte filter)
+    {
+        return Invalid(label, $"scanline filter type {filter} is not defined");
+    }
+
+    private static InvalidOperationException PaletteIndexOutOfRange(string label, int index, int entries)
+    {
+        return Invalid(label, $"palette index {index} is out of range (the palette has {entries} entries)");
     }
 
     // Inflates at most expectedLength bytes, so a stream that expands far beyond the image (a "zip bomb") costs no
@@ -381,7 +479,7 @@ internal static class PngImage
                     var filter = data[position];
                     data.AsSpan(position + 1, stride).CopyTo(current);
                     position += 1 + stride;
-                    Unfilter(filter, current, previous, unit);
+                    Unfilter(filter, current, previous, unit, _label);
 
                     var y = startY + (row * stepY);
                     for (var column = 0; column < passWidth; column++)
@@ -449,7 +547,7 @@ internal static class PngImage
                     var index = samples[0];
                     if (index >= _paletteEntries)
                     {
-                        throw Invalid(_label, $"palette index {index} is out of range (the palette has {_paletteEntries} entries)");
+                        throw PaletteIndexOutOfRange(_label, index, _paletteEntries);
                     }
 
                     Color[pixel] = (byte)index;
@@ -495,64 +593,6 @@ internal static class PngImage
                 _alpha[pixel] = alpha;
                 _anyTransparent |= alpha != 255;
             }
-        }
-
-        // Reverses the PNG scanline filter; `unit` is the bytes per complete pixel (at least one).
-        private void Unfilter(byte filter, Span<byte> current, ReadOnlySpan<byte> previous, int unit)
-        {
-            switch (filter)
-            {
-                case 0:
-                    break;
-                case 1:
-                    for (var i = unit; i < current.Length; i++)
-                    {
-                        current[i] += current[i - unit];
-                    }
-
-                    break;
-                case 2:
-                    for (var i = 0; i < current.Length; i++)
-                    {
-                        current[i] += previous[i];
-                    }
-
-                    break;
-                case 3:
-                    for (var i = 0; i < current.Length; i++)
-                    {
-                        var left = i >= unit ? current[i - unit] : 0;
-                        current[i] += (byte)((left + previous[i]) / 2);
-                    }
-
-                    break;
-                case 4:
-                    for (var i = 0; i < current.Length; i++)
-                    {
-                        var left = i >= unit ? current[i - unit] : 0;
-                        var upLeft = i >= unit ? previous[i - unit] : 0;
-                        current[i] += (byte)Paeth(left, previous[i], upLeft);
-                    }
-
-                    break;
-                default:
-                    throw Invalid(_label, $"scanline filter type {filter} is not defined");
-            }
-        }
-
-        private static int Paeth(int left, int up, int upLeft)
-        {
-            var estimate = left + up - upLeft;
-            var distanceLeft = Math.Abs(estimate - left);
-            var distanceUp = Math.Abs(estimate - up);
-            var distanceUpLeft = Math.Abs(estimate - upLeft);
-
-            if (distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft)
-            {
-                return left;
-            }
-
-            return distanceUp <= distanceUpLeft ? up : upLeft;
         }
     }
 }
