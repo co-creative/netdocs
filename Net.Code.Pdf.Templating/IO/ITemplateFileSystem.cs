@@ -21,6 +21,12 @@ public interface ITemplateFileSystem
     void DeleteFile(string path);
 
     /// <summary>
+    /// Deletes the directory <paramref name="path"/> if it is empty; throws an <see cref="IOException"/> when it isn't.
+    /// Used to remove the directories a failed write created.
+    /// </summary>
+    void DeleteDirectory(string path);
+
+    /// <summary>
     /// Moves (renames) <paramref name="sourcePath"/> to <paramref name="destinationPath"/>, replacing an existing
     /// destination when <paramref name="overwrite"/> is true. Used to move a completely written temporary file into place.
     /// </summary>

@@ -52,6 +52,12 @@ public sealed class TemplateFileSystem : ITemplateFileSystem
         File.Delete(path);
     }
 
+    public void DeleteDirectory(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        Directory.Delete(path, recursive: false);
+    }
+
     public void MoveFile(string sourcePath, string destinationPath, bool overwrite)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);

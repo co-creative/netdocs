@@ -102,6 +102,19 @@ internal sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
 
     public void DeleteFile(string path) => _files.Remove(NormalizePath(path));
 
+    public void DeleteDirectory(string path)
+    {
+        var normalized = NormalizePath(path);
+        var prefix = normalized.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (_files.Keys.Any(f => f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ||
+            _directories.Any(d => d.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new IOException($"Directory is not empty: '{normalized}'.");
+        }
+
+        _directories.Remove(normalized);
+    }
+
     public void MoveFile(string sourcePath, string destinationPath, bool overwrite)
     {
         var source = NormalizePath(sourcePath);
@@ -160,5 +173,43 @@ internal sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
 
             base.Dispose(disposing);
         }
+    }
+}
+
+/// <summary>
+/// Delegates to an <see cref="InMemoryTemplateFileSystem"/>, but fails moving a temporary (<c>.tmp</c>) file to
+/// <paramref name="failingDestination"/>.
+/// </summary>
+internal sealed class FailingMoveFileSystem(InMemoryTemplateFileSystem inner, string failingDestination) : ITemplateFileSystem
+{
+    public string CurrentDirectory => inner.CurrentDirectory;
+
+    public string GetFullPath(string path) => inner.GetFullPath(path);
+
+    public string? GetDirectoryName(string path) => inner.GetDirectoryName(path);
+
+    public bool FileExists(string path) => inner.FileExists(path);
+
+    public bool DirectoryExists(string path) => inner.DirectoryExists(path);
+
+    public void CreateDirectory(string path) => inner.CreateDirectory(path);
+
+    public Stream OpenRead(string path) => inner.OpenRead(path);
+
+    public Stream OpenWrite(string path) => inner.OpenWrite(path);
+
+    public void DeleteFile(string path) => inner.DeleteFile(path);
+
+    public void DeleteDirectory(string path) => inner.DeleteDirectory(path);
+
+    public void MoveFile(string sourcePath, string destinationPath, bool overwrite)
+    {
+        if (sourcePath.EndsWith(".tmp", StringComparison.Ordinal) &&
+            inner.NormalizePath(destinationPath).Equals(inner.NormalizePath(failingDestination), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException($"The process cannot access the file '{destinationPath}'.");
+        }
+
+        inner.MoveFile(sourcePath, destinationPath, overwrite);
     }
 }
