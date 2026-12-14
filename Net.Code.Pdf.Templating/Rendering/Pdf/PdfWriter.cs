@@ -169,7 +169,7 @@ internal sealed class PdfWriter
         if (stream.Compress)
         {
             data = Deflate(stream.Data.Span);
-            dictionary["Filter"] = PdfFilterWithFlate(dictionary["Filter"]);
+            dictionary["Filter"] = PdfName.Of("FlateDecode");
         }
 
         dictionary["Length"] = data.Length;
@@ -178,18 +178,6 @@ internal sealed class PdfWriter
         _buffer.Write(data.Span);
         Ascii(_buffer, "\nendstream\nendobj\n");
         Emit(_buffer.WrittenSpan);
-    }
-
-    // A stream that already has a filter (none of ours today) gets Flate applied on top of it.
-    private static PdfObject PdfFilterWithFlate(PdfObject? existing)
-    {
-        var flate = PdfName.Of("FlateDecode");
-        return existing switch
-        {
-            null => flate,
-            PdfArray array => new PdfArray([flate, .. array]),
-            _ => PdfArray.Of(flate, existing)
-        };
     }
 
     private void Emit(ReadOnlySpan<byte> bytes)

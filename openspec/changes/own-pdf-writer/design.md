@@ -173,3 +173,6 @@ Section 6, from a review of the finished writer:
   held) and rejects an undefined filter type; for a palette with fewer than 256 entries it unfilters the rows to
   check every index against `PLTE`. The original IDAT bytes are still embedded unchanged: unfiltering is only for
   checking, so the output bytes don't change and stay deterministic.
+- **No Flate on top of another filter (6.8).** `PdfFilterWithFlate` prepended Flate to an existing `/Filter` but
+  left a single `/DecodeParms`, and no caller used it. It is removed: a `PdfStream` to be compressed may not carry
+  its own `/Filter` or `/DecodeParms` (`ArgumentException`); encoded data is written with `compress: false`.

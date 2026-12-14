@@ -341,11 +341,12 @@ internal sealed class PdfReference : PdfObject, IEquatable<PdfReference>
 /// <summary>
 /// A stream: a dictionary and its data. With <paramref name="compress"/> the writer deflates the data and adds
 /// <c>/Filter /FlateDecode</c>; otherwise the data is written as given (already encoded data sets its own
-/// <c>/Filter</c>). The writer always sets <c>/Length</c>. Streams are only written as indirect objects.
+/// <c>/Filter</c>, and must not be compressed again). The writer always sets <c>/Length</c>. Streams are only
+/// written as indirect objects.
 /// </summary>
 internal sealed class PdfStream(PdfDictionary dictionary, ReadOnlyMemory<byte> data, bool compress = true) : PdfObject
 {
-    public PdfDictionary Dictionary { get; } = dictionary ?? throw new ArgumentNullException(nameof(dictionary));
+    public PdfDictionary Dictionary { get; } = Checked(dictionary, compress);
 
     public ReadOnlyMemory<byte> Data { get; } = data;
 
@@ -354,5 +355,18 @@ internal sealed class PdfStream(PdfDictionary dictionary, ReadOnlyMemory<byte> d
     public override void WriteTo(IBufferWriter<byte> output)
     {
         throw new InvalidOperationException("A stream can only be written as an indirect object.");
+    }
+
+    private static PdfDictionary Checked(PdfDictionary dictionary, bool compress)
+    {
+        ArgumentNullException.ThrowIfNull(dictionary);
+        if (compress && (dictionary.ContainsKey("Filter") || dictionary.ContainsKey("DecodeParms")))
+        {
+            throw new ArgumentException(
+                "A stream with its own /Filter or /DecodeParms is already encoded; write it with compress: false.",
+                nameof(dictionary));
+        }
+
+        return dictionary;
     }
 }

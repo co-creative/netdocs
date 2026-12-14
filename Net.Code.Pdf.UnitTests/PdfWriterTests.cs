@@ -184,6 +184,19 @@ public sealed partial class PdfWriterTests
         Assert.Contains("2 0 obj\n<</Filter /DCTDecode/Length 3>>\nstream\n\u0001\u0002\u0003\nendstream\nendobj\n", text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Filter")]
+    [InlineData("DecodeParms")]
+    public void Stream_ToCompressWithItsOwnFilter_IsRejected(string key)
+    {
+        // The writer only deflates unfiltered data; filtered data (DCT, PNG scanlines) is written as is.
+        var dictionary = new PdfDictionary { [key] = PdfName.Of("DCTDecode") };
+
+        var exception = Assert.Throws<ArgumentException>(() => new PdfStream(dictionary, new byte[] { 1, 2, 3 }));
+
+        Assert.Contains("compress: false", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Writer_RejectsMisuse()
     {
