@@ -52,18 +52,24 @@ internal static class PngImage
         return bitDepth == 8 && interlace == 0 && !hasTransparency && colorType is Grayscale or Truecolor or Indexed;
     }
 
-    private static PdfImage CreateCore(byte[] png, string label)
+    /// <summary>
+    /// Reads and checks the IHDR chunk, for validation (<see cref="ImageInfo.Read"/>) and embedding alike: size,
+    /// colour type and bit depth combination, compression, filter and interlace method. Needs only the signature and
+    /// the IHDR data; throws an <see cref="InvalidOperationException"/> naming <paramref name="label"/>.
+    /// </summary>
+    public static PngHeader ReadHeader(ReadOnlySpan<byte> png, string label)
     {
-        if (png.Length < 33 || !png.AsSpan(12, 4).SequenceEqual("IHDR"u8))
+        const int ihdrDataOffset = 16;
+        if (png.Length < ihdrDataOffset + 13 || !png.Slice(12, 4).SequenceEqual("IHDR"u8))
         {
             throw Invalid(label, "the IHDR chunk is missing");
         }
 
-        var width = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4));
-        var height = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4));
-        var bitDepth = png[24];
-        var colorType = png[25];
-        var interlace = png[28];
+        var width = BinaryPrimitives.ReadInt32BigEndian(png.Slice(ihdrDataOffset, 4));
+        var height = BinaryPrimitives.ReadInt32BigEndian(png.Slice(ihdrDataOffset + 4, 4));
+        var bitDepth = png[ihdrDataOffset + 8];
+        var colorType = png[ihdrDataOffset + 9];
+        var interlace = png[ihdrDataOffset + 12];
 
         if (width <= 0 || height <= 0)
         {
@@ -77,24 +83,25 @@ internal static class PngImage
             Truecolor or GrayscaleAlpha or TruecolorAlpha => bitDepth is 8 or 16,
             _ => false
         };
-        if (!validDepth || png[26] != 0 || png[27] != 0 || interlace > 1)
+        if (!validDepth || png[ihdrDataOffset + 10] != 0 || png[ihdrDataOffset + 11] != 0 || interlace > 1)
         {
             throw Invalid(label, "the IHDR chunk has an unsupported combination of colour type, bit depth, compression, filter or interlace method");
         }
 
+        return new PngHeader(width, height, bitDepth, colorType, interlace);
+    }
+
+    private static PdfImage CreateCore(byte[] png, string label)
+    {
+        var header = ReadHeader(png, label);
+        var (width, height, bitDepth, colorType, interlace) = header;
         if ((long)width * height > ImageInfo.MaxPixels)
         {
             throw new InvalidOperationException(ImageInfo.TooLargeMessage(label, width, height));
         }
 
         var chunks = ReadChunks(png, label);
-        var channels = colorType switch
-        {
-            Truecolor => 3,
-            GrayscaleAlpha => 2,
-            TruecolorAlpha => 4,
-            _ => 1
-        };
+        var channels = header.Channels;
 
         byte[]? palette = null;
         if (colorType == Indexed)
@@ -268,6 +275,19 @@ internal static class PngImage
     }
 
     private sealed record PngChunks(byte[]? Palette, byte[]? Transparency, byte[] ImageData);
+
+    /// <summary>The IHDR fields: pixel size, bit depth, colour type (0, 2, 3, 4 or 6) and interlace method.</summary>
+    internal readonly record struct PngHeader(int Width, int Height, byte BitDepth, byte ColorType, byte Interlace)
+    {
+        /// <summary>Samples per pixel: 1 for gray and palette, 2 for gray and alpha, 3 for RGB, 4 for RGB and alpha.</summary>
+        public int Channels => ColorType switch
+        {
+            Truecolor => 3,
+            GrayscaleAlpha => 2,
+            TruecolorAlpha => 4,
+            _ => 1
+        };
+    }
 
     /// <summary>Decodes scanlines to 8-bit colour samples (gray, RGB or palette index) and an alpha plane.</summary>
     private sealed class Decoder

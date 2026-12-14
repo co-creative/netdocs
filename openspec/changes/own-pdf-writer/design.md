@@ -164,3 +164,8 @@ Section 6, from a review of the finished writer:
   Lossless, arithmetic-coded and hierarchical JPEGs (other SOFn, or a DHP marker) are rejected naming the image and
   the process, because `/DCTDecode` readers don't decode them. `JpegImage.ReadHeader` is the one frame-header reader;
   `ImageInfo.Read` uses it.
+- **Validation checks what rendering checks (6.3).** `ImageInfo.Read`, which `Validate` and rendering both call,
+  now runs `JpegImage.ReadHeader` (coding process, 8-bit precision, 1, 3 or 4 components) and `PngImage.ReadHeader`
+  (IHDR colour type and bit depth combination, compression, filter, interlace method). Both need only the header, so
+  validation still doesn't walk the chunks or inflate. Data errors (truncated or corrupt image data) still surface
+  only when the image is prepared for layout.

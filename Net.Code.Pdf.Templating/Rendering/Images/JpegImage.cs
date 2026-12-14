@@ -19,21 +19,13 @@ internal static class JpegImage
     {
         ArgumentNullException.ThrowIfNull(jpeg);
 
-        var (precision, width, height, components, adobe) = ReadHeader(jpeg, label);
-        if (precision != 8)
+        var (_, width, height, components, adobe) = ReadHeader(jpeg, label);
+        var colorSpace = PdfName.Of(components switch
         {
-            throw new InvalidOperationException(
-                $"{label} has {precision} bits per sample; only JPEG images with 8 bits per sample are supported.");
-        }
-
-        PdfObject colorSpace = components switch
-        {
-            1 => PdfName.Of("DeviceGray"),
-            3 => PdfName.Of("DeviceRGB"),
-            4 => PdfName.Of("DeviceCMYK"),
-            _ => throw new InvalidOperationException(
-                $"{label} has {components} colour components; only gray (1), RGB (3) and CMYK (4) JPEG images are supported.")
-        };
+            1 => "DeviceGray",
+            3 => "DeviceRGB",
+            _ => "DeviceCMYK"
+        });
 
         var decode = components == 4 && adobe ? PdfArray.Of(1, 0, 1, 0, 1, 0, 1, 0) : null;
         return new PdfImage(
@@ -49,8 +41,8 @@ internal static class JpegImage
     /// <summary>
     /// Reads the frame header that validation (<see cref="ImageInfo.Read"/>) and embedding share. Throws an
     /// <see cref="InvalidOperationException"/> naming <paramref name="label"/> when there is no frame header, the image
-    /// has no pixels or its coding process is one <c>/DCTDecode</c> readers don't decode: only baseline (SOF0),
-    /// extended (SOF1) and progressive (SOF2) Huffman coding are accepted, not lossless, hierarchical or arithmetic.
+    /// has no pixels, or embedding would not display it: only baseline (SOF0), extended (SOF1) and progressive (SOF2)
+    /// Huffman coding (not lossless, hierarchical or arithmetic), 8 bits per sample, and 1, 3 or 4 components.
     /// </summary>
     public static JpegHeader ReadHeader(ReadOnlySpan<byte> bytes, string label)
     {
@@ -58,6 +50,18 @@ internal static class JpegImage
         if (frame is not var (precision, height, width, components) || width <= 0 || height <= 0)
         {
             throw new InvalidOperationException($"{label} is not a valid JPEG image.");
+        }
+
+        if (precision != 8)
+        {
+            throw new InvalidOperationException(
+                $"{label} has {precision} bits per sample; only JPEG images with 8 bits per sample are supported.");
+        }
+
+        if (components is not (1 or 3 or 4))
+        {
+            throw new InvalidOperationException(
+                $"{label} has {components} colour components; only gray (1), RGB (3) and CMYK (4) JPEG images are supported.");
         }
 
         return new JpegHeader(precision, width, height, components, adobe);

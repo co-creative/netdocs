@@ -419,6 +419,32 @@ public sealed class FontAndAssetValidationTests
         Assert.DoesNotContain(result.Errors, error => error.Contains("photo.jpg", StringComparison.Ordinal));
     }
 
+    public static TheoryData<string, byte[], string> ImagesRenderingRejects => new()
+    {
+        { "deep.jpg", TestJpeg.Build(3, adobe: false, precision: 12), "has 12 bits per sample" },
+        { "two.jpg", TestJpeg.Build(2, adobe: false), "has 2 colour components" },
+        { "lossless.jpg", TestJpeg.Build(3, adobe: false, frameMarker: 0xC3), "unsupported JPEG coding process" },
+        { "rgb4.png", PngIhdr(bitDepth: 4, colorType: 2), "unsupported combination of colour type, bit depth" },
+        { "pal16.png", PngIhdr(bitDepth: 16, colorType: 3), "unsupported combination of colour type, bit depth" },
+        { "laced.png", PngIhdr(bitDepth: 8, colorType: 2, interlace: 2), "unsupported combination of colour type, bit depth" },
+        { "type5.png", PngIhdr(bitDepth: 8, colorType: 5), "unsupported combination of colour type, bit depth" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ImagesRenderingRejects))]
+    public void Validate_ImageHeaderThatRenderingRejects_ReportsTheImage(string fileName, byte[] image, string expected)
+    {
+        var template = ImageTemplate(fileName, image);
+
+        var result = template.Validate([new { }]);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(
+            result.Errors,
+            error => error.Contains($"blocks[0].imagePath '{fileName}'", StringComparison.Ordinal) &&
+                error.Contains(expected, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ImageInfo_Jpeg_ReadsTheComponentCount()
     {
@@ -436,6 +462,10 @@ public sealed class FontAndAssetValidationTests
     // SOI, then a SOF0 frame header: precision 8, 100 x 200 pixels, the given number of components.
     private static byte[] Jpeg(int components) =>
         [0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xC8, (byte)components];
+
+    // The PNG signature and an IHDR chunk (no CRC, no image data) for a 300 x 150 image.
+    private static byte[] PngIhdr(byte bitDepth, byte colorType, byte interlace = 0) =>
+        [.. PngHeader, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R', 0, 0, 1, 44, 0, 0, 0, 150, bitDepth, colorType, 0, 0, interlace];
 
     private static DocumentTemplate ImageTemplate(string fileName, byte[] image)
     {

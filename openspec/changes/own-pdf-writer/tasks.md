@@ -37,7 +37,7 @@
 
 - [x] 6.1 JPEG: only baseline, extended and progressive Huffman frames (SOF0, SOF1, SOF2); other SOFn rejected naming the image
 - [ ] 6.2 PNG pass-through: undefined scanline filters and palette indices beyond `PLTE` rejected
-- [ ] 6.3 Validation runs the same JPEG and PNG header checks as rendering (one shared reader)
+- [x] 6.3 Validation runs the same JPEG and PNG header checks as rendering (one shared reader)
 - [ ] 6.4 Subset tag includes a hash of the font data, so faces with the same glyph set get different tags
 - [ ] 6.5 OS/2 `fsType`: restricted-licence and bitmap-only fonts are validation errors; no-subsetting embeds the full font
 - [ ] 6.6 PDF/A limits: `/BaseFont` at most 127 bytes, Info `/Title` and attachment `/Desc` at most 32767 bytes

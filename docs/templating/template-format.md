@@ -327,7 +327,9 @@ The same `DocumentTemplateSpec` validator is applied after binding:
 - `theme.accentColor` must be `#RRGGBB`.
 - `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be
   TrueType (`.ttf`); text set in a standard font must use WinAnsi characters only.
-- Images must be PNG or JPEG (files or `data:` URIs) of at most 50 megapixels.
+- Images must be PNG or JPEG (files or `data:` URIs) of at most 50 megapixels, and their headers must pass the
+  checks rendering makes (PNG colour type and bit depth; JPEG coding process, precision and component count), so a
+  valid batch doesn't stop halfway on an image.
 - `culture` must be a known culture; filters must be known and have valid arguments.
 - `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
   (embedded) font and JPEG images must not be CMYK (4 colour components).

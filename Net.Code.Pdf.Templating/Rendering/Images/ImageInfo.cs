@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Globalization;
 
 namespace Net.Code.Pdf.Templating.Rendering.Images;
@@ -52,12 +51,7 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
             throw new InvalidOperationException(UnsupportedFormatMessage(label));
         }
 
-        var header = format == ImageFormat.Png ? ReadPngHeader(bytes) : ReadJpegHeader(bytes, label);
-        if (header is not var (width, height, components) || width <= 0 || height <= 0)
-        {
-            throw new InvalidOperationException($"{label} is not a valid {format.ToString().ToUpperInvariant()} image.");
-        }
-
+        var (width, height, components) = format == ImageFormat.Png ? ReadPngHeader(bytes, label) : ReadJpegHeader(bytes, label);
         if ((long)width * height > MaxPixels)
         {
             throw new InvalidOperationException(TooLargeMessage(label, width, height));
@@ -78,32 +72,14 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
         return $"{label} is not a PNG or JPEG image; only PNG and JPEG images are supported.";
     }
 
-    // PNG: signature (8 bytes), then the IHDR chunk: length (4), type (4), width (4), height (4), big-endian, bit
-    // depth (1), colour type (1).
-    private static (int Width, int Height, int Components)? ReadPngHeader(ReadOnlySpan<byte> bytes)
+    // PNG and JPEG: the header checks embedding makes, so that validation rejects what rendering would.
+    private static (int Width, int Height, int Components) ReadPngHeader(ReadOnlySpan<byte> bytes, string label)
     {
-        const int ihdrDataOffset = 16;
-        if (bytes.Length < ihdrDataOffset + 10 || !bytes.Slice(12, 4).SequenceEqual("IHDR"u8))
-        {
-            return null;
-        }
-
-        var width = BinaryPrimitives.ReadInt32BigEndian(bytes.Slice(ihdrDataOffset, 4));
-        var height = BinaryPrimitives.ReadInt32BigEndian(bytes.Slice(ihdrDataOffset + 4, 4));
-        int? components = bytes[ihdrDataOffset + 9] switch
-        {
-            0 or 3 => 1, // grayscale, indexed
-            2 => 3, // RGB
-            4 => 2, // grayscale and alpha
-            6 => 4, // RGB and alpha
-            _ => null
-        };
-
-        return components is { } count ? (width, height, count) : null;
+        var header = PngImage.ReadHeader(bytes, label);
+        return (header.Width, header.Height, header.Channels);
     }
 
-    // JPEG: the frame header embedding reads, so that validation rejects what rendering would.
-    private static (int Width, int Height, int Components)? ReadJpegHeader(ReadOnlySpan<byte> bytes, string label)
+    private static (int Width, int Height, int Components) ReadJpegHeader(ReadOnlySpan<byte> bytes, string label)
     {
         var header = JpegImage.ReadHeader(bytes, label);
         return (header.Width, header.Height, header.Components);
