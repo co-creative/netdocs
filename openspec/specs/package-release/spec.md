@@ -1,7 +1,7 @@
 # package-release Specification
 
 ## Purpose
-TBD - created by archiving change publish-package-and-site. Update Purpose after archive.
+How `Net.Code.Pdf.Templating` is licensed and published to nuget.org: MIT, a `v*` tag, trusted publishing.
 ## Requirements
 ### Requirement: MIT licence
 The repository SHALL contain an MIT `LICENSE` file at its root, and the `Net.Code.Pdf.Templating` package SHALL

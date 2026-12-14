@@ -1,7 +1,7 @@
 # documentation-site Specification
 
 ## Purpose
-TBD - created by archiving change publish-package-and-site. Update Purpose after archive.
+The documentation site at https://jhgbrt.github.io/netpdf/: built from `docs/`, link-checked, with the examples rendered as PDFs.
 ## Requirements
 ### Requirement: Site built from docs
 A documentation site SHALL be built from `docs/` (navigation in `docs/site.json`) by the `Net.Code.Pdf.Site`
