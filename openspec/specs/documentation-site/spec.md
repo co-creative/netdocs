@@ -1,0 +1,35 @@
+# documentation-site Specification
+
+## Purpose
+TBD - created by archiving change publish-package-and-site. Update Purpose after archive.
+## Requirements
+### Requirement: Site built from docs
+A documentation site SHALL be built from `docs/` (navigation in `docs/site.json`) by the `Net.Code.Pdf.Site`
+project and deployed to GitHub Pages on every push to `master`. The site project MUST NOT be packable, and no shipped
+project MAY reference it.
+
+#### Scenario: Push to master
+- **WHEN** a commit is pushed to `master`
+- **THEN** the Pages workflow builds the site and deploys it to `https://jhgbrt.github.io/netpdf/`
+
+### Requirement: Complete navigation and valid links
+The site build MUST fail when a Markdown page in `docs/` is neither listed in `docs/site.json` nor matched by an
+`unlisted` pattern, or when a page links to a missing page, file or anchor.
+
+#### Scenario: Unlisted page
+- **WHEN** `docs/templating/new-page.md` exists and `docs/site.json` doesn't list it
+- **THEN** the site build fails naming the page
+
+#### Scenario: Broken link
+- **WHEN** a page links to `missing.md`
+- **THEN** the site build fails naming the page and the link
+
+### Requirement: Rendered examples on the site
+The site build SHALL render every example in `example/` with the CLI and publish the PDFs on the site, linked from
+an examples page. A failing render MUST fail the site build.
+
+#### Scenario: Examples page
+- **WHEN** the site is built
+- **THEN** the examples page links a PDF for the invoice, fiscal certificate, archiving and typography examples
+- **AND** each linked PDF exists in the built site
+
