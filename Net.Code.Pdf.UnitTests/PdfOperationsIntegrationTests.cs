@@ -85,7 +85,7 @@ public class PdfOperationsIntegrationTests
         CreatePdf(second, 1);
         CreatePdf(output, 5);
 
-        new PdfMergeService().Merge([first, second], output);
+        new PdfMergeService().Merge([first, second], output, force: true);
 
         using (var merged = PdfDocument.Open(output))
         {
@@ -149,13 +149,49 @@ public class PdfOperationsIntegrationTests
         var outputs = new[] { Path.Combine(scope.Path, "out.1.pdf"), Path.Combine(scope.Path, "out.2.pdf") };
         CreatePdf(outputs[0], 9);
 
-        new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs);
+        new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs, force: true);
 
         using (var first = PdfDocument.Open(outputs[0]))
         {
             Assert.Equal(1, first.NumberOfPages);
         }
 
+        Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
+    }
+
+    [Fact]
+    public void Split_OverAnExistingOutputWithoutForce_FailsAndKeepsIt()
+    {
+        using var scope = new TempDirectory();
+
+        var input = Path.Combine(scope.Path, "input.pdf");
+        CreatePdf(input, 3);
+        var outputs = new[] { Path.Combine(scope.Path, "out.1.pdf"), Path.Combine(scope.Path, "out.2.pdf") };
+        File.WriteAllText(outputs[0], "other");
+
+        Assert.Throws<IOException>(
+            () => new PdfSplitService().Split(input, [new PageRange(1, 1), new PageRange(2, 3)], outputs));
+
+        Assert.Equal("other", File.ReadAllText(outputs[0]));
+        Assert.False(File.Exists(outputs[1]));
+        Assert.Equal(2, Directory.GetFiles(scope.Path).Length);
+    }
+
+    [Fact]
+    public void Merge_OverAnExistingOutputWithoutForce_FailsAndKeepsIt()
+    {
+        using var scope = new TempDirectory();
+
+        var first = Path.Combine(scope.Path, "first.pdf");
+        var second = Path.Combine(scope.Path, "second.pdf");
+        var output = Path.Combine(scope.Path, "merged.pdf");
+        CreatePdf(first, 1);
+        CreatePdf(second, 1);
+        File.WriteAllText(output, "other");
+
+        Assert.Throws<IOException>(() => new PdfMergeService().Merge([first, second], output));
+
+        Assert.Equal("other", File.ReadAllText(output));
         Assert.Equal(3, Directory.GetFiles(scope.Path).Length);
     }
 

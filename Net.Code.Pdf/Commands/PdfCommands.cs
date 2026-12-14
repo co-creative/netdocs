@@ -52,7 +52,7 @@ public sealed class PdfCommands
             PathValidator.EnsureInputFilesExist(normalizedInputs);
             PathValidator.EnsureOutputPathsWritable([normalizedOutput], force, normalizedInputs);
 
-            _mergeService.Merge(normalizedInputs, normalizedOutput);
+            _mergeService.Merge(normalizedInputs, normalizedOutput, force);
 
             Output.WriteLine($"Merged {normalizedInputs.Length} files into '{normalizedOutput}'.");
             return 0;
@@ -90,7 +90,7 @@ public sealed class PdfCommands
 
             PathValidator.EnsureOutputPathsWritable(outputPaths, force, [normalizedInput]);
 
-            var writtenFiles = _splitService.Split(normalizedInput, parsedRanges, outputPaths);
+            var writtenFiles = _splitService.Split(normalizedInput, parsedRanges, outputPaths, force);
 
             Output.WriteLine($"Created {writtenFiles.Count} files:");
             foreach (var path in writtenFiles)

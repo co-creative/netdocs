@@ -9,12 +9,14 @@ public sealed class PdfSplitService
 {
     /// <summary>
     /// Writes one PDF per range, all or nothing: the parts are written to temporary files next to the outputs and
-    /// moved into place only when every part is complete.
+    /// moved into place only when every part is complete. Existing outputs are replaced only when
+    /// <paramref name="force"/> is true.
     /// </summary>
     public IReadOnlyList<string> Split(
         string inputPath,
         IReadOnlyList<PageRange> ranges,
-        IReadOnlyList<string> outputPaths)
+        IReadOnlyList<string> outputPaths,
+        bool force = false)
     {
         if (string.IsNullOrWhiteSpace(inputPath))
         {
@@ -66,7 +68,7 @@ public sealed class PdfSplitService
 
         // All or nothing: every part goes to a temporary file next to its output, and they're moved into place only
         // when all of them are complete. On failure no part is written and existing outputs stay untouched.
-        using var staging = new StagedOutputFiles(new TemplateFileSystem());
+        using var staging = new StagedOutputFiles(new TemplateFileSystem(), force);
         var writtenFiles = new List<string>(outputPaths.Count);
 
         for (var i = 0; i < resolvedRanges.Count; i++)

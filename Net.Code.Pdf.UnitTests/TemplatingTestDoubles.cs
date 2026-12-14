@@ -41,6 +41,16 @@ internal sealed class FailingOnCallRenderer(int failingCall) : IDocumentTemplate
     }
 }
 
+/// <summary>Renders like <see cref="StubRenderer"/> and runs <paramref name="onRender"/> on every call.</summary>
+internal sealed class CallbackRenderer(Action onRender) : IDocumentTemplateRenderer
+{
+    public void Render(DocumentTemplateSpec spec, Stream output, string? assetBaseDirectory = null)
+    {
+        output.Write(Encoding.ASCII.GetBytes("%PDF-STUB"));
+        onRender();
+    }
+}
+
 internal sealed record RenderCall(DocumentTemplateSpec Spec, string? AssetBaseDirectory);
 
 internal sealed class InMemoryTemplateFileSystem : ITemplateFileSystem

@@ -423,6 +423,47 @@ public class TemplateRenderServiceTests
     }
 
     [Fact]
+    public void Render_OutputCreatedDuringRenderWithoutForce_FailsAndKeepsThatFile()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        var other = "%PDF-OTHER"u8.ToArray();
+        var output = V("out", "invoice.pdf");
+        var service = new TemplateRenderService(new CallbackRenderer(() => fileSystem.SeedFile(output, other)), fileSystem);
+
+        var exception = Assert.Throws<IOException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: V("templates", "invoice.md"),
+                Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
+                OutputPath: output)));
+
+        Assert.Contains("--force", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(other, fileSystem.ReadFile(output));
+        Assert.Equal([output], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Render_OutputCreatedDuringRenderWithForce_ReplacesThatFile()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        var output = V("out", "invoice.pdf");
+        var service = new TemplateRenderService(
+            new CallbackRenderer(() => fileSystem.SeedFile(output, "%PDF-OTHER"u8.ToArray())),
+            fileSystem);
+
+        service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: V("templates", "invoice.md"),
+                Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
+                OutputPath: output,
+                Force: true));
+
+        Assert.Equal("%PDF-STUB"u8.ToArray(), fileSystem.ReadFile(output));
+        Assert.Equal([output], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
     public void Render_RendererFailsWithForceOnDisk_KeepsTheExistingFileAndLeavesNoTemporaryFile()
     {
         using var scope = new TempDirectory();

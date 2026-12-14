@@ -60,7 +60,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
 
         // Write every PDF to a temporary file first and move them into place only when all of them are complete:
         // a failure leaves neither partial files nor part of this batch behind, and existing outputs untouched.
-        using var staging = new StagedOutputFiles(_fileSystem);
+        using var staging = new StagedOutputFiles(_fileSystem, options.Force);
         for (var i = 0; i < bound.Length; i++)
         {
             WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], templateBaseDirectory, staging);

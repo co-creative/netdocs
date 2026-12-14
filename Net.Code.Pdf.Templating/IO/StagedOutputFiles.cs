@@ -4,7 +4,9 @@ namespace Net.Code.Pdf.Templating.IO;
 /// Writes a set of output files all or nothing. <see cref="Create"/> opens a temporary file next to each output (same
 /// directory, so the final move is a rename on the same volume); <see cref="Commit"/> moves them all into place once
 /// every one of them is complete. Disposing without committing deletes the temporary files, so a failure leaves
-/// existing output files (overwritten with <c>--force</c>) untouched and no partial files behind.
+/// existing output files (overwritten with <c>--force</c>) untouched and no partial files behind. Without
+/// <c>force</c>, <see cref="Commit"/> never replaces an existing file, also not one that appeared after the
+/// up-front existence check.
 /// </summary>
 /// <remarks>
 /// The moves in <see cref="Commit"/> are atomic per file, not for the set: if a move itself fails (for example
@@ -14,11 +16,15 @@ internal sealed class StagedOutputFiles : IDisposable
 {
     private readonly ITemplateFileSystem _fileSystem;
     private readonly List<(string TemporaryPath, string OutputPath)> _staged = [];
+    private readonly bool _force;
     private bool _committed;
 
-    public StagedOutputFiles(ITemplateFileSystem fileSystem)
+    /// <param name="fileSystem">The file system to write to.</param>
+    /// <param name="force">Whether <see cref="Commit"/> may replace existing output files.</param>
+    public StagedOutputFiles(ITemplateFileSystem fileSystem, bool force)
     {
         _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
+        _force = force;
     }
 
     /// <summary>Opens a new temporary file that <see cref="Commit"/> moves to <paramref name="outputPath"/>.</summary>
@@ -43,7 +49,10 @@ internal sealed class StagedOutputFiles : IDisposable
         return _fileSystem.OpenWrite(temporaryPath);
     }
 
-    /// <summary>Moves every staged file into place, replacing existing outputs.</summary>
+    /// <summary>
+    /// Moves every staged file into place. Existing outputs are replaced only with <c>force</c>; otherwise an
+    /// existing output fails the commit with an <see cref="IOException"/> and is left untouched.
+    /// </summary>
     public void Commit()
     {
         ObjectDisposedException.ThrowIf(_committed, this);
@@ -51,9 +60,25 @@ internal sealed class StagedOutputFiles : IDisposable
 
         foreach (var (temporaryPath, outputPath) in _staged)
         {
-            _fileSystem.MoveFile(temporaryPath, outputPath, overwrite: true);
+            if (!_force && _fileSystem.FileExists(outputPath))
+            {
+                throw AlreadyExists(outputPath, inner: null);
+            }
+
+            try
+            {
+                _fileSystem.MoveFile(temporaryPath, outputPath, overwrite: _force);
+            }
+            catch (IOException ex) when (!_force && _fileSystem.FileExists(outputPath))
+            {
+                // Appeared between the check and the move; the OS message differs per platform.
+                throw AlreadyExists(outputPath, ex);
+            }
         }
     }
+
+    private static IOException AlreadyExists(string outputPath, Exception? inner) =>
+        new($"Output file already exists: '{outputPath}'. Use --force to overwrite.", inner);
 
     /// <summary>Deletes the temporary files that weren't moved into place.</summary>
     public void Dispose()
