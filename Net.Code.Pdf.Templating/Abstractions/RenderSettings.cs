@@ -20,7 +20,7 @@ public sealed record RenderSettings
 
     /// <summary>
     /// The creation and modification date written in the PDF. <see langword="null"/> writes
-    /// <see cref="PdfRenderSettings.DefaultCreationDate"/>, so the same input always gives the same bytes.
+    /// 2000-01-01T00:00:00Z, so the same input always gives the same bytes.
     /// </summary>
     public DateTimeOffset? CreationDate { get; init; }
 

@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.Models;
 
-public static class DocumentBlockTypes
+internal static class DocumentBlockTypes
 {
     public const string Heading = "Heading";
     public const string Paragraph = "Paragraph";

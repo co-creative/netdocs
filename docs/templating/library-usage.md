@@ -221,6 +221,18 @@ Exceptions of other types: a `null` argument throws `ArgumentNullException`, a c
 usual file errors (`FileNotFoundException`, `IOException`, `UnauthorizedAccessException`, `ArgumentException` for
 an empty path).
 
+## Public API
+
+The package's public types are the ones above: `DocumentTemplate` and `DocumentTemplateException` (namespace
+`Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `PdfConformance`,
+`PdfAttachment` and `AttachmentRelationship` (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
+`DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`
+(`Net.Code.Pdf.Templating.Assets`). Everything else is internal: the CLI's batch layer (`TemplateRenderService`,
+`RenderOptions`, `TemplateValidationOptions`, `RenderResult`, its file system abstraction and output planning), the
+parsed models (`DocumentTemplateSpec` and the other `Document*Spec` types), the parser, validator, layout engine and
+PDF writer, and `PdfConformanceNames` and `PdfRenderSettings`. Earlier previews exposed these types; use
+`DocumentTemplate` instead (`Parse`/`Load`, then `Render`, `RenderAsync` or `Validate`).
+
 ## Culture and Containers
 
 Formatting filters use .NET culture data (ICU). Container images often enable invariant globalization

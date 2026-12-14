@@ -1,7 +1,7 @@
 using System.Text.Json;
 namespace Net.Code.Pdf.Templating.Abstractions;
 
-public sealed record TemplateValidationOptions(
+internal sealed record TemplateValidationOptions(
     string TemplateContent,
     string? TemplateName,
     JsonElement? Records = null,

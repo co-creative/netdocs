@@ -224,7 +224,7 @@ public sealed class CommandLineParserTests
         var run = Cli.RunWithInput("[ 1 ]", "template", "validate", "--template", InvoiceTemplate, "--data", "-");
 
         Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Each record in the data payload array must be a JSON object.", run.Error);
+        Assert.Contains("Each record in the data payload array must be a JSON object; record 1 is Number", run.Error);
     }
 
     // ---- parse errors and help ----

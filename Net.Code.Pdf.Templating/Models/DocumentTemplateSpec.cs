@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.Models;
 
-public sealed class DocumentTemplateSpec
+internal sealed class DocumentTemplateSpec
 {
     public string? DocumentTitle { get; init; }
 

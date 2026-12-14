@@ -177,7 +177,7 @@ public sealed class FontAndAssetValidationTests
             Hello
             """;
 
-        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
             new RenderOptions(template, V("templates", "doc.md"), ParseJson("[{}]"), V("out", "doc.pdf")), TestContext.Current.CancellationToken));
 
         Assert.Contains("Century Gothic", exception.Message);

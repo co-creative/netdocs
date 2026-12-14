@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.Models;
 
-public sealed class DocumentTableColumnSpec
+internal sealed class DocumentTableColumnSpec
 {
     public string? Header { get; init; }
 

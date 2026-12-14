@@ -13,7 +13,7 @@ namespace Net.Code.Pdf.Templating.Rendering;
 /// system, relative to the asset base directory; the operating system's fonts are never used. Applications use
 /// <see cref="DocumentTemplate"/>, which renders the same way from any <see cref="IAssetProvider"/>.
 /// </summary>
-public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
+internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 {
     private const string DefaultTitle = "Generated Document";
 

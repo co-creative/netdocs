@@ -357,7 +357,7 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(InvoiceTemplate, data, output));
 
         Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Data payload root must be a JSON array.", run.Error);
+        Assert.Contains("Data payload root must be a JSON array, not Object", run.Error);
         Assert.False(File.Exists(output));
     }
 
@@ -465,7 +465,7 @@ public sealed class CommandLineTests
 
         Assert.Equal(1, run.ExitCode);
         Assert.Contains("Template validation failed:", run.Error);
-        Assert.Contains("Each record in the data payload array must be a JSON object.", run.Error);
+        Assert.Contains("Each record in the data payload array must be a JSON object; record 1 is Number", run.Error);
     }
 
     // ---- template render --conformance ----

@@ -1,6 +1,6 @@
 ## 1. Public API
 
-- [ ] 1.1 Make CLI-oriented types and parser models internal; the batch layer throws `DocumentTemplateException`; docs and package README updated
+- [x] 1.1 Make CLI-oriented types and parser models internal; the batch layer throws `DocumentTemplateException`; docs and package README updated
 - [ ] 1.2 `RenderSettings` stores XMP immutably (clone on set and on read, or a string); test
 
 ## 2. Template semantics

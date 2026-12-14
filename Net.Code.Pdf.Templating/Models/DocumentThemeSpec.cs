@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.Models;
 
-public sealed class DocumentThemeSpec
+internal sealed class DocumentThemeSpec
 {
     public string? FontName { get; init; }
 

@@ -22,7 +22,7 @@ public enum PdfConformance
 /// The names of <see cref="PdfConformance"/> levels in templates (<c>conformance: pdfa-3b</c>) and on the command line
 /// (<c>--conformance pdfa-3b</c>): <c>none</c>, <c>pdfa-2b</c> and <c>pdfa-3b</c>, case-insensitive.
 /// </summary>
-public static class PdfConformanceNames
+internal static class PdfConformanceNames
 {
     /// <summary>The accepted names, for error messages.</summary>
     public const string AcceptedNames = "none, pdfa-2b, pdfa-3b";

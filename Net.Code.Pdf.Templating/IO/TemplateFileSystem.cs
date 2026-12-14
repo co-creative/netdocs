@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.IO;
 
-public sealed class TemplateFileSystem : ITemplateFileSystem
+internal sealed class TemplateFileSystem : ITemplateFileSystem
 {
     public string CurrentDirectory => Directory.GetCurrentDirectory();
 

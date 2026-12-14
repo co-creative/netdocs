@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.Models;
 
-public sealed class DocumentBlockSpec
+internal sealed class DocumentBlockSpec
 {
     public string Type { get; init; } = string.Empty;
 

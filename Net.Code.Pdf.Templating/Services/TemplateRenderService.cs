@@ -6,11 +6,14 @@ using Net.Code.Pdf.Templating.Rendering.Archiving;
 
 namespace Net.Code.Pdf.Templating.Services;
 
-public interface ITemplateRenderService
+internal interface ITemplateRenderService
 {
     /// <summary>
     /// Renders every record and writes the outputs all or nothing. Cancelling <paramref name="cancellationToken"/>
-    /// stops the render with an <see cref="OperationCanceledException"/> and writes nothing.
+    /// stops the render with an <see cref="OperationCanceledException"/> and writes nothing. An invalid template,
+    /// data payload or record throws a <see cref="DocumentTemplateException"/> naming the template, line and record;
+    /// output path problems throw <see cref="ArgumentException"/>, <see cref="InvalidOperationException"/> or
+    /// <see cref="IOException"/>.
     /// </summary>
     RenderResult Render(RenderOptions options, CancellationToken cancellationToken = default);
 
@@ -22,7 +25,7 @@ public interface ITemplateRenderService
 /// from a name pattern, <c>--force</c>, and assets relative to the template file. Every record is bound and
 /// validated before the first file is written.
 /// </summary>
-public sealed class TemplateRenderService : ITemplateRenderService
+internal sealed class TemplateRenderService : ITemplateRenderService
 {
     private readonly IDocumentTemplateRenderer? _renderer;
     private readonly ITemplateFileSystem _fileSystem;
@@ -47,10 +50,10 @@ public sealed class TemplateRenderService : ITemplateRenderService
 
         EnsureMarkdownTemplateName(options.TemplateName);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
-        var records = ResolveRecords(options.Records);
-        var template = Run(() => CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory));
+        var records = ResolveRecords(options.Records, options.TemplateName!);
+        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory);
         var settings = new RenderSettings { Conformance = options.Conformance };
-        var archive = Run(() => template.ResolveArchiving(settings, recordLabel: null));
+        var archive = template.ResolveArchiving(settings, recordLabel: null);
         var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
 
         EnsureOutputPathsWritable(outputPaths, options.Force, _fileSystem);
@@ -60,8 +63,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
         for (var i = 0; i < records.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var index = i;
-            bound[i] = Run(() => template.Bind(records[index], new RecordReference(index, null), culture: null, archive.Conformance));
+            bound[i] = template.Bind(records[i], new RecordReference(i, null), culture: null, archive.Conformance);
         }
 
         // Write every PDF to a temporary file first and move them into place only when all of them are complete:
@@ -88,9 +90,9 @@ public sealed class TemplateRenderService : ITemplateRenderService
         {
             EnsureMarkdownTemplateName(options.TemplateName);
         }
-        catch (Exception ex)
+        catch (DocumentTemplateException ex)
         {
-            return new ValidationResult(false, [ex.Message]);
+            return new ValidationResult(false, ex.Errors);
         }
 
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
@@ -109,7 +111,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
                 return ValidationResult.Success();
             }
 
-            records = ResolveRecords(options.Records.Value);
+            records = ResolveRecords(options.Records.Value, options.TemplateName!);
         }
         catch (DocumentTemplateException ex)
         {
@@ -160,7 +162,7 @@ public sealed class TemplateRenderService : ITemplateRenderService
     {
         // Render before creating the file, so a layout error never creates one.
         var bytes = _renderer is null
-            ? Run(() => template.RenderBound(bound, settings, archive, record, cancellationToken))
+            ? template.RenderBound(bound, settings, archive, record, cancellationToken)
             : null;
 
         using var stream = staging.Create(outputPath);
@@ -174,44 +176,47 @@ public sealed class TemplateRenderService : ITemplateRenderService
         }
     }
 
-    /// <summary>Template errors surface as <see cref="InvalidOperationException"/>, as before the library API.</summary>
-    private static T Run<T>(Func<T> action)
-    {
-        try
-        {
-            return action();
-        }
-        catch (DocumentTemplateException ex)
-        {
-            throw new InvalidOperationException(ex.Message, ex);
-        }
-    }
-
-    private static IReadOnlyList<JsonElement> ResolveRecords(JsonElement records)
+    /// <summary>
+    /// The records of the data payload: a non-empty JSON array of objects. Anything else is a
+    /// <see cref="DocumentTemplateException"/> naming the template (and the record).
+    /// </summary>
+    private static IReadOnlyList<JsonElement> ResolveRecords(JsonElement records, string templateName)
     {
         if (records.ValueKind != JsonValueKind.Array)
         {
-            throw new ArgumentException("Data payload root must be a JSON array.", nameof(records));
+            throw DataError($"Data payload root must be a JSON array, not {records.ValueKind}", templateName, record: null);
         }
 
         var resolved = new List<JsonElement>();
 
+        var index = 0;
         foreach (var record in records.EnumerateArray())
         {
             if (record.ValueKind != JsonValueKind.Object)
             {
-                throw new ArgumentException("Each record in the data payload array must be a JSON object.", nameof(records));
+                var label = new RecordReference(index, null).ToString();
+                throw DataError(
+                    $"Each record in the data payload array must be a JSON object; record {label} is {record.ValueKind}",
+                    templateName,
+                    label);
             }
 
             resolved.Add(record.Clone());
+            index++;
         }
 
         if (resolved.Count == 0)
         {
-            throw new ArgumentException("Data payload array must contain at least one record.", nameof(records));
+            throw DataError("Data payload array must contain at least one record", templateName, record: null);
         }
 
         return resolved;
+    }
+
+    private static DocumentTemplateException DataError(string message, string templateName, string? record)
+    {
+        var location = record is null ? $"in '{templateName}'" : $"in '{templateName}' for record {record}";
+        return new DocumentTemplateException($"{message} ({location}).", templateName, line: null, record);
     }
 
     private static void EnsureOutputPathsWritable(
@@ -256,9 +261,11 @@ public sealed class TemplateRenderService : ITemplateRenderService
     {
         if (string.IsNullOrWhiteSpace(templateName))
         {
-            throw new ArgumentException(
+            throw new DocumentTemplateException(
                 "Template name with .md or .markdown extension is required.",
-                nameof(templateName));
+                templateName,
+                line: null,
+                record: null);
         }
 
         var extension = Path.GetExtension(templateName);
@@ -268,7 +275,11 @@ public sealed class TemplateRenderService : ITemplateRenderService
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Unsupported template format '{extension}'. Only Markdown templates (.md, .markdown) are supported.");
+        throw new DocumentTemplateException(
+            $"Unsupported template format '{extension}'. Only Markdown templates (.md, .markdown) are supported " +
+            $"(in '{templateName}').",
+            templateName,
+            line: null,
+            record: null);
     }
 }

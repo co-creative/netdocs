@@ -70,6 +70,8 @@ await template.RenderAsync(record, stream, new RenderSettings { RecordId = "Q-1"
   library knows no invoice formats: what is attached is the application's business.
 - Deterministic: the same template, record, assets and settings give byte-identical PDFs.
 - Errors: `DocumentTemplateException` naming the template, line, record and field.
+- Small API: `DocumentTemplate`, its options and settings records, the asset providers and the archiving types;
+  everything else (the CLI's batch layer, the parsed models) is internal.
 - No dependencies: its own PDF writer (no third-party PDF library), no native or HTML engine.
 
 ## Documentation

@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.Models;
 
-public sealed class DocumentPageSpec
+internal sealed class DocumentPageSpec
 {
     public string? Size { get; init; }
 

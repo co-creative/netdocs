@@ -221,7 +221,7 @@ public sealed class PdfArchivingTests
         using var records = JsonDocument.Parse("""[{ "number": "1" }]""");
         var service = new TemplateRenderService();
 
-        var ex = Assert.Throws<InvalidOperationException>(() => service.Render(new RenderOptions(
+        var ex = Assert.Throws<DocumentTemplateException>(() => service.Render(new RenderOptions(
             TemplateContent: HelveticaTemplate,
             TemplateName: templatePath,
             Records: records.RootElement.Clone(),

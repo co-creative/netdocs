@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Models;
@@ -295,13 +296,63 @@ public class TemplateRenderServiceTests
     }
 
     [Fact]
+    public void Render_NonObjectRecord_ThrowsDocumentTemplateExceptionNamingTheRecord()
+    {
+        var renderer = new StubRenderer();
+        var fileSystem = new InMemoryTemplateFileSystem(Root);
+        var service = new TemplateRenderService(renderer, fileSystem);
+        var templateName = V("templates", "invoice.md");
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+            new RenderOptions(
+                TemplateContent: InvoiceMarkdownTemplate,
+                TemplateName: templateName,
+                Records: ParseJson("""[{ "invoiceNo": "INV-1001" }, 42]"""),
+                OutputPath: V("out"),
+                NamePattern: "{invoiceNo}.pdf"), TestContext.Current.CancellationToken));
+
+        Assert.Equal("2", exception.Record);
+        Assert.Equal(templateName, exception.TemplateName);
+        Assert.Contains("must be a JSON object", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("for record 2", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Parameter", exception.Message, StringComparison.Ordinal);
+        Assert.Empty(renderer.RenderCalls);
+    }
+
+    [Fact]
+    public void Render_EmptyPayload_ThrowsDocumentTemplateException()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+            new RenderOptions(InvoiceMarkdownTemplate, V("templates", "invoice.md"), ParseJson("[]"), V("out", "a.pdf")),
+            TestContext.Current.CancellationToken));
+
+        Assert.Null(exception.Record);
+        Assert.Contains("at least one record", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Render_InvalidTemplate_ThrowsDocumentTemplateExceptionWithTheLine()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+            new RenderOptions("Intro\n\n::: unknown\n:::\n", V("templates", "broken.md"), ParseJson("[{}]"), V("out", "a.pdf")),
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(3, exception.Line);
+        Assert.Null(exception.Record);
+    }
+
+    [Fact]
     public void Render_MultipleRecords_InvalidLaterRecord_WritesNoFiles()
     {
         var renderer = new StubRenderer();
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(renderer, fileSystem);
 
-        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
@@ -319,6 +370,8 @@ public class TemplateRenderServiceTests
                 NamePattern: "{invoiceNo}.pdf"), TestContext.Current.CancellationToken));
 
         Assert.Contains("record 2", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("2", exception.Record);
+        Assert.Equal(18, exception.Line);
         Assert.Empty(renderer.RenderCalls);
         Assert.False(fileSystem.FileExists(V("out", "INV-1001.pdf")));
     }

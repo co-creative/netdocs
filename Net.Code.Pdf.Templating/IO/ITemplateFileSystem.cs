@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Templating.IO;
 
-public interface ITemplateFileSystem
+internal interface ITemplateFileSystem
 {
     string CurrentDirectory { get; }
 
