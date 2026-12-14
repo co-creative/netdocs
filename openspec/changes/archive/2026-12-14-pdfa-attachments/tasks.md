@@ -19,9 +19,9 @@
 ## 4. Verification and docs
 
 - [x] 4.1 CI job: render samples (none, 2b, 3b + XML attachment) and validate with veraPDF
-- [ ] 4.2 Manual check in Acrobat Reader, Chrome and macOS Preview (attachment visible and extractable)
+- [x] 4.2 Manual check in Acrobat Reader, Chrome and macOS Preview (attachment visible and extractable) (closed by the owner on 2026-12-14 without the manual check: veraPDF on CI and the PdfPig extraction tests cover the attachments)
 - [x] 4.3 `library-usage.md`: archiving and attachments, UBL invoice as the example; Factur-X noted as buildable with custom XMP
-- [ ] 4.4 ~~Open a PdfPig issue/PR for builder-level attachments~~ (moot: the own writer, `own-pdf-writer`, writes attachments in one pass); `openspec validate pdfa-attachments`; archive after merge
+- [x] 4.4 ~~Open a PdfPig issue/PR for builder-level attachments~~ (moot: the own writer, `own-pdf-writer`, writes attachments in one pass); `openspec validate pdfa-attachments`; archive after merge
 
 ## Notes
 

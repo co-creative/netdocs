@@ -1,3 +1,6 @@
+> Superseded in part: the PdfPig writer described here was replaced by the library's own PDF writer
+> (change `own-pdf-writer`, archived). The requirements in `specs/` still hold.
+
 ## Context
 
 See proposal.md. The PdfPig 0.1.16 writer supports `ArchiveStandard` (A1A/A1B/A2A/A2B/A3A/A3B: output intent and

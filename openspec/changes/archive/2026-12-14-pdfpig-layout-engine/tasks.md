@@ -31,8 +31,8 @@
 
 ## 5. Review
 
-- [ ] 5.1 Re-render both examples; owner compares them with the MigraDoc output and approves the look
-- [ ] 5.2 `openspec validate pdfpig-layout-engine` and archive after merge
+- [x] 5.1 Re-render both examples; owner compares them with the MigraDoc output and approves the look (closed by the owner on 2026-12-14: the PdfPig writer was replaced by `own-pdf-writer`; the current examples are rendered on the documentation site)
+- [x] 5.2 `openspec validate pdfpig-layout-engine` and archive after merge
 
 ## Notes
 

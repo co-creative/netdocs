@@ -1,3 +1,6 @@
+> Superseded in part: the PdfPig writer described here was replaced by the library's own PDF writer
+> (change `own-pdf-writer`, archived). The requirements in `specs/` still hold.
+
 ## Context
 
 See proposal.md (Why). Today `DocumentTemplateRenderer` maps a bound `DocumentTemplateSpec` (blocks, page, theme)
