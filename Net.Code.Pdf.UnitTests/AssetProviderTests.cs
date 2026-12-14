@@ -39,11 +39,11 @@ public sealed class AssetProviderTests
     }
 
     [Theory]
-    [InlineData("data:image/gif;base64,R0lGODlhAQABAAAAACw=", "only image/png and image/jpeg")]
+    [InlineData("data:image/gif;base64,R0lGODlhAQABAAAAACw=", "only image/png, image/jpeg and image/svg+xml")]
     [InlineData("data:image/png,plain", "without ';base64'")]
     [InlineData("data:image/png;base64,***", "invalid base64")]
     [InlineData("data:image/png;base64,", "without data")]
-    [InlineData("data:image/png;base64,R0lGODlhAQABAAAAACw=", "only PNG and JPEG")]
+    [InlineData("data:image/png;base64,R0lGODlhAQABAAAAACw=", "only PNG, JPEG and SVG")]
     public void DataUri_Invalid_FailsNamingTheBlockLineAndRecord(string uri, string expected)
     {
         var template = DocumentTemplate.Parse(ImageTemplate, new TemplateOptions { Name = "doc.md" });

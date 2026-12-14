@@ -12,8 +12,10 @@ builder, and must stay dependency-free, deterministic and browser-compatible.
   `/XObject` dictionary don't change: it scales the form by the laid-out size over the natural size. (A unit-square
   box would lose precision: PDF numbers are written with 5 decimals.) Deduplication uses the same content hash as images. The layout needs only the intrinsic aspect ratio.
 - **Intrinsic size.** From `width`/`height` (in `px`, `pt`, `mm`, `cm`, `in`; unitless = px at 96 dpi), else from the
-  `viewBox`. Without either, validation fails: the image block must then give both a width and a height.
-- **Own parser on `System.Xml`.** `XmlReader` with `DtdProcessing.Prohibit` and no resolver; SVG namespace only.
+  `viewBox`. Without either, validation fails (the SVG has no size or aspect ratio of its own).
+- **Own parser on `System.Xml`.** `XmlReader` with `DtdProcessing.Ignore` and no resolver: the DOCTYPE line
+  editors write is skipped unprocessed, and an entity reference is then an undeclared entity, which fails. SVG
+  namespace only; title, desc, metadata and foreign-namespace (editor) content are skipped.
   Path data parsed by a small tokenizer; elliptical arcs converted to cubic Béziers (SVG implementation notes F.6);
   `rect` with `rx`/`ry`, `circle`, `ellipse` written as Béziers (4 segments, the standard kappa).
 - **Styles.** Presentation attributes and `style="prop: value"` declarations, inherited down the tree as SVG

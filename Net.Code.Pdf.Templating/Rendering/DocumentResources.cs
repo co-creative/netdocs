@@ -48,7 +48,7 @@ internal sealed class DocumentResources : ILayoutResources
     public ImageInfo GetImage(string imagePath) => LoadImage(imagePath).Info;
 
     /// <summary>The image prepared for the PDF writer.</summary>
-    public PdfImage GetPdfImage(string imagePath) => LoadImage(imagePath).Image;
+    public IPaintedXObject GetPdfImage(string imagePath) => LoadImage(imagePath).Image;
 
     private IFontMetrics LoadTrueType(DocumentFontFamilySpec family, FontStyle style)
     {
@@ -80,12 +80,17 @@ internal sealed class DocumentResources : ILayoutResources
             throw new InvalidOperationException(error);
         }
 
-        var pdfImage = info.Format == ImageFormat.Png ? PngImage.Create(bytes, label) : JpegImage.Create(bytes, label);
+        IPaintedXObject pdfImage = info.Format switch
+        {
+            ImageFormat.Svg => info.Svg!,
+            ImageFormat.Png => PngImage.Create(bytes, label),
+            _ => JpegImage.Create(bytes, label),
+        };
         var image = new LoadedImage(pdfImage, info);
 
         _images[imagePath] = image;
         return image;
     }
 
-    private sealed record LoadedImage(PdfImage Image, ImageInfo Info);
+    private sealed record LoadedImage(IPaintedXObject Image, ImageInfo Info);
 }

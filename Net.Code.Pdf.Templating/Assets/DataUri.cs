@@ -1,12 +1,15 @@
 namespace Net.Code.Pdf.Templating.Assets;
 
 /// <summary>
-/// Decodes image paths that are <c>data:</c> URIs (<c>data:image/png;base64,…</c> or <c>data:image/jpeg;base64,…</c>),
-/// so a record can carry its own image, such as a QR code.
+/// Decodes image paths that are <c>data:</c> URIs (<c>data:image/png;base64,…</c>, <c>data:image/jpeg;base64,…</c>, or
+/// <c>data:image/svg+xml,…</c> as base64 or percent-encoded text), so a record can carry its own image, such as a QR
+/// code.
 /// </summary>
 internal static class DataUri
 {
-    private static readonly string[] MediaTypes = ["image/png", "image/jpeg", "image/jpg"];
+    private const string SvgMediaType = "image/svg+xml";
+
+    private static readonly string[] MediaTypes = ["image/png", "image/jpeg", "image/jpg", SvgMediaType];
 
     public static bool IsDataUri(string? path)
     {
@@ -30,10 +33,20 @@ internal static class DataUri
         if (!MediaTypes.Contains(mediaType, StringComparer.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                $"{label} is a data: URI of type '{mediaType}'; only image/png and image/jpeg are supported.");
+                $"{label} is a data: URI of type '{mediaType}'; only image/png, image/jpeg and image/svg+xml are supported.");
         }
 
-        if (!parameters.Skip(1).Contains("base64", StringComparer.OrdinalIgnoreCase))
+        var base64 = parameters.Skip(1).Contains("base64", StringComparer.OrdinalIgnoreCase);
+        if (!base64 && mediaType.Equals(SvgMediaType, StringComparison.OrdinalIgnoreCase))
+        {
+            // SVG as percent-encoded text (data:image/svg+xml,%3Csvg ...): the text is the data, spaces included.
+            var text = Uri.UnescapeDataString(trimmed[(comma + 1)..]);
+            return text.Length != 0
+                ? System.Text.Encoding.UTF8.GetBytes(text)
+                : throw new InvalidOperationException($"{label} is a data: URI without data.");
+        }
+
+        if (!base64)
         {
             throw new InvalidOperationException($"{label} is a data: URI without ';base64'; only base64 data is supported.");
         }

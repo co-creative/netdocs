@@ -134,15 +134,77 @@ internal sealed class PdfContentBuilder
         return Operator("Tj");
     }
 
-    /// <summary>Paints an image XObject into the rectangle with lower-left corner (x, y).</summary>
-    public PdfContentBuilder DrawImage(string resourceName, double x, double y, double width, double height)
+    /// <summary>
+    /// Paints an XObject scaled by (<paramref name="scaleX"/>, <paramref name="scaleY"/>) with its origin at (x, y). An
+    /// image XObject is a unit square, so for an image the scale is the size it is drawn at.
+    /// </summary>
+    public PdfContentBuilder DrawImage(string resourceName, double x, double y, double scaleX, double scaleY)
     {
         SaveState();
-        Transform(width, 0, 0, height, x, y);
+        Transform(scaleX, 0, 0, scaleY, x, y);
         PdfName.Of(resourceName).WriteTo(_buffer);
         Space();
         Operator("Do");
         return RestoreState();
+    }
+
+    /// <summary>Paints a form XObject in the current coordinate system (<c>Do</c>).</summary>
+    public PdfContentBuilder PaintXObject(string resourceName) => Name(resourceName).Operator("Do");
+
+    public PdfContentBuilder CurveTo(double x1, double y1, double x2, double y2, double x, double y) =>
+        Numbers(x1, y1, x2, y2, x, y).Operator("c");
+
+    public PdfContentBuilder ClosePath() => Operator("h");
+
+    /// <summary>Fills (nonzero or even-odd), strokes, or both, then ends the path.</summary>
+    public PdfContentBuilder Paint(bool fill, bool stroke, bool evenOdd)
+    {
+        return (fill, stroke) switch
+        {
+            (true, true) => Operator(evenOdd ? "B*" : "B"),
+            (true, false) => Operator(evenOdd ? "f*" : "f"),
+            (false, true) => Operator("S"),
+            _ => Operator("n"),
+        };
+    }
+
+    /// <summary>Line cap (0 butt, 1 round, 2 square), join (0 miter, 1 round, 2 bevel) and miter limit.</summary>
+    public PdfContentBuilder SetLineStyle(int cap, int join, double miterLimit) =>
+        Numbers(cap).Operator("J").Numbers(join).Operator("j").Numbers(miterLimit).Operator("M");
+
+    /// <summary>A dash pattern (<c>d</c>): an empty array is a solid line.</summary>
+    public PdfContentBuilder SetDash(IReadOnlyList<double> dashes, double phase)
+    {
+        Ascii("[");
+        foreach (var dash in dashes)
+        {
+            Numbers(dash);
+        }
+
+        Ascii("] ");
+        return Numbers(phase).Operator("d");
+    }
+
+    /// <summary>Applies an <c>/ExtGState</c> resource (<c>gs</c>).</summary>
+    public PdfContentBuilder SetGraphicsState(string resourceName) => Name(resourceName).Operator("gs");
+
+    public PdfContentBuilder SetFillColor(double r, double g, double b) => Numbers(r, g, b).Operator("rg");
+
+    public PdfContentBuilder SetStrokeColor(double r, double g, double b) => Numbers(r, g, b).Operator("RG");
+
+    /// <summary>Fills with a pattern resource: <c>/Pattern cs /name scn</c>.</summary>
+    public PdfContentBuilder SetFillPattern(string resourceName) =>
+        Name("Pattern").Operator("cs").Name(resourceName).Operator("scn");
+
+    /// <summary>Strokes with a pattern resource: <c>/Pattern CS /name SCN</c>.</summary>
+    public PdfContentBuilder SetStrokePattern(string resourceName) =>
+        Name("Pattern").Operator("CS").Name(resourceName).Operator("SCN");
+
+    private PdfContentBuilder Name(string name)
+    {
+        PdfName.Of(name).WriteTo(_buffer);
+        Space();
+        return this;
     }
 
     private PdfContentBuilder Color(byte r, byte g, byte b) => Numbers(r / 255d, g / 255d, b / 255d);

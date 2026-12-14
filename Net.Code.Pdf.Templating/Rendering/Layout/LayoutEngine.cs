@@ -114,12 +114,10 @@ internal static class LayoutEngine
         double? width,
         double? height,
         bool keepAspectRatio,
-        int widthPixels,
-        int heightPixels)
+        double naturalWidth,
+        double naturalHeight)
     {
-        // Without a declared size, one pixel is one point (72 dpi).
-        double naturalWidth = widthPixels;
-        double naturalHeight = heightPixels;
+        // Without a declared size, the natural size: one point per pixel (72 dpi) for PNG and JPEG, the SVG's own size.
 
         if (width is { } w && height is { } h)
         {
@@ -449,7 +447,7 @@ internal static class LayoutEngine
         private (double Width, double Height) ResolveFlowImageSize(ImageBlock block)
         {
             var info = _resources.GetImage(block.ImagePath);
-            var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.WidthPixels, info.HeightPixels);
+            var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.NaturalWidth, info.NaturalHeight);
 
             if (width > _width)
             {
@@ -490,7 +488,7 @@ internal static class LayoutEngine
         private void AddPositionedImage(ImageBlock block, FramePosition position)
         {
             var info = _resources.GetImage(block.ImagePath);
-            var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.WidthPixels, info.HeightPixels);
+            var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.NaturalWidth, info.NaturalHeight);
             Items.Add(new ImageItem(block.ImagePath, position.Left, position.Top, width, height));
         }
 

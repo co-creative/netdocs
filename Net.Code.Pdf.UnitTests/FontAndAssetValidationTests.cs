@@ -313,7 +313,7 @@ public sealed class FontAndAssetValidationTests
     }
 
     [Fact]
-    public void Validate_BmpImage_FailsStatingOnlyPngAndJpegAreSupported()
+    public void Validate_BmpImage_FailsStatingOnlyPngJpegAndSvgAreSupported()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         fileSystem.SeedFile(V("templates", "logo.bmp"), [0x42, 0x4D, 0x3A, 0x00, 0x00, 0x00, 0x00, 0x00]);
@@ -328,7 +328,7 @@ public sealed class FontAndAssetValidationTests
         Assert.False(result.IsValid);
         var error = Assert.Single(result.Errors);
         Assert.Contains("blocks[0].imagePath", error, StringComparison.Ordinal);
-        Assert.Contains("only PNG and JPEG images are supported", error, StringComparison.Ordinal);
+        Assert.Contains("only PNG, JPEG and SVG images are supported", error, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -454,9 +454,9 @@ public sealed class FontAndAssetValidationTests
     [Fact]
     public void ImageInfo_OtherFormat_Throws()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read("GIF89a.."u8, "blocks[0].imagePath"));
+        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read("GIF89a.."u8.ToArray(), "blocks[0].imagePath"));
 
-        Assert.Contains("only PNG and JPEG", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("only PNG, JPEG and SVG", exception.Message, StringComparison.Ordinal);
     }
 
     // SOI, then a SOF0 frame header: precision 8, 100 x 200 pixels, the given number of components.

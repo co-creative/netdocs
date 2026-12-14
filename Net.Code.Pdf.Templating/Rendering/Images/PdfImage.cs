@@ -9,7 +9,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Images;
 /// <see cref="ContentHash"/> identifies the source bytes, so a painter embeds the same image once however often it
 /// is used. Built by <see cref="JpegImage"/> and <see cref="PngImage"/>.
 /// </summary>
-internal sealed class PdfImage
+internal sealed class PdfImage : IPaintedXObject
 {
     private readonly PdfObject _colorSpace;
     private readonly ReadOnlyMemory<byte> _data;
@@ -46,6 +46,11 @@ internal sealed class PdfImage
     public int Width { get; }
 
     public int Height { get; }
+
+    /// <summary>An image XObject fills the unit square.</summary>
+    public double BoxWidth => 1;
+
+    public double BoxHeight => 1;
 
     /// <summary>Whether the image has a soft mask (any pixel not fully opaque).</summary>
     public bool HasSoftMask => _softMask is not null;

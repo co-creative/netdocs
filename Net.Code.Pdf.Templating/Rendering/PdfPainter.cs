@@ -171,7 +171,8 @@ internal static class PdfPainter
             }
 
             pageImages[added.Name] = added.Reference;
-            content.DrawImage(added.Name, item.X, pageHeight - item.Top - item.Height, item.Width, item.Height);
+            // The XObject's box (a unit square for an image, the natural size for an SVG) scaled to the laid-out size.
+            content.DrawImage(added.Name, item.X, pageHeight - item.Top - item.Height, item.Width / image.BoxWidth, item.Height / image.BoxHeight);
         }
 
         private static void PaintRectangle(PdfContentBuilder content, RectangleItem rectangle, double pageHeight)

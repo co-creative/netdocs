@@ -1,19 +1,30 @@
 using System.Globalization;
+using Net.Code.Pdf.Templating.Rendering.Images.Svg;
 
 namespace Net.Code.Pdf.Templating.Rendering.Images;
 
 internal enum ImageFormat
 {
     Png,
-    Jpeg
+    Jpeg,
+    Svg
 }
 
 /// <summary>
-/// Format, pixel size and colour components of a PNG or JPEG image, read from its header. <see cref="Components"/>
-/// is the JPEG frame's component count (1 gray, 3 YCbCr/RGB, 4 CMYK/YCCK) or the PNG colour type's sample count.
+/// Format, pixel size and colour components of a PNG or JPEG image, read from its header, or of an SVG image.
+/// <see cref="Components"/> is the JPEG frame's component count (1 gray, 3 YCbCr/RGB, 4 CMYK/YCCK) or the PNG
+/// colour type's sample count (0 for SVG). <see cref="NaturalWidth"/> and <see cref="NaturalHeight"/> are the size
+/// in points without a declared size: one point per pixel for PNG and JPEG, the SVG's own size for SVG.
 /// </summary>
 internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int HeightPixels, int Components)
 {
+    public double NaturalWidth { get; init; } = WidthPixels;
+
+    public double NaturalHeight { get; init; } = HeightPixels;
+
+    /// <summary>The converted drawing of an SVG image, so that it is parsed once.</summary>
+    public SvgImage? Svg { get; init; }
+
     /// <summary>The number of leading bytes <see cref="TryDetectFormat"/> needs.</summary>
     public const int SignatureLength = 8;
 
@@ -43,9 +54,23 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
         return false;
     }
 
-    /// <summary>Reads the format and pixel size; throws when the bytes are not a well-formed PNG or JPEG header.</summary>
-    public static ImageInfo Read(ReadOnlySpan<byte> bytes, string label)
+    /// <summary>
+    /// Reads the format and size; throws when the bytes are not a well-formed PNG or JPEG header, or an SVG image this
+    /// library can draw (an SVG is parsed and converted completely).
+    /// </summary>
+    public static ImageInfo Read(byte[] bytes, string label)
     {
+        if (!TryDetectFormat(bytes, out _) && SvgDocument.LooksLikeSvg(bytes))
+        {
+            var svg = SvgImage.Create(bytes, label);
+            return new ImageInfo(ImageFormat.Svg, (int)Math.Ceiling(svg.BoxWidth), (int)Math.Ceiling(svg.BoxHeight), 0)
+            {
+                NaturalWidth = svg.BoxWidth,
+                NaturalHeight = svg.BoxHeight,
+                Svg = svg,
+            };
+        }
+
         if (!TryDetectFormat(bytes, out var format))
         {
             throw new InvalidOperationException(UnsupportedFormatMessage(label));
@@ -69,7 +94,7 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
 
     public static string UnsupportedFormatMessage(string label)
     {
-        return $"{label} is not a PNG or JPEG image; only PNG and JPEG images are supported.";
+        return $"{label} is not a PNG, JPEG or SVG image; only PNG, JPEG and SVG images are supported.";
     }
 
     // PNG and JPEG: the header checks embedding makes, so that validation rejects what rendering would.

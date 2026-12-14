@@ -60,12 +60,21 @@ content in foreign namespaces SHALL be ignored.
 - **THEN** they are ignored and the drawing renders
 
 ### Requirement: Safe SVG parsing
-SVG parsing SHALL refuse DTDs and external references, and SHALL fail validation when the file exceeds the size,
-element, path-command, nesting or `use`-depth limits, or when `use` references form a cycle.
+SVG parsing SHALL skip a document type declaration without processing it, SHALL refuse entity references and
+external references, and SHALL fail validation when the file exceeds the size, element, path-command, nesting or
+`use`-depth limits (counted after `use` expansion), or when `use` references form a cycle.
+
+#### Scenario: Plain DOCTYPE
+- **WHEN** an SVG starts with the usual `<!DOCTYPE svg PUBLIC ...>` line that editors write
+- **THEN** the declaration is ignored, nothing is fetched, and the drawing renders
 
 #### Scenario: Entity expansion
-- **WHEN** an SVG declares a DTD with entities
-- **THEN** validation fails without expanding the entities
+- **WHEN** an SVG declares entities in its DTD and uses them
+- **THEN** validation fails without expanding the entities or reading external files
+
+#### Scenario: Expansion through use
+- **WHEN** nested `use` elements would instantiate more elements than the limit
+- **THEN** validation fails naming the limit
 
 #### Scenario: External reference
 - **WHEN** a `use` element refers to another file or a URL
