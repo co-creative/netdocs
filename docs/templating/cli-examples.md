@@ -23,6 +23,10 @@ netpdf template render --template .\templates\invoice.md --data .\data\invoices.
 ## Render Multiple PDFs
 
 When the input array contains multiple records, `--output` is a directory and `--name` is required.
+The file names are made safe the same way on every OS: `< > : " / \ | ? *` and control characters become `_`,
+trailing dots and spaces are removed, a reserved Windows device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`,
+`LPT1`-`LPT9`, also with an extension) gets a `_` prefix, and `.pdf` is added when missing. Split `--suffixes` get the
+same character replacement and trimming.
 
 ```powershell
 netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output --name "{invoiceNo}.pdf"

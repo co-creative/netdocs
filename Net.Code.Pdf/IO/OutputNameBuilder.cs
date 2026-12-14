@@ -1,3 +1,5 @@
+using Net.Code.Pdf.Templating.IO;
+
 namespace Net.Code.Pdf.IO;
 
 public static class OutputNameBuilder
@@ -85,7 +87,7 @@ public static class OutputNameBuilder
 
     private static IReadOnlyList<string> ResolveSuffixes(IReadOnlyList<string>? suffixes, int outputCount)
     {
-        IReadOnlyList<string> resolved = suffixes ??
+        IReadOnlyList<string> resolved = suffixes?.Select(SanitizeSuffix).ToArray() ??
             Enumerable.Range(1, outputCount)
                 .Select(value => value.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .ToArray();
@@ -102,7 +104,6 @@ public static class OutputNameBuilder
 
         foreach (var suffix in resolved)
         {
-            ValidateSuffix(suffix);
             if (!unique.Add(suffix))
             {
                 throw new ArgumentException($"Duplicate suffix '{suffix}' is not allowed.", nameof(suffixes));
@@ -112,22 +113,23 @@ public static class OutputNameBuilder
         return resolved;
     }
 
-    private static void ValidateSuffix(string suffix)
+    /// <summary>
+    /// Invalid file name characters (the same on every OS, path separators included) become <c>_</c>; trailing dots
+    /// and spaces are removed.
+    /// </summary>
+    private static string SanitizeSuffix(string suffix)
     {
         if (string.IsNullOrWhiteSpace(suffix))
         {
             throw new ArgumentException("Suffix values must be non-empty.");
         }
 
-        if (suffix.Contains('/') || suffix.Contains('\\'))
+        var sanitized = FileNameSanitizer.SanitizePart(suffix);
+        if (sanitized.Length == 0)
         {
-            throw new ArgumentException($"Suffix '{suffix}' cannot contain path separators.");
+            throw new ArgumentException($"Suffix '{suffix}' is empty without its trailing dots and spaces.");
         }
 
-        var invalidChars = Path.GetInvalidFileNameChars();
-        if (suffix.IndexOfAny(invalidChars) >= 0)
-        {
-            throw new ArgumentException($"Suffix '{suffix}' contains invalid file name characters.");
-        }
+        return sanitized;
     }
 }

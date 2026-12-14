@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Net.Code.Pdf.Templating.IO;
@@ -121,7 +120,7 @@ internal static partial class OutputPathPlanner
             return value;
         });
 
-        var sanitized = SanitizeFileName(rendered);
+        var sanitized = FileNameSanitizer.Sanitize(rendered.Trim());
 
         if (string.IsNullOrWhiteSpace(sanitized))
         {
@@ -188,32 +187,6 @@ internal static partial class OutputPathPlanner
 
         value = default;
         return false;
-    }
-
-    private static string SanitizeFileName(string value)
-    {
-        var trimmed = value.Trim();
-        if (trimmed.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        var invalidChars = Path.GetInvalidFileNameChars();
-        var builder = new StringBuilder(trimmed.Length);
-
-        foreach (var c in trimmed)
-        {
-            if (Array.IndexOf(invalidChars, c) >= 0 || c == '/' || c == '\\')
-            {
-                builder.Append('_');
-            }
-            else
-            {
-                builder.Append(c);
-            }
-        }
-
-        return builder.ToString();
     }
 
     [GeneratedRegex("\\{([A-Za-z0-9_.-]+)\\}", RegexOptions.CultureInvariant)]

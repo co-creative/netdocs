@@ -3,7 +3,7 @@
 - [x] 1.1 Commit moves without overwrite unless `--force`; test with a file created between check and commit
 - [x] 1.2 Commit rolls back replaced outputs (backup then restore) and removes directories it created; test a failing move
 - [x] 1.3 Cancellation: CLI actions take the token, render and split honour it, temp files removed; test
-- [ ] 1.4 OS-independent output-name sanitising (Windows-invalid characters, reserved names, trailing dots/spaces) in batch names and split suffixes
+- [x] 1.4 OS-independent output-name sanitising (Windows-invalid characters, reserved names, trailing dots/spaces) in batch names and split suffixes
 - [ ] 1.5 README: describe the commit guarantees exactly
 
 ## 2. Templating
