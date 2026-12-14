@@ -62,7 +62,7 @@ locally with `tools/build-site.sh` (Git Bash on Windows), which writes `_site/`.
 - [Template format](docs/templating/template-format.md): front matter, directives, tables, fonts, formatting filters
 - [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors
 - [CLI reference](docs/CLI.md) and [CLI examples](docs/templating/cli-examples.md)
-- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers), a fiscal certificate letter,
+- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers),
   the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), and a lorem ipsum text in four fonts
   showing paragraphs, headings and page breaks (`example/typography`)
 - [OpenSpec changes](openspec/): current proposals and specs

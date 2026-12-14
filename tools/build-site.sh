@@ -16,9 +16,6 @@ netpdf() { dotnet run --no-build --project Net.Code.Pdf/Net.Code.Pdf.csproj -c R
 
 netpdf template render --template example/invoices/templates/invoice.md \
   --data example/invoices/data/invoices.batch.json --output "$examples/invoices" --name "{invoiceNo}.pdf"
-netpdf template render --template example/fiscal-certifications/templates/fiscal-certificate.md \
-  --data example/fiscal-certifications/data/certificates.batch.json --output "$examples/fiscal-certifications" \
-  --name "{certificateNumber}.pdf"
 dotnet run example/archiving/render-pdfa.cs -- "$examples/archiving"
 for font in lato helvetica times courier; do
   netpdf template render --template "example/typography/templates/typography-$font.md" \

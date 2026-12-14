@@ -16,7 +16,7 @@ public sealed class TrueTypeFileTests
 
     internal static byte[] Lato(string face = "Lato-Regular.ttf")
     {
-        return File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fiscal-certifications", "fonts", face));
+        return File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", face));
     }
 
     [Theory]

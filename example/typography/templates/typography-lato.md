@@ -5,10 +5,10 @@ page:
   marginsCm: [2.0, 2.0, 2.0, 2.0]
 fonts:
   Lato:
-    regular: ../../fiscal-certifications/fonts/Lato-Regular.ttf
-    bold: ../../fiscal-certifications/fonts/Lato-Bold.ttf
-    italic: ../../fiscal-certifications/fonts/Lato-Italic.ttf
-    boldItalic: ../../fiscal-certifications/fonts/Lato-BoldItalic.ttf
+    regular: ../../fonts/Lato-Regular.ttf
+    bold: ../../fonts/Lato-Bold.ttf
+    italic: ../../fonts/Lato-Italic.ttf
+    boldItalic: ../../fonts/Lato-BoldItalic.ttf
 theme:
   fontName: "Lato"
   fontSize: 11

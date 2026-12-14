@@ -42,7 +42,7 @@ public sealed class PdfRenderingTests
     {
         // Simple fonts hold at most 255 codes; a Type 0 font has no such limit, and positions must follow the widths.
         var lato = new TrueTypeFontMetrics(
-            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fiscal-certifications", "fonts", "Lato-Regular.ttf")),
+            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")),
             "Lato");
         var characters = Enumerable.Range(0x21, 0x7E - 0x20).Concat(Enumerable.Range(0xA1, 0x17F - 0xA0))
             .Select(code => (char)code)
@@ -76,7 +76,7 @@ public sealed class PdfRenderingTests
     public void DeclaredFont_WithSixHundredDistinctCharacters_EmbedsTheFaceOnceAndExtractsTheText()
     {
         var lato = new TrueTypeFontMetrics(
-            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fiscal-certifications", "fonts", "Lato-Regular.ttf")),
+            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")),
             "Lato");
         var characters = Enumerable.Range(0x21, 0xD7FF - 0x20)
             .Where(code => lato.CanRender(code) && !@"*_`#<>[]{}|\~&:""'".Contains((char)code))
@@ -285,7 +285,7 @@ public sealed class PdfRenderingTests
     {
         foreach (var file in new[] { "Lato-Regular.ttf", "Lato-Bold.ttf" })
         {
-            File.Copy(TemplateRenderingIntegrationTests.ExamplePath("fiscal-certifications", "fonts", file), Path.Combine(scope.Path, file), overwrite: true);
+            File.Copy(TemplateRenderingIntegrationTests.ExamplePath("fonts", file), Path.Combine(scope.Path, file), overwrite: true);
         }
 
         var templatePath = Path.Combine(scope.Path, "template.md");

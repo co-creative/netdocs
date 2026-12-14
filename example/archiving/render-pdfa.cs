@@ -89,10 +89,10 @@ foreach (var (fileName, settings) in samples)
 // the whole font program instead of a subset, and veraPDF checks that case too. Lato allows subsetting, so its fsType
 // is patched in memory for this sample only.
 //
-// Licence note (SIL OFL 1.1, example/fiscal-certifications/fonts/OFL.txt): the patched font exists only in memory
+// Licence note (SIL OFL 1.1, example/fonts/OFL.txt): the patched font exists only in memory
 // while this sample renders; it is never saved or distributed as Font Software, so this isn't a Modified Version
 // being distributed. The PDF is a document created with the font, to which the OFL's requirements don't apply.
-var fonts = Path.GetFullPath(Path.Combine(archiving, "..", "fiscal-certifications", "fonts"));
+var fonts = Path.GetFullPath(Path.Combine(archiving, "..", "fonts"));
 var regular = ForbidSubsetting(File.ReadAllBytes(Path.Combine(fonts, "Lato-Regular.ttf")));
 var fullFontTemplate = DocumentTemplate.Parse(
     File.ReadAllText(Path.Combine(invoices, "templates", "invoice.md")),

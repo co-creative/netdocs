@@ -30,6 +30,6 @@ an examples page. A failing render MUST fail the site build.
 
 #### Scenario: Examples page
 - **WHEN** the site is built
-- **THEN** the examples page links a PDF for the invoice, fiscal certificate, archiving and typography examples
+- **THEN** the examples page links a PDF for the invoice, archiving and typography examples
 - **AND** each linked PDF exists in the built site
 

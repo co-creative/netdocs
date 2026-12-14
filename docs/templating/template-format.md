@@ -152,7 +152,7 @@ theme:
 - PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) requires every font to be embedded, so a standard font fails
   validation with a conformance level; declare a TrueType font.
 
-The fiscal certificate example declares Lato (SIL Open Font License, `example/fiscal-certifications/fonts`).
+The typography example declares Lato in four styles (SIL Open Font License, `example/fonts` in the repository).
 
 ### Asset paths
 

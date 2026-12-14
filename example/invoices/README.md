@@ -22,7 +22,6 @@ embedded fonts, works).
 
 `example/archiving` renders this invoice as PDF/A-3b with its UBL XML attached.
 
-An additional domain example is available in `example/fiscal-certifications` for Dutch fiscal certification letters with logo + signature and a second-page transaction table.
 
 ## Validate Template
 

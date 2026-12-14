@@ -55,13 +55,13 @@ jobs:
           global-json-file: global.json
       # No conformance, no conformance with an attachment, PDF/A-2b, and PDF/A-3b with the UBL invoice attached.
       - run: dotnet run example/archiving/render-pdfa.cs -- "$RUNNER_TEMP/samples"
-      # The CLI option on a second example (a font in four styles, PNG images, two pages).
+      # The CLI option on a second example (a font in four styles, several pages).
       - run: >
           dotnet run --project Net.Code.Pdf -c Release --
           template render
-          --template example/fiscal-certifications/templates/fiscal-certificate.md
-          --data example/fiscal-certifications/data/certificates.batch.json
-          --output "$RUNNER_TEMP/samples/fiscal" --name "{certificateNumber}.pdf"
+          --template example/typography/templates/typography-lato.md
+          --data example/typography/data/sample.json
+          --output "$RUNNER_TEMP/samples/typography-lato.pdfa-3b.pdf"
           --conformance pdfa-3b
       # The image is pinned by digest. The step doesn't rely on veraPDF's exit code alone: the text report must have
       # one "PASS <file> <flavour>" line per sample and no "FAIL" line.
@@ -70,7 +70,7 @@ jobs:
         run: |
           samples=(
             /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf /data/invoice.fullfont.pdfa-2b.pdf
-            /data/fiscal/AT-2026-000145.pdf /data/fiscal/AT-2026-000146.pdf
+            /data/typography-lato.pdfa-3b.pdf
           )
           docker run --rm -v "$RUNNER_TEMP/samples:/data" \
             verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb \

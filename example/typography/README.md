@@ -12,7 +12,7 @@ break.
 | `templates/typography-courier.md` | Courier, PDF standard font (monospaced) |
 
 The templates differ only in their front matter; the body is the same. Lato comes from
-`example/fiscal-certifications/fonts` (SIL Open Font License, `OFL.txt` there). The templates have no placeholders,
+`example/fonts` (SIL Open Font License, `OFL.txt` there). The templates have no placeholders,
 so the data is a single empty record (`data/sample.json`).
 
 Because each font has its own metrics, the page breaks fall in different places. Look at the bottom of each page:

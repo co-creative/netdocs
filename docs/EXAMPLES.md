@@ -14,16 +14,6 @@ an item table with zebra rows, a totals table without borders and Dutch page num
 - Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/invoices/templates/invoice.md),
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/invoices/data/invoices.batch.json)
 
-## Fiscal certificate
-
-A two-page letter: positioned blocks (a bordered box, the logo and a signature image), conditional paragraphs,
-Lato in four styles and a transaction table on the second page.
-
-- PDFs: [AT-2026-000145.pdf](https://jhgbrt.github.io/netpdf/examples/fiscal-certifications/AT-2026-000145.pdf),
-  [AT-2026-000146.pdf](https://jhgbrt.github.io/netpdf/examples/fiscal-certifications/AT-2026-000146.pdf)
-- Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/fiscal-certifications/templates/fiscal-certificate.md),
-  [data](https://github.com/jhgbrt/netpdf/blob/master/example/fiscal-certifications/data/certificates.batch.json)
-
 ## Archiving (PDF/A)
 
 The invoice rendered through the library as an archival PDF/A file. The PDF/A-3b version has the invoice's UBL XML

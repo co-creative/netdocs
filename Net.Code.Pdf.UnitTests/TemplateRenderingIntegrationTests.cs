@@ -91,29 +91,6 @@ public class TemplateRenderingIntegrationTests
         Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
     }
 
-    [Fact]
-    public void Render_FiscalCertificateExample_ProducesTwoPagesWithTableAndEmbeddedFont()
-    {
-        using var scope = new TempDirectory();
-        var templatePath = ExamplePath("fiscal-certifications", "templates", "fiscal-certificate.md");
-        var output = Path.Combine(scope.Path, "certificate.pdf");
-
-        new TemplateRenderService().Render(new RenderOptions(
-            TemplateContent: File.ReadAllText(templatePath),
-            TemplateName: templatePath,
-            Records: LoadJson(ExamplePath("fiscal-certifications", "data", "certificates.single.json")),
-            OutputPath: output), TestContext.Current.CancellationToken);
-
-        using var pdf = PdfDocument.Open(output);
-        Assert.Equal(2, pdf.NumberOfPages);
-        Assert.NotEmpty(pdf.GetPage(1).GetImages());
-        Assert.Contains("in naam van de kinderen in Ethiopië.", pdf.GetPage(1).Text);
-        Assert.Contains("Bedrag (EUR)", pdf.GetPage(2).Text);
-        Assert.Contains("2 / 2", pdf.GetPage(2).Text);
-        Assert.All(pdf.GetPage(1).Letters, letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
-        Assert.True(File.ReadAllBytes(output).AsSpan().IndexOf("/FontFile2"u8) >= 0, "The TrueType font is not embedded.");
-    }
-
     [Theory]
     [InlineData("lato", "Lato")]
     [InlineData("helvetica", "Helvetica")]
