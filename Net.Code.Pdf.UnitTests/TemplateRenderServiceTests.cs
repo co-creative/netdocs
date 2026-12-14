@@ -702,9 +702,59 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "invalid.md"),
                 Records: ParseJson("[{\"items\":[{\"value\":\"1\"}]}]")));
 
+        // The theme is checked once per template, at parse time, before any record is bound.
         Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("theme.accentColor", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(result.Errors, error => error.Contains("align", StringComparison.OrdinalIgnoreCase));
+        var error = Assert.Single(result.Errors);
+        Assert.Contains("theme.accentColor", error, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Validate_InvalidBlockAttribute_ReturnsFailurePerRecord()
+    {
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+        var result = service.Validate(
+            new TemplateValidationOptions(
+                TemplateContent: ":::paragraph alignment=sideways\nThis paragraph has invalid alignment.\n:::\n",
+                TemplateName: V("templates", "invalid.md"),
+                Records: ParseJson("[{}, {}]")));
+
+        Assert.False(result.IsValid);
+        Assert.Equal(2, result.Errors.Count);
+        Assert.All(result.Errors, error => Assert.Contains("align", error, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("for record 2", result.Errors[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TemplateLevelError_InAMultiRecordBatch_IsReportedOnceWithoutARecord()
+    {
+        const string template = """
+            ---
+            page:
+              marginLeftCm: -3
+            theme:
+              accentColor: "not-a-color"
+            ---
+
+            Hello {{ name }}
+            """;
+        var renderer = new StubRenderer();
+        var service = new TemplateRenderService(renderer, new InMemoryTemplateFileSystem(Root));
+        var records = ParseJson("""[{ "name": "a" }, { "name": "b" }, { "name": "c" }]""");
+
+        var validation = service.Validate(new TemplateValidationOptions(template, V("templates", "t.md"), records));
+        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+            new RenderOptions(template, V("templates", "t.md"), records, V("out"), "{name}.pdf"),
+            TestContext.Current.CancellationToken));
+
+        Assert.False(validation.IsValid);
+        Assert.Equal(2, validation.Errors.Count);
+        Assert.Single(validation.Errors, error => error.Contains("theme.accentColor", StringComparison.Ordinal));
+        Assert.Single(validation.Errors, error => error.Contains("page.marginLeftCm", StringComparison.Ordinal));
+        Assert.All(validation.Errors, error => Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase));
+        Assert.Null(exception.Record);
+        Assert.Equal(2, exception.Errors.Count);
+        Assert.Empty(renderer.RenderCalls);
     }
 
     [Fact]

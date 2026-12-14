@@ -210,8 +210,8 @@ public sealed partial class DocumentTemplate
     }
 
     /// <summary>
-    /// Parses and validates a template: syntax, directives, filters, culture, font declarations and font files (read
-    /// once here and kept for every render).
+    /// Parses and validates a template: syntax, directives, filters, culture, theme, page, font declarations and font
+    /// files (read once here and kept for every render). These template-level errors carry no record.
     /// </summary>
     internal static DocumentTemplate Create(string markdown, string name, IAssetProvider assets)
     {
@@ -221,7 +221,8 @@ public sealed partial class DocumentTemplate
         var definition = compiler.Definition;
         var loader = new AssetLoader(assets);
 
-        var errors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
+        // Template-level checks run once here; Bind only checks what depends on the record.
+        var errors = DocumentTemplateSpecValidator.ValidateTemplate(definition.Theme, definition.Page, definition.Fonts).ToList();
         if (errors.Count == 0 && definition.Conformance is { } conformance)
         {
             errors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts));
@@ -276,7 +277,7 @@ public sealed partial class DocumentTemplate
 
         var bound = _compiler.Bind(record, recordReference, culture ?? Culture);
 
-        var errors = DocumentTemplateSpecValidator.Validate(bound.Spec);
+        var errors = DocumentTemplateSpecValidator.ValidateRecord(bound.Spec);
         if (errors.Count != 0)
         {
             var located = errors.Select(error => Locate(error, bound, recordLabel)).ToArray();

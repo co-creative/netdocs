@@ -346,7 +346,11 @@ See:
 
 ## Validation Rules
 
-The same `DocumentTemplateSpec` validator is applied after binding:
+Template-level rules (front matter: `page`, `theme`, `fonts`, `culture`, `conformance`, and the syntax of
+placeholders, filters and directives) are checked once, when the template is parsed (`template validate` without
+data checks them too). Their errors name the template and the line, never a record, and are reported once however
+many records a batch has. Record-level rules (blocks, images, characters the standard fonts can show) are checked for
+every record after binding:
 
 - `blocks` must contain at least one block.
 - `page.size` must be `A4` or `Letter` when specified.
@@ -362,6 +366,14 @@ The same `DocumentTemplateSpec` validator is applied after binding:
   (embedded) font and JPEG images must not be CMYK (4 colour components).
 - Table `borders` must be `grid`, `rows` or `none`.
 - Block-level rules for heading/paragraph/table/image/positioning apply exactly as before.
+
+## Breaking Changes (strict templates)
+
+- `default` also applies to an empty string (`""`), which used to print nothing.
+- A backslash directly before `{{` or `}}` is an escape (`\{{` prints `{{`) and no longer prints.
+- An invalid `page` or `theme` value fails when the template is parsed, once and without a record, instead of for
+  every record at render time.
+- An array in `:::if` is allowed (non-empty is true); it used to be an error.
 
 ## Changes with the own PDF writer
 

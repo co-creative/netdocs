@@ -8,30 +8,35 @@ internal static partial class DocumentTemplateSpecValidator
 {
     private static readonly string[] TableBorders = ["grid", "rows", "none"];
 
-    public static IReadOnlyList<string> Validate(DocumentTemplateSpec spec)
-    {
-        ArgumentNullException.ThrowIfNull(spec);
-
-        var errors = new List<string>();
-
-        ValidateTheme(spec.Theme, errors);
-        ValidateFonts(spec.Theme, spec.Fonts, errors);
-        ValidatePage(spec.Page, errors);
-        ValidateBlocks(spec.Blocks, errors);
-        ValidateStandardFontText(spec, errors);
-
-        return errors;
-    }
-
     /// <summary>
-    /// Template-level font checks (declarations and <c>theme.fontName</c>), which don't depend on a data record.
+    /// Template-level checks, which don't depend on a data record: theme, page, font declarations and
+    /// <c>theme.fontName</c>. Run once per template, when it is parsed.
     /// </summary>
-    public static IReadOnlyList<string> ValidateFonts(DocumentThemeSpec? theme, IReadOnlyList<DocumentFontFamilySpec> fonts)
+    public static IReadOnlyList<string> ValidateTemplate(
+        DocumentThemeSpec? theme,
+        DocumentPageSpec? page,
+        IReadOnlyList<DocumentFontFamilySpec> fonts)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
         var errors = new List<string>();
+        ValidateTheme(theme, errors);
         ValidateFonts(theme, fonts, errors);
+        ValidatePage(page, errors);
+        return errors;
+    }
+
+    /// <summary>
+    /// Record-dependent checks of a bound document: its blocks and the text the standard fonts must be able to
+    /// show. The theme, page and fonts were checked once by <see cref="ValidateTemplate"/>.
+    /// </summary>
+    public static IReadOnlyList<string> ValidateRecord(DocumentTemplateSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        var errors = new List<string>();
+        ValidateBlocks(spec.Blocks, errors);
+        ValidateStandardFontText(spec, errors);
         return errors;
     }
 

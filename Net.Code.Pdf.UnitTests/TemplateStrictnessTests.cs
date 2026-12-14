@@ -215,6 +215,30 @@ public sealed class TemplateStrictnessTests
         Assert.Contains(@"Note: a {{ b }} \{{ c \}} d", text, StringComparison.Ordinal);
     }
 
+    // ---- template-level validation ----
+
+    [Fact]
+    public void Parse_InvalidTheme_FailsOnceWithoutARecord()
+    {
+        const string markdown = """
+            ---
+            theme:
+              accentColor: "red"
+            ---
+
+            Hello
+            """;
+
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "t.md" }));
+
+        Assert.Null(exception.Record);
+        Assert.Equal(3, exception.Line);
+        var error = Assert.Single(exception.Errors);
+        Assert.Contains("theme.accentColor", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static object Json(string json)
     {
         using var document = JsonDocument.Parse(json);
