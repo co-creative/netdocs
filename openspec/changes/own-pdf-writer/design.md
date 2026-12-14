@@ -109,7 +109,46 @@ Sections 1 and 2 (writer core and fonts), not yet wired into rendering:
     their built-in codes, and `PdfStandardFont` does not encode text for them.
   - `ADOBE-CORE14-NOTICE.txt` sits next to the generated file and is packed into the NuGet package.
   - An own `StandardFont` enum replaces PdfPig's `Standard14Font`, and `PdfPigPainter` maps it by name.
-- **Deferred to the painter swap (task 2.4a).** `StandardFontMetrics` keeps today's metrics so the PdfPig output does
-  not change: printable ASCII only, and `'` and `` ` `` measured as quoteright and quoteleft (PdfPig writes
-  StandardEncoding). Validation (`FontRegistry.IsStandardFontCharacter`) also stays ASCII. With `PdfPainter`, both
-  switch to `WinAnsiEncoding.TryEncode`.
+- **Standard fonts on WinAnsi (task 2.4a, done with the painter swap).** `StandardFontMetrics` and validation
+  (`FontRegistry.IsStandardFontCharacter`) use `WinAnsiEncoding.TryEncode`; every WinAnsi code has a width in the 12
+  Latin fonts (a test checks it), so validation, metrics and `PdfStandardFont.Encode` agree. `'` and `` ` `` are now
+  measured as quotesingle and grave. Formatted values keep plain spaces instead of no-break spaces with standard
+  fonts (`_asciiSpaces`), as before, so extraction doesn't change.
+
+Sections 3 to 5 (images, PDF/A, painter swap):
+
+- **Images.** `Rendering/Images/PdfImage` (the XObject and its soft mask), `JpegImage`, `PngImage` (replaces
+  `PngNormalizer`). `DocumentResources` prepares the image when it loads it, so image errors still surface during
+  layout.
+  - The PNG pass-through inflates the IDAT data once without keeping it, to check it holds every row (a truncated
+    image is still an error).
+  - Decoded palette images stay `/Indexed` with 8-bit indices (not expanded to RGB); palette `tRNS` gives the soft
+    mask. A soft mask is written only when some pixel is not fully opaque.
+  - JPEG: precision other than 8 and component counts other than 1, 3 and 4 are rejected with the image's label.
+    A 4-component JPEG gets the inverted `/Decode` whenever it has an APP14 "Adobe" segment (whatever its transform
+    flag), as pdf.js and PDFBox do.
+  - The painter keys images by the SHA-256 of the file, so the same image under two paths is embedded once.
+- **PDF/A and attachments (D6).** `Rendering/Archiving/PdfArchiveObjects` writes the information dictionary, output
+  intent, metadata stream and attachments in the same pass; `AttachmentWriter` and `DeterministicPdfId` are gone and
+  every PDF has one trailer.
+  - The output intent profile is the ICC's `sRGB2014.icc` (3024 bytes), the same bytes PdfPig embedded, now an
+    embedded resource with `sRGB2014-LICENSE.txt` (the ICC's profile licence: copy, distribute, embed without
+    restriction) packed next to it.
+  - `XmpMetadataWriter.BuildPacket` writes the whole packet that PdfPig used to generate: `dc:format`,
+    `pdf:Producer`, `pdf:PDFVersion` and the `pdfaid` description, `\n` line ends on every OS. The producer is
+    `Net.Code.Pdf.Templating` in XMP and in the information dictionary (it was `PdfPig`).
+  - `/Params /CheckSum` (MD5) is kept, as before. No `/Lang`: the rendered document doesn't carry a language
+    (the template culture isn't passed to the painter); PDF/A-2b and 3b don't require it.
+  - No page `/Group`: soft-masked images are allowed in PDF/A-2 and 3, and the output intent makes the blending
+    colour space defined.
+- **Painter (D7).** `PdfPainter` replaces `PdfPigPainter`.
+  - Resources are per page (fonts `F1`… and images `Im1`… numbered in first-use order for the document).
+  - Text is one `BT … Tm … Tj ET` per run; empty runs are skipped.
+  - A font whose glyph data is damaged in a way only subsetting reads fails as `InvalidOperationException` ("is
+    not a readable TrueType font"), so it becomes the usual template error.
+  - ToUnicode now maps a glyph several code points share to the lowest of them (e.g. space before no-break
+    space), instead of the first encoded, so extraction doesn't depend on the order of the text.
+  - Checked against the PdfPig output of all examples: every letter's position and size, every image's bounds and
+    `page.Text` are identical (letters within 0.01 pt); only the MediaBox is now rounded to 5 decimals.
+- **Package.** `Net.Code.Pdf.Templating` has no package references; the tests reference PdfPig directly as a
+  reader. A test checks the assembly references and the project; CI checks the packed `.nuspec`.

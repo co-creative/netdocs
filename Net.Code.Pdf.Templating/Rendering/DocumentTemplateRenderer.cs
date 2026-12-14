@@ -9,7 +9,7 @@ namespace Net.Code.Pdf.Templating.Rendering;
 
 /// <summary>
 /// Renders a bound document to PDF in two phases: <see cref="LayoutEngine"/> places everything on pages, then
-/// <see cref="PdfPigPainter"/> writes the pages with PdfPig. Fonts and images are read through the template file
+/// <see cref="PdfPainter"/> writes the pages with the library's own PDF writer. Fonts and images are read through the template file
 /// system, relative to the asset base directory; the operating system's fonts are never used. Applications use
 /// <see cref="DocumentTemplate"/>, which renders the same way from any <see cref="IAssetProvider"/>.
 /// </summary>
@@ -55,6 +55,6 @@ public sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         cancellationToken.ThrowIfCancellationRequested();
         var title = string.IsNullOrWhiteSpace(spec.DocumentTitle) ? DefaultTitle : spec.DocumentTitle;
         var date = creationDate ?? PdfRenderSettings.DefaultCreationDate;
-        return PdfPigPainter.Paint(document, resources, title, date, archive);
+        return PdfPainter.Paint(document, resources, title, date, archive);
     }
 }

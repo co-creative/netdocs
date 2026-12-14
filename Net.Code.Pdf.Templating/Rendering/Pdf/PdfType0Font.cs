@@ -10,7 +10,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Pdf;
 /// subset font program and a ToUnicode CMap that maps every used glyph back to its code point(s). The reference is
 /// allocated up front so pages can use the font before it is written; <see cref="Write"/> writes it once, after
 /// the last page, with everything <see cref="Encode"/> has seen. The output depends on the text encoded and its
-/// order only through the set of glyphs (and, for a glyph several code points share, the first of them).
+/// order only through the set of glyphs (a glyph several code points share maps back to the lowest of them).
 /// </summary>
 internal sealed class PdfType0Font
 {
@@ -61,7 +61,12 @@ internal sealed class PdfType0Font
                     $"Font {DisplayName} has no glyph for {Fonts.FontMetricsExtensions.DescribeCodePoint(rune.Value)}.");
             }
 
-            _textByGlyph.TryAdd(glyph, rune.ToString());
+            // A glyph several code points share (a space and a no-break space) maps back to the lowest of them, so
+            // the ToUnicode CMap doesn't depend on the order the text was encoded in.
+            if (!_textByGlyph.TryGetValue(glyph, out var existing) || rune.Value < char.ConvertToUtf32(existing, 0))
+            {
+                _textByGlyph[glyph] = rune.ToString();
+            }
             glyphs.Add(glyph);
         }
 

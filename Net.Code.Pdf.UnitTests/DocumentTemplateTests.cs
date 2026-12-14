@@ -307,6 +307,39 @@ public sealed class DocumentTemplateTests
     }
 
     [Fact]
+    public void Render_FontDamagedWhereOnlyEmbeddingReadsIt_FailsAsATemplateErrorNamingTheFont()
+    {
+        // The composite glyph for 'X' refers to a glyph the font doesn't have: metrics are fine, subsetting is not.
+        var font = new SyntheticTrueTypeFont();
+        foreach (var character in " /0123456789")
+        {
+            font.Map(character);
+        }
+
+        font.MapComposite('X', 999);
+        var template = DocumentTemplate.Parse(
+            """
+            ---
+            fonts:
+              Brand:
+                regular: brand.ttf
+            theme:
+              fontName: Brand
+            ---
+
+            X
+            """,
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("brand.ttf", font.Build())]) });
+
+        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+
+        Assert.Equal("doc.md", exception.TemplateName);
+        Assert.Contains("Font Brand (brand.ttf) is not a readable TrueType font", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("refers to glyph 999", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Rendering failed", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Render_LayoutError_FailsNamingTemplateLineAndRecord()
     {
         var template = DocumentTemplate.Parse(

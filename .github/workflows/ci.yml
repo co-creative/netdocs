@@ -21,6 +21,16 @@ jobs:
       - run: dotnet test Net.Code.Pdf.slnx -c Release --no-build
       # Packs the templating library; the .nupkg is only kept as a workflow artifact (not published to any feed).
       - run: dotnet pack Net.Code.Pdf.slnx -c Release --no-build -o artifacts
+      # The templating package writes PDFs itself: its .nuspec must list no package dependency (specs/pdf-writer).
+      - name: Check that the package has no dependencies
+        shell: bash
+        run: |
+          nuspec=$(unzip -p artifacts/Net.Code.Pdf.Templating.*.nupkg '*.nuspec')
+          if echo "$nuspec" | grep -q '<dependency '; then
+            echo "$nuspec"
+            echo "::error::Net.Code.Pdf.Templating has a package dependency."
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nupkg

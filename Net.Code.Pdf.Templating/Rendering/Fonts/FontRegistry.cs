@@ -155,13 +155,12 @@ internal static class FontRegistry
     }
 
     /// <summary>
-    /// Whether a standard (non-embedded) font can write <paramref name="character"/>. PdfPig 0.1.16 writes standard
-    /// fonts with StandardEncoding, which only matches Unicode for printable ASCII, so that is the supported range.
-    /// The own PDF writer encodes WinAnsi (<see cref="Standard14.WinAnsiEncoding"/>); validation moves to it together
-    /// with the painter.
+    /// Whether a standard (non-embedded) font can write <paramref name="codePoint"/>: the Latin standard fonts are
+    /// written with WinAnsiEncoding (<see cref="Standard14.WinAnsiEncoding"/>), and Adobe's metrics have a width
+    /// for every character it holds.
     /// </summary>
-    public static bool IsStandardFontCharacter(char character)
+    public static bool IsStandardFontCharacter(int codePoint)
     {
-        return character is >= ' ' and <= '~';
+        return Standard14.WinAnsiEncoding.CanEncode(codePoint);
     }
 }

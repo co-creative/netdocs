@@ -10,7 +10,7 @@
 - [x] 2.2 Subsetter (used glyphs + composite components, empty outlines elsewhere, checksums, subset tag)
 - [x] 2.3 Type 0 / CIDFontType2 with Identity-H, `/W`, ToUnicode (surrogate pairs); text layout and metrics by code point
 - [x] 2.4 Standard-14 width tables generated from Adobe Core14 AFM (notice file next to them); WinAnsi encoding; `PdfStandardFont` with `/WinAnsiEncoding`
-- [ ] 2.4a Validation and `StandardFontMetrics` accept WinAnsi instead of printable ASCII (with the painter swap in 5.1: `PdfPigPainter` still writes StandardEncoding)
+- [x] 2.4a Validation and `StandardFontMetrics` accept WinAnsi instead of printable ASCII (with the painter swap in 5.1: `PdfPigPainter` still writes StandardEncoding)
 - [x] 2.5 Tests: 600 distinct characters, non-BMP character, WinAnsi in Helvetica, subset parses back
 
 ## 3. Images
@@ -21,11 +21,11 @@
 
 ## 4. PDF/A and attachments
 
-- [ ] 4.1 Output intent, XMP, `/AF`, `/EmbeddedFiles` in the single pass; remove `AttachmentWriter` and `DeterministicPdfId`
+- [x] 4.1 Output intent, XMP, `/AF`, `/EmbeddedFiles` in the single pass; remove `AttachmentWriter` and `DeterministicPdfId`
 - [ ] 4.2 `PdfArchivingTests` pass unchanged in intent; veraPDF job green in CI
 
 ## 5. Swap and clean-up
 
-- [ ] 5.1 `PdfPainter` replaces `PdfPigPainter`; remove PdfPig from `Net.Code.Pdf.Templating.csproj`
+- [x] 5.1 `PdfPainter` replaces `PdfPigPainter`; remove PdfPig from `Net.Code.Pdf.Templating.csproj`
 - [ ] 5.2 Docs: AGENTS.md source (`.apm`/rules) and README/docs updated (standard fonts WinAnsi, PdfPig only in the CLI and tests); `openspec/config.yaml`
 - [ ] 5.3 Examples render; CI green including conformance

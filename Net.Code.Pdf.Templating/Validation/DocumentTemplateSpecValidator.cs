@@ -73,7 +73,7 @@ internal static partial class DocumentTemplateSpecValidator
         }
     }
 
-    // Standard fonts are not embedded and PdfPig writes them with StandardEncoding: only printable ASCII is safe.
+    // Standard fonts are not embedded and are written with WinAnsiEncoding: only its characters can be shown.
     private static void ValidateStandardFontText(DocumentTemplateSpec spec, ICollection<string> errors)
     {
         if (!FontRegistry.TryResolve(spec.Theme?.FontName, spec.Fonts, out var family) || !family.IsStandard)
@@ -123,17 +123,17 @@ internal static partial class DocumentTemplateSpecValidator
             return;
         }
 
-        foreach (var character in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            if (character is '\r' or '\n' or '\t' || FontRegistry.IsStandardFontCharacter(character))
+            if (rune.Value is '\r' or '\n' or '\t' || FontRegistry.IsStandardFontCharacter(rune.Value))
             {
                 continue;
             }
 
             errors.Add(
-                $"{label} contains '{character}' (U+{(int)character:X4}), which the standard font {family.Name} " +
-                "cannot write (standard fonts support printable ASCII only); declare a TrueType font in the fonts " +
-                "section and use it as theme.fontName.");
+                $"{label} contains {FontMetricsExtensions.DescribeCodePoint(rune.Value)}, which the standard font " +
+                $"{family.Name} cannot write (standard fonts support the WinAnsi characters only); declare a TrueType " +
+                "font in the fonts section and use it as theme.fontName.");
             return;
         }
     }

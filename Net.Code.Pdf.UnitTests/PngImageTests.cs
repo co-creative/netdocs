@@ -7,12 +7,13 @@ using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Tokens;
 
 namespace Net.Code.Pdf.UnitTests;
 
 /// <summary>
-/// PNG variants PdfPig 0.1.16 can't decode itself (grayscale below 8 bits, interlaced indexed colour) render with
-/// their pixels and transparency intact; the rest pass through unchanged.
+/// PNG variants that are decoded before embedding (grayscale below 8 bits, interlaced indexed colour) render with
+/// their pixels and transparency intact; <see cref="PdfImageTests"/> covers every variant at the image level.
 /// </summary>
 public sealed class PngImageTests
 {
@@ -99,29 +100,6 @@ public sealed class PngImageTests
         Assert.True(File.Exists(output));
     }
 
-    [Theory]
-    [InlineData(8, 0, false)]
-    [InlineData(1, 3, false)]
-    [InlineData(8, 0, true)]
-    [InlineData(8, 2, true)]
-    public void Normalize_PngThatPdfPigReads_IsReturnedUnchanged(int bitDepth, byte colorType, bool interlaced)
-    {
-        var palette = colorType == 3 ? new byte[] { 0, 0, 0, 255, 255, 255 } : null;
-        var png = TestPng.Build(Width, Height, bitDepth, colorType, (x, y) => Sample(x, y, 1), palette, interlaced: interlaced);
-
-        Assert.Same(png, PngNormalizer.Normalize(png, "image"));
-    }
-
-    [Fact]
-    public void Normalize_UndefinedScanlineFilter_ThrowsNamingTheImage()
-    {
-        var png = TestPng.Build(Width, Height, 1, colorType: 0, (x, y) => 0, filter: 7);
-
-        var exception = Assert.Throws<InvalidOperationException>(() => PngNormalizer.Normalize(png, "image 'qr.png'"));
-
-        Assert.Equal("image 'qr.png' is not a valid PNG image: scanline filter type 7 is not defined.", exception.Message);
-    }
-
     [Fact]
     public void Render_PngClaimingMoreThanTheMaximumPixels_ThrowsBeforeDecoding()
     {
@@ -157,33 +135,18 @@ public sealed class PngImageTests
     }
 
     [Fact]
-    public void Normalize_HeaderLargerThanItsImageData_ThrowsWithoutAllocatingThePixels()
+    public void Render_SameImageUnderTwoPathsAndTwice_IsEmbeddedOnce()
     {
-        // 7000 x 7000 is under the limit, but the data holds two scanlines: the 49 MB pixel buffer must not be allocated.
-        var png = TestPng.BuildFromScanlines(7000, 7000, 1, colorType: 0, new byte[2 * (1 + 875)]);
+        var png = TestPng.Build(Width, Height, 8, colorType: 2, (x, y) => x * 10);
+        var template = DocumentTemplate.Parse(
+            ":::image path=\"a.png\" width=2\n:::\n\n:::image path=\"b.png\" width=2\n:::\n\n:::image path=\"a.png\" width=3\n:::\n",
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("a.png", png), new("b.png", png)]) });
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var exception = Assert.Throws<InvalidOperationException>(() => PngNormalizer.Normalize(png, "image 'short.png'"));
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var bytes = template.Render(new { });
 
-        Assert.Equal("image 'short.png' is not a valid PNG image: the image data is shorter than its size requires.", exception.Message);
-        Assert.True(allocated < 10_000_000, $"Rejecting the image allocated {allocated} bytes.");
-    }
-
-    [Fact]
-    public void Normalize_ImageDataThatInflatesFarBeyondTheImage_ReadsOnlyTheImage()
-    {
-        // A 17 x 11 image whose IDAT inflates to 64 MB: only the 11 scanlines are inflated; the rest is ignored.
-        var stride = 1 + ((Width + 7) / 8);
-        var scanlines = new byte[64 * 1024 * 1024];
-        var png = TestPng.BuildFromScanlines(Width, Height, 1, colorType: 0, scanlines);
-
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var normalized = PngNormalizer.Normalize(png, "image 'bomb.png'");
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-
-        Assert.NotSame(png, normalized);
-        Assert.True(allocated < 10_000_000, $"Normalizing the image allocated {allocated} bytes ({Height * stride} bytes of scanlines).");
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.Equal(3, pdf.GetPage(1).GetImages().Count());
+        Assert.Equal(1, System.Text.Encoding.Latin1.GetString(bytes).Split("/Subtype /Image").Length - 1);
     }
 
     private static int Sample(int x, int y, int maximum) => ((x * 7) + (y * 3)) % (maximum + 1);
@@ -200,16 +163,32 @@ public sealed class PngImageTests
         return output;
     }
 
-    // The decoded samples of the single image on page 1 (PdfPig writes PNGs as 8-bit DeviceRGB).
+    // The pixels of the single image on page 1 as RGB: gray samples repeated, palette indices looked up.
     private static byte[] ReadImageRgb(string output)
     {
         using var pdf = PdfDocument.Open(output);
         var image = Assert.Single(pdf.GetPage(1).GetImages());
         Assert.Equal(Width, image.WidthInSamples);
         Assert.Equal(Height, image.HeightInSamples);
-        Assert.True(image.TryGetBytesAsMemory(out var bytes));
-        Assert.Equal(Width * Height * 3, bytes.Length);
-        return bytes.ToArray();
+        Assert.True(image.TryGetBytesAsMemory(out var memory));
+        var samples = memory.ToArray();
+
+        var colorSpace = image.ImageDictionary.Data["ColorSpace"];
+        if (colorSpace is NameToken { Data: "DeviceRGB" })
+        {
+            Assert.Equal(Width * Height * 3, samples.Length);
+            return samples;
+        }
+
+        Assert.Equal(Width * Height, samples.Length);
+        if (colorSpace is NameToken { Data: "DeviceGray" })
+        {
+            return samples.SelectMany(gray => new[] { gray, gray, gray }).ToArray();
+        }
+
+        var indexed = Assert.IsType<ArrayToken>(colorSpace);
+        var palette = ((HexToken)indexed.Data[3]).Bytes.ToArray();
+        return samples.SelectMany(index => palette.AsSpan(index * 3, 3).ToArray()).ToArray();
     }
 }
 

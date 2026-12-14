@@ -68,7 +68,10 @@ internal sealed class PdfArchiveReader : IDisposable
         }
     }
 
-    /// <summary>Every font of every page: its base font name and whether it has an embedded font program.</summary>
+    /// <summary>
+    /// Every font of every page: its base font name and whether it has an embedded font program (for a Type 0 font,
+    /// in its descendant font's descriptor).
+    /// </summary>
     public IReadOnlyList<(string Name, bool Embedded)> Fonts
     {
         get
@@ -87,6 +90,11 @@ internal sealed class PdfArchiveReader : IDisposable
                 {
                     var font = (DictionaryToken)Resolve(value);
                     var name = ((NameToken)Resolve(font.Data["BaseFont"])).Data;
+                    if (font.TryGet(NameToken.DescendantFonts, out var descendants))
+                    {
+                        font = (DictionaryToken)Resolve(((ArrayToken)Resolve(descendants)).Data.Single());
+                    }
+
                     var embedded = font.TryGet(NameToken.FontDescriptor, out var descriptorToken) &&
                         ((DictionaryToken)Resolve(descriptorToken)).Data.Keys
                             .Any(key => key is "FontFile" or "FontFile2" or "FontFile3");

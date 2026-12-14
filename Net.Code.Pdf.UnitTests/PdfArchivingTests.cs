@@ -353,7 +353,7 @@ public sealed class PdfArchivingTests
         Assert.Null(pdf.Xmp);
         Assert.Equal(xml, Assert.Single(pdf.EmbeddedFiles).Bytes);
         Assert.Single(pdf.AssociatedFiles);
-        Assert.Equal(2, pdf.TrailerCount);
+        Assert.Equal(1, pdf.TrailerCount);
         Assert.Contains("Factuur INV-2026-001", DocumentTemplateTests.PdfText(bytes));
     }
 
@@ -484,7 +484,8 @@ public sealed class PdfArchivingTests
         Assert.DoesNotContain("Caller", pdf.XmpText);
         Assert.DoesNotContain("1999-01-01", pdf.XmpText);
         Assert.DoesNotContain("pdfaid:part=\"1\"", pdf.XmpText);
-        Assert.Contains("<pdf:Producer>PdfPig</pdf:Producer>", pdf.XmpText);
+        Assert.Contains("<pdf:Producer>Net.Code.Pdf.Templating</pdf:Producer>", pdf.XmpText);
+        Assert.Equal("Net.Code.Pdf.Templating", pdf.Document.Information.Producer);
         Assert.Contains("Contoso", pdf.XmpText);
         Assert.Contains("ex:Profile=\"BASIC\"", pdf.XmpText);
     }
@@ -622,7 +623,7 @@ public sealed class PdfArchivingTests
     }
 
     [Fact]
-    public void PdfWithAnAttachment_HasTheSameContentDerivedIdInEveryTrailer()
+    public void PdfWithAnAttachment_IsWrittenInOnePassWithAContentDerivedId()
     {
         var settings = new RenderSettings
         {
@@ -636,9 +637,9 @@ public sealed class PdfArchivingTests
         using var pdf = new PdfArchiveReader(Invoice().Render(InvoiceRecord(), settings));
         using var otherPdf = new PdfArchiveReader(Invoice().Render(InvoiceRecord(), other));
 
+        // Attachments are written with the pages: one cross-reference section, one trailer, one /ID.
         var identifiers = pdf.TrailerIdentifiers();
-        Assert.Equal(2, identifiers.Count);
-        Assert.Single(identifiers.Distinct());
+        Assert.Single(identifiers);
         Assert.DoesNotContain("00000000000000000000000000000000", identifiers);
         Assert.NotEqual(identifiers[0], otherPdf.TrailerIdentifiers()[0]);
     }

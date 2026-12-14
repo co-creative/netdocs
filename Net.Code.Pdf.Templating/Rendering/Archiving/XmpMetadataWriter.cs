@@ -6,10 +6,9 @@ using Net.Code.Pdf.Templating.Abstractions;
 namespace Net.Code.Pdf.Templating.Rendering.Archiving;
 
 /// <summary>
-/// Builds the XMP that the library adds to PdfPig's generated packet: its own entries (title as a language
-/// alternative, creation, modification and metadata dates), followed by the caller's <c>rdf:Description</c>
-/// elements without the properties the library writes itself. PdfPig merges the result into its packet (PDF/A
-/// identification, format, PDF version, producer), dropping anything it already has, so library entries always win.
+/// Builds the XMP packet of a PDF/A document: the library's entries (title as a language alternative, format,
+/// creation, modification and metadata dates, producer, PDF version), the PDF/A identification, then the caller's
+/// <c>rdf:Description</c> elements without the properties the library writes itself, so library entries always win.
 /// </summary>
 internal static class XmpMetadataWriter
 {
@@ -20,7 +19,7 @@ internal static class XmpMetadataWriter
     private static readonly XNamespace AdobePdf = "http://ns.adobe.com/pdf/1.3/";
     private static readonly XNamespace PdfAIdentification = "http://www.aiim.org/pdfa/ns/id/";
 
-    /// <summary>Properties the library (or PdfPig on its behalf) writes; a caller's value for them is dropped.</summary>
+    /// <summary>Properties the library writes; a caller's value for them is dropped.</summary>
     private static readonly HashSet<XName> LibraryProperties =
     [
         DublinCore + "title",
@@ -154,7 +153,7 @@ internal static class XmpMetadataWriter
 
     /// <summary>
     /// A copy of a caller's description without library properties, declaring every namespace that was in scope
-    /// in the caller's document, so the caller's prefixes survive when PdfPig moves the description.
+    /// in the caller's document, so the caller's prefixes survive when the description moves into the packet.
     /// </summary>
     private static XElement CopyWithoutLibraryProperties(XElement description)
     {

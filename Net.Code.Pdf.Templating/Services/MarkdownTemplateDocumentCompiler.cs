@@ -27,7 +27,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         _definition = MarkdownTemplateParser.Parse(templateContent, templateName);
         _templateName = templateName;
 
-        // Standard fonts only write printable ASCII, so formatted values use plain spaces with them.
+        // Formatted values use plain spaces with the standard fonts, as they always have (no-break spaces would
+        // extract differently).
         _asciiSpaces = FontRegistry.TryResolve(_definition.Theme?.FontName, _definition.Fonts, out var family) &&
             family.IsStandard;
 

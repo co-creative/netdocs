@@ -108,8 +108,10 @@ public sealed class FontAndAssetValidationTests
         Assert.Equal(0.931, metrics.Ascent, 3);
         Assert.Equal(-0.225, metrics.Descent, 3);
         Assert.True(metrics.CanRender('A'));
-        Assert.False(metrics.CanRender('é'));
-        Assert.Throws<InvalidOperationException>(() => metrics.GetAdvanceWidth('€'));
+        Assert.True(metrics.CanRender('é'));
+        Assert.Equal(0.556, metrics.GetAdvanceWidth('€'), 3);
+        Assert.False(metrics.CanRender('Ł'));
+        Assert.Throws<InvalidOperationException>(() => metrics.GetAdvanceWidth('Ł'));
     }
 
     [Fact]
@@ -274,25 +276,26 @@ public sealed class FontAndAssetValidationTests
     }
 
     [Fact]
-    public void Validate_StandardFontWithNonAsciiText_FailsWithAHintToDeclareAFont()
+    public void Validate_StandardFontWithTextOutsideWinAnsi_FailsWithAHintToDeclareAFont()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         const string template = """
             ---
             theme:
               fontName: Arial
-              footerText: "Total in €"
+              footerText: "Total in ₹"
             ---
 
             Merci, {{ name }}!
             """;
 
-        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md"), ParseJson("""[{ "name": "café" }]""")));
+        var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md"), ParseJson("""[{ "name": "Łukasz" }]""")));
 
         Assert.False(result.IsValid);
         var error = Assert.Single(result.Errors);
-        Assert.Contains("theme.footerText contains '€' (U+20AC)", error, StringComparison.Ordinal);
-        Assert.Contains("blocks[0].text contains 'é' (U+00E9)", error, StringComparison.Ordinal);
+        Assert.Contains("theme.footerText contains '₹' (U+20B9)", error, StringComparison.Ordinal);
+        Assert.Contains("blocks[0].text contains 'Ł' (U+0141)", error, StringComparison.Ordinal);
+        Assert.Contains("WinAnsi characters only", error, StringComparison.Ordinal);
         Assert.Contains("declare a TrueType font", error, StringComparison.Ordinal);
     }
 

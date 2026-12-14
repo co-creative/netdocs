@@ -10,8 +10,6 @@ namespace Net.Code.Pdf.Templating.Rendering.Fonts;
 internal sealed class StandardFontMetrics : IFontMetrics
 {
     private const double Thousand = 1000d;
-    private const byte WinAnsiQuoteLeft = 0x91;
-    private const byte WinAnsiQuoteRight = 0x92;
 
     public StandardFontMetrics(StandardFont font)
     {
@@ -48,23 +46,10 @@ internal sealed class StandardFontMetrics : IFontMetrics
         return width / Thousand;
     }
 
-    // PdfPigPainter writes standard fonts with StandardEncoding, which matches Unicode only for printable ASCII and
-    // shows quoteright for ' and quoteleft for `: the widths are those of WinAnsi's quoteright and quoteleft codes.
-    // The painter on the own writer encodes with WinAnsiEncoding.TryEncode instead.
+    // The text is written with WinAnsiEncoding (PdfStandardFont), so the widths are looked up by WinAnsi code.
     private bool TryGetCode(int codePoint, out byte code)
     {
         code = 0;
-        if (Data.Encoding != Standard14Encoding.WinAnsi || codePoint is < ' ' or > '~')
-        {
-            return false;
-        }
-
-        code = codePoint switch
-        {
-            '\'' => WinAnsiQuoteRight,
-            '`' => WinAnsiQuoteLeft,
-            _ => (byte)codePoint
-        };
-        return true;
+        return Data.Encoding == Standard14Encoding.WinAnsi && WinAnsiEncoding.TryEncode(codePoint, out code);
     }
 }

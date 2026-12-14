@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- PdfPig reads the rendered PDFs back as an independent reader. -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
 

@@ -3,20 +3,20 @@ using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Fonts.Standard14;
 using Net.Code.Pdf.Templating.Rendering.Pdf;
 using UglyToad.PdfPig;
-using StandardEncoding = UglyToad.PdfPig.Fonts.Encodings.StandardEncoding;
+using PdfPigWinAnsi = UglyToad.PdfPig.Fonts.Encodings.WinAnsiEncoding;
 using PdfPigStandard14 = UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14;
 using PdfPigStandard14Font = UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font;
 
 namespace Net.Code.Pdf.UnitTests;
 
-/// <summary>Standard fonts on the own Core14 tables: today's metrics unchanged, WinAnsi encoding and writing.</summary>
+/// <summary>Standard fonts on the own Core14 tables: Adobe's widths by WinAnsi code, WinAnsi encoding and writing.</summary>
 public sealed class StandardFontTests
 {
     public static TheoryData<string> LatinFonts => new(Enum.GetNames<StandardFont>().Where(name => name is not ("Symbol" or "ZapfDingbats")));
 
     [Theory]
     [MemberData(nameof(LatinFonts))]
-    public void Metrics_MatchPdfPigsAfmForPrintableAscii(string name)
+    public void Metrics_MatchPdfPigsAfmForEveryWinAnsiCharacter(string name)
     {
         var font = Enum.Parse<StandardFont>(name);
         var metrics = new StandardFontMetrics(font);
@@ -25,15 +25,26 @@ public sealed class StandardFontTests
         Assert.Equal(reference.FontName, metrics.DisplayName);
         Assert.Equal(reference.BoundingBox.Top / 1000d, metrics.Ascent);
         Assert.Equal(reference.BoundingBox.Bottom / 1000d, metrics.Descent);
-        for (var code = 0x20; code <= 0x7E; code++)
+        for (var code = 0; code < 256; code++)
         {
-            var glyph = StandardEncoding.Instance.GetName(code);
+            var codePoint = WinAnsiEncoding.ToCodePoint((byte)code);
+            if (codePoint < 0)
+            {
+                continue;
+            }
+
+            var glyph = PdfPigWinAnsi.Instance.GetName(code);
             Assert.True(reference.CharacterMetrics.TryGetValue(glyph, out var expected), glyph);
-            Assert.True(metrics.CanRender(code));
-            Assert.Equal(expected.Width.X / 1000d, metrics.GetAdvanceWidth(code));
+            Assert.True(metrics.CanRender(codePoint));
+            Assert.Equal(expected.Width.X / 1000d, metrics.GetAdvanceWidth(codePoint));
         }
 
-        Assert.False(metrics.CanRender('é'));
+        // ' and ` are quotesingle and grave in WinAnsi (StandardEncoding has quoteright and quoteleft there).
+        Assert.Equal(reference.CharacterMetrics["quotesingle"].Width.X / 1000d, metrics.GetAdvanceWidth('\''));
+        Assert.Equal(reference.CharacterMetrics["grave"].Width.X / 1000d, metrics.GetAdvanceWidth('`'));
+        Assert.True(metrics.CanRender('é'));
+        Assert.True(metrics.CanRender('€'));
+        Assert.False(metrics.CanRender('Ā'));
         Assert.False(metrics.CanRender(0x1D400));
     }
 

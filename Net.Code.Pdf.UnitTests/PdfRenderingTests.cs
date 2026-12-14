@@ -8,8 +8,8 @@ using UglyToad.PdfPig.Content;
 namespace Net.Code.Pdf.UnitTests;
 
 /// <summary>
-/// Scenarios of specs/pdf-rendering/spec.md checked on real PDFs: rendered through the layout engine and the
-/// PdfPig writer, then read back with PdfPig. Positions come from the extracted letters, so these also check that
+/// Scenarios of specs/pdf-rendering/spec.md and specs/pdf-writer/spec.md checked on real PDFs: rendered through the
+/// layout engine and the library's PDF writer, then read back with PdfPig. Positions come from the extracted letters, so these also check that
 /// the layout's font metrics match what the writer draws.
 /// </summary>
 public sealed class PdfRenderingTests
@@ -40,7 +40,7 @@ public sealed class PdfRenderingTests
     [Fact]
     public void DeclaredFont_WithMoreThan255DistinctCharacters_RendersEveryCharacterInPlace()
     {
-        // PdfPig writes one embedded TrueType copy per 255 distinct characters; the text must not notice.
+        // Simple fonts hold at most 255 codes; a Type 0 font has no such limit, and positions must follow the widths.
         var lato = new TrueTypeFontMetrics(
             File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fiscal-certifications", "fonts", "Lato-Regular.ttf")),
             "Lato");
@@ -69,6 +69,57 @@ public sealed class PdfRenderingTests
             {
                 Assert.Equal(line[i - 1].EndBaseLine.X, line[i].StartBaseLine.X, Tolerance);
             }
+        }
+    }
+
+    [Fact]
+    public void DeclaredFont_WithSixHundredDistinctCharacters_EmbedsTheFaceOnceAndExtractsTheText()
+    {
+        var lato = new TrueTypeFontMetrics(
+            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fiscal-certifications", "fonts", "Lato-Regular.ttf")),
+            "Lato");
+        var characters = Enumerable.Range(0x21, 0xD7FF - 0x20)
+            .Where(code => lato.CanRender(code) && !@"*_`#<>[]{}|\~&:""'".Contains((char)code))
+            .Where(code => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(code) is not
+                (System.Globalization.UnicodeCategory.Control or System.Globalization.UnicodeCategory.Format or
+                 System.Globalization.UnicodeCategory.SpaceSeparator or System.Globalization.UnicodeCategory.NonSpacingMark or
+                 System.Globalization.UnicodeCategory.EnclosingMark or System.Globalization.UnicodeCategory.LineSeparator or
+                 System.Globalization.UnicodeCategory.ParagraphSeparator))
+            .Take(600)
+            .Select(code => (char)code)
+            .ToArray();
+        Assert.Equal(600, characters.Length);
+        var records = JsonSerializer.Serialize(new[] { new { many = string.Join(' ', characters.Chunk(12).Select(chunk => new string(chunk))) } });
+        using var scope = new TempDirectory();
+
+        var output = Render(scope, Template("Lato", "{{ many }}"), records);
+
+        var bytes = File.ReadAllBytes(output);
+        Assert.Equal(1, Count(bytes, "/FontFile2"u8));
+        Assert.Equal(1, Count(bytes, "/Subtype /Type0"u8));
+        using var pdf = PdfDocument.Open(output);
+        var letters = pdf.GetPages().SelectMany(BodyLetters).Where(letter => letter.Value != " ");
+        Assert.Equal(new string(characters), string.Concat(letters.Select(letter => letter.Value)));
+    }
+
+    [Fact]
+    public void StandardFont_WritesWinAnsiTextThatExtractsUnchanged()
+    {
+        const string text = "Café – 12 € “quoted” l'été";
+        using var scope = new TempDirectory();
+
+        var output = Render(scope, Template("Arial", text));
+
+        var bytes = File.ReadAllBytes(output);
+        Assert.True(bytes.AsSpan().IndexOf("/BaseFont /Helvetica/Encoding /WinAnsiEncoding"u8) >= 0, "Helvetica is not written with WinAnsi.");
+        using var pdf = PdfDocument.Open(output);
+        var line = Lines(pdf.GetPage(1))[0];
+        Assert.Equal(text, string.Concat(line.Select(letter => letter.Value)));
+        Assert.All(line, letter => Assert.Equal("Helvetica", letter.FontName));
+        Assert.Equal(Left, line[0].StartBaseLine.X, Tolerance);
+        for (var i = 1; i < line.Count; i++)
+        {
+            Assert.Equal(line[i - 1].EndBaseLine.X, line[i].StartBaseLine.X, Tolerance);
         }
     }
 
@@ -244,6 +295,19 @@ public sealed class PdfRenderingTests
         using var data = JsonDocument.Parse(records);
         new TemplateRenderService().Render(new RenderOptions(template, templatePath, data.RootElement.Clone(), output, Force: true));
         return output;
+    }
+
+    private static int Count(byte[] bytes, ReadOnlySpan<byte> value)
+    {
+        var count = 0;
+        var span = bytes.AsSpan();
+        for (var index = span.IndexOf(value); index >= 0; index = span.IndexOf(value))
+        {
+            count++;
+            span = span[(index + value.Length)..];
+        }
+
+        return count;
     }
 
     // Letters of the body (footer band excluded), in reading order.
