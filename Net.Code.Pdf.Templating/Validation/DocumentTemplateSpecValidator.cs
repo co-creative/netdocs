@@ -9,13 +9,14 @@ internal static partial class DocumentTemplateSpecValidator
     private static readonly string[] TableBorders = ["grid", "rows", "none"];
 
     /// <summary>
-    /// Template-level checks, which don't depend on a data record: theme, page, font declarations and
-    /// <c>theme.fontName</c>. Run once per template, when it is parsed.
+    /// Template-level checks, which don't depend on a data record: theme, page, font declarations,
+    /// <c>theme.fontName</c> and <c>defaults.paragraph.alignment</c>. Run once per template, when it is parsed.
     /// </summary>
     public static IReadOnlyList<string> ValidateTemplate(
         DocumentThemeSpec? theme,
         DocumentPageSpec? page,
-        IReadOnlyList<DocumentFontFamilySpec> fonts)
+        IReadOnlyList<DocumentFontFamilySpec> fonts,
+        string? defaultParagraphAlignment = null)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
@@ -23,12 +24,28 @@ internal static partial class DocumentTemplateSpecValidator
         ValidateTheme(theme, errors);
         ValidateFonts(theme, fonts, errors);
         ValidatePage(page, errors);
+        ValidateAlignment(defaultParagraphAlignment, "defaults.paragraph.alignment", errors);
         return errors;
     }
 
     /// <summary>
-    /// Record-dependent checks of a bound document: its blocks and the text the standard fonts must be able to
-    /// show. The theme, page and fonts were checked once by <see cref="ValidateTemplate"/>.
+    /// The checks of one block's attributes, which are written in the template and don't depend on a record:
+    /// positioning, sizes, styling, alignment, heading level, spacing, table borders and column widths. Run once per
+    /// template, on a block built from the template without data; <paramref name="label"/> starts every message.
+    /// </summary>
+    public static IReadOnlyList<string> ValidateBlockAttributes(DocumentBlockSpec block, string label)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+
+        var errors = new List<string>();
+        ValidateBlockAttributes(block, label, errors);
+        return errors;
+    }
+
+    /// <summary>
+    /// Record-dependent checks of a bound document: its blocks' content (text, image path, table rows) and the text
+    /// the standard fonts must be able to show. The theme, page, fonts and block attributes were checked once by
+    /// <see cref="ValidateTemplate"/> and <see cref="ValidateBlockAttributes(DocumentBlockSpec, string)"/>.
     /// </summary>
     public static IReadOnlyList<string> ValidateRecord(DocumentTemplateSpec spec)
     {
@@ -218,95 +235,112 @@ internal static partial class DocumentTemplateSpecValidator
                 continue;
             }
 
-            ValidatePositioning(block, label, errors);
-            ValidateTextStyling(block, label, errors);
-
-            if (block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase))
+            if (Is(block, DocumentBlockTypes.Heading))
             {
-                ValidateHeadingBlock(block, label, errors);
-                continue;
+                RequireText(block, label, "heading", errors);
             }
-
-            if (block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
+            else if (Is(block, DocumentBlockTypes.Paragraph))
             {
-                ValidateParagraphBlock(block, label, errors);
-                continue;
+                RequireText(block, label, "paragraph", errors);
             }
-
-            if (block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase))
+            else if (Is(block, DocumentBlockTypes.Table))
             {
-                ValidateTableBlock(block, label, errors);
-                continue;
+                ValidateTableContent(block, label, errors);
             }
-
-            if (block.Type.Equals(DocumentBlockTypes.Image, StringComparison.OrdinalIgnoreCase))
+            else if (Is(block, DocumentBlockTypes.Image))
             {
-                ValidateImageBlock(block, label, errors);
-                continue;
-            }
-
-            if (block.Type.Equals(DocumentBlockTypes.Spacer, StringComparison.OrdinalIgnoreCase))
-            {
-                if (block.SpacingCm is <= 0)
+                if (string.IsNullOrWhiteSpace(block.ImagePath))
                 {
-                    errors.Add($"{label}.spacingCm must be greater than zero when specified.");
+                    errors.Add($"{label}.imagePath is required for image blocks.");
                 }
-
-                continue;
             }
-
-            if (block.Type.Equals(DocumentBlockTypes.Divider, StringComparison.OrdinalIgnoreCase) ||
-                block.Type.Equals(DocumentBlockTypes.PageBreak, StringComparison.OrdinalIgnoreCase))
+            else if (!Is(block, DocumentBlockTypes.Spacer) &&
+                !Is(block, DocumentBlockTypes.Divider) &&
+                !Is(block, DocumentBlockTypes.PageBreak))
             {
-                continue;
+                errors.Add($"{label}.type '{block.Type}' is unsupported.");
+            }
+        }
+    }
+
+    private static bool Is(DocumentBlockSpec block, string type)
+    {
+        return block.Type.Equals(type, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void RequireText(DocumentBlockSpec block, string label, string kind, ICollection<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(block.Text))
+        {
+            errors.Add($"{label}.text is required for {kind} blocks.");
+        }
+    }
+
+    private static void ValidateBlockAttributes(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(block.Type))
+        {
+            return;
+        }
+
+        ValidatePositioning(block, label, errors);
+        ValidateTextStyling(block, label, errors);
+
+        if (Is(block, DocumentBlockTypes.Heading) || Is(block, DocumentBlockTypes.Paragraph))
+        {
+            var kind = Is(block, DocumentBlockTypes.Heading) ? "heading" : "paragraph";
+            if (kind == "heading" && block.Level is < 1 or > 3)
+            {
+                errors.Add($"{label}.level must be between 1 and 3 when specified.");
             }
 
-            errors.Add($"{label}.type '{block.Type}' is unsupported.");
+            if (IsPositioned(block) && block.WidthCm is not > 0)
+            {
+                errors.Add($"{label}.widthCm must be greater than zero for positioned {kind} blocks.");
+            }
+
+            ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
+        }
+        else if (Is(block, DocumentBlockTypes.Table))
+        {
+            ValidateTableAttributes(block, label, errors);
+        }
+        else if (Is(block, DocumentBlockTypes.Image))
+        {
+            if (block.WidthCm is <= 0)
+            {
+                errors.Add($"{label}.widthCm must be greater than zero when specified.");
+            }
+        }
+        else if (Is(block, DocumentBlockTypes.Spacer) && block.SpacingCm is <= 0)
+        {
+            errors.Add($"{label}.spacingCm must be greater than zero when specified.");
         }
     }
 
-    private static void ValidateHeadingBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
-    {
-        if (string.IsNullOrWhiteSpace(block.Text))
-        {
-            errors.Add($"{label}.text is required for heading blocks.");
-        }
-
-        if (block.Level is < 1 or > 3)
-        {
-            errors.Add($"{label}.level must be between 1 and 3 when specified.");
-        }
-
-        if (IsPositioned(block) && block.WidthCm is not > 0)
-        {
-            errors.Add($"{label}.widthCm must be greater than zero for positioned heading blocks.");
-        }
-
-        ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
-    }
-
-    private static void ValidateParagraphBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
-    {
-        if (string.IsNullOrWhiteSpace(block.Text))
-        {
-            errors.Add($"{label}.text is required for paragraph blocks.");
-        }
-
-        if (IsPositioned(block) && block.WidthCm is not > 0)
-        {
-            errors.Add($"{label}.widthCm must be greater than zero for positioned paragraph blocks.");
-        }
-
-        ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
-    }
-
-    private static void ValidateTableBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
+    private static void ValidateTableAttributes(DocumentBlockSpec block, string label, ICollection<string> errors)
     {
         if (block.Borders is not null && !TableBorders.Contains(block.Borders, StringComparer.OrdinalIgnoreCase))
         {
             errors.Add($"{label}.borders must be one of {string.Join(", ", TableBorders)}.");
         }
 
+        for (var columnIndex = 0; columnIndex < (block.Columns?.Count ?? 0); columnIndex++)
+        {
+            var column = block.Columns![columnIndex];
+            var columnLabel = $"{label}.columns[{columnIndex}]";
+
+            if (column.WidthCm is <= 0)
+            {
+                errors.Add($"{columnLabel}.widthCm must be greater than zero when specified.");
+            }
+
+            ValidateAlignment(column.Align, $"{columnLabel}.align", errors);
+        }
+    }
+
+    private static void ValidateTableContent(DocumentBlockSpec block, string label, ICollection<string> errors)
+    {
         if (block.Columns is null || block.Columns.Count == 0)
         {
             errors.Add($"{label}.columns must contain at least one column.");
@@ -328,13 +362,6 @@ internal static partial class DocumentTemplateSpecValidator
             {
                 errors.Add($"{columnLabel}.header is required (or hide the header row with header=false).");
             }
-
-            if (column.WidthCm is <= 0)
-            {
-                errors.Add($"{columnLabel}.widthCm must be greater than zero when specified.");
-            }
-
-            ValidateAlignment(column.Align, $"{columnLabel}.align", errors);
         }
 
         for (var rowIndex = 0; rowIndex < block.Rows.Count; rowIndex++)
@@ -346,20 +373,6 @@ internal static partial class DocumentTemplateSpecValidator
                     $"{label}.rows[{rowIndex}] has {row.Count} values but expected {block.Columns.Count}.");
             }
         }
-    }
-
-    private static void ValidateImageBlock(DocumentBlockSpec block, string label, ICollection<string> errors)
-    {
-        if (string.IsNullOrWhiteSpace(block.ImagePath))
-        {
-            errors.Add($"{label}.imagePath is required for image blocks.");
-        }
-
-        if (block.WidthCm is <= 0)
-        {
-            errors.Add($"{label}.widthCm must be greater than zero when specified.");
-        }
-
     }
 
     private static void ValidatePositioning(DocumentBlockSpec block, string label, ICollection<string> errors)

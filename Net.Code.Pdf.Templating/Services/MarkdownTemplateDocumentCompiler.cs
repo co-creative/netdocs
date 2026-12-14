@@ -73,6 +73,109 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return new BoundDocument(spec, blockLines);
     }
 
+    /// <summary>
+    /// Every block the template can produce, built from its attributes without data (text and image paths are left
+    /// out), with a label (<c>paragraph</c>, <c>table</c>, ...) and its line: for checks that don't depend on a record.
+    /// </summary>
+    public IReadOnlyList<TemplateBlock> TemplateBlocks()
+    {
+        var blocks = new List<TemplateBlock>();
+        CollectTemplateBlocks(_definition.Nodes, blocks);
+        return blocks;
+    }
+
+    private void CollectTemplateBlocks(IReadOnlyList<MarkdownTemplateNode> nodes, List<TemplateBlock> blocks)
+    {
+        foreach (var node in nodes)
+        {
+            switch (node)
+            {
+                case MarkdownHeadingNode headingNode:
+                    blocks.Add(new TemplateBlock(
+                        new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Level = headingNode.Level },
+                        "heading",
+                        headingNode.LineNumber,
+                        []));
+                    break;
+                case MarkdownDirectiveNode directiveNode:
+                    blocks.Add(new TemplateBlock(
+                        BuildTemplateBlock(directiveNode),
+                        directiveNode.Name.ToLowerInvariant(),
+                        directiveNode.LineNumber,
+                        directiveNode.TableTemplate?.Columns.Select(column => column.LineNumber).ToArray() ?? []));
+                    break;
+                case MarkdownIfNode ifNode:
+                    CollectTemplateBlocks(ifNode.Children, blocks);
+                    break;
+            }
+        }
+    }
+
+    // The directive's attributes as a block, without binding; the default paragraph alignment is checked on its own.
+    private DocumentBlockSpec BuildTemplateBlock(MarkdownDirectiveNode node)
+    {
+        if (node.Name.Equals("paragraph", StringComparison.OrdinalIgnoreCase))
+        {
+            var options = ParseParagraphDirectiveOptions(node);
+            return new DocumentBlockSpec
+            {
+                Type = DocumentBlockTypes.Paragraph,
+                LeftCm = options.LeftCm,
+                TopCm = options.TopCm,
+                WidthCm = options.WidthCm,
+                HeightCm = options.HeightCm,
+                PaddingCm = options.PaddingCm,
+                FontSize = options.FontSize,
+                Bold = options.Bold,
+                Italic = options.Italic,
+                Alignment = options.Alignment
+            };
+        }
+
+        if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
+        {
+            var options = ParseImageDirectiveOptions(node);
+            return new DocumentBlockSpec
+            {
+                Type = DocumentBlockTypes.Image,
+                LeftCm = options.LeftCm,
+                TopCm = options.TopCm,
+                WidthCm = options.WidthCm,
+                HeightCm = options.HeightCm,
+                Alignment = options.Alignment
+            };
+        }
+
+        if (node.Name.Equals("spacer", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DocumentBlockSpec
+            {
+                Type = DocumentBlockTypes.Spacer,
+                SpacingCm = ParseSpacerDirectiveOptions(node).SpacingCm
+            };
+        }
+
+        if (node.Name.Equals("table", StringComparison.OrdinalIgnoreCase))
+        {
+            var options = ParseTableDirectiveOptions(node);
+            return new DocumentBlockSpec
+            {
+                Type = DocumentBlockTypes.Table,
+                Columns = node.TableTemplate!.Columns
+                    .Select(column => new DocumentTableColumnSpec { Align = column.Align, WidthCm = column.WidthCm })
+                    .ToList(),
+                Borders = options.Borders
+            };
+        }
+
+        return new DocumentBlockSpec
+        {
+            Type = node.Name.Equals("divider", StringComparison.OrdinalIgnoreCase)
+                ? DocumentBlockTypes.Divider
+                : DocumentBlockTypes.PageBreak
+        };
+    }
+
     private void ValidateStaticNodes(IReadOnlyList<MarkdownTemplateNode> nodes)
     {
         foreach (var node in nodes)
@@ -966,4 +1069,24 @@ internal readonly record struct RecordReference(int Index, string? Id)
 }
 
 /// <summary>A bound record: the document specification and, per block, the template line it comes from.</summary>
+/// <summary>
+/// A block built from the template alone: its attributes, a label for messages, its line and, for a table, the line
+/// of every column.
+/// </summary>
+internal sealed partial record TemplateBlock(DocumentBlockSpec Block, string Label, int Line, IReadOnlyList<int> ColumnLines)
+{
+    /// <summary>The line an error about this block applies to: the column's line for a column error.</summary>
+    public int LineOf(string message)
+    {
+        var match = ColumnReference().Match(message);
+        return match.Success && int.TryParse(match.Groups[1].ValueSpan, CultureInfo.InvariantCulture, out var column) &&
+            column < ColumnLines.Count
+            ? ColumnLines[column]
+            : Line;
+    }
+
+    [GeneratedRegex(@"\.columns\[(\d+)\]", RegexOptions.CultureInvariant)]
+    private static partial Regex ColumnReference();
+}
+
 internal sealed record BoundDocument(DocumentTemplateSpec Spec, IReadOnlyList<int> BlockLines);

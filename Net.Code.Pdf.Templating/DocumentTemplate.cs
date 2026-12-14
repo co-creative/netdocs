@@ -229,8 +229,15 @@ public sealed partial class DocumentTemplate
             fontErrors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts));
         }
 
-        var errors = DocumentTemplateSpecValidator.ValidateTemplate(definition.Theme, definition.Page, definition.Fonts)
+        var errors = DocumentTemplateSpecValidator
+            .ValidateTemplate(definition.Theme, definition.Page, definition.Fonts, definition.DefaultParagraphAlignment)
             .Union(fontErrors, StringComparer.Ordinal)
+            .ToList();
+
+        // Block attributes are written in the template, so they are checked here once, at the block's line.
+        var blockErrors = compiler.TemplateBlocks()
+            .SelectMany(block => DocumentTemplateSpecValidator.ValidateBlockAttributes(block.Block, block.Label)
+                .Select(error => (Message: error, Line: block.LineOf(error))))
             .ToList();
         var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         if (fontErrors.Count == 0)
@@ -245,13 +252,15 @@ public sealed partial class DocumentTemplate
         }
 
         var template = new DocumentTemplate(compiler, name, new AssetLoader(assets, fonts));
-        if (errors.Count != 0)
+        if (errors.Count != 0 || blockErrors.Count != 0)
         {
-            var located = errors.Select(error => template.Locate(error, null, null)).ToArray();
+            var located = errors.Select(error => template.Locate(error, null, null))
+                .Concat(blockErrors.Select(error => $"{error.Message} (in '{name}' at line {error.Line})"))
+                .ToArray();
             throw new DocumentTemplateException(
                 $"Template '{name}' is invalid:{Environment.NewLine}{string.Join(Environment.NewLine, located)}",
                 name,
-                template.LineOf(errors[0], null),
+                errors.Count != 0 ? template.LineOf(errors[0], null) : blockErrors[0].Line,
                 record: null,
                 located);
         }

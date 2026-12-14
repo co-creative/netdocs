@@ -11,7 +11,7 @@
 - [x] 2.4 Template-level validation once per template; test
 - [x] 2.5 `\\` directly before `{{` or `}}` writes one backslash and the braces keep their meaning (a literal
   backslash before a placeholder); backslashes elsewhere stay literal; tests; docs
-- [ ] 2.6 Invalid block attributes that don't depend on the record (e.g. `alignment=sideways`) are validated once at
+- [x] 2.6 Invalid block attributes that don't depend on the record (e.g. `alignment=sideways`) are validated once at
   parse time, without a record label, instead of once per record; test with a multi-record batch
 
 ## 3. Safety and CLI

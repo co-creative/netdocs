@@ -349,11 +349,13 @@ See:
 
 ## Validation Rules
 
-Template-level rules (front matter: `page`, `theme`, `fonts`, `culture`, `conformance`, and the syntax of
-placeholders, filters and directives) are checked once, when the template is parsed (`template validate` without
-data checks them too). Their errors name the template and the line, never a record, and are reported once however
-many records a batch has. Record-level rules (blocks, images, characters the standard fonts can show) are checked for
-every record after binding:
+Template-level rules (front matter: `page`, `theme`, `fonts`, `culture`, `conformance`,
+`defaults.paragraph.alignment`, the syntax of placeholders, filters and directives, and block attributes such as
+`alignment`, `fontSize`, positions, widths, `spacing`, `borders` and column `align`/`widthCm`) are checked once, when
+the template is parsed (`template validate` without data checks them too). Their errors name the template and the
+line, never a record, and are reported once however many records a batch has; a block attribute error starts with the
+block kind (`paragraph.alignment must be one of ...`). Record-level rules (block content such as text, image paths
+and table rows, images, characters the standard fonts can show) are checked for every record after binding:
 
 - `blocks` must contain at least one block.
 - `page.size` must be `A4` or `Letter` when specified.
@@ -375,8 +377,9 @@ every record after binding:
 - `default` also applies to an empty string (`""`), which used to print nothing.
 - A backslash directly before `{{` or `}}` is an escape (`\{{` prints `{{`) and no longer prints;
   two backslashes there (`\\{{`) print one.
-- An invalid `page` or `theme` value fails when the template is parsed, once and without a record, instead of for
-  every record at render time.
+- An invalid `page` or `theme` value, `defaults.paragraph.alignment` or block attribute (`alignment=sideways`,
+  `fontSize=0`) fails when the template is parsed, once and without a record, instead of for every record at render
+  time.
 - An array in `:::if` is allowed (non-empty is true); it used to be an error.
 
 ## Changes with the own PDF writer

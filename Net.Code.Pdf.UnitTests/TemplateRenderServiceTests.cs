@@ -702,27 +702,78 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "invalid.md"),
                 Records: ParseJson("[{\"items\":[{\"value\":\"1\"}]}]")));
 
-        // The theme is checked once per template, at parse time, before any record is bound.
+        // The theme and block attributes are checked once per template, at parse time, before any record is bound.
         Assert.False(result.IsValid);
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("theme.accentColor", error, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, result.Errors.Count);
+        Assert.Single(result.Errors, error => error.Contains("theme.accentColor", StringComparison.OrdinalIgnoreCase));
+        Assert.Single(result.Errors, error => error.Contains("paragraph.alignment", StringComparison.OrdinalIgnoreCase));
+        Assert.All(result.Errors, error => Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public void Validate_InvalidBlockAttribute_ReturnsFailurePerRecord()
+    public void InvalidBlockAttribute_InAMultiRecordBatch_IsReportedOnceWithoutARecord()
     {
-        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
-        var result = service.Validate(
-            new TemplateValidationOptions(
-                TemplateContent: ":::paragraph alignment=sideways\nThis paragraph has invalid alignment.\n:::\n",
-                TemplateName: V("templates", "invalid.md"),
-                Records: ParseJson("[{}, {}]")));
+        const string template = """
+            Intro {{ name }}
 
-        Assert.False(result.IsValid);
-        Assert.Equal(2, result.Errors.Count);
-        Assert.All(result.Errors, error => Assert.Contains("align", error, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains("for record 2", result.Errors[1], StringComparison.Ordinal);
+            :::if condition="name"
+            :::paragraph alignment=sideways fontSize=0
+            This paragraph has invalid attributes.
+            :::
+            :::
+
+            :::table rowsFrom=lines
+            columns:
+              - header: Item
+                align: diagonal
+            cells:
+              - "{{ item }}"
+            :::
+            """;
+        var renderer = new StubRenderer();
+        var service = new TemplateRenderService(renderer, new InMemoryTemplateFileSystem(Root));
+        var records = ParseJson("""[{ "name": "a", "lines": [] }, { "name": "b", "lines": [] }, { "name": "c", "lines": [] }]""");
+
+        var validation = service.Validate(new TemplateValidationOptions(template, V("templates", "t.md"), records));
+        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+            new RenderOptions(template, V("templates", "t.md"), records, V("out"), "{name}.pdf"),
+            TestContext.Current.CancellationToken));
+
+        Assert.False(validation.IsValid);
+        Assert.Equal(3, validation.Errors.Count);
+        Assert.Single(validation.Errors, error => error.Contains("paragraph.alignment", StringComparison.Ordinal) &&
+            error.Contains("at line 4", StringComparison.Ordinal));
+        Assert.Single(validation.Errors, error => error.Contains("paragraph.fontSize", StringComparison.Ordinal));
+        Assert.Single(validation.Errors, error => error.Contains("table.columns[0].align", StringComparison.Ordinal) &&
+            error.Contains("at line 11", StringComparison.Ordinal));
+        Assert.All(validation.Errors, error => Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase));
+        Assert.Null(exception.Record);
+        Assert.Equal(4, exception.Line);
+        Assert.Empty(renderer.RenderCalls);
+    }
+
+    [Fact]
+    public void InvalidDefaultParagraphAlignment_IsReportedOnceAtItsFrontMatterLine()
+    {
+        const string template = """
+            ---
+            defaults:
+              paragraph:
+                alignment: sideways
+            ---
+
+            One {{ name }}
+
+            Two
+            """;
+        var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
+
+        var validation = service.Validate(new TemplateValidationOptions(
+            template, V("templates", "t.md"), ParseJson("""[{ "name": "a" }, { "name": "b" }]""")));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Contains("defaults.paragraph.alignment", error, StringComparison.Ordinal);
+        Assert.Contains("at line 4", error, StringComparison.Ordinal);
     }
 
     [Fact]

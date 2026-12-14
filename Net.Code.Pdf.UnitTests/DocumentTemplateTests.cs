@@ -190,13 +190,13 @@ public sealed class DocumentTemplateTests
     [Fact]
     public void Render_InvalidBoundDocument_FailsNamingTemplateLineAndRecord()
     {
-        // The image block is validated per record because its path is bound from data.
-        var parsed = DocumentTemplate.Parse("Intro\n\n:::image path=\"{{ logo }}\" width=-1\n:::\n", new TemplateOptions { Name = "doc.md" });
-        var exception = Assert.Throws<DocumentTemplateException>(() => parsed.Render(new { logo = "logo.png" }));
+        // The image path is bound from data, so it is validated per record.
+        var parsed = DocumentTemplate.Parse("Intro\n\n:::image path=\"{{ logo }}\" width=2\n:::\n", new TemplateOptions { Name = "doc.md" });
+        var exception = Assert.Throws<DocumentTemplateException>(() => parsed.Render(new { logo = " " }));
 
         Assert.Contains("'doc.md' at line 3", exception.Message);
         Assert.Contains("record 1", exception.Message);
-        Assert.Contains("widthCm", exception.Message);
+        Assert.Contains("imagePath is required", exception.Message);
     }
 
     [Theory]
