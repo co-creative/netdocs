@@ -63,3 +63,53 @@ characters in one face, WinAnsi text in Helvetica extracts correctly, CMYK JPEG,
   and a synthetic font; unsupported tables are dropped, not copied blindly.
 - [Flate bytes could differ between .NET versions] → the SDK is pinned in `global.json`; determinism is promised for
   the same runtime, which the spec already implies.
+
+## Implementation Notes
+
+Sections 1 and 2 (writer core and fonts), not yet wired into rendering:
+
+- **Writer API.** `Rendering/Pdf/`: `PdfObject` and its sealed kinds (`PdfName`, `PdfString.FromText`, `PdfHexString`,
+  `PdfArray`, `PdfDictionary` with insertion-ordered keys, `PdfReference`, `PdfStream`), `PdfWriter`
+  (`Allocate`, `Write`, `Add`, `Finish(root, info)`), `PdfContentBuilder`, `PdfType0Font` and `PdfStandardFont`
+  (allocate the reference first, `Encode` text while painting, `Write` once at the end).
+- **Synchronous.** `PdfWriter` writes synchronously to a `Stream` and never closes it, because rendering
+  (`DocumentTemplateRenderer.RenderToBytes`) is synchronous and returns a `byte[]`. Offsets are counted from the
+  bytes written, not from `Stream.Position`.
+- **`/ID` (D2).** Both entries are the MD5 of every byte before `trailer` (the xref table included). Today's
+  `DeterministicPdfId` takes a truncated SHA-256 over the file with the identifier zeroed. The rule is different but
+  just as content-derived.
+- **Numbers and compression.** Reals are rounded to 5 decimals, written without an exponent, and `-0` becomes `0`.
+  Streams use `ZLibStream` at `CompressionLevel.Optimal`.
+- **`TrueTypeFile`.**
+  - The `cmap` lookup order is (3,10), (3,1), then (0,x) from the highest encoding down; formats 4 and 12 only.
+  - `Parse(data, requireCharacterMap: false)` accepts a font without `cmap`, such as our own subsets. Metrics always
+    require a Unicode `cmap`.
+  - A damaged font throws `InvalidDataException`. `TrueTypeFontMetrics` wraps it in the existing
+    `InvalidOperationException` ("is not a readable TrueType font").
+  - A test compares ascent, descent, line gap, `CanRender` and the advance width with PdfPig's parser for every BMP
+    code point of the four Lato faces.
+- **Subset.**
+  - Components are collected with a worklist, so a cyclic composite cannot loop.
+  - Glyphs are 4-byte aligned. `loca` is written short when `glyf` fits in 0x1FFFE bytes, long otherwise.
+  - The tag hashes (SHA-256) the sorted kept glyph ids, glyph 0 and components included.
+  - The subset has no `cmap`, `name`, `OS/2` or `post` table. PdfPig 0.1.16 reads it without them.
+- **Type 0 font.**
+  - The descriptor has the Symbolic flag, plus FixedPitch and Italic where they apply.
+  - `StemV` is estimated from the OS/2 weight class, because TrueType has no stem width.
+  - `/W` holds unrounded widths in 1/1000 em, one run per stretch of consecutive glyph ids.
+  - When several code points share a glyph, ToUnicode maps the glyph to the first code point encoded.
+- **Code points.**
+  - `IFontMetrics` takes `int` code points, and `TextLayouter` breaks words by code point.
+  - Layout now accepts a non-BMP character the font has. `PdfPigPainter` rejects it with a clear message until the
+    painter swap.
+- **Standard-14.**
+  - `tools/standard14/generate.cs` produces `Rendering/Fonts/Standard14/Standard14Metrics.g.cs` from the AFM files
+    embedded in PdfPig 0.1.16, which are Adobe's unmodified Core14 files.
+  - The widths are looked up by glyph name: WinAnsi code, then glyph name, then `WX`. Symbol and ZapfDingbats keep
+    their built-in codes, and `PdfStandardFont` does not encode text for them.
+  - `ADOBE-CORE14-NOTICE.txt` sits next to the generated file and is packed into the NuGet package.
+  - An own `StandardFont` enum replaces PdfPig's `Standard14Font`, and `PdfPigPainter` maps it by name.
+- **Deferred to the painter swap (task 2.4a).** `StandardFontMetrics` keeps today's metrics so the PdfPig output does
+  not change: printable ASCII only, and `'` and `` ` `` measured as quoteright and quoteleft (PdfPig writes
+  StandardEncoding). Validation (`FontRegistry.IsStandardFontCharacter`) also stays ASCII. With `PdfPainter`, both
+  switch to `WinAnsiEncoding.TryEncode`.

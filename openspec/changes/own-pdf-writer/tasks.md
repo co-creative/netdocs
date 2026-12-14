@@ -11,7 +11,7 @@
 - [x] 2.3 Type 0 / CIDFontType2 with Identity-H, `/W`, ToUnicode (surrogate pairs); text layout and metrics by code point
 - [x] 2.4 Standard-14 width tables generated from Adobe Core14 AFM (notice file next to them); WinAnsi encoding; `PdfStandardFont` with `/WinAnsiEncoding`
 - [ ] 2.4a Validation and `StandardFontMetrics` accept WinAnsi instead of printable ASCII (with the painter swap in 5.1: `PdfPigPainter` still writes StandardEncoding)
-- [ ] 2.5 Tests: 600 distinct characters, non-BMP character, WinAnsi in Helvetica, subset parses back
+- [x] 2.5 Tests: 600 distinct characters, non-BMP character, WinAnsi in Helvetica, subset parses back
 
 ## 3. Images
 
