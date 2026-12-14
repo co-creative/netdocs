@@ -42,10 +42,9 @@
       "title": "Reference",
       "pages": [
         { "path": "RELEASE_NOTES.md", "title": "Release notes" },
-        { "path": "RELEASING.md", "title": "Releasing" },
         { "path": "README.md", "title": "All pages" }
       ]
     }
   ],
-  "unlisted": [ "adr/*", "design/*" ]
+  "unlisted": []
 }

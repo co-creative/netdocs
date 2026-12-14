@@ -7,7 +7,7 @@ context: |
   Library Net.Code.Pdf.Templating (DocumentTemplate API, PDF/A-2b/3b) with its own layout engine and PDF writer
   (Rendering/Pdf: Type 0 TrueType subsets, standard fonts with WinAnsi) and no package dependencies. PDFsharp-MigraDoc is gone and must not come
   back (AGPL from 6.5.0). Not yet onboarded as a co-creative library; follows its rules.
-  Rules: see AGENTS.md. Earlier decisions are in docs/adr/ (history; new decisions go here).
+  Rules: see AGENTS.md. Earlier decisions are in history/adr/ (history; new decisions go here).
 
 rules:
   proposal:

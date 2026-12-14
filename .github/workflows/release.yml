@@ -3,7 +3,7 @@ name: release
 # Publishes Net.Code.Pdf.Templating to nuget.org when a version tag such as v0.1.0-preview.3 is pushed
 # (specs/package-release). Authentication uses nuget.org trusted publishing: the job exchanges its GitHub OIDC token
 # for a short-lived API key, so the repository stores no NuGet API key. The matching policy on nuget.org names owner
-# jhgbrt, repository netpdf, workflow file release.yml and environment release. See docs/RELEASING.md.
+# jhgbrt, repository netpdf, workflow file release.yml and environment release. See RELEASING.md.
 
 on:
   push:

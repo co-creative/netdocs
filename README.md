@@ -66,4 +66,4 @@ locally with `tools/build-site.sh` (Git Bash on Windows), which writes `_site/`.
   the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), and a lorem ipsum text in four fonts
   showing paragraphs, headings and page breaks (`example/typography`)
 - [OpenSpec changes](openspec/): current proposals and specs
-- [Releasing](docs/RELEASING.md): publishing a version to nuget.org with a `v*` tag
+- [Releasing](RELEASING.md): publishing a version to nuget.org with a `v*` tag
