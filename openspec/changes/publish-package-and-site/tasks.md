@@ -29,5 +29,5 @@
 
 - [ ] 6.1 nuget.org trusted publishing policy: owner jhgbrt, repository netpdf, workflow `release.yml`, environment `release`
 - [ ] 6.2 GitHub environment `release` with secret `NUGET_USER` (nuget.org profile name)
-- [ ] 6.3 Settings > Pages > Source: GitHub Actions
+- [x] 6.3 Settings > Pages > Source: GitHub Actions (done 2026-12-14 with `gh api`, after making the repository public: Pages needs a public repository on the free plan)
 - [ ] 6.4 Set `VersionSuffix` to `preview.3`, push, then push tag `v0.1.0-preview.3`
