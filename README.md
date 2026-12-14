@@ -32,10 +32,23 @@ dotnet run --project Net.Code.Pdf -- split --help
 ```
 
 The `template render` data is always a JSON array: one record gives one file, several give a directory of files
-named with `--name` (for example `"{invoiceNo}.pdf"`). Existing files are only overwritten with `--force`.
-Writing is all or nothing for `merge`, `split` and `template render`: every output is first written to a temporary
-file next to it and moved into place only when all outputs are complete, so a failure leaves no partial files and
-existing files untouched.
+named with `--name` (for example `"{invoiceNo}.pdf"`).
+`merge`, `split` and `template render` write their outputs all or nothing:
+
+- Every output is first written to a temporary file next to it. The files are moved into place only when all of
+  them are complete.
+- An existing file is replaced only with `--force`. This also holds for a file that appears while the command runs:
+  the command then fails (exit code 1) and leaves that file as it is.
+- If a move fails halfway, the outputs already moved are removed and the files they replaced are restored. With
+  `--force` an existing output is first moved aside to a backup next to it, which is deleted after a successful commit.
+- On failure, the temporary files and the directories the command created are removed. A directory that is not
+  empty stays.
+- Ctrl+C is checked between records, ranges and pages and before the files are moved into place; the command then
+  cleans up the same way, writes `Cancelled.` to stderr and returns 1. Once the moves have started they run to the end.
+- The cleanup is best effort and not crash-safe. If the process is killed, or a step (one page, or the whole of a
+  `merge`) is still running two seconds after Ctrl+C (System.CommandLine then ends the process with exit code 130),
+  temporary files (`.<name>.<id>.tmp`) can remain. If that happens while the files are being moved, or a restore
+  itself fails, a backup file (`.<name>.<id>.bak`) can remain next to the output.
 `--conformance pdfa-2b|pdfa-3b` renders archival PDF/A files.
 
 ## Library
