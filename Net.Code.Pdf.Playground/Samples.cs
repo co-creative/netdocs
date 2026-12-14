@@ -16,6 +16,7 @@ internal static class Samples
         ("quote", "Quote (quick start)"),
         ("invoice", "Invoice: Lato, logo, nl-BE"),
         ("typography", "Typography: headings, lists, styles"),
+        ("letterhead", "Letterhead: an SVG logo with gradients"),
     ];
 
     private static readonly Lazy<IReadOnlyList<Sample>> Loaded = new(() =>

@@ -231,15 +231,17 @@ Supported attributes:
 ```
 
 Supported attributes:
-- `path` (or `imagePath`) required: a PNG or JPEG file, relative to the template (see [asset
-  paths](#asset-paths)). Other formats (BMP, GIF, SVG, ...) fail validation. All standard PNG variants are
+- `path` (or `imagePath`) required: a PNG, JPEG or SVG file, relative to the template (see [asset
+  paths](#asset-paths)). Other formats (BMP, GIF, WebP, ...) fail validation. SVG images are drawn as vectors (see
+  [SVG images](#svg-images)). All standard PNG variants are
   accepted, including 1-bit grayscale (QR codes, scanned signatures), palette and interlaced images; transparency
   (alpha channel or `tRNS`) is kept. JPEGs need 8 bits per sample, 1 (gray), 3 (RGB) or 4 (CMYK) components and
   baseline or progressive (Huffman) coding, as cameras and image editors write them; lossless, arithmetic-coded and
   hierarchical JPEGs fail validation. The same image used several times is embedded once. An image may have at most 50 megapixels (width x height); a larger one, or a file whose header claims a larger size,
   fails validation.
 - The path may come from the data (`path="{{ qrImage }}"`) and may be a `data:` URI with a base64 PNG or JPEG
-  (`data:image/png;base64,iVBORw0...`), so a record can carry its own image, such as a QR code. Base64 makes the
+  (`data:image/png;base64,iVBORw0...`), or an SVG as base64 or percent-encoded text
+  (`data:image/svg+xml,%3Csvg ...`), so a record can carry its own image, such as a QR code. Base64 makes the
   data about a third larger than the image; for large or shared images, use a file or the library's asset providers.
 - A file path that comes from the data must stay inside the asset root: with the CLI the template's directory or
   `--assets <dir>`, with the library the `DirectoryAssetProvider` root. `..`, absolute paths, drive letters, UNC paths
@@ -249,7 +251,36 @@ Supported attributes:
 
 Sizing: with only a width or a height the other follows the image's aspect ratio; with both and
 `keepAspectRatio=true` the image is scaled to fit inside that box; with `keepAspectRatio=false` it is stretched to
-it. Without a size, one pixel is one point (72 dpi), scaled down to the content width if needed.
+it. Without a size, a PNG or JPEG is one point per pixel (72 dpi) and an SVG has its own size (below), scaled down
+to the content width if needed.
+
+#### SVG images
+
+An SVG file is converted to PDF vector graphics: it stays sharp at any zoom level and in print. netpdf draws a
+static subset of SVG, the part that logos, icons and simple charts exported from an editor use:
+
+- Shapes: `path` (all commands, arcs included), `rect` (with rounded corners), `circle`, `ellipse`, `line`,
+  `polyline`, `polygon`; `g`, `defs` and `use` (references inside the same file).
+- Painting: `fill` and `stroke` with any CSS colour (`#rgb`, `#rrggbb`, `rgb()`, `hsl()`, the named colours,
+  `currentColor`), `fill-rule`, `stroke-width`, line caps and joins, the miter limit, dashes, `opacity`,
+  `fill-opacity` and `stroke-opacity`. Properties can be attributes or in a `style="..."` attribute.
+- Gradients: `linearGradient` and `radialGradient` (with a focal point), in either `gradientUnits`, with a
+  `gradientTransform` and inheritance through `href`.
+- `transform` (`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`), `viewBox` and `preserveAspectRatio`.
+
+The size of an SVG is its `width` and `height` (in `px`, `pt`, `pc`, `mm`, `cm` or `in`; a plain number is CSS
+pixels, 96 per inch), or its `viewBox` when they are missing or percentages. An SVG with neither fails validation.
+
+Anything else fails validation naming the element or property and its line in the SVG, so a logo never renders
+with silently missing parts: text (convert text to paths, or outlines, when you export), `<style>` style sheets,
+embedded raster images, nested `<svg>`, clipping paths, masks, filters, markers, patterns, CSS units relative to a
+font (`em`, `ex`), gradients with `spreadMethod="reflect"` or `"repeat"`, and gradients whose stops have different
+opacities. Titles, descriptions, metadata, editor data in other XML namespaces (Inkscape, Illustrator) and unused
+definitions are ignored.
+
+For safety, an SVG may have at most 5 MB, 20,000 elements (counting the copies `use` makes), a million path
+commands and 64 levels of nesting. The DOCTYPE line that editors write is skipped without being read; entity
+references and references to other files fail. SVG images are allowed in PDF/A files.
 
 ### Spacer
 

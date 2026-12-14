@@ -21,7 +21,8 @@ from JSON files, and also splits and merges PDFs.
   template's culture.
 - **Fonts:** TrueType fonts declared in the template are embedded as subsets, so the output is the same on Windows,
   Linux, macOS and in containers. Without a declared font, the PDF standard fonts Helvetica, Times and Courier.
-- **Images:** PNG and JPEG from files, memory, embedded resources or `data:` URIs.
+- **Images:** PNG and JPEG from files, memory, embedded resources or `data:` URIs; SVG drawn as vectors, gradients
+  included (not yet released: in the next preview).
 - **Archiving:** PDF/A-2b and PDF/A-3b, with file attachments (for example the UBL XML of an invoice) and custom
   XMP metadata.
 - **Deterministic:** the same template, record, assets and settings give byte-identical PDFs.

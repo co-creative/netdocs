@@ -1,0 +1,38 @@
+---
+documentTitle: "Letter to {{ recipient.name }}"
+page:
+  size: A4
+  marginsCm: [4.2, 2.2, 2.5, 2.2]
+fonts:
+  Lato:
+    regular: ../../fonts/Lato-Regular.ttf
+    bold: ../../fonts/Lato-Bold.ttf
+theme:
+  fontName: "Lato"
+  fontSize: 10.5
+  accentColor: "#11558F"
+  footerText: "Northwind Atelier · Harbour Street 12 · 1000 Brussels"
+---
+
+:::image path="../assets/mark.svg" left=2.2 top=1.2 width=6
+:::
+
+:::paragraph left=13.5 top=1.6 width=5.3 fontSize=9 alignment=right
+{{ sender.name }}, {{ sender.role }}
+:::
+
+:::paragraph left=13.5 top=2.2 width=5.3 fontSize=9 alignment=right
+{{ date | date:d MMMM yyyy }}
+:::
+
+**{{ recipient.name }}**, {{ recipient.company }}, {{ recipient.address }}
+
+## {{ subject }}
+
+Dear {{ recipient.name }},
+
+{{ body }}
+
+Kind regards,
+
+**{{ sender.name }}**

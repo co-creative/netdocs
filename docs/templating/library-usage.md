@@ -116,7 +116,7 @@ var assets = new DirectoryAssetProvider("example/invoices", baseDirectory: "temp
 var template = DocumentTemplate.Load("example/invoices/templates/invoice.md", new TemplateOptions { Assets = assets });
 ```
 
-An image path that is a `data:` URI with a base64 PNG or JPEG is decoded without the provider, so a record can carry
+An image path that is a `data:` URI with a base64 PNG or JPEG (or an SVG, base64 or percent-encoded) is decoded without the provider, so a record can carry
 its own image:
 
 ```md

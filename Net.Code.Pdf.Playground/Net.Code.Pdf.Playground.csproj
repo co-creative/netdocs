@@ -29,8 +29,11 @@
     <EmbeddedResource Include="..\example\invoices\data\invoices.batch.json" LogicalName="samples/invoice/data.json" Link="Samples\invoice.json" />
     <EmbeddedResource Include="..\example\typography\templates\typography-lato.md" LogicalName="samples/typography/template.md" Link="Samples\typography.md" />
     <EmbeddedResource Include="..\example\typography\data\sample.json" LogicalName="samples/typography/data.json" Link="Samples\typography.json" />
+    <EmbeddedResource Include="..\example\letterhead\templates\letterhead.md" LogicalName="samples/letterhead/template.md" Link="Samples\letterhead.md" />
+    <EmbeddedResource Include="..\example\letterhead\data\letter.json" LogicalName="samples/letterhead/data.json" Link="Samples\letterhead.json" />
     <EmbeddedResource Include="..\example\fonts\Lato-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\example\invoices\assets\logo.png" LogicalName="assets/logo.png" Link="Assets\logo.png" />
+    <EmbeddedResource Include="..\example\letterhead\assets\mark.svg" LogicalName="assets/mark.svg" Link="Assets\mark.svg" />
   </ItemGroup>
 
   <ItemGroup>

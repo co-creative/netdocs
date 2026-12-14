@@ -14,9 +14,9 @@
 - [x] 2.5 Gradients as shading patterns (axial, radial, stitching functions, pattern matrix in form space)
 - [x] 2.2 Form XObject written once per content hash; `PdfPainter` draws it like an image; layout uses the intrinsic aspect ratio
 - [x] 2.3 Determinism test (same bytes twice) and a PdfPig read-back test (form XObject, no image XObject)
-- [ ] 2.4 PDF/A: an SVG sample in the CI veraPDF job
+- [x] 2.4 PDF/A: an SVG sample in the CI veraPDF job
 
 ## 3. Docs and examples
 
-- [ ] 3.1 `template-format.md` (image block: SVG subset, how to export a compatible SVG), library usage, release notes
-- [ ] 3.2 An SVG logo in the examples and the playground assets; site build and playground tests still pass
+- [x] 3.1 `template-format.md` (image block: SVG subset, how to export a compatible SVG), library usage, release notes
+- [x] 3.2 An SVG logo in the examples and the playground assets; site build and playground tests still pass

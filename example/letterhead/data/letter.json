@@ -1,0 +1,9 @@
+[
+  {
+    "sender": { "name": "Robin Vermeulen", "role": "Studio lead" },
+    "recipient": { "name": "Alex Janssens", "company": "Example Harbour Works", "address": "Dock Road 3, 2000 Antwerp" },
+    "date": "2026-12-15",
+    "subject": "Our new visual identity",
+    "body": "From today our letters carry the new Northwind Atelier mark. It's an SVG file, so the PDF holds it as vector paths: it stays sharp at any zoom level and in print, and the file stays small. The sun is a radial gradient, the waves a linear one, and the sail is drawn with a single opacity over its fill and outline."
+  }
+]

@@ -1,5 +1,12 @@
 # Release Notes
 
+## Unreleased
+
+- SVG images, drawn as vectors: paths and basic shapes, transforms, `use`, solid colours, opacity, and linear and
+  radial gradients, from files or `data:image/svg+xml` URIs. Unsupported SVG content (text, style sheets, filters,
+  clipping, ...) fails validation naming the element and its line. See
+  [SVG images](templating/template-format.md#svg-images) and the [letterhead example](EXAMPLES.md#letterhead).
+
 ## 0.1.0-preview.4 (2026-12-15)
 
 - Runs in the browser with Blazor WebAssembly. Before, every render failed there: the PDF file identifier was hashed

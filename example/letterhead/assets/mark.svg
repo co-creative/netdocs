@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Northwind Atelier mark: a fictional company, drawn for the netpdf letterhead example. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="96" viewBox="0 0 240 96">
+  <title>Northwind Atelier</title>
+  <defs>
+    <radialGradient id="sun" cx="0.38" cy="0.35" r="0.65" fx="0.3" fy="0.28">
+      <stop offset="0" stop-color="#fff6c8"/>
+      <stop offset="0.55" stop-color="#f7b733"/>
+      <stop offset="1" stop-color="#e2641f"/>
+    </radialGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b7bb9"/>
+      <stop offset="1" stop-color="#11558f"/>
+    </linearGradient>
+    <linearGradient id="wordmark" gradientUnits="userSpaceOnUse" x1="104" y1="0" x2="232" y2="0">
+      <stop offset="0" stop-color="#11558f"/>
+      <stop offset="1" stop-color="#2b7bb9"/>
+    </linearGradient>
+    <path id="wave" d="M0 0 q12 -8 24 0 t24 0 t24 0 t24 0"/>
+  </defs>
+
+  <circle cx="48" cy="44" r="30" fill="url(#sun)"/>
+  <!-- Waves over the sun: one group, faded as a whole. -->
+  <g opacity="0.85" fill="none" stroke="url(#sea)" stroke-width="5" stroke-linecap="round">
+    <use href="#wave" x="0" y="62"/>
+    <use xlink:href="#wave" x="0" y="74"/>
+  </g>
+  <!-- A sail: filled and stroked, with one opacity over both. -->
+  <path d="M62 8 A40 40 0 0 1 86 52 L62 52 Z" fill="#ffffff" stroke="#11558f" stroke-width="2" stroke-linejoin="round" opacity="0.9" transform="rotate(-8 62 52)"/>
+  <!-- The wordmark is drawn as bars, as SVG text isn't supported (convert text to paths when you export a logo). -->
+  <g fill="url(#wordmark)">
+    <rect x="104" y="30" width="128" height="10" rx="5"/>
+    <rect x="104" y="48" width="92" height="6" rx="3" fill-opacity="0.6"/>
+    <rect x="104" y="60" width="110" height="6" rx="3" fill-opacity="0.6"/>
+  </g>
+</svg>

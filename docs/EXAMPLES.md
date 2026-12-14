@@ -26,6 +26,17 @@ files with [veraPDF](https://verapdf.org/), the reference PDF/A validator.
 - Source: [render-pdfa.cs](https://github.com/jhgbrt/netpdf/blob/master/example/archiving/render-pdfa.cs)
 - Try it: [the invoice as PDF/A-3b in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=invoice&conformance=pdfa-3b)
 
+## Letterhead
+
+A letter with a company logo in SVG: the PDF holds it as vector paths, with a radial and a linear gradient, a faded
+group and a shape with one opacity over its fill and outline. CI validates its PDF/A-2b version with veraPDF.
+
+- PDF: [letter.pdf](https://jhgbrt.github.io/netpdf/examples/letterhead/letter.pdf)
+- Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/templates/letterhead.md),
+  [logo](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/assets/mark.svg),
+  [data](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/data/letter.json)
+- Try it: [open the letter in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=letterhead)
+
 ## Typography
 
 The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text and a divider.
