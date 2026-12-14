@@ -136,6 +136,9 @@ theme:
 - There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
   example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only the
   glyphs the document uses (or whole, when the font forbids subsetting).
+- Symbol fonts with only a Windows Symbol `cmap` (such as Wingdings) work: their characters are U+F020-U+F0FF,
+  and as in other applications the plain codes U+0020-U+00FF select the same glyphs (`A` gives the font's
+  U+F041 glyph).
 - `theme.fontName` names a declared family (case-insensitive) or a PDF standard font: `Helvetica` (alias `Arial`),
   `Times` (alias `Times New Roman`) or `Courier` (alias `Courier New`). Without `theme.fontName` the document uses
   Helvetica. Any other name is a validation error.

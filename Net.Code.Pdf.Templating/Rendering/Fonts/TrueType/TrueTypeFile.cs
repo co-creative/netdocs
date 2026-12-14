@@ -5,7 +5,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
 /// <summary>
 /// A parsed TrueType font file (glyph outlines in <c>glyf</c>): the tables layout and embedding need. Required:
-/// <c>head</c>, <c>hhea</c>, <c>maxp</c>, <c>hmtx</c>, <c>cmap</c> (a Unicode subtable in format 4 or 12),
+/// <c>head</c>, <c>hhea</c>, <c>maxp</c>, <c>hmtx</c>, <c>cmap</c> (a Unicode or Windows Symbol subtable in format 4 or 12),
 /// <c>loca</c> and <c>glyf</c>; <c>name</c>, <c>OS/2</c> and <c>post</c> are read when present. Every offset and
 /// count is checked against the data: a damaged font throws <see cref="InvalidDataException"/>. Instances are
 /// immutable and safe to share between threads.
@@ -394,17 +394,22 @@ internal sealed class TrueTypeFile
         private readonly byte[] _subtable;
         private readonly int _format;
         private readonly int _numGlyphs;
+        private readonly bool _symbol;
 
-        private CharacterMap(byte[] subtable, int format, int numGlyphs)
+        private CharacterMap(byte[] subtable, int format, int numGlyphs, bool symbol)
         {
             _subtable = subtable;
             _format = format;
             _numGlyphs = numGlyphs;
+            _symbol = symbol;
         }
 
-        // Windows full Unicode first, then Windows BMP, then the Unicode platform from the widest encoding down.
+        // Windows full Unicode first, then Windows BMP, then the Unicode platform from the widest encoding down, and
+        // last Windows Symbol (symbol fonts such as Wingdings, whose codes are U+F020-U+F0FF).
         private static readonly (ushort Platform, ushort Encoding)[] Preference =
-            [(3, 10), (3, 1), (0, 6), (0, 4), (0, 3), (0, 2), (0, 1), (0, 0)];
+            [(3, 10), (3, 1), (0, 6), (0, 4), (0, 3), (0, 2), (0, 1), (0, 0), (3, 0)];
+
+        private static readonly (ushort Platform, ushort Encoding) WindowsSymbol = (3, 0);
 
         public static CharacterMap Read(FontData cmap, int numGlyphs)
         {
@@ -433,14 +438,24 @@ internal sealed class TrueTypeFile
                 var length = format == 4 ? available : Math.Min(cmap.UInt32(offset + 4), available);
                 var subtable = cmap.Slice(offset, length).ToArray();
                 Validate(new FontData(subtable, "cmap"), format);
-                chosen = new CharacterMap(subtable, format, numGlyphs);
+                chosen = new CharacterMap(subtable, format, numGlyphs, key == WindowsSymbol);
                 best = rank;
             }
 
-            return chosen ?? throw new InvalidDataException("The font has no Unicode 'cmap' subtable in format 4 or 12.");
+            return chosen ?? throw new InvalidDataException("The font has no Unicode or symbol 'cmap' subtable in format 4 or 12.");
         }
 
+        /// <summary>
+        /// The glyph of a code point, 0 when there is none. A symbol cmap maps U+F020-U+F0FF; as other readers do,
+        /// U+0020-U+00FF then find the glyph of U+F000 plus the code when the cmap doesn't map them itself.
+        /// </summary>
         public ushort Lookup(int codePoint)
+        {
+            var glyph = LookupCode(codePoint);
+            return glyph == 0 && _symbol && codePoint is >= 0x20 and <= 0xFF ? LookupCode(0xF000 + codePoint) : glyph;
+        }
+
+        private ushort LookupCode(int codePoint)
         {
             if (codePoint < 0)
             {

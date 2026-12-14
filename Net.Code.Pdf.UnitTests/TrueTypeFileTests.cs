@@ -116,6 +116,28 @@ public sealed class TrueTypeFileTests
         Assert.Equal(0, font.GetGlyphId('B'));
     }
 
+    [Fact]
+    public void SymbolFontWithOnlyASymbolCmap_MapsItsPrivateUseCodesAndTheirLowByte()
+    {
+        var builder = new SyntheticTrueTypeFont { SymbolOnly = true };
+        var a = builder.Map(0xF041);
+        var bullet = builder.Map(0xF0B7);
+
+        var font = TrueTypeFile.Parse(builder.Build());
+
+        Assert.Equal(a, font.GetGlyphId(0xF041));
+        Assert.Equal(a, font.GetGlyphId('A'));
+        Assert.Equal(bullet, font.GetGlyphId(0xF0B7));
+        Assert.Equal(bullet, font.GetGlyphId(0xB7));
+        Assert.Equal(0, font.GetGlyphId('B'));
+        Assert.Equal(0, font.GetGlyphId(0x141));
+        Assert.Equal(0, font.GetGlyphId(0x1F041));
+
+        var bytes = PdfType0FontTests.WriteDocument(font, ["A\u00B7A\uF041"]);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(bytes);
+        Assert.Equal("A\u00B7AA", pdf.GetPage(1).Text);
+    }
+
     public static TheoryData<string> Damages => new()
     {
         "truncated", "not-truetype", "table-outside-file", "head-magic", "units-per-em", "no-glyphs",

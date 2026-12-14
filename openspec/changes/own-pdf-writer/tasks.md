@@ -44,5 +44,5 @@
 - [x] 6.7 Document that determinism assumes the runtime's zlib produces the same bytes
 - [x] 6.8 Remove the unused `PdfFilterWithFlate`; a stream to compress may not carry its own filter
 - [x] 6.9 XMP: caller `rdf:Description` elements get `rdf:about=""`
-- [ ] 6.10 Symbol fonts with only a (3,0) `cmap`
+- [x] 6.10 Symbol fonts with only a (3,0) `cmap`
 - [ ] 6.11 Soft hyphen U+00AD: invisible break opportunity, a hyphen at a line break

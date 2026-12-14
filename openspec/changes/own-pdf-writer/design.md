@@ -210,3 +210,8 @@ Section 6, from a review of the finished writer:
     ToUnicode, and the `/BaseFont` has no subset tag (the name may then use all 127 bytes).
   - The example fonts (Lato, OFL) have fsType 0. Table checksums aren't verified by `TrueTypeFile`, so the tests
     patch Lato's `fsType` in memory.
+- **Symbol fonts (6.10).** A font whose only usable `cmap` is (3,0) (Windows Symbol) is accepted; (3,0) is the last
+  choice, after every Unicode subtable. Its codes U+F020-U+F0FF map directly, and U+0020-U+00FF map to the glyph
+  of U+F000 plus the code when the subtable doesn't map them itself, as Windows and other PDF writers do.
+  ToUnicode maps such a glyph to the lowest code point that used it (so `A` and U+F041 extract as `A`). The test
+  builds a synthetic font with only a (3,0) subtable.
