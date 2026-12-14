@@ -102,6 +102,10 @@ Images and fonts are read through an `IAssetProvider`, chosen when the template 
 | `InMemoryAssetProvider(assets)` | Name → bytes (generated, downloaded or cached files). Names match case-insensitively; `/` and `\` are the same. |
 | `EmbeddedResourceAssetProvider(assembly, prefix)` | Embedded resources: `fonts/Lato.ttf` under prefix `MyApp.Templates` is `MyApp.Templates.fonts.Lato.ttf`. Paths with `..` are never resolved. |
 
+An image path that comes from record data and leaves the `DirectoryAssetProvider` root fails with a
+`DocumentTemplateException` saying it "resolves outside the asset root", naming the record, the line and the path
+(symbolic links inside the root that point outside it count as outside).
+
 For templates in `templates/` that refer to `../assets/logo.png`, use the parent as root and `templates` (relative
 to the root) as base:
 

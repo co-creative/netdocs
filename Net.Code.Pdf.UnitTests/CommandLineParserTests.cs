@@ -16,8 +16,8 @@ public sealed class CommandLineParserTests
     [Theory]
     [InlineData("merge", "--output,--force")]
     [InlineData("split", "--ranges,--output,--suffixes,--force")]
-    [InlineData("template render", "--template,--data,--output,--name,--force,--conformance")]
-    [InlineData("template validate", "--template,--data,--conformance")]
+    [InlineData("template render", "--template,--data,--output,--name,--force,--conformance,--assets")]
+    [InlineData("template validate", "--template,--data,--conformance,--assets")]
     public void Command_HasExactlyTheDocumentedOptions(string path, string options)
     {
         var command = Find(path);
@@ -52,9 +52,11 @@ public sealed class CommandLineParserTests
     [InlineData("template render", "--output", true)]
     [InlineData("template render", "--name", false)]
     [InlineData("template render", "--conformance", false)]
+    [InlineData("template render", "--assets", false)]
     [InlineData("template validate", "--template", true)]
     [InlineData("template validate", "--data", false)]
     [InlineData("template validate", "--conformance", false)]
+    [InlineData("template validate", "--assets", false)]
     public void Option_IsRequiredOnlyWhenItHasNoDefault(string path, string option, bool required)
     {
         Assert.Equal(required, Find(path).Options.Single(o => o.Name == option).Required);

@@ -22,7 +22,8 @@ internal interface ITemplateRenderService
 
 /// <summary>
 /// The CLI's batch layer on top of <see cref="DocumentTemplate"/>: a JSON array of records, output files planned
-/// from a name pattern, <c>--force</c>, and assets relative to the template file. Every record is bound and
+/// from a name pattern, <c>--force</c>, and assets relative to the template file (image paths from record data stay
+/// inside the asset root: the template's directory or <c>--assets</c>). Every record is bound and
 /// validated before the first file is written.
 /// </summary>
 internal sealed class TemplateRenderService : ITemplateRenderService
@@ -51,7 +52,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         EnsureMarkdownTemplateName(options.TemplateName);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var records = ResolveRecords(options.Records, options.TemplateName!);
-        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory);
+        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
         var settings = new RenderSettings { Conformance = options.Conformance };
         var archive = template.ResolveArchiving(settings, recordLabel: null);
         var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
@@ -102,7 +103,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         PdfConformance conformance;
         try
         {
-            template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory);
+            template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
             conformance = template
                 .ResolveArchiving(new RenderSettings { Conformance = options.Conformance }, recordLabel: null)
                 .Conformance;
@@ -141,12 +142,16 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             : new ValidationResult(false, errors);
     }
 
-    private DocumentTemplate CreateTemplate(string content, string templateName, string? templateBaseDirectory)
+    private DocumentTemplate CreateTemplate(
+        string content,
+        string templateName,
+        string? templateBaseDirectory,
+        string? assetRoot)
     {
         return DocumentTemplate.Create(
             content,
             templateName,
-            new FileSystemAssetProvider(_fileSystem, templateBaseDirectory));
+            new FileSystemAssetProvider(_fileSystem, templateBaseDirectory, assetRoot));
     }
 
     private void WriteDocument(

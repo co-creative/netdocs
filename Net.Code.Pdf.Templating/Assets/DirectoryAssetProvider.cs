@@ -7,7 +7,7 @@ namespace Net.Code.Pdf.Templating.Assets;
 /// itself) and every path, relative or absolute, must stay inside <see cref="RootDirectory"/>: a template can't
 /// read files outside it, whatever its paths or its data say.
 /// </summary>
-public sealed class DirectoryAssetProvider : IAssetProvider
+public sealed class DirectoryAssetProvider : IAssetProvider, IConfinedAssetProvider
 {
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
@@ -89,6 +89,13 @@ public sealed class DirectoryAssetProvider : IAssetProvider
     }
 
     public override string ToString() => $"directory '{RootDirectory}'";
+
+    string IConfinedAssetProvider.DescribeAssetRoot() => $"'{RootDirectory}'";
+
+    bool IConfinedAssetProvider.IsInsideAssetRoot(string path)
+    {
+        return TryResolve(path, out var fullPath) && AssetPaths.IsInside(RootDirectory, fullPath);
+    }
 
     private bool IsInsideRoot(string fullPath)
     {

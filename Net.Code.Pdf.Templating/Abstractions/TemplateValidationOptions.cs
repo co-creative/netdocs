@@ -5,4 +5,5 @@ internal sealed record TemplateValidationOptions(
     string TemplateContent,
     string? TemplateName,
     JsonElement? Records = null,
-    PdfConformance? Conformance = null);
+    PdfConformance? Conformance = null,
+    string? AssetRoot = null);

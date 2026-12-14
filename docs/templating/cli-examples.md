@@ -49,6 +49,21 @@ netpdf template render --template .\templates\invoice.md --data .\data\invoices.
 netpdf template validate --template .\templates\invoice.md --conformance pdfa-2b
 ```
 
+## Image Paths From Data
+
+An image path written in the template (`path="../assets/logo.png"`) resolves against the template's directory and
+may leave it. A path that comes from the data (`path="{{ logo }}"`) must stay inside the asset root: by default the
+template's directory, or the directory given with `--assets`. Relative data paths still start from the template's
+directory. With templates in `templates/` and images in `assets/` next to it, make the parent the root:
+
+```powershell
+netpdf template render --template .\templates\letter.md --data .\data\letters.json --output .\output --name "{id}.pdf" --assets .
+```
+
+A data path that escapes the root (`../../secret.png`, `C:\secret.png`, `\\server\share\x.png`, or a symbolic link
+inside the root that points outside it) fails validation with exit code 1, naming the record and the path, before
+anything is written. `data:` URIs are unaffected. `template validate --data` takes the same `--assets` option.
+
 ## Read JSON From STDIN
 
 ```powershell

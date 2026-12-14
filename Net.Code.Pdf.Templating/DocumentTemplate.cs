@@ -441,7 +441,7 @@ public sealed partial class DocumentTemplate
             try
             {
                 // The whole image: a JPEG's frame header (size, components) can follow large metadata segments.
-                var bytes = _assets.ReadImage(block.ImagePath ?? string.Empty, label);
+                var bytes = _assets.ReadImage(block.ImagePath ?? string.Empty, label, block.ImagePathFromData);
                 var described = $"{label} '{AssetLoader.Describe(block.ImagePath!)}'";
                 var error = ArchivingValidator.ValidateImage(conformance, ImageInfo.Read(bytes, described), described);
                 if (error is not null)

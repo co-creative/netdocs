@@ -435,6 +435,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             {
                 Type = DocumentBlockTypes.Image,
                 ImagePath = Interpolate(options.Path, context, node.LineNumber),
+                ImagePathFromData = ContainsPlaceholder(options.Path),
                 LeftCm = options.LeftCm,
                 TopCm = options.TopCm,
                 WidthCm = options.WidthCm,
@@ -787,6 +788,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 throw CreateBindingException(lineNumber, context.Record, ex.Message);
             }
         });
+    }
+
+    /// <summary>Whether <paramref name="text"/> has a placeholder (escapes don't count).</summary>
+    private static bool ContainsPlaceholder(string text)
+    {
+        return PlaceholderPattern().Matches(text).Any(match => match.Groups["path"].Success);
     }
 
     private PlaceholderFilter GetFilter(string text)

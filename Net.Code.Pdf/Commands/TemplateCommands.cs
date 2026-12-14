@@ -45,12 +45,14 @@ public sealed class TemplateCommands
         string? name = null,
         bool force = false,
         string? conformance = null,
+        string? assets = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
             var level = ParseConformance(conformance);
             var templatePath = NormalizeExistingPath(template, nameof(template));
+            var assetRoot = NormalizeAssetRoot(assets);
             var templateContent = File.ReadAllText(templatePath);
             var records = LoadJsonPayload(data);
 
@@ -62,7 +64,8 @@ public sealed class TemplateCommands
                     OutputPath: output,
                     NamePattern: name,
                     Force: force,
-                    Conformance: level),
+                    Conformance: level,
+                    AssetRoot: assetRoot),
                 cancellationToken);
 
             Output.WriteLine($"Created {result.WrittenFiles.Count} file(s):");
@@ -85,12 +88,13 @@ public sealed class TemplateCommands
         }
     }
 
-    public int Validate(string template, string? data = null, string? conformance = null)
+    public int Validate(string template, string? data = null, string? conformance = null, string? assets = null)
     {
         try
         {
             var level = ParseConformance(conformance);
             var templatePath = NormalizeExistingPath(template, nameof(template));
+            var assetRoot = NormalizeAssetRoot(assets);
             var templateContent = File.ReadAllText(templatePath);
             JsonElement? payload = string.IsNullOrWhiteSpace(data) ? null : LoadJsonPayload(data);
 
@@ -99,7 +103,8 @@ public sealed class TemplateCommands
                     TemplateContent: templateContent,
                     TemplateName: templatePath,
                     Records: payload,
-                    Conformance: level));
+                    Conformance: level,
+                    AssetRoot: assetRoot));
 
             if (result.IsValid)
             {
@@ -125,6 +130,28 @@ public sealed class TemplateCommands
     private static PdfConformance? ParseConformance(string? conformance)
     {
         return conformance is null ? null : PdfConformanceNames.Parse(conformance);
+    }
+
+    /// <summary>The full path of <c>--assets</c>, which must be an existing directory; null without the option.</summary>
+    private static string? NormalizeAssetRoot(string? assets)
+    {
+        if (assets is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(assets))
+        {
+            throw new ArgumentException("The asset root (--assets) is empty.", nameof(assets));
+        }
+
+        var fullPath = Path.GetFullPath(assets);
+        if (!Directory.Exists(fullPath))
+        {
+            throw new DirectoryNotFoundException($"The asset root '{fullPath}' (--assets) is not an existing directory.");
+        }
+
+        return fullPath;
     }
 
     private static string NormalizeExistingPath(string path, string argumentName)

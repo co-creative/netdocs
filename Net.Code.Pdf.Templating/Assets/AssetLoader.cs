@@ -22,9 +22,27 @@ internal sealed class AssetLoader
         return _fonts.TryGetValue(path, out var bytes) ? bytes : ReadAll(path, label);
     }
 
-    public byte[] ReadImage(string path, string label)
+    /// <summary>
+    /// Reads an image: a <c>data:</c> URI, or a file from the provider. A path that comes from record data
+    /// (<paramref name="fromData"/>) must stay inside the asset root of a provider that reads files.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A path from data resolves outside the asset root.</exception>
+    public byte[] ReadImage(string path, string label, bool fromData = false)
     {
-        return DataUri.IsDataUri(path) ? DataUri.Decode(path, label) : ReadAll(path, label);
+        if (DataUri.IsDataUri(path))
+        {
+            return DataUri.Decode(path, label);
+        }
+
+        if (fromData && !string.IsNullOrWhiteSpace(path) &&
+            _provider is IConfinedAssetProvider confined && !confined.IsInsideAssetRoot(path))
+        {
+            throw new InvalidOperationException(
+                $"{label} '{path}' comes from the record and resolves outside the asset root " +
+                $"{confined.DescribeAssetRoot()}; a path from data must name a file inside it.");
+        }
+
+        return ReadAll(path, label);
     }
 
     public byte[] ReadAll(string path, string label)

@@ -171,6 +171,7 @@ public static class NetPdfCommandLine
         {
             Description = "PDF/A conformance level of every output file: pdfa-2b, pdfa-3b or none (overrides the template's conformance).",
         };
+        var assets = CreateAssetsOption();
 
         var command = new Command("render", "Render one or more PDFs from a template and JSON array data payload.")
         {
@@ -180,6 +181,7 @@ public static class NetPdfCommandLine
             name,
             force,
             conformance,
+            assets,
         };
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Render(
@@ -189,9 +191,18 @@ public static class NetPdfCommandLine
             parseResult.GetValue(name),
             parseResult.GetValue(force),
             parseResult.GetValue(conformance),
+            parseResult.GetValue(assets),
             cancellationToken)));
 
         return command;
+    }
+
+    private static Option<string?> CreateAssetsOption()
+    {
+        return new Option<string?>("--assets")
+        {
+            Description = "Directory that image paths taken from the data must stay inside. Default: the template's directory.",
+        };
     }
 
     private static Command CreateValidateCommand(TextReader? stdin)
@@ -209,18 +220,21 @@ public static class NetPdfCommandLine
         {
             Description = "Also check that the template can be rendered as pdfa-2b or pdfa-3b.",
         };
+        var assets = CreateAssetsOption();
 
         var command = new Command("validate", "Validate a template, optionally against sample JSON array data.")
         {
             template,
             data,
             conformance,
+            assets,
         };
 
         command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Validate(
             parseResult.GetRequiredValue(template),
             parseResult.GetValue(data),
-            parseResult.GetValue(conformance)));
+            parseResult.GetValue(conformance),
+            parseResult.GetValue(assets)));
 
         return command;
     }

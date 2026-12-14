@@ -34,6 +34,12 @@ dotnet run --project Net.Code.Pdf -- split --help
 
 The `template render` data is always a JSON array: one record gives one file, several give a directory of files
 named with `--name` (for example `"{invoiceNo}.pdf"`).
+Image and font paths written in the template resolve against the template's directory and may leave it
+(`../assets/logo.png`). An image path that comes from the data (`path="{{ logo }}"`) must stay inside the asset
+root, by default the template's directory; `--assets <dir>` (on `template render` and `template validate`) chooses
+another root, such as the parent of `templates/`. A data path that escapes it (`..`, an absolute path, a drive
+letter, a UNC path, a symbolic link pointing outside) fails validation naming the record and the path, so the data
+can't read arbitrary files. `data:` URIs are unaffected.
 `merge`, `split` and `template render` write their outputs all or nothing:
 
 - Every output is first written to a temporary file next to it. The files are moved into place only when all of

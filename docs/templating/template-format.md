@@ -235,6 +235,10 @@ Supported attributes:
 - The path may come from the data (`path="{{ qrImage }}"`) and may be a `data:` URI with a base64 PNG or JPEG
   (`data:image/png;base64,iVBORw0...`), so a record can carry its own image, such as a QR code. Base64 makes the
   data about a third larger than the image; for large or shared images, use a file or the library's asset providers.
+- A file path that comes from the data must stay inside the asset root: with the CLI the template's directory or
+  `--assets <dir>`, with the library the `DirectoryAssetProvider` root. `..`, absolute paths, drive letters, UNC paths
+  and symbolic links leading outside fail validation naming the record and the path. Paths written in the template
+  itself are not limited this way by the CLI (`../assets/logo.png` works).
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
 - `keepAspectRatio` (default `true`), `alignment`
 
@@ -383,6 +387,8 @@ and table rows, images, characters the standard fonts can show) are checked for 
   `fontSize=0`) fails when the template is parsed, once and without a record, instead of for every record at render
   time.
 - An array in `:::if` is allowed (non-empty is true); it used to be an error.
+- With the CLI, an image path from the data that leaves the asset root (the template's directory, or `--assets`)
+  fails validation; it used to be read from anywhere.
 
 ## Changes with the own PDF writer
 
