@@ -35,8 +35,23 @@ internal readonly record struct SvgMatrix(double A, double B, double C, double D
 
     public double Determinant => (A * D) - (B * C);
 
-    public bool IsFinite =>
-        double.IsFinite(A) && double.IsFinite(B) && double.IsFinite(C) && double.IsFinite(D) && double.IsFinite(E) && double.IsFinite(F);
+    /// <summary>Whether every entry is finite and at most 1e12: beyond that a drawing is out of any page's range.</summary>
+    public bool IsFinite => Bounded(A) && Bounded(B) && Bounded(C) && Bounded(D) && Bounded(E) && Bounded(F);
+
+    /// <summary>
+    /// Whether the matrix flattens a drawing to a line or a point once written as PDF numbers (5 decimals): SVG doesn't
+    /// draw an element under such a transform, and a singular <c>cm</c> would be an error in the PDF.
+    /// </summary>
+    public bool IsSingular
+    {
+        get
+        {
+            static double Written(double value) => Math.Round(value, 5, MidpointRounding.AwayFromZero);
+            return (Written(A) * Written(D)) - (Written(B) * Written(C)) == 0;
+        }
+    }
+
+    private static bool Bounded(double value) => double.IsFinite(value) && Math.Abs(value) <= 1e12;
 }
 
 /// <summary>Parses SVG transform lists: <c>matrix</c>, <c>translate</c>, <c>scale</c>, <c>rotate</c>, <c>skewX</c>, <c>skewY</c>.</summary>

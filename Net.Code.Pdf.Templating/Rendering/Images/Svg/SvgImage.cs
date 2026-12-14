@@ -1,3 +1,4 @@
+using System.Globalization;
 using Net.Code.Pdf.Templating.Rendering.Pdf;
 
 namespace Net.Code.Pdf.Templating.Rendering.Images.Svg;
@@ -54,46 +55,71 @@ internal sealed class SvgImage : IPaintedXObject
     {
         ArgumentNullException.ThrowIfNull(writer);
 
-        var resourcesReference = writer.Allocate();
+        // Graphics states and patterns are shared by every form; the XObjects differ: a group (numbered after the
+        // groups nested in it) lists only the groups before it, so no form refers to itself.
+        PdfReference? states = null;
+        if (_converter.GraphicsStates.Count > 0)
+        {
+            var dictionary = new PdfDictionary();
+            foreach (var (name, fillAlpha, strokeAlpha) in _converter.GraphicsStates)
+            {
+                dictionary[name] = new PdfDictionary { ["Type"] = PdfName.Of("ExtGState"), ["ca"] = fillAlpha, ["CA"] = strokeAlpha };
+            }
+
+            states = writer.Add(dictionary);
+        }
+
+        PdfReference? patterns = null;
+        if (_converter.Patterns.Count > 0)
+        {
+            var dictionary = new PdfDictionary();
+            foreach (var (name, pattern) in _converter.Patterns)
+            {
+                dictionary[name] = pattern;
+            }
+
+            patterns = writer.Add(dictionary);
+        }
+
         var groups = new PdfDictionary();
         foreach (var (name, content) in _converter.Groups)
         {
-            groups[name] = writer.Add(Form(content, resourcesReference, transparencyGroup: true));
-        }
-
-        var resources = new PdfDictionary();
-        if (_converter.GraphicsStates.Count > 0)
-        {
-            var states = new PdfDictionary();
-            foreach (var (name, fillAlpha, strokeAlpha) in _converter.GraphicsStates)
+            var reference = writer.Add(Form(content, Resources(states, patterns, groups), transparencyGroup: true));
+            var next = new PdfDictionary();
+            foreach (var (key, value) in groups)
             {
-                states[name] = new PdfDictionary { ["Type"] = PdfName.Of("ExtGState"), ["ca"] = fillAlpha, ["CA"] = strokeAlpha };
+                next[key] = value;
             }
 
+            next[name] = reference;
+            groups = next;
+        }
+
+        return writer.Add(Form(_content, Resources(states, patterns, groups), transparencyGroup: false));
+    }
+
+    private static PdfDictionary Resources(PdfReference? states, PdfReference? patterns, PdfDictionary groups)
+    {
+        var resources = new PdfDictionary();
+        if (states is not null)
+        {
             resources["ExtGState"] = states;
         }
 
-        if (_converter.Patterns.Count > 0)
+        if (patterns is not null)
         {
-            var patterns = new PdfDictionary();
-            foreach (var (name, pattern) in _converter.Patterns)
-            {
-                patterns[name] = pattern;
-            }
-
             resources["Pattern"] = patterns;
         }
 
-        if (_converter.Groups.Count > 0)
+        if (groups.Count > 0)
         {
             resources["XObject"] = groups;
         }
 
-        writer.Write(resourcesReference, resources);
-        return writer.Add(Form(_content, resourcesReference, transparencyGroup: false));
+        return resources;
     }
 
-    private PdfStream Form(byte[] content, PdfReference resources, bool transparencyGroup)
+    private PdfStream Form(byte[] content, PdfDictionary resources, bool transparencyGroup)
     {
         var dictionary = new PdfDictionary
         {
@@ -156,6 +182,13 @@ internal sealed class SvgImage : IPaintedXObject
             if (viewportWidth <= 0 || viewportHeight <= 0)
             {
                 throw new SvgException("the <svg> element's width and height must be positive", line);
+            }
+
+            // 200 inches, the largest PDF page: anything bigger is a mistake (or a viewBox of almost no width).
+            const double MaxPixels = 200 * 96;
+            if (viewportWidth > MaxPixels || viewportHeight > MaxPixels)
+            {
+                throw new SvgException(string.Create(CultureInfo.InvariantCulture, $"the <svg> element is {viewportWidth:0.##} x {viewportHeight:0.##} pixels; at most {MaxPixels} (200 inches) each way is supported"), line);
             }
 
             viewBox ??= [0, 0, viewportWidth, viewportHeight];
@@ -237,6 +270,17 @@ internal sealed class SvgImage : IPaintedXObject
             var matrix = element["transform"] is { } transform
                 ? SvgTransforms.Parse(transform, element.Line).Then(parentMatrix)
                 : parentMatrix;
+            if (!matrix.IsFinite)
+            {
+                throw new SvgException($"the transforms of <{element.Name}> scale or move it out of range", element.Line);
+            }
+
+            if (matrix.IsSingular)
+            {
+                // A transform that flattens the element to a line or a point: SVG doesn't draw it.
+                return;
+            }
+
             var opacity = element["opacity"] is { } opacityText
                 ? Math.Clamp(SvgNumbers.Fraction(opacityText, "opacity", element.Line), 0, 1)
                 : 1;
@@ -590,6 +634,16 @@ internal sealed class SvgImage : IPaintedXObject
 
             var gradientTransform = Attribute("gradientTransform") is { } transform ? SvgTransforms.Parse(transform, gradient.Line) : SvgMatrix.Identity;
             var patternMatrix = gradientTransform.Then(units).Then(matrix);
+            if (!patternMatrix.IsFinite)
+            {
+                throw new SvgException($"gradient \"{id}\" is scaled out of range", gradient.Line);
+            }
+
+            if (patternMatrix.IsSingular)
+            {
+                // A gradient flattened by its transform paints like its last stop.
+                return new Paint(last, null, alpha);
+            }
 
             PdfDictionary shading;
             if (gradient.Name == "linearGradient")

@@ -312,6 +312,13 @@ public sealed partial class SvgImageTests
     [InlineData("<rect width=\"1em\" height=\"1\"/>", "em")]
     [InlineData("<rect width=\"1e999\" height=\"1\"/>", "width")]
     [InlineData("<use href=\"#nope\"/>", "#nope")]
+    [InlineData("<use href=\"other.svg#logo\"/>", "only references to elements in the same SVG")]
+    [InlineData("<rect width=\"1\" height=\"1\" transform-origin=\"center\"/>", "transform origin")]
+    [InlineData("<g transform=\"scale(1e9)\"><rect width=\"1\" height=\"1\" transform=\"scale(1e9)\"/></g>", "out of range")]
+    [InlineData("<path d=\"M1e 0\"/>", "<path d=")]
+    [InlineData("<path d=\"M1e+ 0\"/>", "<path d=")]
+    [InlineData("<path d=\"M. 0\"/>", "<path d=")]
+    [InlineData("<path d=\"M- 0\"/>", "<path d=")]
     public void Read_UnsupportedContent_FailsNamingWhatAndWhere(string body, string expected)
     {
         var exception = Assert.Throws<InvalidOperationException>(() =>
@@ -320,6 +327,60 @@ public sealed partial class SvgImageTests
         Assert.StartsWith("blocks[0].imagePath 'logo.svg' is not a supported SVG image: ", exception.Message, StringComparison.Ordinal);
         Assert.True(exception.Message.Contains(expected, StringComparison.Ordinal), exception.Message);
         Assert.Contains("(line 2 of the SVG)", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Convert_SingularTransform_SkipsTheElement()
+    {
+        var content = FormContent("""
+            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
+              <rect width="5" height="5" fill="red" transform="scale(0)"/>
+              <rect width="5" height="5" fill="blue" transform="scale(1 0.0000001)"/>
+              <linearGradient id="g" gradientTransform="scale(0)"><stop stop-color="lime"/><stop offset="1" stop-color="green"/></linearGradient>
+              <rect width="5" height="5" fill="url(#g)"/>
+            </svg>
+            """);
+
+        Assert.DoesNotContain("1 0 0 rg", content, StringComparison.Ordinal);
+        Assert.DoesNotContain("0 0 1 rg", content, StringComparison.Ordinal);
+        Assert.Contains("0 0.50196 0 rg", content, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Read_ViewBoxOfAlmostNoWidth_FailsInsteadOfGivingAHugeImage()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            ImageInfo.Read(Svg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" viewBox=\"0 0 0.000001 1\"><rect width=\"1\" height=\"1\"/></svg>"), "image"));
+
+        Assert.Contains("200 inches", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Render_NestedGroupsAndGradients_ReadBackWithoutResourceCycles()
+    {
+        const string svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
+              <radialGradient id="r"><stop stop-color="yellow"/><stop offset="1" stop-color="red"/></radialGradient>
+              <g opacity="0.5">
+                <rect width="100" height="50" fill="url(#r)" stroke="black" opacity="0.5"/>
+                <g opacity="0.5" transform="rotate(30 50 25)"><circle cx="50" cy="25" r="20" fill="blue"/><circle cx="60" cy="25" r="20"/></g>
+              </g>
+            </svg>
+            """;
+        var bytes = Render(svg);
+
+        using (var pdf = PdfDocument.Open(bytes))
+        {
+            var page = pdf.GetPage(1);
+            Assert.Contains("Before", page.Text, StringComparison.Ordinal);
+            Assert.Empty(page.GetImages());
+        }
+
+        // Three groups: the inner ones first, each listing only the groups before it; the image lists them all.
+        var text = Latin1(bytes);
+        Assert.Equal(3, Regex.Count(text, "/S /Transparency"));
+        Assert.Matches(@"/XObject <</Fm1 \d+ 0 R/Fm2 \d+ 0 R/Fm3 \d+ 0 R>>", text);
+        Assert.Matches(@"/XObject <</Fm1 \d+ 0 R/Fm2 \d+ 0 R>>>>/Group", text);
     }
 
     [Fact]

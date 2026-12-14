@@ -91,6 +91,8 @@ internal sealed record SvgStyle
         ("mix-blend-mode", "normal", "blend modes aren't supported"),
         ("paint-order", "normal", "only the normal paint order (fill, then stroke) is supported"),
         ("vector-effect", "none", "vector effects aren't supported"),
+        ("transform-origin", "0 0", "only the default transform origin (0 0) is supported; move it into the transform"),
+        ("transform-box", "view-box", "only the default transform box is supported"),
     ];
 
     /// <summary>The style for <paramref name="element"/>: this style with the element's own properties applied.</summary>

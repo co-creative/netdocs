@@ -65,7 +65,8 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 - Records: a `JsonElement` or any object (System.Text.Json, camelCase); lookup is case-insensitive.
 - Assets: images and fonts from the template's directory (paths can't escape it), from memory
   (`InMemoryAssetProvider`), from embedded resources (`EmbeddedResourceAssetProvider`, or
-  `DocumentTemplate.FromResource`), or a `data:` URI PNG/JPEG in the record.
+  `DocumentTemplate.FromResource`), or a `data:` URI PNG, JPEG or SVG in the record. SVG images are drawn as vectors (a static subset:
+  paths, shapes, transforms, solid colours, opacity, linear and radial gradients).
 - Fonts: TrueType fonts declared in the template are embedded; output is the same on Windows, Linux, macOS and in
   containers, as subsets with no limit on characters. Without a declared font, the PDF standard fonts are used
   (WinAnsi characters: Western European letters, `€`, curly quotes).

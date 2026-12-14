@@ -79,7 +79,6 @@ internal sealed class SvgDocument
             IgnoreComments = true,
             IgnoreProcessingInstructions = true,
             IgnoreWhitespace = true,
-            MaxCharactersFromEntities = 0,
         };
 
         var ids = new Dictionary<string, SvgElement>(StringComparer.Ordinal);
