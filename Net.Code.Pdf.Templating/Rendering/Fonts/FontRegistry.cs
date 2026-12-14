@@ -1,5 +1,4 @@
 using Net.Code.Pdf.Templating.Models;
-using UglyToad.PdfPig.Fonts.Standard14Fonts;
 
 namespace Net.Code.Pdf.Templating.Rendering.Fonts;
 
@@ -109,22 +108,22 @@ internal static class FontRegistry
             : throw new InvalidOperationException($"fonts.{family.Name}.regular is required.");
     }
 
-    public static Standard14Font GetStandardFont(StandardFontFamily family, FontStyle style)
+    public static StandardFont GetStandardFont(StandardFontFamily family, FontStyle style)
     {
         return (family, style.Bold, style.Italic) switch
         {
-            (StandardFontFamily.Times, false, false) => Standard14Font.TimesRoman,
-            (StandardFontFamily.Times, true, false) => Standard14Font.TimesBold,
-            (StandardFontFamily.Times, false, true) => Standard14Font.TimesItalic,
-            (StandardFontFamily.Times, true, true) => Standard14Font.TimesBoldItalic,
-            (StandardFontFamily.Courier, false, false) => Standard14Font.Courier,
-            (StandardFontFamily.Courier, true, false) => Standard14Font.CourierBold,
-            (StandardFontFamily.Courier, false, true) => Standard14Font.CourierOblique,
-            (StandardFontFamily.Courier, true, true) => Standard14Font.CourierBoldOblique,
-            (_, false, false) => Standard14Font.Helvetica,
-            (_, true, false) => Standard14Font.HelveticaBold,
-            (_, false, true) => Standard14Font.HelveticaOblique,
-            _ => Standard14Font.HelveticaBoldOblique
+            (StandardFontFamily.Times, false, false) => StandardFont.TimesRoman,
+            (StandardFontFamily.Times, true, false) => StandardFont.TimesBold,
+            (StandardFontFamily.Times, false, true) => StandardFont.TimesItalic,
+            (StandardFontFamily.Times, true, true) => StandardFont.TimesBoldItalic,
+            (StandardFontFamily.Courier, false, false) => StandardFont.Courier,
+            (StandardFontFamily.Courier, true, false) => StandardFont.CourierBold,
+            (StandardFontFamily.Courier, false, true) => StandardFont.CourierOblique,
+            (StandardFontFamily.Courier, true, true) => StandardFont.CourierBoldOblique,
+            (_, false, false) => StandardFont.Helvetica,
+            (_, true, false) => StandardFont.HelveticaBold,
+            (_, false, true) => StandardFont.HelveticaOblique,
+            _ => StandardFont.HelveticaBoldOblique
         };
     }
 
@@ -158,6 +157,8 @@ internal static class FontRegistry
     /// <summary>
     /// Whether a standard (non-embedded) font can write <paramref name="character"/>. PdfPig 0.1.16 writes standard
     /// fonts with StandardEncoding, which only matches Unicode for printable ASCII, so that is the supported range.
+    /// The own PDF writer encodes WinAnsi (<see cref="Standard14.WinAnsiEncoding"/>); validation moves to it together
+    /// with the painter.
     /// </summary>
     public static bool IsStandardFontCharacter(char character)
     {

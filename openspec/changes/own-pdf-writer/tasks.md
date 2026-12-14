@@ -9,7 +9,8 @@
 - [x] 2.1 `TrueTypeFile` reader (head, hhea, hmtx, maxp, cmap 4/12, loca, glyf, name, OS/2, post); `TrueTypeFontMetrics` on top of it
 - [x] 2.2 Subsetter (used glyphs + composite components, empty outlines elsewhere, checksums, subset tag)
 - [x] 2.3 Type 0 / CIDFontType2 with Identity-H, `/W`, ToUnicode (surrogate pairs); text layout and metrics by code point
-- [ ] 2.4 Standard-14 width tables generated from Adobe Core14 AFM (notice file next to them); WinAnsi encoding; validation accepts WinAnsi
+- [x] 2.4 Standard-14 width tables generated from Adobe Core14 AFM (notice file next to them); WinAnsi encoding; `PdfStandardFont` with `/WinAnsiEncoding`
+- [ ] 2.4a Validation and `StandardFontMetrics` accept WinAnsi instead of printable ASCII (with the painter swap in 5.1: `PdfPigPainter` still writes StandardEncoding)
 - [ ] 2.5 Tests: 600 distinct characters, non-BMP character, WinAnsi in Helvetica, subset parses back
 
 ## 3. Images

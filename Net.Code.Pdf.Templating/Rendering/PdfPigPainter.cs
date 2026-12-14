@@ -183,7 +183,7 @@ internal static class PdfPigPainter
                 face = metrics switch
                 {
                     TrueTypeFontMetrics trueType => new EmbeddedFace(() => builder.AddTrueTypeFont(trueType.FontBytes), EmbeddedFace.TrueTypeCapacity),
-                    StandardFontMetrics standard => new EmbeddedFace(() => builder.AddStandard14Font(standard.Font), capacity: null),
+                    StandardFontMetrics standard => new EmbeddedFace(() => builder.AddStandard14Font(Enum.Parse<UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font>(standard.Font.ToString())), capacity: null),
                     _ => throw new InvalidOperationException($"Unsupported font metrics {metrics.GetType().Name}.")
                 };
 

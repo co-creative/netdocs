@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <!-- The standard font metrics are derived from Adobe's Core14 AFM files, whose notice travels with them. -->
+    <None Include="Rendering\Fonts\Standard14\ADOBE-CORE14-NOTICE.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>

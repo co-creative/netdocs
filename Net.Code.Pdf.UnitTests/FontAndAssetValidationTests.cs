@@ -6,7 +6,6 @@ using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Services;
-using UglyToad.PdfPig.Fonts.Standard14Fonts;
 
 namespace Net.Code.Pdf.UnitTests;
 
@@ -86,24 +85,24 @@ public sealed class FontAndAssetValidationTests
     }
 
     [Theory]
-    [InlineData("Helvetica", false, false, Standard14Font.Helvetica)]
-    [InlineData("Helvetica", true, true, Standard14Font.HelveticaBoldOblique)]
-    [InlineData("Times", false, false, Standard14Font.TimesRoman)]
-    [InlineData("Times", true, false, Standard14Font.TimesBold)]
-    [InlineData("Courier", false, true, Standard14Font.CourierOblique)]
+    [InlineData("Helvetica", false, false, "Helvetica")]
+    [InlineData("Helvetica", true, true, "HelveticaBoldOblique")]
+    [InlineData("Times", false, false, "TimesRoman")]
+    [InlineData("Times", true, false, "TimesBold")]
+    [InlineData("Courier", false, true, "CourierOblique")]
     public void FontRegistry_StandardFaces_MapToStandard14(
         string family,
         bool bold,
         bool italic,
-        Standard14Font expected)
+        string expected)
     {
-        Assert.Equal(expected, FontRegistry.GetStandardFont(Enum.Parse<StandardFontFamily>(family), new FontStyle(bold, italic)));
+        Assert.Equal(Enum.Parse<StandardFont>(expected), FontRegistry.GetStandardFont(Enum.Parse<StandardFontFamily>(family), new FontStyle(bold, italic)));
     }
 
     [Fact]
     public void StandardFontMetrics_Helvetica_UsesAfmWidthsAndBoundingBox()
     {
-        var metrics = new StandardFontMetrics(Standard14Font.Helvetica);
+        var metrics = new StandardFontMetrics(StandardFont.Helvetica);
 
         Assert.Equal(0.278, metrics.GetAdvanceWidth(' '), 3);
         Assert.Equal(0.931, metrics.Ascent, 3);
