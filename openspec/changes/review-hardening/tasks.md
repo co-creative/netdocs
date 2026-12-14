@@ -44,5 +44,6 @@
   the file errors of reading the template itself (`Load`/`LoadAsync`/`FromResource`). `TemplateRenderService`
   (CLI batch layer) still turns template errors into `InvalidOperationException` and throws `ArgumentException`
   for a non-array payload or a non-object record; it is one of the CLI-oriented public types under owner decisions.
-- 3.5: only a title from the template text (library callers passing a string) can hold a lone surrogate; record
-  values can't, because JSON serialisation of the record already replaces lone surrogates with U+FFFD.
+- 3.5: tested on `XmpMetadataWriter` directly. A render with an anonymous-object record whose value held lone
+  surrogates didn't reproduce it: the record's JSON serialisation had already replaced them with U+FFFD. A title
+  from the template text itself (a string passed to `Parse`) can still hold one.
