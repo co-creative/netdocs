@@ -130,10 +130,12 @@ theme:
 
 - `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
 - Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
-  font's licence allows embedding.
+  font's licence allows embedding. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
+  "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
+  a font marked "no subsetting" is embedded whole.
 - There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
   example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only the
-  glyphs the document uses.
+  glyphs the document uses (or whole, when the font forbids subsetting).
 - `theme.fontName` names a declared family (case-insensitive) or a PDF standard font: `Helvetica` (alias `Arial`),
   `Times` (alias `Times New Roman`) or `Courier` (alias `Courier New`). Without `theme.fontName` the document uses
   Helvetica. Any other name is a validation error.

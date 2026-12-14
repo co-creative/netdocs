@@ -1,4 +1,6 @@
+using System.Globalization;
 using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
 namespace Net.Code.Pdf.Templating.Rendering.Fonts;
 
@@ -152,6 +154,34 @@ internal static class FontRegistry
         }
 
         return $"{label} is not a TrueType font file (.ttf).";
+    }
+
+    /// <summary>
+    /// Checks the embedding permissions of a TrueType font (OS/2 fsType); returns an error message when the font
+    /// can't be embedded: a restricted licence (bit 0x0002 without the less restrictive 0x0004 or 0x0008, which win
+    /// in fonts that set several, as the OpenType spec says) or bitmap embedding only (0x0200; a PDF needs the
+    /// outlines). No-subsetting (0x0100) is allowed: such a font is embedded whole.
+    /// </summary>
+    public static string? CheckEmbeddingPermission(ReadOnlySpan<byte> font, string label)
+    {
+        if (TrueTypeFile.ReadFsType(font) is not { } fsType)
+        {
+            return null;
+        }
+
+        const ushort lessRestrictive = TrueTypeFile.PreviewAndPrintEmbedding | TrueTypeFile.EditableEmbedding;
+        var value = string.Create(CultureInfo.InvariantCulture, $"0x{fsType:X4}");
+        if ((fsType & TrueTypeFile.RestrictedLicenseEmbedding) != 0 && (fsType & lessRestrictive) == 0)
+        {
+            return $"{label} doesn't permit embedding (OS/2 fsType {value}, restricted licence); use a font whose licence allows embedding.";
+        }
+
+        if ((fsType & TrueTypeFile.BitmapEmbeddingOnly) != 0)
+        {
+            return $"{label} permits embedding only bitmaps (OS/2 fsType {value}); a PDF needs the outlines, so use another font.";
+        }
+
+        return null;
     }
 
     /// <summary>

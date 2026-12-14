@@ -335,6 +335,73 @@ public sealed class DocumentTemplateTests
         Assert.Contains("A \U0001D400 B", pdf.GetPage(1).Text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(0x0002, "doesn't permit embedding (OS/2 fsType 0x0002, restricted licence)")]
+    [InlineData(0x0200, "permits embedding only bitmaps (OS/2 fsType 0x0200)")]
+    [InlineData(0x0208, "permits embedding only bitmaps (OS/2 fsType 0x0208)")]
+    public void Parse_FontWhoseLicenceForbidsEmbedding_FailsNamingTheFont(int fsType, string expected)
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(() => LatoTemplate(LatoWithFsType((ushort)fsType)));
+
+        Assert.Equal("doc.md", exception.TemplateName);
+        Assert.Equal(4, exception.Line);
+        Assert.Contains(exception.Errors, error => error.StartsWith("fonts.Lato.regular 'Lato-Regular.ttf' " + expected, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(0x0000)]
+    [InlineData(0x0004)]
+    [InlineData(0x0008)]
+    [InlineData(0x0006)] // restricted plus preview & print (an old font): the least restrictive bit applies
+    public void Parse_FontWhoseLicenceAllowsEmbedding_IsAccepted(int fsType)
+    {
+        var template = LatoTemplate(LatoWithFsType((ushort)fsType));
+
+        using var pdf = PdfDocument.Open(template.Render(new { }));
+        Assert.Contains("Embedded", pdf.GetPage(1).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Render_FontThatForbidsSubsetting_EmbedsTheWholeFont()
+    {
+        var lato = LatoWithFsType(0x0100);
+
+        var bytes = LatoTemplate(lato).Render(new { });
+
+        var text = System.Text.Encoding.Latin1.GetString(bytes);
+        Assert.Contains($"/Length1 {lato.Length}", text, StringComparison.Ordinal);
+        Assert.Contains("/BaseFont /Lato-Regular", text, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"/BaseFont /[A-Z]{6}\+", text);
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.Contains("Embedded", pdf.GetPage(1).Text, StringComparison.Ordinal);
+        Assert.Equal(bytes, LatoTemplate(lato).Render(new { }));
+    }
+
+    // Lato-Regular with its OS/2 fsType patched (the table checksum isn't checked by readers that matter here).
+    private static byte[] LatoWithFsType(ushort fsType)
+    {
+        var lato = TrueTypeFileTests.Lato();
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(lato.AsSpan(SyntheticTrueTypeFont.TableOffset(lato, "OS/2") + 8), fsType);
+        return lato;
+    }
+
+    private static DocumentTemplate LatoTemplate(byte[] lato)
+    {
+        return DocumentTemplate.Parse(
+            """
+            ---
+            fonts:
+              Lato:
+                regular: Lato-Regular.ttf
+            theme:
+              fontName: Lato
+            ---
+
+            Embedded
+            """,
+            new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("Lato-Regular.ttf", lato)]) });
+    }
+
     [Fact]
     public void Render_FontDamagedWhereOnlyEmbeddingReadsIt_FailsAsATemplateErrorNamingTheFont()
     {

@@ -199,3 +199,14 @@ Section 6, from a review of the finished writer:
   got the same tag. It is now the SHA-256 of the subset program, which depends on the font data and the glyph set:
   faces differ, the same font and glyphs keep the same tag, and the output stays deterministic. The example PDFs'
   bytes change (the tags), nothing else.
+- **Embedding permissions (6.5).** `FontRegistry.CheckEmbeddingPermission` reads OS/2 `fsType` from the table
+  directory (`TrueTypeFile.ReadFsType`, no full parse) when the template loads its fonts, so the error is a
+  template error naming the `fonts.<family>.<face>` key, line and file, from `Parse` and therefore from `Validate`
+  and the CLI's `template validate`.
+  - Restricted licence: bit 0x0002 set and neither 0x0004 (preview & print) nor 0x0008 (editable). Since OS/2
+    version 3 the bits are exclusive; older fonts may set several, and the least restrictive applies (OpenType spec).
+  - Bitmap embedding only (0x0200): an error, because a PDF needs the outlines.
+  - No subsetting (0x0100): `PdfType0Font` embeds the complete font file, still as Type 0 / Identity-H with `/W` and
+    ToUnicode, and the `/BaseFont` has no subset tag (the name may then use all 127 bytes).
+  - The example fonts (Lato, OFL) have fsType 0. Table checksums aren't verified by `TrueTypeFile`, so the tests
+    patch Lato's `fsType` in memory.

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
@@ -11,6 +12,13 @@ namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 /// </summary>
 internal sealed class TrueTypeFile
 {
+    /// <summary>OS/2 fsType bits (OpenType spec): usage permissions, then embedding restrictions.</summary>
+    public const ushort RestrictedLicenseEmbedding = 0x0002;
+    public const ushort PreviewAndPrintEmbedding = 0x0004;
+    public const ushort EditableEmbedding = 0x0008;
+    public const ushort NoSubsetting = 0x0100;
+    public const ushort BitmapEmbeddingOnly = 0x0200;
+
     private const uint HeadMagic = 0x5F0F3CF5;
     private const ushort ArgsAreWords = 0x0001;
     private const ushort WeHaveAScale = 0x0008;
@@ -170,6 +178,9 @@ internal sealed class TrueTypeFile
     /// <summary>OS/2 fsType (embedding permissions); 0 without an OS/2 table.</summary>
     public ushort FsType { get; }
 
+    /// <summary>Whether the licence allows embedding a subset (fsType without <see cref="NoSubsetting"/>).</summary>
+    public bool AllowsSubsetting => (FsType & NoSubsetting) == 0;
+
     public short? TypoAscender { get; }
 
     public short? TypoDescender { get; }
@@ -183,6 +194,39 @@ internal sealed class TrueTypeFile
 
     /// <summary>The complete font file.</summary>
     public ReadOnlyMemory<byte> Data => _data;
+
+    /// <summary>
+    /// The OS/2 fsType of a font file, read from its table directory without parsing the rest; null when the file
+    /// has no readable OS/2 table (embedding is then unrestricted, as for <see cref="FsType"/>).
+    /// </summary>
+    public static ushort? ReadFsType(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 12)
+        {
+            return null;
+        }
+
+        int count = BinaryPrimitives.ReadUInt16BigEndian(data[4..]);
+        for (var i = 0; i < count; i++)
+        {
+            var record = 12 + (i * 16);
+            if (record + 16 > data.Length)
+            {
+                return null;
+            }
+
+            if (data.Slice(record, 4).SequenceEqual("OS/2"u8))
+            {
+                long offset = BinaryPrimitives.ReadUInt32BigEndian(data[(record + 8)..]);
+                long length = BinaryPrimitives.ReadUInt32BigEndian(data[(record + 12)..]);
+                return length >= 10 && offset + 10 <= data.Length
+                    ? BinaryPrimitives.ReadUInt16BigEndian(data[((int)offset + 8)..])
+                    : null;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Parses a font file; throws <see cref="InvalidDataException"/> when it is not a usable TrueType font. Without
