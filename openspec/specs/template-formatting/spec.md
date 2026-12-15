@@ -36,11 +36,13 @@ so existing templates print values as before.
 - **THEN** the text reads "19.00"
 
 ### Requirement: Table header and borders
-The table directive SHALL accept `header=false` to omit the header row (column headers become optional) and
-`borders=grid|rows|none` (default `grid`).
+The `:::table` directive around a pipe table SHALL accept `header=false` to hide the header row (whose cells may
+then be empty) and `borders=grid|rows|none` (default `grid`). These options SHALL apply to static and data-driven
+tables alike.
 
 #### Scenario: Totals block
-- **WHEN** a two-column table with `header=false borders=none` lists subtotal, VAT and total rows
+- **WHEN** `:::table header=false borders=none` wraps a two-column pipe table with an empty header row and the rows
+  subtotal, VAT and total
 - **THEN** the PDF shows the rows without a header row and without cell borders
 
 ### Requirement: Translatable page numbering
@@ -49,4 +51,3 @@ The theme SHALL accept `pageNumberText` with `{page}` and `{pages}` tokens, defa
 #### Scenario: Dutch page numbering
 - **WHEN** `pageNumberText` is "Pagina {page} van {pages}" and the document has 2 pages
 - **THEN** the footers read "Pagina 1 van 2" and "Pagina 2 van 2"
-
