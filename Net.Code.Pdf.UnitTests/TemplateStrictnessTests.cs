@@ -58,6 +58,57 @@ public sealed class TemplateStrictnessTests
         Assert.Contains("No items.", text, StringComparison.Ordinal);
     }
 
+    // ---- A data-driven table over an empty array shows its header only ----
+
+    private const string EmptyRowsTemplate = """
+        :::table rowsFrom=items
+        | Item | Amount |
+        |------|--------|
+        | {{ name }} | {{ amount }} |
+        :::
+
+        After the table.
+        """;
+
+    [Fact]
+    public void RowsFrom_EmptyArray_RendersTheHeaderOnly()
+    {
+        var text = DocumentTemplateTests.PdfText(DocumentTemplate.Parse(EmptyRowsTemplate).Render(Json("""{ "items": [] }""")));
+
+        Assert.Contains("Item", text, StringComparison.Ordinal);
+        Assert.Contains("After the table.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RowsFrom_EmptyArray_WithoutHeaderRow_RendersNoTableText()
+    {
+        var template = DocumentTemplate.Parse(EmptyRowsTemplate.Replace(":::table rowsFrom=items", ":::table rowsFrom=items header=false", StringComparison.Ordinal));
+
+        var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "items": [] }""")));
+
+        Assert.DoesNotContain("Item", text, StringComparison.Ordinal);
+        Assert.Contains("After the table.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RowsFrom_EmptyDeclaredRequiredArray_RendersTheHeaderOnly()
+    {
+        var template = DocumentTemplate.Parse("---\ndata:\n  items[]:\n    name: string\n    amount: number\n---\n\n" + EmptyRowsTemplate);
+
+        var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "items": [] }""")));
+
+        Assert.Contains("Amount", text, StringComparison.Ordinal);
+        Assert.Contains("After the table.", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StaticTable_WithoutRows_StillFails()
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("| Item |\n|------|\n"));
+
+        Assert.Contains("at least one row", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Condition_NonEmptyArray_IsTrue()
     {

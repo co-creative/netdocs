@@ -402,9 +402,11 @@ internal static partial class DocumentTemplateSpecValidator
             return;
         }
 
-        if (block.Rows is null || block.Rows.Count == 0)
+        // No rows is allowed: a data-driven table over an empty array shows its header only. A pipe table in the
+        // template always has a row (checked when parsing).
+        if (block.Rows is null)
         {
-            errors.Add($"{label}.rows must contain at least one row.");
+            errors.Add($"{label}.rows is required.");
             return;
         }
 

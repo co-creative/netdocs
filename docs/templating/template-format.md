@@ -518,7 +518,9 @@ Conditions are strict:
 
 `:::table` wraps one [pipe table](#pipe-tables) and adds what Markdown can't say. Options on the `:::table` line:
 - `rowsFrom`: the array field the rows come from. The pipe table then has exactly one row below its delimiter row,
-  repeated for each item. Without `rowsFrom` the table's rows are static, as outside `:::table`.
+  repeated for each item. An empty array gives no rows: the table shows its header row only (and nothing with
+  `header=false`); wrap it in `:::if condition="items"` to leave it out. Without `rowsFrom` the table's rows are
+  static, as outside `:::table`.
 - `zebra=true`: shade every other row.
 - `header=false`: no header row; the header row's cells may then be empty (the pipe table still needs one).
 - `borders=grid|rows|none`: `grid` (default) draws every cell, `rows` draws a rule above the table and under every
@@ -700,7 +702,7 @@ and table rows, images, characters the standard fonts can show) are checked for 
   and every record must match the declaration (see [Data declaration](#data-declaration)).
 - Lists, quotes and `:::if` blocks nest at most 64 levels deep, and leave at least 1 cm of width for the text.
 - A pipe table has at least one row and no empty header cell (unless `:::table header=false`); with `rowsFrom` it
-  has exactly one row. The body of `:::table` is one pipe table.
+  has exactly one row, which an empty array repeats no times. The body of `:::table` is one pipe table.
 
 ### Warnings
 

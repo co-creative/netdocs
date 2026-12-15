@@ -24,6 +24,8 @@
   problems and their paths (`items[1].amount`) in one error. Without it, the shape is inferred from the template.
   `DocumentTemplate.DataSchema` exports either as JSON Schema 2020-12. See
   [Data declaration](templating/template-format.md#data-declaration).
+- A data-driven table (`:::table rowsFrom=...`) over an empty array renders its header row only (nothing with
+  `header=false`); it failed with "rows must contain at least one row". See [Table](templating/template-format.md#table).
 - CLI: the new `template schema --template <file> [--output <file>] [--force] [--record]` writes the JSON Schema of
   the data file (or of one record). See the [CLI reference](CLI.md).
 - CLI: `template validate` lists the warnings after its result, and `--warnings-as-errors` makes them fail it;
