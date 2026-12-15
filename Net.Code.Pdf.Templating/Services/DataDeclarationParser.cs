@@ -39,6 +39,12 @@ internal static partial class DataDeclarationParser
 
         var index = 0;
         var fields = ParseBlock(entries, ref index, templateName);
+        if (index < entries.Count)
+        {
+            // A line less indented than the first field would otherwise end the section unseen.
+            throw MisalignedLine(entries[index], templateName);
+        }
+
         return new DataShape(fields, Declared: true);
     }
 
@@ -51,11 +57,7 @@ internal static partial class DataDeclarationParser
             var entry = entries[index];
             if (entry.Indent > blockIndent)
             {
-                throw MarkdownTemplateParser.CreateParseException(
-                    templateName,
-                    entry.Line,
-                    $"Data field line '{entry.Text}' is indented deeper than the field before it, which has a type " +
-                    "and so no fields of its own.");
+                throw MisalignedLine(entry, templateName);
             }
 
             var match = FieldLine().Match(entry.Text);
@@ -144,6 +146,14 @@ internal static partial class DataDeclarationParser
 
         return fields;
     }
+
+    // A line whose indent matches no open level: between a field's and its fields', or left of the first field's.
+    private static DocumentTemplateException MisalignedLine(Entry entry, string? templateName) =>
+        MarkdownTemplateParser.CreateParseException(
+            templateName,
+            entry.Line,
+            $"Data field line '{entry.Text}' doesn't line up with the fields above it; indent the fields of one " +
+            "object (or array) equally, deeper than the line that declares it.");
 
     private readonly record struct Entry(int Indent, string Text, int Line);
 

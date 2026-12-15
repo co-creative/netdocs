@@ -138,6 +138,17 @@ public sealed class TemplateDataDeclarationTests
         Assert.Contains("Malformed data field line", exception.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("---\ndata:\n    invoiceNo: string\n  total: number\n---\nBody\n", 4)]
+    [InlineData("---\ndata:\n  customer:\n      name: string\n    vat: string\n---\nBody\n", 5)]
+    public void MisalignedLine_FailsNamingTheLine_InsteadOfBeingDropped(string template, int line)
+    {
+        var exception = ParseFails(template);
+
+        Assert.Equal(line, exception.Line);
+        Assert.Contains("doesn't line up with the fields above it", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void DuplicateField_FailsNamingTheLineOfBoth()
     {
