@@ -268,6 +268,22 @@ stop every four characters. A line too long for the width breaks at the characte
 work inside, and their values print literally. A fence's info string (` ```js `) is ignored: there's no syntax
 highlighting. For PDF/A, set `theme.codeFontName` to a declared font, as for code spans.
 
+### Thematic breaks and images
+
+```md
+Above the line.
+
+---
+
+![Company logo](../assets/logo.png)
+```
+
+A line of three or more `-`, `*` or `_` (with a blank line before it, or `---` would underline a heading) is a
+divider across the text width, in the accent colour; inside a list or a quote it spans that block's width. An image
+alone in its paragraph is a flow image at its natural size, left-aligned and narrowed to the text width when it's
+wider. Its path follows the `:::image` rules (relative to the template, from the data, a `data:` URI); the alt text
+isn't shown. Use `:::image` for a sized, aligned or positioned image.
+
 ### Not supported
 
 These fail validation with a message naming the line:
@@ -275,10 +291,8 @@ These fail validation with a message naming the line:
 - HTML, as blocks (`<div>`) or inline (`Line<br>break`).
 - Links other than `http:`, `https:` and `mailto:` (anchors `#totals`, relative paths, `javascript:`). A destination
   from the data is checked per record, and a record with another scheme fails naming the record and the line.
-- Images inside text (`Signed ![](sig.png) by us`). An image alone in its paragraph isn't rendered yet either; use
-  `:::image`.
-- Thematic breaks (`---` between paragraphs; use `:::divider`) and pipe tables: they're recognised and will be
-  rendered in a later version.
+- Images inside text (`Signed ![](sig.png) by us`): put the image in a paragraph of its own.
+- Pipe tables: they're recognised and will be rendered in a later version.
 
 Text that was plain before can now have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting
 with `-`, `+`, `*`, `1.` or `>`, lines indented four spaces, and a line of `---` or `===` under a paragraph line

@@ -94,7 +94,7 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.Paragraph:
                 if (block.FirstChild is { Kind: MdKind.Image } image && image.Next is null)
                 {
-                    throw context.Error(line, "Images in their own paragraph ('![alt](path)') aren't supported yet; use :::image.");
+                    return new MarkdownImageNode(context.Line(line), context.Placeholders.Restore(image.Destination) ?? string.Empty);
                 }
 
                 return new MarkdownParagraphNode(context.Line(line), CompileInlines(block, context));
@@ -142,7 +142,7 @@ internal static partial class MarkdownBodyCompiler
             }
 
             case MdKind.ThematicBreak:
-                throw context.Error(line, "Thematic breaks ('---') aren't supported yet; use :::divider.");
+                return new MarkdownThematicBreakNode(context.Line(line));
             case MdKind.Table:
                 throw context.Error(line, "Pipe tables aren't supported yet.");
             default:

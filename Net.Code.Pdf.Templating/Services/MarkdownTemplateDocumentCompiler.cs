@@ -113,6 +113,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownIfNode ifNode:
                     CollectTemplateBlocks(ifNode.Children, blocks);
                     break;
+                case MarkdownImageNode imageNode:
+                    blocks.Add(new TemplateBlock(new DocumentBlockSpec { Type = DocumentBlockTypes.Image }, "image", imageNode.LineNumber, []));
+                    break;
                 case MarkdownQuoteNode quoteNode:
                     CollectTemplateBlocks(quoteNode.Children, blocks);
                     break;
@@ -226,6 +229,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 case MarkdownCodeNode codeNode:
                     ValidateSpanPlaceholders(codeNode.Spans);
+                    break;
+                case MarkdownImageNode imageNode:
+                    ValidatePlaceholders(imageNode.Path, imageNode.LineNumber);
+                    break;
+                case MarkdownThematicBreakNode:
                     break;
                 case MarkdownQuoteNode quoteNode:
                     ValidateStaticNodes(quoteNode.Children);
@@ -468,6 +476,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         BindNodes(ifNode.Children, context, blocks, blockLines, containers);
                     }
 
+                    break;
+                case MarkdownThematicBreakNode breakNode:
+                    blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Containers = containers });
+                    blockLines.Add(breakNode.LineNumber);
+                    break;
+                case MarkdownImageNode imageNode:
+                    blocks.Add(new DocumentBlockSpec
+                    {
+                        Type = DocumentBlockTypes.Image,
+                        ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber),
+                        ImagePathFromData = ContainsPlaceholder(imageNode.Path),
+                        Containers = containers
+                    });
+                    blockLines.Add(imageNode.LineNumber);
                     break;
                 case MarkdownCodeNode codeNode:
                 {

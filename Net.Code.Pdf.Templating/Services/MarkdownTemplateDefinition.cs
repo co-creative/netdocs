@@ -69,6 +69,15 @@ internal sealed record MarkdownHeadingNode(int LineNumber, int Level, IReadOnlyL
 internal sealed record MarkdownCodeNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)
     : MarkdownTemplateNode(LineNumber);
 
+/// <summary>A thematic break (<c>---</c>, <c>***</c>, <c>___</c>): a divider.</summary>
+internal sealed record MarkdownThematicBreakNode(int LineNumber) : MarkdownTemplateNode(LineNumber);
+
+/// <summary>
+/// An image alone in its paragraph (<c>![alt](path)</c>): a flow image at its natural size. <c>Path</c> is the
+/// destination with its placeholders, bound like a <c>:::image</c> path.
+/// </summary>
+internal sealed record MarkdownImageNode(int LineNumber, string Path) : MarkdownTemplateNode(LineNumber);
+
 /// <summary>A block quote and the blocks inside it.</summary>
 internal sealed record MarkdownQuoteNode(int LineNumber, IReadOnlyList<MarkdownTemplateNode> Children)
     : MarkdownTemplateNode(LineNumber);

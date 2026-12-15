@@ -350,6 +350,65 @@ public sealed class BlockRenderingTests
         Assert.Contains("theme.codeFontName", error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ThematicBreak_IsADividerAcrossItsFrame()
+    {
+        var document = Layout("a\n\n---\n\n> b\n>\n> ***");
+
+        var dividers = document.Pages[0].Items.OfType<LineItem>().Where(line => line.Thickness == LayoutEngine.DividerThickness).ToArray();
+        Assert.Equal(2, dividers.Length);
+        Assert.Equal(Left, dividers[0].X1, 6);
+        Assert.Equal(Right, dividers[0].X2, 6);
+        Assert.Equal(Left + (0.6 * Cm), dividers[1].X1, 6);
+        Assert.Equal(Right, dividers[1].X2, 6);
+        Assert.True(dividers[0].Y1 > Run(document, "a").Baseline && dividers[0].Y1 < Run(document, "b").Baseline);
+    }
+
+    [Theory]
+    [InlineData("Title\n=====", 18)]
+    [InlineData("Title\n-----", 14)]
+    public void SetextHeading_IsSetAsAHeadingOfItsLevel(string markdown, double fontSize)
+    {
+        var title = Run(Layout(markdown + "\n\ntext"), "Title");
+
+        Assert.Equal(fontSize, title.FontSize);
+        Assert.True(title.Style.Bold);
+    }
+
+    [Fact]
+    public void ImageParagraph_IsAFlowImage_AtItsNaturalSize_LeftAligned()
+    {
+        var document = Layout("![Logo](logo.png)\n\n- ![]({{ mark }})", """{ "mark": "mark.png" }""");
+
+        var images = document.Pages[0].Items.OfType<ImageItem>().ToArray();
+        Assert.Equal(["logo.png", "mark.png"], images.Select(image => image.ImagePath));
+        Assert.Equal((Left, Top, 200d, 100d), (images[0].X, images[0].Top, images[0].Width, images[0].Height));
+        Assert.Equal(Left + Width("•") + (0.25 * Cm), images[1].X, 6);
+        Assert.Equal(images[1].Top + (0.8 * FontSize), Run(document, "•").Baseline, 6);
+    }
+
+    [Fact]
+    public void ImageParagraph_RendersTheImage_AndAMissingOneFailsAtItsLine()
+    {
+        var logo = File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("invoices", "assets", "logo.png"));
+        var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
+            "Intro\n\n![Logo](logo.png)\n\n![]({{ other }})\n",
+            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions
+            {
+                Name = "doc.md",
+                Assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("logo.png", logo)])
+            });
+
+        using (var pdf = PdfDocument.Open(template.Render(new { other = "logo.png" })))
+        {
+            Assert.Equal(2, pdf.GetPage(1).GetImages().Count());
+        }
+
+        var exception = Assert.Throws<Net.Code.Pdf.Templating.DocumentTemplateException>(() => template.Render(new { other = "missing.png" }));
+        Assert.Equal(5, exception.Line);
+        Assert.Contains("missing.png", exception.Message, StringComparison.Ordinal);
+    }
+
     private sealed class FixedResources : ILayoutResources
     {
         public IFontMetrics GetFont(FontStyle style) => new FixedWidthFont();

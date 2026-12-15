@@ -57,7 +57,11 @@
     ignored. The final line break is dropped; an empty code block still shows its box. Placeholder values print
     literally and may add lines. Code blocks count as code for PDF/A (`theme.codeFontName` must be declared) and are
     checked against the code family for standard-font characters.
-- [ ] 3.5 Thematic breaks as dividers; setext headings; `![alt](path)` paragraphs as flow images
+- [x] 3.5 Thematic breaks as dividers; setext headings; `![alt](path)` paragraphs as flow images
+  - A thematic break spans its frame (a list item's or quote's width). `:::divider` stays until 5.1.
+  - An image paragraph binds its destination like a `:::image` path (placeholders, `data:` URIs, the asset rules) and
+    goes through the same per-record image checks; the alt text and the title are ignored. Setext headings were
+    already parsed; they now have a rendering test.
 
 ## 4. Tables
 

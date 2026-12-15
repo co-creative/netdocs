@@ -182,9 +182,7 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     [Theory]
-    [InlineData("---", "Thematic breaks")]
     [InlineData("| a | b |\n|---|---|\n| 1 | 2 |", "Pipe tables")]
-    [InlineData("![Logo](../assets/logo.png)", "Images in their own paragraph")]
     public void BlocksNotRenderedYet_FailInsteadOfBeingDropped(string markdown, string construct)
     {
         var message = CompileFails(markdown).Message;
@@ -239,6 +237,24 @@ public sealed class MarkdownBodyCompilerTests
 
         Assert.All(code.Spans, span => Assert.Equal(TemplateSpanStyle.Code, span.Style));
         Assert.Equal(expected, string.Join('|', code.Spans.Select(span => span.Text)));
+    }
+
+    [Theory]
+    [InlineData("---")]
+    [InlineData("***")]
+    [InlineData(" _ _ _")]
+    public void ThematicBreak_IsADivider(string markdown)
+    {
+        Assert.IsType<MarkdownThematicBreakNode>(Assert.Single(Compile(markdown)));
+    }
+
+    [Theory]
+    [InlineData("![Logo](../assets/logo.png)", "../assets/logo.png")]
+    [InlineData("![]({{ logo }})", "{{ logo }}")]
+    [InlineData("![Logo](<my logo.png> \"title\")", "my logo.png")]
+    public void ImageAloneInItsParagraph_IsAFlowImage(string markdown, string path)
+    {
+        Assert.Equal(path, Assert.IsType<MarkdownImageNode>(Assert.Single(Compile(markdown))).Path);
     }
 
     [Fact]
