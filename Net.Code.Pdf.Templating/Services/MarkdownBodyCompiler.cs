@@ -26,10 +26,13 @@ internal static partial class MarkdownBodyCompiler
                 $"The character U+{(int)body[reserved]:X4} is reserved (U+{(int)MdPlaceholders.First:X4} to U+{(int)MdPlaceholders.Last:X4} are used for placeholders).");
         }
 
+        var protectedBody = context.Placeholders.Protect(body);
+        CheckLeftoverBraces(body, protectedBody, context);
+
         MdNode document;
         try
         {
-            document = MdBlockParser.Parse(context.Placeholders.Protect(body));
+            document = MdBlockParser.Parse(protectedBody);
         }
         catch (MdSyntaxException ex)
         {
@@ -41,6 +44,36 @@ internal static partial class MarkdownBodyCompiler
         }
 
         return CompileBlocks(document, context, depth: 0);
+    }
+
+    /// <summary>
+    /// Whether a bound link destination has a scheme templates may link to (http, https, mailto);
+    /// <paramref name="scheme"/> is the scheme found, empty when there is none.
+    /// </summary>
+    public static bool HasSupportedScheme(string destination, out string scheme)
+    {
+        var colon = destination.IndexOf(':', StringComparison.Ordinal);
+        scheme = colon < 0 ? string.Empty : destination[..colon];
+        return Scheme().IsMatch(scheme) && LinkSchemes.Contains(scheme, StringComparer.OrdinalIgnoreCase);
+    }
+
+    // Placeholders and escaped braces are gone from the protected body, so any '{{' or '}}' left is a malformed
+    // placeholder or a stray brace pair (literal braces are written \{{ and \}}).
+    private static void CheckLeftoverBraces(string body, string protectedBody, Context context)
+    {
+        var open = protectedBody.IndexOf("{{", StringComparison.Ordinal);
+        var close = protectedBody.IndexOf("}}", StringComparison.Ordinal);
+        var index = open < 0 ? close : close < 0 ? open : Math.Min(open, close);
+        if (index < 0)
+        {
+            return;
+        }
+
+        // The layer keeps the line count, so the body line of the leftover is the same in both texts.
+        var bodyLine = 1 + protectedBody.AsSpan(0, index).Count('\n');
+        var sourceLine = body.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')[bodyLine - 1];
+        var fragment = MarkdownTemplateDocumentCompiler.FindMalformedPlaceholder(sourceLine) ?? sourceLine.Trim();
+        throw context.Error(bodyLine, MarkdownTemplateDocumentCompiler.MalformedPlaceholderMessage(fragment));
     }
 
     private static List<MarkdownTemplateNode> CompileBlocks(MdNode parent, Context context, int depth)
@@ -218,8 +251,7 @@ internal static partial class MarkdownBodyCompiler
             return new TemplateLink(destination, context.Line(node.StartLine)) { SchemeFromData = true };
         }
 
-        var scheme = colon < 0 ? string.Empty : prefix.ToString(0, colon);
-        if (!Scheme().IsMatch(scheme) || !LinkSchemes.Contains(scheme, StringComparer.OrdinalIgnoreCase))
+        if (!HasSupportedScheme(prefix.ToString(), out _))
         {
             throw context.Error(
                 node.StartLine,

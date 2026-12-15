@@ -6,6 +6,12 @@ internal sealed class DocumentBlockSpec
 
     public string? Text { get; init; }
 
+    /// <summary>
+    /// Inline Markdown: <see cref="Text"/> as styled pieces (a hard line break is a <c>\n</c>), or <see langword="null"/>
+    /// for plain text.
+    /// </summary>
+    public List<DocumentSpanSpec>? Spans { get; init; }
+
     public int? Level { get; init; }
 
     public string? Alignment { get; init; }

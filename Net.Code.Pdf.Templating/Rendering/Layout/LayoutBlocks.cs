@@ -182,8 +182,14 @@ internal static class LayoutBlockMapper
         throw new InvalidOperationException($"blocks[{index}].type '{block.Type}' is unsupported.");
     }
 
+    // Plain text is one span; inline Markdown adds its bold and italic to the block's own.
     private static IReadOnlyList<StyledText> MapSpans(DocumentBlockSpec block, TextStyle style) =>
-        [new StyledText(block.Text ?? string.Empty, style.Face)];
+        block.Spans is { } spans
+            ? spans.Select(span => new StyledText(
+                span.Text,
+                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic),
+                span.Link)).ToArray()
+            : [new StyledText(block.Text ?? string.Empty, style.Face)];
 
     private static FramePosition? MapPosition(DocumentBlockSpec block)
     {

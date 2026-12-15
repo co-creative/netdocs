@@ -17,7 +17,11 @@
 
 ## 2. Inline rendering
 
-- [ ] 2.1 Styled spans through binding (values as literal text) into the layout
+- [x] 2.1 Styled spans through binding (values as literal text) into the layout
+  - The parser and compiler take an internal `commonMarkBody` switch until 2.5, so the binding is tested end to end.
+  - The scheme check after binding (from 2.4) landed here, with the binding of link destinations.
+  - A `{{` or `}}` left in the body after the placeholder layer is a malformed placeholder, as before (literal braces
+    are `\{{`, `\}}` or entities for both braces).
 - [x] 2.2 `TextLayouter` over styled spans: words across spans, per-face measurement, hard breaks, justification over runs
 - [ ] 2.3 Code font (`theme.codeFontName`, default Courier)
 - [ ] 2.4 Link annotations in the PDF writer (URI action, print flag, one per line); scheme check after binding; a linked PDF/A sample in the veraPDF job

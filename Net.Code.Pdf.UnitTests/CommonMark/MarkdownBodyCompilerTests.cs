@@ -64,7 +64,7 @@ public sealed class MarkdownBodyCompilerTests
 
     [Theory]
     [InlineData("\\{\\{ x \\}\\}")]
-    [InlineData("&#123;&#123; x }}")]
+    [InlineData("&#123;&#123; x &#125;&#125;")]
     [InlineData("\\{{ x \\}}")]
     public void BracesFromMarkdownOrEscapes_AreLiteralText(string markdown)
     {

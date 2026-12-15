@@ -22,9 +22,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     // Filled in the constructor and only read afterwards.
     private readonly Dictionary<string, PlaceholderFilter> _filters = new(StringComparer.Ordinal);
 
-    public MarkdownTemplateDocumentCompiler(string templateContent, string? templateName)
+    // commonMarkBody: read the body as CommonMark; a switch until inline rendering is complete.
+    public MarkdownTemplateDocumentCompiler(string templateContent, string? templateName, bool commonMarkBody = false)
     {
-        _definition = MarkdownTemplateParser.Parse(templateContent, templateName);
+        _definition = MarkdownTemplateParser.Parse(templateContent, templateName, commonMarkBody);
         _templateName = templateName;
 
         // Formatted values use plain spaces with the standard fonts, as they always have (no-break spaces would
@@ -91,6 +92,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             switch (node)
             {
                 case MarkdownHeadingNode headingNode:
+                    blocks.Add(new TemplateBlock(
+                        new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Level = headingNode.Level },
+                        "heading",
+                        headingNode.LineNumber,
+                        []));
+                    break;
+                case MarkdownInlineHeadingNode headingNode:
                     blocks.Add(new TemplateBlock(
                         new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Level = headingNode.Level },
                         "heading",
@@ -188,6 +196,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownHeadingNode headingNode:
                     ValidatePlaceholders(headingNode.Text, headingNode.LineNumber);
                     break;
+                case MarkdownInlineParagraphNode paragraphNode:
+                    ValidateSpanPlaceholders(paragraphNode.Spans);
+                    break;
+                case MarkdownInlineHeadingNode headingNode:
+                    ValidateSpanPlaceholders(headingNode.Spans);
+                    break;
                 case MarkdownDirectiveNode directiveNode:
                     ValidateDirectiveConfiguration(directiveNode);
                     ValidateDirectivePlaceholders(directiveNode);
@@ -196,6 +210,26 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     ValidateConditionExpression(ifNode.Condition, ifNode.LineNumber);
                     ValidateStaticNodes(ifNode.Children);
                     break;
+            }
+        }
+    }
+
+    // Only placeholders: literal text may hold braces (from escapes), and leftover '{{' or '}}' failed in the parser.
+    private void ValidateSpanPlaceholders(IReadOnlyList<TemplateSpan> spans)
+    {
+        foreach (var span in spans)
+        {
+            if (span.Kind == TemplateSpanKind.Placeholder)
+            {
+                ValidatePlaceholders(span.Text, span.LineNumber);
+            }
+
+            foreach (var (isPlaceholder, text) in span.Link?.Destination ?? [])
+            {
+                if (isPlaceholder)
+                {
+                    ValidatePlaceholders(text, span.Link!.LineNumber);
+                }
             }
         }
     }
@@ -249,15 +283,16 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         if (FindMalformedPlaceholder(text) is { } fragment)
         {
-            throw CreateBindingException(
-                lineNumber,
-                $"Malformed placeholder '{fragment}'. A placeholder is {{{{ path }}}} or {{{{ path | filter:argument }}}}, " +
-                "with a path of letters, digits, '_', '-' and '.'; write '\\{{' and '\\}}' for literal '{{' and '}}'.");
+            throw CreateBindingException(lineNumber, MalformedPlaceholderMessage(fragment));
         }
     }
 
+    internal static string MalformedPlaceholderMessage(string fragment) =>
+        $"Malformed placeholder '{fragment}'. A placeholder is {{{{ path }}}} or {{{{ path | filter:argument }}}}, " +
+        "with a path of letters, digits, '_', '-' and '.'; write '\\{{' and '\\}}' for literal '{{' and '}}'.";
+
     /// <summary>The text around the first <c>{{</c> or <c>}}</c> outside a placeholder, or <see langword="null"/>.</summary>
-    private static string? FindMalformedPlaceholder(string text)
+    internal static string? FindMalformedPlaceholder(string text)
     {
         const int MaxFragmentLength = 40;
 
@@ -387,6 +422,44 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     blockLines.Add(headingNode.LineNumber);
                     break;
                 }
+                case MarkdownInlineParagraphNode paragraphNode:
+                {
+                    var spans = BindSpans(paragraphNode.Spans, context);
+                    var text = string.Concat(spans.Select(span => span.Text));
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        continue;
+                    }
+
+                    blocks.Add(new DocumentBlockSpec
+                    {
+                        Type = DocumentBlockTypes.Paragraph,
+                        Text = text,
+                        Spans = spans,
+                        Alignment = _definition.DefaultParagraphAlignment
+                    });
+                    blockLines.Add(paragraphNode.LineNumber);
+                    break;
+                }
+                case MarkdownInlineHeadingNode headingNode:
+                {
+                    var spans = BindSpans(headingNode.Spans, context);
+                    var text = string.Concat(spans.Select(span => span.Text));
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        continue;
+                    }
+
+                    blocks.Add(new DocumentBlockSpec
+                    {
+                        Type = DocumentBlockTypes.Heading,
+                        Text = text,
+                        Spans = spans,
+                        Level = headingNode.Level
+                    });
+                    blockLines.Add(headingNode.LineNumber);
+                    break;
+                }
                 case MarkdownDirectiveNode directiveNode:
                     blocks.Add(BindDirective(directiveNode, context));
                     blockLines.Add(directiveNode.LineNumber);
@@ -402,6 +475,66 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
             }
         }
+    }
+
+    /// <summary>
+    /// Binds inline spans: literal text as is, a placeholder's value as literal text in its span's style (never Markdown),
+    /// a hard line break as <c>\n</c>. Neighbouring pieces with the same style and link become one span.
+    /// </summary>
+    private List<DocumentSpanSpec> BindSpans(IReadOnlyList<TemplateSpan> spans, BindingContext context)
+    {
+        var result = new List<DocumentSpanSpec>();
+        var links = new Dictionary<TemplateLink, string>(ReferenceEqualityComparer.Instance);
+        foreach (var span in spans)
+        {
+            var text = span.Kind switch
+            {
+                TemplateSpanKind.Placeholder => Interpolate(span.Text, context, span.LineNumber),
+                TemplateSpanKind.LineBreak => "\n",
+                _ => span.Text
+            };
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            string? link = null;
+            if (span.Link is { } templateLink && !links.TryGetValue(templateLink, out link))
+            {
+                link = BindLink(templateLink, context);
+                links[templateLink] = link;
+            }
+
+            var bold = span.Style.HasFlag(TemplateSpanStyle.Bold);
+            var italic = span.Style.HasFlag(TemplateSpanStyle.Italic);
+            var code = span.Style.HasFlag(TemplateSpanStyle.Code);
+            if (result is [.., var last] && last.Bold == bold && last.Italic == italic && last.Code == code && last.Link == link)
+            {
+                result[^1] = new DocumentSpanSpec { Text = last.Text + text, Bold = bold, Italic = italic, Code = code, Link = link };
+                continue;
+            }
+
+            result.Add(new DocumentSpanSpec { Text = text, Bold = bold, Italic = italic, Code = code, Link = link });
+        }
+
+        return result;
+    }
+
+    // The destination with its placeholders bound; a scheme that comes from the data is checked here.
+    private string BindLink(TemplateLink link, BindingContext context)
+    {
+        var destination = string.Concat(link.Destination.Select(part =>
+            part.IsPlaceholder ? Interpolate(part.Text, context, link.LineNumber) : part.Text));
+        if (link.SchemeFromData && !MarkdownBodyCompiler.HasSupportedScheme(destination, out var scheme))
+        {
+            var found = scheme.Length == 0 ? "no scheme" : $"the scheme '{scheme}'";
+            throw CreateBindingException(
+                link.LineNumber,
+                context.Record,
+                $"Link to '{destination}' has {found}: only http, https and mailto links are supported.");
+        }
+
+        return destination;
     }
 
     private DocumentBlockSpec BindDirective(MarkdownDirectiveNode node, BindingContext context)

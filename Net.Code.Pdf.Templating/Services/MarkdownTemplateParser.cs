@@ -9,7 +9,8 @@ internal static class MarkdownTemplateParser
     /// <summary>The deepest nesting of blocks (<c>:::if</c>) a template may have; deeper would risk the stack.</summary>
     public const int MaxNestingDepth = 64;
 
-    public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName)
+    // commonMarkBody: read the body as CommonMark (MarkdownBodyCompiler); a switch until inline rendering is complete.
+    public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName, bool commonMarkBody = false)
     {
         ArgumentNullException.ThrowIfNull(templateContent);
 
@@ -35,13 +36,24 @@ internal static class MarkdownTemplateParser
         var frontMatter = ParseFrontMatter(lines, templateName);
 
         var bodyLines = lines.Skip(frontMatter.BodyStartIndex).ToArray();
-        var cursor = 0;
-        var nodes = ParseNodes(bodyLines, ref cursor, stopOnDirectiveClose: false, templateName, depth: 0);
-
-        if (cursor != bodyLines.Length)
+        List<MarkdownTemplateNode> nodes;
+        if (commonMarkBody)
         {
-            var line = bodyLines[cursor].LineNumber;
-            throw CreateParseException(templateName, line, "Unexpected trailing content.");
+            nodes = MarkdownBodyCompiler.Compile(
+                string.Join('\n', bodyLines.Select(line => line.Text)),
+                frontMatter.BodyStartIndex + 1,
+                templateName);
+        }
+        else
+        {
+            var cursor = 0;
+            nodes = ParseNodes(bodyLines, ref cursor, stopOnDirectiveClose: false, templateName, depth: 0);
+
+            if (cursor != bodyLines.Length)
+            {
+                var line = bodyLines[cursor].LineNumber;
+                throw CreateParseException(templateName, line, "Unexpected trailing content.");
+            }
         }
 
         return new MarkdownTemplateDefinition
