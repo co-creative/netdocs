@@ -13,7 +13,7 @@ namespace Net.Code.Pdf.Templating.Services;
 /// </summary>
 internal sealed partial class MarkdownTemplateDocumentCompiler
 {
-    private static readonly string[] TableBorderValues = ["grid", "rows", "none"];
+    private static readonly string[] TableBorderValues = MarkdownTemplateParser.TableBorderValues;
 
     /// <summary>The longest link destination, so its percent-encoded form fits in a PDF string.</summary>
     internal const int MaxLinkLength = 8000;
@@ -447,7 +447,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         if (node.Name.Equals("pagebreak", StringComparison.OrdinalIgnoreCase))
         {
-            EnsureOnlyAllowedAttributes(node, []);
+            EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["pagebreak"]);
             if (!string.IsNullOrWhiteSpace(node.Body))
             {
                 throw CreateBindingException(node.LineNumber, "Directive 'pageBreak' does not accept body content.");
@@ -895,9 +895,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private ParagraphDirectiveOptions ParseParagraphDirectiveOptions(MarkdownDirectiveNode node)
     {
-        EnsureOnlyAllowedAttributes(
-            node,
-            ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment"]);
+        EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["paragraph"]);
 
         return new ParagraphDirectiveOptions(
             ParseNullableDoubleAttribute(node, "left", "leftCm"),
@@ -914,9 +912,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private ImageDirectiveOptions ParseImageDirectiveOptions(MarkdownDirectiveNode node)
     {
-        EnsureOnlyAllowedAttributes(
-            node,
-            ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment"]);
+        EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["image"]);
 
         if (!TryGetAttribute(node.Attributes, out var path, "path", "imagePath") || string.IsNullOrWhiteSpace(path))
         {
@@ -940,7 +936,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private SpacerDirectiveOptions ParseSpacerDirectiveOptions(MarkdownDirectiveNode node)
     {
-        EnsureOnlyAllowedAttributes(node, ["spacingCm", "spacing"]);
+        EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["spacer"]);
 
         var spacing = ParseNullableDoubleAttribute(node, "spacingCm", "spacing");
         if (spacing is null)
@@ -962,7 +958,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     // A :::table around a pipe table: rowsFrom is optional (without it the rows are static), widths sets the columns.
     private TableDirectiveOptions ParsePipeTableDirectiveOptions(MarkdownDirectiveNode node, MarkdownTableNode table)
     {
-        EnsureOnlyAllowedAttributes(node, ["rowsFrom", "zebra", "header", "borders", "widths"]);
+        EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["table"]);
 
         string? rowsFrom = null;
         if (TryGetAttribute(node.Attributes, out var value, "rowsFrom"))

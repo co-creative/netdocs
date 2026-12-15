@@ -32,6 +32,8 @@
     <InternalsVisibleTo Include="Net.Code.Pdf.UnitTests" />
     <!-- The CLI (assembly netpdf) stages its split and merge outputs with StagedOutputFiles. -->
     <InternalsVisibleTo Include="netpdf" />
+    <!-- The playground's editor asks the internal TemplateLanguageService for completions and diagnostics. -->
+    <InternalsVisibleTo Include="Net.Code.Pdf.Playground" />
   </ItemGroup>
 
   <ItemGroup>

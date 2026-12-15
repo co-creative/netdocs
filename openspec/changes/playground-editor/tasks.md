@@ -1,9 +1,9 @@
 ## 1. Language service (library, internal)
 
-- [ ] 1.1 `TemplateLanguageService.Diagnose`: parse errors and warnings with lines; data JSON errors; record checks against `data:` mapped to data lines
-- [ ] 1.2 Completion context detection on half-typed text (front matter, directive line, `{{ }}`, filter, filter argument, `rowsFrom`/`condition` values); tests
-- [ ] 1.3 Completions: front-matter keys and values, directives and attributes, paths (declared, sample data, inferred; row fields first), filters and arguments; tests
-- [ ] 1.4 Snippet catalogue (one definition for the menu and completion); tests that every snippet, filled with its defaults, parses
+- [x] 1.1 `TemplateLanguageService.Diagnose`: parse errors and warnings with lines; data JSON errors; record checks against `data:` mapped to data lines
+- [x] 1.2 Completion context detection on half-typed text (front matter, directive line, `{{ }}`, filter, filter argument, `rowsFrom`/`condition` values); tests
+- [x] 1.3 Completions: front-matter keys and values, directives and attributes, paths (declared, sample data, inferred; row fields first), filters and arguments; tests
+- [x] 1.4 Snippet catalogue (one definition for the menu and completion); tests that every snippet, filled with its defaults, parses
 
 ## 2. Editor bundle
 

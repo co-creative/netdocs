@@ -1,0 +1,605 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Services;
+
+namespace Net.Code.Pdf.Templating.LanguageService;
+
+/// <summary>
+/// Completions and diagnostics for a template editor (the playground; later a VS Code extension): internal until a
+/// second consumer shapes the API. <see cref="Diagnose"/> parses the template and checks the data;
+/// <see cref="Complete"/> works on the text around the cursor and never parses the whole template: field paths come
+/// from the front matter's <c>data:</c> declaration, else the sample data's first record, else the shape inferred by
+/// the last <see cref="Diagnose"/> whose template parsed. One instance serves one editor; it isn't thread-safe.
+/// </summary>
+internal sealed partial class TemplateLanguageService(TemplateOptions? options = null, IEnumerable<string>? assetNames = null)
+{
+    private static readonly string[] Booleans = ["true", "false"];
+    private static readonly string[] Alignments = ["left", "center", "right", "justify"];
+    private static readonly string[] PageSizes = ["A4", "Letter"];
+    private static readonly string[] StandardFonts = ["Helvetica", "Times", "Courier"];
+    private static readonly string[] BlankLines = ["space", "collapse"];
+
+    /// <summary>Cultures offered for <c>culture</c>; any .NET culture name works.</summary>
+    private static readonly string[] Cultures =
+        ["en-US", "en-GB", "nl-BE", "nl-NL", "fr-BE", "fr-FR", "de-BE", "de-DE", "de-CH", "es-ES", "it-IT", "pt-PT", "sv-SE", "da-DK", "nb-NO", "pl-PL"];
+
+    /// <summary>Common ISO 4217 codes offered after <c>currency:</c>; any three-letter code works.</summary>
+    private static readonly string[] CurrencyCodes =
+        ["EUR", "USD", "GBP", "CHF", "JPY", "CNY", "SEK", "NOK", "DKK", "PLN", "CZK", "CAD", "AUD", "INR"];
+
+    /// <summary>.NET date formats offered after <c>date:</c>.</summary>
+    private static readonly string[] DateFormats =
+        ["d MMMM yyyy", "dd/MM/yyyy", "dd.MM.yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "MMMM yyyy", "d", "D", "dd/MM/yyyy HH:mm"];
+
+    private static readonly (string Name, string Detail)[] Filters =
+    [
+        ("number", "number[:decimals], in the culture"),
+        ("currency", "currency:EUR, an ISO 4217 code"),
+        ("percent", "percent[:decimals], 0.21 prints 21 %"),
+        ("date", "date[:format], a .NET date format"),
+        ("default", "default:\"-\" when missing or empty"),
+    ];
+
+    private static readonly Dictionary<string, string> DirectiveDetails = new(StringComparer.Ordinal)
+    {
+        ["paragraph"] = "a paragraph with its own style or position",
+        ["image"] = "an image with a size, alignment or position",
+        ["spacer"] = "vertical space",
+        ["pageBreak"] = "a new page",
+        ["table"] = "a pipe table, with rows from the data",
+        ["if"] = "blocks shown only when a field is true",
+    };
+
+    private readonly TemplateOptions _options = options ?? new TemplateOptions();
+    private readonly string[] _assetNames = [.. (assetNames ?? []).Order(StringComparer.Ordinal)];
+
+    private DataShape? _lastShape;
+    private (string Text, IReadOnlyList<DataField>? Fields) _sampleShape = (string.Empty, null);
+
+    /// <summary>The snippets for the Insert menu and the completion list.</summary>
+    public static IReadOnlyList<TemplateSnippet> Snippets => TemplateSnippets.All;
+
+    /// <summary>
+    /// Parses the template and reads the data: template errors (each with its line) and warnings; data that isn't JSON
+    /// (at the line where it stops being valid) or isn't records; and, when the template declares its data, every
+    /// record that doesn't match the declaration, at the line of the value (or of its parent object when missing).
+    /// </summary>
+    public IReadOnlyList<TemplateDiagnostic> Diagnose(string template, string? data)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        var diagnostics = new List<TemplateDiagnostic>();
+
+        DocumentTemplate? parsed = null;
+        try
+        {
+            parsed = DocumentTemplate.Parse(template, _options);
+            _lastShape = parsed.DataShape;
+            diagnostics.AddRange(parsed.Warnings.Select(warning =>
+                new TemplateDiagnostic(DiagnosticTarget.Template, warning.Line, DiagnosticSeverity.Warning, warning.Code, warning.Message)));
+        }
+        catch (DocumentTemplateException e)
+        {
+            foreach (var error in e.Errors.Distinct(StringComparer.Ordinal))
+            {
+                var (line, message) = LocateError(error, e.Line);
+                diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Template, line, DiagnosticSeverity.Error, TemplateDiagnostic.TemplateError, message));
+            }
+        }
+
+        DiagnoseData(string.IsNullOrWhiteSpace(data) ? "[{}]" : data, parsed?.DataShape, diagnostics);
+        return diagnostics;
+    }
+
+    /// <summary>The completions at <paramref name="offset"/> of <paramref name="template"/>, best first.</summary>
+    public IReadOnlyList<TemplateCompletion> Complete(string template, int offset, string? data)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        var context = CompletionContextFinder.Find(template, offset);
+        var items = new List<TemplateCompletion>();
+        void Add(string label, CompletionKind kind, string? detail = null, string? insert = null) =>
+            items.Add(new TemplateCompletion(label, kind, detail, insert ?? label, context.From, context.To));
+
+        switch (context.Kind)
+        {
+            case CompletionContextKind.FrontMatterKey:
+                FrontMatterKeys(context, Add);
+                if (context.Section.Count == 0)
+                {
+                    AddSnippets(SnippetPlacement.FrontMatter, context, items);
+                }
+
+                break;
+            case CompletionContextKind.FrontMatterValue:
+                foreach (var value in FrontMatterValues(template, context))
+                {
+                    Add(value, CompletionKind.Value);
+                }
+
+                break;
+            case CompletionContextKind.DirectiveName:
+                foreach (var name in MarkdownTemplateParser.DirectiveNames)
+                {
+                    Add(name, CompletionKind.Directive, DirectiveDetails[name], name + " ");
+                }
+
+                break;
+            case CompletionContextKind.DirectiveAttribute:
+                foreach (var attribute in MarkdownTemplateParser.DirectiveAttributes.GetValueOrDefault(context.Name!, []))
+                {
+                    if (!context.Attributes.Contains(attribute, StringComparer.Ordinal))
+                    {
+                        Add(attribute, CompletionKind.Attribute, null, attribute + "=");
+                    }
+                }
+
+                break;
+            case CompletionContextKind.DirectiveAttributeValue:
+                foreach (var value in AttributeValues(context.Name!, context.Attribute!))
+                {
+                    Add(value, CompletionKind.Value);
+                }
+
+                break;
+            case CompletionContextKind.Path:
+                foreach (var (field, row) in Fields(template, context, data))
+                {
+                    Add(field.Name, CompletionKind.Field, Describe(field) + (row ? ", row" : string.Empty));
+                }
+
+                break;
+            case CompletionContextKind.Filter:
+                foreach (var (name, detail) in Filters)
+                {
+                    Add(name, CompletionKind.Filter, detail);
+                }
+
+                break;
+            case CompletionContextKind.FilterArgument:
+                foreach (var argument in FilterArguments(context.Name!))
+                {
+                    Add(argument, CompletionKind.Argument);
+                }
+
+                break;
+            case CompletionContextKind.BodyLineStart:
+                AddSnippets(SnippetPlacement.Body, context, items);
+                break;
+        }
+
+        return items;
+    }
+
+    // ---- diagnostics ----
+
+    // "Markdown template parsing failed at 'x' line 3: message" and "message (in 'x' at line 3)": the line, and the
+    // message without the location (the editor shows the line).
+    private static (int Line, string Message) LocateError(string error, int? fallback)
+    {
+        var line = fallback ?? 1;
+        var message = error;
+        if (Prefix().Match(message) is { Success: true } prefix)
+        {
+            line = int.Parse(prefix.Groups["line"].Value, CultureInfo.InvariantCulture);
+            message = message[prefix.Length..];
+        }
+
+        if (Suffix().Match(message) is { Success: true } suffix)
+        {
+            line = int.Parse(suffix.Groups["line"].Value, CultureInfo.InvariantCulture);
+            message = message[..suffix.Index];
+        }
+        else if (SuffixWithoutLine().Match(message) is { Success: true } bare)
+        {
+            message = message[..bare.Index];
+        }
+
+        return (Math.Max(1, line), message.Trim());
+    }
+
+    [GeneratedRegex(@"^Markdown template (?:parsing|binding) failed (?:at|in) (?:'[^']*' )?(?:at )?line (?<line>\d+): ")]
+    private static partial Regex Prefix();
+
+    [GeneratedRegex(@" \(in '[^']*' at line (?<line>\d+)[^)]*\)\.?$")]
+    private static partial Regex Suffix();
+
+    [GeneratedRegex(@" \(in '[^']*'\)\.?$")]
+    private static partial Regex SuffixWithoutLine();
+
+    private static void DiagnoseData(string data, DataShape? shape, List<TemplateDiagnostic> diagnostics)
+    {
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(data);
+        }
+        catch (JsonException e)
+        {
+            var message = e.Message;
+            var location = message.IndexOf(" LineNumber:", StringComparison.Ordinal);
+            message = location > 0 ? message[..location] : message;
+            diagnostics.Add(new TemplateDiagnostic(
+                DiagnosticTarget.Data, (int)(e.LineNumber ?? 0) + 1, DiagnosticSeverity.Error, TemplateDiagnostic.JsonError, message.Trim()));
+            return;
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object))
+            {
+                diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Data, 1, DiagnosticSeverity.Error, TemplateDiagnostic.JsonError,
+                    "Give a JSON array of records (objects), or one object."));
+                return;
+            }
+
+            var records = root.ValueKind == JsonValueKind.Array
+                ? root.EnumerateArray().Select((record, index) => (Record: record, Path: $"[{index.ToString(CultureInfo.InvariantCulture)}]", Number: index + 1)).ToList()
+                : [(Record: root, Path: string.Empty, Number: 1)];
+            JsonLineMap? lines = null;
+            foreach (var (record, path, number) in records)
+            {
+                if (record.ValueKind != JsonValueKind.Object)
+                {
+                    lines ??= JsonLineMap.Build(data);
+                    diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Data, lines.LineOf(path), DiagnosticSeverity.Error, TemplateDiagnostic.JsonError,
+                        $"Record {number} is not an object; a record must be a JSON object."));
+                    continue;
+                }
+
+                if (shape is not { Declared: true })
+                {
+                    continue;
+                }
+
+                foreach (var problem in DataRecordValidator.Validate(shape, record))
+                {
+                    lines ??= JsonLineMap.Build(data);
+                    diagnostics.Add(new TemplateDiagnostic(
+                        DiagnosticTarget.Data,
+                        lines.LineOf(JsonLineMap.Join(path, problem.Path)),
+                        DiagnosticSeverity.Error,
+                        TemplateDiagnostic.DataError,
+                        string.Create(CultureInfo.InvariantCulture, $"Record {number}: {problem} (declared at template line {problem.Line}).")));
+                }
+            }
+        }
+    }
+
+    // ---- completions ----
+
+    private static void FrontMatterKeys(CompletionContext context, Action<string, CompletionKind, string?, string?> add)
+    {
+        var section = context.Section;
+        if (section.Count > 0 && section[0].Equals("data", StringComparison.OrdinalIgnoreCase))
+        {
+            return; // field names are the template's own
+        }
+
+        if (section.Count > 0 && section[0].Equals("fonts", StringComparison.OrdinalIgnoreCase))
+        {
+            if (section.Count == 2)
+            {
+                foreach (var style in MarkdownTemplateParser.FontStyles)
+                {
+                    add(style, CompletionKind.Key, "a .ttf file", style + ": ");
+                }
+            }
+
+            return;
+        }
+
+        var path = string.Join(".", section);
+        if (!MarkdownTemplateParser.FrontMatterKeys.TryGetValue(path, out var keys))
+        {
+            return;
+        }
+
+        foreach (var key in keys)
+        {
+            var isSection = key is "fonts" or "data" || MarkdownTemplateParser.FrontMatterKeys.ContainsKey(path.Length == 0 ? key : $"{path}.{key}");
+            if (key == "data")
+            {
+                continue; // offered as the data declaration snippet
+            }
+
+            add(key, CompletionKind.Key, isSection ? "section" : null, isSection ? key + ":" : key + ": ");
+        }
+    }
+
+    private static void AddSnippets(SnippetPlacement placement, CompletionContext context, List<TemplateCompletion> items)
+    {
+        foreach (var snippet in TemplateSnippets.All.Where(snippet => snippet.Placement == placement))
+        {
+            items.Add(new TemplateCompletion(snippet.Label, CompletionKind.Snippet, snippet.Description, snippet.Text, context.From, context.To));
+        }
+    }
+
+    private IEnumerable<string> FrontMatterValues(string template, CompletionContext context)
+    {
+        var section = context.Section;
+        if (section.Count > 0 && section[0].Equals("data", StringComparison.OrdinalIgnoreCase))
+        {
+            return DataField.TypeNames;
+        }
+
+        if (section.Count == 2 && section[0].Equals("fonts", StringComparison.OrdinalIgnoreCase))
+        {
+            return _assetNames.Where(name => name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase));
+        }
+
+        var key = string.Join(".", section.Append(context.Name!)).ToLowerInvariant();
+        return key switch
+        {
+            "culture" => Cultures,
+            "conformance" => PdfConformanceNames.AcceptedNames.Split(", "),
+            "page.size" => PageSizes,
+            "markdown.breaks" => Booleans,
+            "markdown.blanklines" => BlankLines,
+            "defaults.paragraph.alignment" => Alignments,
+            "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
+            _ => [],
+        };
+    }
+
+    // The font family names under 'fonts:' in the front matter.
+    private static IEnumerable<string> DeclaredFontFamilies(string template)
+    {
+        var lines = TemplateText.Lines(template);
+        var end = Math.Min(TemplateText.FrontMatterEnd(lines), lines.Count);
+        var inFonts = false;
+        var familyIndent = -1;
+        for (var i = 1; i < end; i++)
+        {
+            var text = lines[i];
+            var trimmed = text.Trim();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            var indent = text.Length - text.TrimStart(' ').Length;
+            if (indent == 0)
+            {
+                inFonts = trimmed.Equals("fonts:", StringComparison.OrdinalIgnoreCase);
+                familyIndent = -1;
+                continue;
+            }
+
+            if (inFonts && trimmed.EndsWith(':') && (familyIndent < 0 || indent == familyIndent))
+            {
+                familyIndent = indent;
+                yield return trimmed[..^1].Trim().Trim('"', '\'');
+            }
+        }
+    }
+
+    private IEnumerable<string> AttributeValues(string directive, string attribute) => attribute switch
+    {
+        "borders" when directive == "table" => MarkdownTemplateParser.TableBorderValues,
+        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" => Booleans,
+        "alignment" => Alignments,
+        "path" or "imagePath" => _assetNames.Where(name =>
+            name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+            name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)),
+        _ => [],
+    };
+
+    private static IEnumerable<string> FilterArguments(string filter) => filter switch
+    {
+        "currency" => CurrencyCodes,
+        "date" => DateFormats,
+        "number" or "percent" => ["0", "1", "2"],
+        "default" => ["\"-\"", "\"\""],
+        _ => [],
+    };
+
+    // The fields at the path being typed: in a data-driven table's row, the item's fields first, then the record's.
+    private IEnumerable<(DataField Field, bool Row)> Fields(string template, CompletionContext context, string? data)
+    {
+        var root = RecordFields(template, data);
+        var segments = context.Segments;
+        if (segments.Count > 0 && segments[0] == "record")
+        {
+            return Children(root, segments.Skip(1)).Select(field => (field, false));
+        }
+
+        var row = context.Attribute is null && RowsFrom(template, context.Line) is { } rowsFrom
+            ? ItemFields(Children(root, rowsFrom.Split('.').SkipLast(1)), rowsFrom.Split('.')[^1])
+            : null;
+        if (row is null)
+        {
+            return Children(root, segments).Select(field => (field, false));
+        }
+
+        if (segments.Count == 0)
+        {
+            var names = row.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
+            return row.Select(field => (field, true))
+                .Concat(root.Where(field => !names.Contains(field.Name)).Select(field => (field, false)));
+        }
+
+        // A row path is looked up in the item's fields first, then in the record's.
+        return DataField.Find(row, segments[0]) is not null
+            ? Children(row, segments).Select(field => (field, true))
+            : Children(root, segments).Select(field => (field, false));
+    }
+
+    // The record's fields: declared in the front matter, else from the sample data's first record, else inferred by the
+    // last template that parsed.
+    private IReadOnlyList<DataField> RecordFields(string template, string? data)
+    {
+        if (DeclaredFields(template) is { } declared)
+        {
+            return declared;
+        }
+
+        if (SampleFields(data) is { Count: > 0 } sample)
+        {
+            return sample;
+        }
+
+        return _lastShape?.Fields ?? [];
+    }
+
+    private IReadOnlyList<DataField>? DeclaredFields(string template)
+    {
+        var lines = TemplateText.Lines(template);
+        var end = Math.Min(TemplateText.FrontMatterEnd(lines), lines.Count);
+        for (var i = 1; i < end; i++)
+        {
+            if (!MarkdownTemplateParser.IsDataSection(lines[i]) || lines[i].StartsWith(' '))
+            {
+                continue;
+            }
+
+            var sectionLine = i + 1;
+            var section = new List<MarkdownTemplateParser.TemplateLine>();
+            while (i + 1 < end && (string.IsNullOrWhiteSpace(lines[i + 1]) || lines[i + 1][0] is ' ' or '#'))
+            {
+                i++;
+                section.Add(new MarkdownTemplateParser.TemplateLine(lines[i], i + 1));
+            }
+
+            try
+            {
+                return DataDeclarationParser.Parse(section, sectionLine, null).Fields;
+            }
+            catch (DocumentTemplateException)
+            {
+                // Being typed: the last declaration that parsed, if the last template had one.
+                return _lastShape is { Declared: true } last ? last.Fields : null;
+            }
+        }
+
+        return null;
+    }
+
+    private IReadOnlyList<DataField>? SampleFields(string? data)
+    {
+        if (string.IsNullOrWhiteSpace(data))
+        {
+            return null;
+        }
+
+        if (_sampleShape.Text != data)
+        {
+            IReadOnlyList<DataField>? fields = null;
+            try
+            {
+                using var document = JsonDocument.Parse(data);
+                var root = document.RootElement;
+                var record = root.ValueKind == JsonValueKind.Array
+                    ? root.EnumerateArray().FirstOrDefault(element => element.ValueKind == JsonValueKind.Object)
+                    : root;
+                fields = record.ValueKind == JsonValueKind.Object ? FieldsOf(record) : null;
+            }
+            catch (JsonException)
+            {
+            }
+
+            _sampleShape = (data, fields);
+        }
+
+        return _sampleShape.Fields;
+    }
+
+    private static List<DataField> FieldsOf(JsonElement record) =>
+        [.. record.EnumerateObject().Select(property => FieldOf(property.Name, property.Value))];
+
+    private static DataField FieldOf(string name, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                return new DataField(name, DataFieldKind.Object, false, FieldsOf(value), null, 0);
+            case JsonValueKind.Array:
+                var first = value.EnumerateArray().FirstOrDefault();
+                var item = first.ValueKind == JsonValueKind.Undefined ? null : FieldOf(name, first);
+                return new DataField(name, DataFieldKind.Array, false, item?.Kind == DataFieldKind.Object ? item.Children : [], item?.Kind ?? DataFieldKind.Any, 0);
+            default:
+                var kind = value.ValueKind switch
+                {
+                    JsonValueKind.String => DataFieldKind.String,
+                    JsonValueKind.Number => DataFieldKind.Number,
+                    JsonValueKind.True or JsonValueKind.False => DataFieldKind.Boolean,
+                    _ => DataFieldKind.Any,
+                };
+                return new DataField(name, kind, value.ValueKind == JsonValueKind.Null, [], null, 0);
+        }
+    }
+
+    // The rowsFrom of the :::table whose rows the line is in, if any: the nearest directive line above it.
+    private static string? RowsFrom(string template, int line)
+    {
+        var lines = TemplateText.Lines(template);
+        for (var i = Math.Min(line, lines.Count) - 1; i >= 0; i--)
+        {
+            var text = lines[i];
+            if (!text.StartsWith(":::", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var match = TableRowsFrom().Match(text);
+            return match.Success ? match.Groups["path"].Value : null;
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(@"^:::table\b.*?\browsFrom=[""']?(?<path>[A-Za-z0-9_.\-]+)")]
+    private static partial Regex TableRowsFrom();
+
+    // The fields below a path: objects give their fields, an array of objects its items' fields after an index.
+    private static IReadOnlyList<DataField> Children(IReadOnlyList<DataField> fields, IEnumerable<string> segments)
+    {
+        var current = fields;
+        DataField? array = null;
+        foreach (var segment in segments)
+        {
+            if (array is not null)
+            {
+                if (!segment.All(char.IsAsciiDigit) || array.ItemKind != DataFieldKind.Object)
+                {
+                    return [];
+                }
+
+                current = array.Children;
+                array = null;
+                continue;
+            }
+
+            var field = DataField.Find(current, segment);
+            switch (field?.Kind)
+            {
+                case DataFieldKind.Object:
+                    current = field.Children;
+                    break;
+                case DataFieldKind.Array:
+                    array = field;
+                    current = [];
+                    break;
+                default:
+                    return [];
+            }
+        }
+
+        return current;
+    }
+
+    private static IReadOnlyList<DataField>? ItemFields(IReadOnlyList<DataField> fields, string name) =>
+        DataField.Find(fields, name) is { Kind: DataFieldKind.Array, ItemKind: DataFieldKind.Object } array ? array.Children : null;
+
+    private static string Describe(DataField field)
+    {
+        var type = field.Kind switch
+        {
+            DataFieldKind.Object => "object",
+            DataFieldKind.Array => field.ItemKind is { } item and not DataFieldKind.Object ? $"{DataField.NameOf(item)}[]" : "array",
+            _ => DataField.NameOf(field.Kind),
+        };
+        return field.Optional ? type + "?" : type;
+    }
+}

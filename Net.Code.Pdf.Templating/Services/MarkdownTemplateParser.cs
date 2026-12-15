@@ -13,7 +13,7 @@ internal static class MarkdownTemplateParser
     internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
-    private static readonly Dictionary<string, string[]> FrontMatterKeys = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         [""] = ["documentTitle", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults", "data"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
@@ -23,7 +23,21 @@ internal static class MarkdownTemplateParser
         ["defaults.paragraph"] = ["alignment"],
     };
 
-    private static readonly string[] FontStyles = ["regular", "bold", "italic", "boldItalic"];
+    internal static readonly string[] FontStyles = ["regular", "bold", "italic", "boldItalic"];
+
+    /// <summary>The attributes of each directive (lowercased name), as the docs write them; names are case-sensitive.</summary>
+    internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment"],
+        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment"],
+        ["spacer"] = ["spacingCm", "spacing"],
+        ["pagebreak"] = [],
+        ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths"],
+        ["if"] = ["condition"],
+    };
+
+    /// <summary>The values of the <c>:::table</c> attribute <c>borders</c>.</summary>
+    internal static readonly string[] TableBorderValues = ["grid", "rows", "none"];
 
     // " Did you mean 'x'?" for an unknown front matter key or section, from the known names at its level.
     private static string SuggestFrontMatterKey(IReadOnlyList<string> path)
@@ -360,7 +374,7 @@ internal static class MarkdownTemplateParser
     }
 
     // "data:" (or "data: value", which fails), ignoring case as the other keys do.
-    private static bool IsDataSection(string trimmed)
+    internal static bool IsDataSection(string trimmed)
     {
         var separator = trimmed.IndexOf(':');
         return separator > 0 && trimmed[..separator].Trim().Equals("data", StringComparison.OrdinalIgnoreCase);
@@ -430,7 +444,7 @@ internal static class MarkdownTemplateParser
     /// <summary>The condition of a <c>:::if</c>, which is its only attribute.</summary>
     internal static string ParseIfCondition(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
     {
-        EnsureOnlyAllowedDirectiveAttributes("if", attributes, ["condition"], lineNumber, templateName);
+        EnsureOnlyAllowedDirectiveAttributes("if", attributes, DirectiveAttributes["if"], lineNumber, templateName);
         if (!attributes.TryGetValue("condition", out var condition) || string.IsNullOrWhiteSpace(condition))
         {
             throw CreateParseException(templateName, lineNumber, "Directive 'if' requires a non-empty condition attribute.");
