@@ -7,8 +7,8 @@
 
 ## 2. Editor bundle
 
-- [ ] 2.1 `tools/playground-editor/`: pinned `package.json` and lock file (CodeMirror 6, lang-markdown, lang-json, esbuild), `build.sh`, README; check every licence is MIT
-- [ ] 2.2 Build `wwwroot/lib/codemirror/editor.js` and `LICENSES.txt`; commit; test for the files and the versions
+- [x] 2.1 `tools/playground-editor/`: pinned `package.json` and lock file (CodeMirror 6, lang-markdown, lang-json, esbuild), `build.sh`, README; check every licence is MIT
+- [x] 2.2 Build `wwwroot/lib/codemirror/editor.js` and `LICENSES.txt`; commit; test for the files and the versions
 
 ## 3. Playground
 

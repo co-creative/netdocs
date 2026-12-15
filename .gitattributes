@@ -74,3 +74,10 @@
 # every OS, so the samples are byte-identical on Windows and Linux.
 ###############################################################################
 example/**/*.xml text eol=lf
+
+###############################################################################
+# The playground's editor bundle and the script that builds it: the same bytes
+# on every OS, so a rebuild on Windows or Linux shows no diff.
+###############################################################################
+tools/playground-editor/** text eol=lf
+Net.Code.Pdf.Playground/wwwroot/lib/** text eol=lf
