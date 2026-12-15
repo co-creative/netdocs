@@ -620,7 +620,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         if (!TryResolvePath(rowsFrom, context, out var rowsSource))
         {
-            throw CreateBindingException(lineNumber, context.Record, $"Table rows source '{rowsFrom}' could not be resolved.");
+            throw CreateBindingException(
+                lineNumber,
+                context.Record,
+                $"Table rows source '{rowsFrom}' could not be resolved." + SuggestField(rowsFrom, context));
         }
 
         if (rowsSource.ValueKind != JsonValueKind.Array)
@@ -1027,7 +1030,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             throw CreateBindingException(
                 lineNumber,
                 context.Record,
-                $"Condition path '{path}' could not be resolved.");
+                $"Condition path '{path}' could not be resolved." + SuggestField(path, context));
         }
 
         var result = ConvertToBoolean(resolved, lineNumber, context.Record, path);
@@ -1151,7 +1154,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 throw CreateBindingException(
                     lineNumber,
                     context.Record,
-                    $"Field '{path}' could not be resolved.");
+                    $"Field '{path}' could not be resolved." + SuggestField(path, context));
             }
 
             if (filter is null || resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
@@ -1267,6 +1270,40 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return true;
     }
 
+    // " Did you mean 'x'?" for a path that didn't resolve: the property names of the object where it stopped (the
+    // table row first, then the record), compared with the segment that wasn't there.
+    private static string SuggestField(string path, BindingContext context)
+    {
+        if (path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
+        {
+            return SuggestField(context.Root, path["record.".Length..]);
+        }
+
+        var local = context.Local is JsonElement row ? SuggestField(row, path) : string.Empty;
+        return local.Length != 0 ? local : SuggestField(context.Root, path);
+    }
+
+    private static string SuggestField(JsonElement source, string path)
+    {
+        var current = source;
+        foreach (var segment in path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (current.ValueKind != JsonValueKind.Object)
+            {
+                return string.Empty;
+            }
+
+            if (!TryGetPropertyCaseInsensitive(current, segment, out var next))
+            {
+                return NameSuggestion.DidYouMean(segment, current.EnumerateObject().Select(property => property.Name));
+            }
+
+            current = next;
+        }
+
+        return string.Empty;
+    }
+
     private static bool TryGetPropertyCaseInsensitive(
         JsonElement element,
         string propertyName,
@@ -1288,15 +1325,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private void EnsureOnlyAllowedAttributes(MarkdownDirectiveNode node, IReadOnlyCollection<string> allowedAttributes)
     {
-        foreach (var key in node.Attributes.Keys)
+        var name = MarkdownTemplateParser.DirectiveNames.FirstOrDefault(
+            candidate => candidate.Equals(node.Name, StringComparison.OrdinalIgnoreCase)) ?? node.Name;
+        if (MarkdownTemplateParser.UnsupportedAttributeMessage(name, node.Attributes, allowedAttributes) is { } message)
         {
-            if (!allowedAttributes.Contains(key, StringComparer.OrdinalIgnoreCase))
-            {
-                var allowed = string.Join(", ", allowedAttributes);
-                throw CreateBindingException(
-                    node.LineNumber,
-                    $"Directive '{node.Name}' does not support attribute '{key}'. Allowed: {allowed}.");
-            }
+            throw CreateBindingException(node.LineNumber, message);
         }
     }
 

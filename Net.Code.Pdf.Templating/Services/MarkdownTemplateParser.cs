@@ -9,6 +9,29 @@ internal static class MarkdownTemplateParser
     /// <summary>The deepest nesting of blocks (<c>:::if</c>) a template may have; deeper would risk the stack.</summary>
     public const int MaxNestingDepth = 64;
 
+    /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
+    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if"];
+
+    // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
+    private static readonly Dictionary<string, string[]> FrontMatterKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [""] = ["documentTitle", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults"],
+        ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
+        ["theme"] = ["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"],
+        ["markdown"] = ["breaks", "blankLines"],
+        ["defaults"] = ["paragraph"],
+        ["defaults.paragraph"] = ["alignment"],
+    };
+
+    private static readonly string[] FontStyles = ["regular", "bold", "italic", "boldItalic"];
+
+    // " Did you mean 'x'?" for an unknown front matter key or section, from the known names at its level.
+    private static string SuggestFrontMatterKey(IReadOnlyList<string> path)
+    {
+        var parent = string.Join(".", path.Take(path.Count - 1));
+        return FrontMatterKeys.TryGetValue(parent, out var keys) ? NameSuggestion.DidYouMean(path[^1], keys) : string.Empty;
+    }
+
     /// <summary>
     /// Parses a template: the front matter, then the body as CommonMark with pipe tables and directives
     /// (<see cref="MarkdownBodyCompiler"/>).
@@ -254,7 +277,8 @@ internal static class MarkdownTemplateParser
                 throw CreateParseException(
                     templateName,
                     lineNumber,
-                    $"Unsupported front matter key 'markdown.{key}' (supported: markdown.breaks, markdown.blankLines).");
+                    $"Unsupported front matter key 'markdown.{key}' (supported: markdown.breaks, markdown.blankLines)." +
+                    NameSuggestion.DidYouMean(key, FrontMatterKeys["markdown"]));
         }
     }
 
@@ -355,7 +379,7 @@ internal static class MarkdownTemplateParser
                     templateName,
                     lineNumber,
                     $"Unsupported font style '{key}' for font family '{family.Name}'. " +
-                    "Allowed: regular, bold, italic, boldItalic.");
+                    "Allowed: regular, bold, italic, boldItalic." + NameSuggestion.DidYouMean(key, FontStyles));
         }
     }
 
@@ -512,7 +536,30 @@ internal static class MarkdownTemplateParser
         throw CreateParseException(
             templateName,
             lineNumber,
-            $"Unsupported directive '{name}'. Supported directives: paragraph, image, spacer, pageBreak, table, if.");
+            $"Unsupported directive '{name}'. Supported directives: {string.Join(", ", DirectiveNames)}." +
+            NameSuggestion.DidYouMean(name, DirectiveNames));
+    }
+
+    /// <summary>
+    /// Fails on an attribute <paramref name="directiveName"/> doesn't have. Attribute names are case-sensitive, so a
+    /// name in another case fails too, suggesting the right one.
+    /// </summary>
+    internal static string? UnsupportedAttributeMessage(
+        string directiveName,
+        IReadOnlyDictionary<string, string> attributes,
+        IReadOnlyCollection<string> allowedAttributes)
+    {
+        foreach (var key in attributes.Keys)
+        {
+            if (!allowedAttributes.Contains(key, StringComparer.Ordinal))
+            {
+                var allowed = allowedAttributes.Count == 0 ? "none" : string.Join(", ", allowedAttributes);
+                return $"Directive '{directiveName}' does not support attribute '{key}'. Allowed: {allowed}." +
+                    NameSuggestion.DidYouMean(key, allowedAttributes);
+            }
+        }
+
+        return null;
     }
 
     private static void EnsureOnlyAllowedDirectiveAttributes(
@@ -522,16 +569,9 @@ internal static class MarkdownTemplateParser
         int lineNumber,
         string? templateName)
     {
-        foreach (var key in attributes.Keys)
+        if (UnsupportedAttributeMessage(directiveName, attributes, allowedAttributes) is { } message)
         {
-            if (!allowedAttributes.Contains(key, StringComparer.OrdinalIgnoreCase))
-            {
-                var allowedList = string.Join(", ", allowedAttributes);
-                throw CreateParseException(
-                    templateName,
-                    lineNumber,
-                    $"Directive '{directiveName}' does not support attribute '{key}'. Allowed: {allowedList}.");
-            }
+            throw CreateParseException(templateName, lineNumber, message);
         }
     }
 
@@ -558,11 +598,12 @@ internal static class MarkdownTemplateParser
         throw CreateParseException(
             templateName,
             lineNumber,
-            $"Unsupported front matter section '{path}'.");
+            $"Unsupported front matter section '{path}'." +
+            SuggestFrontMatterKey(sectionStack.Select(section => section.Name).ToList()));
     }
 
     private static void ApplyFrontMatterValue(
-        IEnumerable<string> fullPathSegments,
+        IReadOnlyList<string> fullPathSegments,
         string rawValue,
         int lineNumber,
         string? templateName,
@@ -658,7 +699,7 @@ internal static class MarkdownTemplateParser
                 throw CreateParseException(
                     templateName,
                     lineNumber,
-                    $"Unsupported front matter key '{fullPath}'.");
+                    $"Unsupported front matter key '{fullPath}'." + SuggestFrontMatterKey(fullPathSegments));
         }
     }
 

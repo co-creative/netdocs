@@ -8,8 +8,8 @@
 
 ## 2. Suggestions
 
-- [ ] 2.1 Edit-distance helper (case-insensitive match first, then a single candidate within distance 2); unit tests
-- [ ] 2.2 Directive names and attributes, filters, front-matter keys, record fields (per record, from the object walked); tests per site
+- [x] 2.1 Edit-distance helper (case-insensitive match first, then a single candidate within distance 2); unit tests
+- [x] 2.2 Directive names and attributes, filters, front-matter keys, record fields (per record, from the object walked); tests per site
 
 ## 3. CLI
 

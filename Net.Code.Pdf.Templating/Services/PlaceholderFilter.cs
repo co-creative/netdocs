@@ -91,7 +91,9 @@ internal sealed record PlaceholderFilter(PlaceholderFilterKind Kind, string Name
                 return new PlaceholderFilter(PlaceholderFilterKind.Default, "default", argument, null);
 
             default:
-                throw new FormatException($"Unknown filter '{name}'. Supported filters: {SupportedFilters}.");
+                throw new FormatException(
+                    $"Unknown filter '{name}'. Supported filters: {SupportedFilters}." +
+                    NameSuggestion.DidYouMean(name, SupportedFilters.Split(", ")));
         }
     }
 

@@ -644,3 +644,9 @@ Total due
 ```
 
 `template explain --template <file>` shows how the body was read, one line per block, with the warnings.
+
+Errors about an unknown directive, directive attribute, filter, front matter key or record field name the closest
+known name when there is one (the same letters in another case, or at most two edits away):
+`Directive 'table' does not support attribute 'rowsfrom'. Allowed: ... Did you mean 'rowsFrom'?`. Directive
+attributes are case-sensitive (`rowsFrom`, not `rowsfrom`); directive names, filters, front matter keys and record
+fields are not.
