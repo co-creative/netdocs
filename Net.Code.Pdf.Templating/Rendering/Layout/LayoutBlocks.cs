@@ -187,7 +187,7 @@ internal static class LayoutBlockMapper
         block.Spans is { } spans
             ? spans.Select(span => new StyledText(
                 span.Text,
-                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic),
+                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code),
                 span.Link)).ToArray()
             : [new StyledText(block.Text ?? string.Empty, style.Face)];
 

@@ -41,6 +41,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         ValidateStaticNodes(_definition.Nodes);
     }
 
+    /// <summary>Whether the template has code spans, which are set in the code font.</summary>
+    public bool UsesCodeFont => HasCode(_definition.Nodes);
+
     /// <summary>The parsed template (front matter and nodes), shared by every record.</summary>
     public MarkdownTemplateDefinition Definition => _definition;
 
@@ -183,6 +186,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 : DocumentBlockTypes.PageBreak
         };
     }
+
+    private static bool HasCode(IReadOnlyList<MarkdownTemplateNode> nodes) => nodes.Any(node => node switch
+    {
+        MarkdownInlineParagraphNode paragraph => paragraph.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
+        MarkdownInlineHeadingNode heading => heading.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
+        MarkdownIfNode ifNode => HasCode(ifNode.Children),
+        _ => false
+    });
 
     private void ValidateStaticNodes(IReadOnlyList<MarkdownTemplateNode> nodes)
     {

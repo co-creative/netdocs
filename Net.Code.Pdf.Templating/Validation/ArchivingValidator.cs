@@ -14,31 +14,46 @@ namespace Net.Code.Pdf.Templating.Validation;
 /// </summary>
 internal static partial class ArchivingValidator
 {
-    /// <summary>A conformant PDF embeds every font: the document's font family must be a declared TrueType font.</summary>
+    /// <summary>
+    /// A conformant PDF embeds every font: the document's font family must be a declared TrueType font, and so must
+    /// the code family when the template has code (<paramref name="usesCodeFont"/>).
+    /// </summary>
     public static IReadOnlyList<string> ValidateFonts(
         PdfConformance conformance,
         DocumentThemeSpec? theme,
-        IReadOnlyList<DocumentFontFamilySpec> fonts)
+        IReadOnlyList<DocumentFontFamilySpec> fonts,
+        bool usesCodeFont = false)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
-        if (conformance == PdfConformance.None ||
-            !FontRegistry.TryResolve(theme?.FontName, fonts, out var family) ||
-            !family.IsStandard)
+        if (conformance == PdfConformance.None)
         {
             return [];
         }
 
         var level = PdfConformanceNames.ToDisplayName(conformance);
-        var source = string.IsNullOrWhiteSpace(theme?.FontName)
-            ? $"theme.fontName is not set, so the standard font {family.Name} is used"
-            : $"theme.fontName '{theme.FontName.Trim()}' is the standard font {family.Name}";
+        var errors = new List<string>();
+        if (FontRegistry.TryResolve(theme?.FontName, fonts, out var family) && family.IsStandard)
+        {
+            var source = string.IsNullOrWhiteSpace(theme?.FontName)
+                ? $"theme.fontName is not set, so the standard font {family.Name} is used"
+                : $"theme.fontName '{theme.FontName.Trim()}' is the standard font {family.Name}";
+            errors.Add(
+                $"{source}, which is not embedded; {level} requires every font to be embedded: declare a TrueType font " +
+                "in the fonts section and use it as theme.fontName.");
+        }
 
-        return
-        [
-            $"{source}, which is not embedded; {level} requires every font to be embedded: declare a TrueType font " +
-            "in the fonts section and use it as theme.fontName."
-        ];
+        if (usesCodeFont && FontRegistry.TryResolveCode(theme?.CodeFontName, fonts, out var code) && code.IsStandard)
+        {
+            var source = string.IsNullOrWhiteSpace(theme?.CodeFontName)
+                ? $"the template has code and theme.codeFontName is not set, so the standard font {code.Name} is used"
+                : $"the template has code and theme.codeFontName '{theme.CodeFontName.Trim()}' is the standard font {code.Name}";
+            errors.Add(
+                $"{source}, which is not embedded; {level} requires every font to be embedded: declare a TrueType font " +
+                "in the fonts section and use it as theme.codeFontName.");
+        }
+
+        return errors;
     }
 
     /// <summary>

@@ -90,6 +90,11 @@ internal static partial class DocumentTemplateSpecValidator
         {
             errors.Add(FontRegistry.UnknownFontMessage(theme?.FontName ?? string.Empty));
         }
+
+        if (!FontRegistry.TryResolveCode(theme?.CodeFontName, fonts, out _))
+        {
+            errors.Add(FontRegistry.UnknownFontMessage(theme?.CodeFontName ?? string.Empty, "theme.codeFontName"));
+        }
     }
 
     private static void ValidateFontFile(string? path, string label, ICollection<string> errors)
@@ -105,10 +110,29 @@ internal static partial class DocumentTemplateSpecValidator
         }
     }
 
-    // Standard fonts are not embedded and are written with WinAnsiEncoding: only its characters can be shown.
+    // Standard fonts are not embedded and are written with WinAnsiEncoding: only its characters can be shown. Code
+    // spans are checked against the code family, everything else against the body family.
     private static void ValidateStandardFontText(DocumentTemplateSpec spec, ICollection<string> errors)
     {
-        if (!FontRegistry.TryResolve(spec.Theme?.FontName, spec.Fonts, out var family) || !family.IsStandard)
+        var body = FontRegistry.TryResolve(spec.Theme?.FontName, spec.Fonts, out var bodyFamily) && bodyFamily.IsStandard
+            ? bodyFamily
+            : null;
+        var code = FontRegistry.TryResolveCode(spec.Theme?.CodeFontName, spec.Fonts, out var codeFamily) && codeFamily.IsStandard
+            ? codeFamily
+            : null;
+
+        if (code is not null)
+        {
+            for (var index = 0; index < spec.Blocks.Count; index++)
+            {
+                foreach (var span in spec.Blocks[index].Spans?.Where(span => span.Code) ?? [])
+                {
+                    CheckStandardFontText(span.Text, $"blocks[{index}].text", code, errors, "theme.codeFontName");
+                }
+            }
+        }
+
+        if (body is not { } family)
         {
             return;
         }
@@ -121,7 +145,10 @@ internal static partial class DocumentTemplateSpecValidator
         {
             var block = spec.Blocks[index];
             var label = $"blocks[{index}]";
-            CheckStandardFontText(block.Text, $"{label}.text", family, errors);
+            var text = block.Spans is { } spans
+                ? string.Concat(spans.Where(span => !span.Code).Select(span => span.Text))
+                : block.Text;
+            CheckStandardFontText(text, $"{label}.text", family, errors);
 
             if (block.Columns is not null)
             {
@@ -148,7 +175,8 @@ internal static partial class DocumentTemplateSpecValidator
         string? text,
         string label,
         ResolvedFontFamily family,
-        ICollection<string> errors)
+        ICollection<string> errors,
+        string key = "theme.fontName")
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -165,7 +193,7 @@ internal static partial class DocumentTemplateSpecValidator
             errors.Add(
                 $"{label} contains {FontMetricsExtensions.DescribeCodePoint(rune.Value)}, which the standard font " +
                 $"{family.Name} cannot write (standard fonts support the WinAnsi characters only); declare a TrueType " +
-                "font in the fonts section and use it as theme.fontName.");
+                $"font in the fonts section and use it as {key}.");
             return;
         }
     }

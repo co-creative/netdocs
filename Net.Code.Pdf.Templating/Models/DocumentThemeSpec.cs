@@ -4,6 +4,9 @@ internal sealed class DocumentThemeSpec
 {
     public string? FontName { get; init; }
 
+    /// <summary>The font family of code spans and code blocks; <see langword="null"/> means Courier.</summary>
+    public string? CodeFontName { get; init; }
+
     public double? FontSize { get; init; }
 
     public string? AccentColor { get; init; }

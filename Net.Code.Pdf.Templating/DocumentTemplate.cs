@@ -226,7 +226,7 @@ public sealed partial class DocumentTemplate
         var fontErrors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
         if (fontErrors.Count == 0 && definition.Conformance is { } conformance)
         {
-            fontErrors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts));
+            fontErrors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts, compiler.UsesCodeFont));
         }
 
         var errors = DocumentTemplateSpecValidator
@@ -327,7 +327,7 @@ public sealed partial class DocumentTemplate
         }
         else
         {
-            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, _compiler.Definition.Theme, _compiler.Definition.Fonts));
+            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, _compiler.Definition.Theme, _compiler.Definition.Fonts, _compiler.UsesCodeFont));
             errors.AddRange(ArchivingValidator.ValidateAttachments(conformance, attachments));
             errors.AddRange(ArchivingValidator.ValidateXmpMetadata(conformance, xmpMetadata));
         }

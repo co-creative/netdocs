@@ -23,7 +23,7 @@
   - A `{{` or `}}` left in the body after the placeholder layer is a malformed placeholder, as before (literal braces
     are `\{{`, `\}}` or entities for both braces).
 - [x] 2.2 `TextLayouter` over styled spans: words across spans, per-face measurement, hard breaks, justification over runs
-- [ ] 2.3 Code font (`theme.codeFontName`, default Courier)
+- [x] 2.3 Code font (`theme.codeFontName`, default Courier)
 - [ ] 2.4 Link annotations in the PDF writer (URI action, print flag, one per line); scheme check after binding; a linked PDF/A sample in the veraPDF job
 - [ ] 2.5 Wire the parser into templates (phase 1 is internal until here); docs for inline Markdown in the same push
 

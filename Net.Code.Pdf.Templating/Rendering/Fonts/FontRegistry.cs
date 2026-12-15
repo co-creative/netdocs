@@ -28,6 +28,9 @@ internal static class FontRegistry
     /// <summary>The family used when <c>theme.fontName</c> is not set.</summary>
     public const string DefaultFontName = "Helvetica";
 
+    /// <summary>The code family used when <c>theme.codeFontName</c> is not set.</summary>
+    public const string DefaultCodeFontName = "Courier";
+
     private static readonly (string Name, StandardFontFamily Family)[] StandardNames =
     [
         ("Helvetica", StandardFontFamily.Helvetica),
@@ -81,9 +84,18 @@ internal static class FontRegistry
         throw new InvalidOperationException(UnknownFontMessage(fontName ?? string.Empty));
     }
 
-    public static string UnknownFontMessage(string fontName)
+    /// <summary>The code family: <c>theme.codeFontName</c>, or Courier when it isn't set.</summary>
+    public static bool TryResolveCode(
+        string? codeFontName,
+        IReadOnlyList<DocumentFontFamilySpec> declaredFonts,
+        out ResolvedFontFamily family)
     {
-        return $"theme.fontName '{fontName}' is neither a font family declared in the fonts section nor a standard " +
+        return TryResolve(string.IsNullOrWhiteSpace(codeFontName) ? DefaultCodeFontName : codeFontName, declaredFonts, out family);
+    }
+
+    public static string UnknownFontMessage(string fontName, string key = "theme.fontName")
+    {
+        return $"{key} '{fontName}' is neither a font family declared in the fonts section nor a standard " +
             $"font ({StandardFontNameList}).";
     }
 

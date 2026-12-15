@@ -891,6 +891,11 @@ internal static class MarkdownTemplateParser
                 theme.FontName = ParseYamlScalar(rawValue);
                 return;
 
+            case "theme.codefontname":
+                theme ??= new ThemeDraft();
+                theme.CodeFontName = ParseYamlScalar(rawValue);
+                return;
+
             case "theme.fontsize":
                 theme ??= new ThemeDraft();
                 theme.FontSize = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
@@ -1154,6 +1159,8 @@ internal static class MarkdownTemplateParser
     {
         public string? FontName { get; set; }
 
+        public string? CodeFontName { get; set; }
+
         public double? FontSize { get; set; }
 
         public string? AccentColor { get; set; }
@@ -1169,6 +1176,7 @@ internal static class MarkdownTemplateParser
             return new DocumentThemeSpec
             {
                 FontName = FontName,
+                CodeFontName = CodeFontName,
                 FontSize = FontSize,
                 AccentColor = AccentColor,
                 HeaderText = HeaderText,

@@ -15,9 +15,11 @@ namespace Net.Code.Pdf.Templating.Rendering;
 internal sealed class DocumentResources : ILayoutResources
 {
     private readonly ResolvedFontFamily _family;
+    private readonly ResolvedFontFamily _codeFamily;
     private readonly AssetLoader _assets;
     private readonly PdfConformance _conformance;
     private readonly Dictionary<FontStyle, IFontMetrics> _fontsByStyle = [];
+    private readonly Dictionary<StandardFont, IFontMetrics> _standardFonts = [];
     private readonly Dictionary<string, IFontMetrics> _fontsByPath = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedImage> _images = new(StringComparer.Ordinal);
 
@@ -26,6 +28,9 @@ internal sealed class DocumentResources : ILayoutResources
         ArgumentNullException.ThrowIfNull(spec);
 
         _family = FontRegistry.Resolve(spec.Theme?.FontName, spec.Fonts);
+        _codeFamily = FontRegistry.TryResolveCode(spec.Theme?.CodeFontName, spec.Fonts, out var code)
+            ? code
+            : throw new InvalidOperationException(FontRegistry.UnknownFontMessage(spec.Theme!.CodeFontName!, "theme.codeFontName"));
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
         _conformance = conformance;
     }
@@ -37,9 +42,10 @@ internal sealed class DocumentResources : ILayoutResources
             return cached;
         }
 
-        var metrics = _family.Declared is { } declared
+        var family = style.Code ? _codeFamily : _family;
+        var metrics = family.Declared is { } declared
             ? LoadTrueType(declared, style)
-            : new StandardFontMetrics(FontRegistry.GetStandardFont(_family.Standard, style));
+            : GetStandardFont(FontRegistry.GetStandardFont(family.Standard, style));
 
         _fontsByStyle[style] = metrics;
         return metrics;
@@ -49,6 +55,18 @@ internal sealed class DocumentResources : ILayoutResources
 
     /// <summary>The image prepared for the PDF writer.</summary>
     public IPaintedXObject GetPdfImage(string imagePath) => LoadImage(imagePath).Image;
+
+    // A standard font used by the body and the code family alike is one font in the PDF.
+    private IFontMetrics GetStandardFont(StandardFont font)
+    {
+        if (!_standardFonts.TryGetValue(font, out var metrics))
+        {
+            metrics = new StandardFontMetrics(font);
+            _standardFonts[font] = metrics;
+        }
+
+        return metrics;
+    }
 
     private IFontMetrics LoadTrueType(DocumentFontFamilySpec family, FontStyle style)
     {
