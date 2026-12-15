@@ -46,7 +46,8 @@ runs only after the same debounce as the render, not on every key.
 
 Found from the text around the offset, without requiring the template to parse (it is being typed):
 - inside the front matter: the section path from indentation, then key or value;
-- a body line starting with `:::`: directive name, or attribute names and values on that line;
+- a body line starting with `:::`: directive name, or attribute names and values on that line; a bare `:::` under
+  a directive that is still open is its closing line, so it offers nothing and Enter ends the line;
 - inside an unclosed `{{`: a path (segments split at `.`), or after `|` a filter, or after `filter:` its argument;
 - in `rowsFrom=` or `condition=` values: a path.
 
@@ -73,7 +74,8 @@ completion list show the same set; CodeMirror's snippet support handles the Tab 
 - [Completion on text that doesn't parse] → Context from local text, shapes from the last good parse; tests cover
   half-typed templates.
 - [A long parse blocks the editor] → Diagnosis after the debounce only; completion never parses the whole template.
-- [Bundle size on the site] → About 300 KB minified; loaded only by the playground page.
+- [Bundle size on the site] → About 610 KB minified (lang-markdown brings the HTML, CSS and JavaScript languages for
+  embedded code); loaded only by the playground page.
 
 ## Migration Plan
 

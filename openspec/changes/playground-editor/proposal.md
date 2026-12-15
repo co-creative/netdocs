@@ -51,7 +51,7 @@ editing.
 - `Net.Code.Pdf.Playground`: editors in `App.razor` and `wwwroot/js`, JS interop for completion and diagnostics, the
   vendored bundle in `wwwroot/lib/codemirror` with licences, `tools/playground-editor/` (pinned `package.json` and
   lock file, build script) to rebuild it.
-- Site build size grows by the bundle (about 300 KB minified, less compressed).
+- Site build size grows by the bundle (about 610 KB minified, less compressed).
 - Docs: the playground page text, release notes.
 
 ## Order
