@@ -668,6 +668,7 @@ public sealed class BlockRenderingTests
     [InlineData(":::table rowsFrom=\"\"\n| a |\n|---|\n| 1 |\n:::\n", 1, "'rowsFrom' can't be empty")]
     [InlineData(":::table\nJust text\n:::\n", 1, "holds one pipe table")]
     [InlineData(":::table\n:::\n", 1, "holds one pipe table")]
+    [InlineData(":::table\n| a |\n|---|\n| 1 |\n:::if condition=x\n:::\n", 5, "holds one pipe table")]
     [InlineData(":::table\n| a |\n|---|\n| 1 |\n\n| b |\n|---|\n| 2 |\n:::\n", 1, "holds one pipe table")]
     public void TableDirective_FailsAtTheLine(string body, int line, string message)
     {
@@ -689,6 +690,29 @@ public sealed class BlockRenderingTests
         var scale = Math.Min(1, (Right - Left) / (17.4 * Cm));
         Assert.Equal(Left + (10.4 * Cm * scale) + LayoutEngine.CellHorizontalPadding, Run(document, "Subtotal").X, 6);
         Assert.Empty(document.Pages[0].Items.OfType<RectangleItem>());
+    }
+
+    [Fact]
+    public void DirectiveLinesInATableBody_FailFast_WithoutNesting()
+    {
+        var body = ":::table\n" + string.Concat(Enumerable.Repeat(":::table\n", 50_000)) + ":::\n";
+
+        var exception = ParseFails(body);
+
+        Assert.Equal(2, exception.Line);
+        Assert.Contains("holds one pipe table", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TableDirective_WithRowsFrom_ThroughThePublicApi_RendersARowPerItem()
+    {
+        var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
+            ":::table rowsFrom=lines zebra=true\n| Item | Qty |\n|---|---:|\n| {{ name }} | {{ qty }} |\n:::\n",
+            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" });
+
+        using var pdf = PdfDocument.Open(template.Render(new { lines = new[] { new { name = "Coffee", qty = 3 }, new { name = "Tea", qty = 2 } } }));
+        var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToArray();
+        Assert.Equal(["Item", "Qty", "Coffee", "3", "Tea", "2"], words.Take(6));
     }
 
     [Fact]

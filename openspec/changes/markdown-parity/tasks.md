@@ -80,7 +80,8 @@
     yet: 4.2 adds it). Columns share the width equally until `widths` (4.2).
 - [x] 4.2 `:::table` around a pipe table: `rowsFrom` with one template row, `zebra`, `borders`, `header=false`, `widths`
   - The block parser parses a `:::table` body as blocks (with the document's link references); it must be exactly one
-    pipe table. A body starting with `columns:` or `cells:` is still the YAML table until 5.1.
+    pipe table. A body starting with `columns:` or `cells:` is still the YAML table until 5.1. A `:::` line in the body
+    fails before the nested parse (each would nest one more parser).
   - Without `rowsFrom` the rows are static. With it, a table with more or fewer than one body row fails at the second
     row's line (or the table's). Header placeholders bind to the record; row placeholders to the item, then the record.
   - `widths` (cm, separated by spaces; `*` or a missing entry shares the rest) fails on more entries than columns and

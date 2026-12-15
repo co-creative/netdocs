@@ -14,6 +14,9 @@ internal sealed partial class MdBlockParser
 {
     private const int CodeIndent = 4;
 
+    private const string PipeTableBodyMessage =
+        "A ':::table' holds one pipe table: a header row, a delimiter row such as '|---|---|', then the rows.";
+
     private readonly MdNode _document = new(MdKind.Document, 1);
     private readonly Dictionary<string, (string Destination, string Title)> _references;
     private MdNode _tip;
@@ -116,6 +119,15 @@ internal sealed partial class MdBlockParser
             return;
         }
 
+        // No directive inside: each would be parsed again in its own nested parser (a stack overflow when deep).
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (lines[i].AsSpan().TrimStart(" \t").StartsWith(":::"))
+            {
+                throw new MdSyntaxException(directive.StartLine + 1 + i, PipeTableBodyMessage);
+            }
+        }
+
         var parser = new MdBlockParser(_references) { _lineNumber = directive.StartLine };
         foreach (var line in lines)
         {
@@ -129,9 +141,7 @@ internal sealed partial class MdBlockParser
 
         if (parser._document.Children.ToList() is not [{ Kind: MdKind.Table } table])
         {
-            throw new MdSyntaxException(
-                directive.StartLine,
-                "A ':::table' holds one pipe table: a header row, a delimiter row such as '|---|---|', then the rows.");
+            throw new MdSyntaxException(directive.StartLine, PipeTableBodyMessage);
         }
 
         table.Unlink();
