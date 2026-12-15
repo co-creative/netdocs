@@ -6,7 +6,7 @@ namespace Net.Code.Pdf.Commands;
 
 /// <summary>
 /// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c>,
-/// <c>template validate</c> and <c>template explain</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// <c>template validate</c>, <c>template explain</c> and <c>template schema</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
 /// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
@@ -176,6 +176,7 @@ public static class NetPdfCommandLine
             CreateRenderCommand(stdin),
             CreateValidateCommand(stdin),
             CreateExplainCommand(stdin),
+            CreateSchemaCommand(stdin),
         };
     }
 
@@ -296,6 +297,43 @@ public static class NetPdfCommandLine
         };
 
         command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Explain(parseResult.GetRequiredValue(template)));
+
+        return command;
+    }
+
+    private static Command CreateSchemaCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+        var output = new Option<string?>("--output")
+        {
+            Description = "Output JSON Schema file path. Default: standard output.",
+        };
+        var force = new Option<bool>("--force")
+        {
+            Description = "Overwrite the output file when it already exists.",
+        };
+        var record = new Option<bool>("--record")
+        {
+            Description = "Write the schema of one record instead of the data file (a JSON array of records).",
+        };
+
+        var command = new Command("schema", "Write the JSON Schema of a template's data: declared in its data section, or inferred.")
+        {
+            template,
+            output,
+            force,
+            record,
+        };
+
+        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Schema(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetValue(output),
+            parseResult.GetValue(force),
+            parseResult.GetValue(record)));
 
         return command;
     }

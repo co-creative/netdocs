@@ -42,6 +42,7 @@ public sealed partial class DocumentTemplate
         _compiler = compiler;
         _assets = assets;
         Name = name;
+        DataSchema = DataSchemaWriter.Write(compiler.DataShape, array: false);
     }
 
     /// <summary>The name used in error messages.</summary>
@@ -62,6 +63,19 @@ public sealed partial class DocumentTemplate
     /// or rendering; an empty list means none.
     /// </summary>
     public IReadOnlyList<TemplateWarning> Warnings => _compiler.Definition.Warnings;
+
+    /// <summary>
+    /// The JSON Schema (draft 2020-12) of one record, as JSON text: from the template's <c>data:</c> section, or, without
+    /// one, inferred from the fields the template uses (then it only describes the template and isn't enforced).
+    /// Properties are in template order; optional fields are left out of <c>required</c> and accept <c>null</c>.
+    /// </summary>
+    public string DataSchema { get; }
+
+    /// <summary>The record's data shape: declared in the <c>data:</c> section, or inferred.</summary>
+    internal DataShape DataShape => _compiler.DataShape;
+
+    /// <summary>The JSON Schema of a JSON array of records, the CLI's data file (<c>template schema</c>).</summary>
+    internal string DataFileSchema() => DataSchemaWriter.Write(_compiler.DataShape, array: true);
 
     /// <summary>How the body was read, one entry per block (<c>template explain</c>).</summary>
     internal IReadOnlyList<TemplateOutlineEntry> Outline => _compiler.Definition.Outline;

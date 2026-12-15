@@ -42,12 +42,19 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         ValidateStaticNodes(_definition.Nodes);
 
-        // With a data declaration, every path the template uses must name a declared field of a suitable type.
-        if (_definition.Data is { } data && DataShapeChecker.Check(data, DataUses()) is { } problem)
+        // With a data declaration, every path the template uses must name a declared field of a suitable type;
+        // without one, the shape is inferred from those paths.
+        var uses = DataUses();
+        if (_definition.Data is { } data && DataShapeChecker.Check(data, uses) is { } problem)
         {
             throw CreateBindingException(problem.Line, problem.Message);
         }
+
+        DataShape = _definition.Data ?? DataShapeInference.Infer(uses);
     }
+
+    /// <summary>The shape of a record: the template's <c>data:</c> declaration, or else inferred from the template.</summary>
+    public DataShape DataShape { get; }
 
     /// <summary>Whether the template has code spans, which are set in the code font.</summary>
     public bool UsesCodeFont => HasCode(_definition.Nodes);

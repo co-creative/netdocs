@@ -8,7 +8,7 @@ using Net.Code.Pdf.Validation;
 namespace Net.Code.Pdf.Commands;
 
 /// <summary>
-/// The <c>template render</c>, <c>template validate</c> and <c>template explain</c> commands. <see cref="NetPdfCommandLine"/> maps the
+/// The <c>template render</c>, <c>template validate</c>, <c>template explain</c> and <c>template schema</c> commands. <see cref="NetPdfCommandLine"/> maps the
 /// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
 /// (the console by default).
 /// </summary>
@@ -192,6 +192,45 @@ public sealed class TemplateCommands
                 WriteWarnings(Output, explanation.Warnings);
             }
 
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// Writes the JSON Schema of the template's data file (a JSON array of records), or with <paramref name="record"/>
+    /// of one record, to <paramref name="output"/> or, without it, to the output writer. An existing output file is
+    /// only overwritten with <paramref name="force"/>.
+    /// </summary>
+    public int Schema(string template, string? output = null, bool force = false, bool record = false)
+    {
+        try
+        {
+            var templatePath = NormalizeExistingPath(template, nameof(template));
+            var schema = _templateService.Schema(File.ReadAllText(templatePath), templatePath, record);
+            if (output is null)
+            {
+                Output.Write(schema);
+                return 0;
+            }
+
+            if (string.IsNullOrWhiteSpace(output))
+            {
+                throw new ArgumentException("The output path (--output) is empty.", nameof(output));
+            }
+
+            var outputPath = Path.GetFullPath(output);
+            if (File.Exists(outputPath) && !force)
+            {
+                throw new IOException($"Output file already exists: '{outputPath}'. Use --force to overwrite.");
+            }
+
+            File.WriteAllText(outputPath, schema, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            Output.WriteLine($"Created {outputPath}");
             return 0;
         }
         catch (Exception ex)

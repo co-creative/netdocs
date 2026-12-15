@@ -24,6 +24,12 @@ internal interface ITemplateRenderService
     /// <see cref="DocumentTemplateException"/>.
     /// </summary>
     TemplateExplanation Explain(string templateContent, string templateName);
+
+    /// <summary>
+    /// Parses a template and returns the JSON Schema of its data: of the data file (a JSON array of records), or with
+    /// <paramref name="record"/> of one record. An invalid template throws a <see cref="DocumentTemplateException"/>.
+    /// </summary>
+    string Schema(string templateContent, string templateName, bool record);
 }
 
 /// <summary>
@@ -153,6 +159,15 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         EnsureMarkdownTemplateName(templateName);
         var template = CreateTemplate(templateContent, templateName, ResolveTemplateBaseDirectory(templateName, _fileSystem), assetRoot: null);
         return new TemplateExplanation(template.Outline, template.Warnings);
+    }
+
+    public string Schema(string templateContent, string templateName, bool record)
+    {
+        ArgumentNullException.ThrowIfNull(templateContent);
+
+        EnsureMarkdownTemplateName(templateName);
+        var template = CreateTemplate(templateContent, templateName, ResolveTemplateBaseDirectory(templateName, _fileSystem), assetRoot: null);
+        return record ? template.DataSchema : template.DataFileSchema();
     }
 
     private DocumentTemplate CreateTemplate(
