@@ -5,8 +5,10 @@ namespace Net.Code.Pdf.Templating.Services;
 
 /// <summary>
 /// Writes a data shape as JSON Schema (draft 2020-12): an object with its <c>properties</c> in shape order and the
-/// <c>required</c> fields; optional fields are left out of <c>required</c> and also accept <c>null</c>. Other
-/// properties are allowed (no <c>additionalProperties</c>). The text is the same on every OS (<c>\n</c> line ends).
+/// <c>required</c> fields; optional fields are left out of <c>required</c> and also accept <c>null</c>. A required
+/// <c>any</c> field, and an item of an array, is any value but <c>null</c> (<c>{"not": {"type": "null"}}</c>), as the
+/// record check accepts; an optional <c>any</c> field is <c>{}</c>. Other properties are allowed (no
+/// <c>additionalProperties</c>). The text is the same on every OS (<c>\n</c> line ends).
 /// </summary>
 internal static class DataSchemaWriter
 {
@@ -50,8 +52,6 @@ internal static class DataSchemaWriter
     {
         switch (field.Kind)
         {
-            case DataFieldKind.Any:
-                return;
             case DataFieldKind.Object:
                 WriteType(writer, "object", field.Optional);
                 WriteProperties(writer, field.Children);
@@ -107,6 +107,13 @@ internal static class DataSchemaWriter
         switch (kind)
         {
             case DataFieldKind.Any:
+                if (!optional)
+                {
+                    writer.WriteStartObject("not");
+                    writer.WriteString("type", "null");
+                    writer.WriteEndObject();
+                }
+
                 return;
             case DataFieldKind.Date:
                 WriteType(writer, "string", optional);

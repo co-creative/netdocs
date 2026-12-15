@@ -247,7 +247,9 @@ checked against it when parsed, and every record is checked against it before it
 and `Validate`), with all problems of a record in one `DocumentTemplateException`, one entry per problem in
 `Errors`. Without a data section it is inferred from the fields the template uses and describes them, but nothing is
 enforced. Properties are in template order; optional fields are left out of `required` and also accept `null`;
-`date` and `datetime` fields are strings with `format: date` and `date-time`; other properties are allowed.
+`date` and `datetime` fields are strings with `format: date` and `date-time`; a required `any` field, and an item of
+an `any` array, is any value but `null` (`{"not": {"type": "null"}}`), an optional `any` field is `{}`; other
+properties are allowed. The schema accepts the records the record check accepts.
 
 ## Errors
 

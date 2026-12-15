@@ -31,6 +31,7 @@ public sealed class TemplateDataSchemaTests
             amount: number
           tags[]: string
           notes[]: any?
+          meta: any?
         ---
         # Invoice {{ invoiceNo }}
 
@@ -254,7 +255,11 @@ public sealed class TemplateDataSchemaTests
                     "null"
                   ]
                 },
-                "extra": {},
+                "extra": {
+                  "not": {
+                    "type": "null"
+                  }
+                },
                 "customer": {
                   "type": "object",
                   "properties": {
@@ -301,8 +306,13 @@ public sealed class TemplateDataSchemaTests
                     "array",
                     "null"
                   ],
-                  "items": {}
-                }
+                  "items": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "meta": {}
               },
               "required": [
                 "invoiceNo",
@@ -317,6 +327,48 @@ public sealed class TemplateDataSchemaTests
 
             """.Replace("\r\n", "\n", StringComparison.Ordinal),
             template.DataSchema);
+    }
+
+    // The exported schema accepts for 'any' exactly what the record check accepts: a required 'any' field and an item
+    // of an 'any' array take every value but null; an optional 'any' field takes anything, also null or nothing.
+    [Theory]
+    [InlineData("""{ "required": 1, "list": [1] }""", true)]
+    [InlineData("""{ "required": "x", "list": [], "optional": null }""", true)]
+    [InlineData("""{ "required": { "a": 1 }, "list": [{}], "optional": [1] }""", true)]
+    [InlineData("""{ "required": null, "list": [] }""", false)]
+    [InlineData("""{ "list": [] }""", false)]
+    [InlineData("""{ "required": 1, "list": [null] }""", false)]
+    public void AnySchema_AcceptsWhatTheRecordCheckAccepts(string record, bool valid)
+    {
+        var template = DocumentTemplate.Parse("---\ndata:\n  required: any\n  optional: any?\n  list[]: any\n---\nText\n");
+        using var json = JsonDocument.Parse(record);
+        using var schema = JsonDocument.Parse(template.DataSchema);
+        var properties = schema.RootElement.GetProperty("properties");
+
+        Assert.Equal(valid, template.Validate([json.RootElement]).IsValid);
+        Assert.Equal(valid, AcceptsAny(properties, "required", json.RootElement) &&
+            AcceptsAny(properties, "optional", json.RootElement) &&
+            json.RootElement.GetProperty("list").EnumerateArray().All(item => AcceptsValue(properties.GetProperty("list").GetProperty("items"), item)));
+        Assert.Equal(["required", "list"], schema.RootElement.GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+    }
+
+    // The two 'any' forms the writer uses: {} (anything) and {"not": {"type": "null"}}.
+    private static bool AcceptsAny(JsonElement properties, string name, JsonElement record)
+    {
+        return record.TryGetProperty(name, out var value) ? AcceptsValue(properties.GetProperty(name), value) : name != "required";
+    }
+
+    private static bool AcceptsValue(JsonElement schema, JsonElement value)
+    {
+        var keywords = schema.EnumerateObject().Select(property => property.Name).ToList();
+        if (keywords.Count == 0)
+        {
+            return true;
+        }
+
+        Assert.Equal(["not"], keywords);
+        Assert.Equal("""{"type":"null"}""", JsonSerializer.Serialize(schema.GetProperty("not")));
+        return value.ValueKind != JsonValueKind.Null;
     }
 
     [Fact]

@@ -90,7 +90,9 @@ SHALL NOT be enforced.
 - **THEN** the data schema has `issueDate` as a date and `items` as an array of objects with `amount` as a number
 
 ### Requirement: JSON Schema export
-The parsed template SHALL expose its data schema (declared, or inferred) as JSON Schema 2020-12 for one record.
+The parsed template SHALL expose its data schema (declared, or inferred) as JSON Schema 2020-12 for one record,
+accepting the records the record check accepts: a required `any` field and an item of an array of `any` SHALL be
+written as `{"not": {"type": "null"}}`, an optional `any` field as `{}`.
 `netpdf template schema --template <file>` SHALL write the schema of the CLI's data file (an array of such records)
 to stdout or to `--output <file>` (never overwriting without `--force`), and `--record` SHALL write the schema of one
 record.
@@ -99,3 +101,7 @@ record.
 - **WHEN** `netpdf template schema --template invoice.md --output invoice.schema.json` runs on a template with a
   `data:` declaration
 - **THEN** the file is a JSON Schema of an array whose items have the declared properties, types and required list
+
+#### Scenario: Any is not null unless optional
+- **WHEN** the declaration has `extra: any`, `meta: any?` and `notes[]: any`
+- **THEN** `extra` and the items of `notes` are `{"not": {"type": "null"}}` and `meta` is `{}`

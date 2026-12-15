@@ -15,6 +15,7 @@
 - [x] 3.1 Infer the shape without a declaration (paths, `rowsFrom` arrays, filter types, optional under `:::if` or with `default`, conflicts to `any`)
 - [x] 3.2 JSON Schema 2020-12 writer (deterministic order); `DocumentTemplate.DataSchema`
 - [x] 3.3 CLI `template schema --template [--output] [--force] [--record]`; tests
+- [x] 3.4 `any` in the JSON Schema: required `any` and `any[]` items `{"not": {"type": "null"}}`, optional `any` `{}`; test that the schema and the record check accept the same records
 
 ## 4. Docs and example
 

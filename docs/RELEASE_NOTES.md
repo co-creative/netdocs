@@ -28,6 +28,8 @@
   `null`: its placeholder prints nothing (`default` prints its text), a `:::if` on it is false and a table over it
   has no rows. It failed with "could not be resolved" when it was missing. Templates without a declaration keep that
   error.
+- Data schema: a required `any` field, and an item of an `any[]` array, is written as `{"not": {"type": "null"}}`
+  (it was `{}`, which accepted `null` where the record check rejects it); an optional `any` field stays `{}`.
 - A data-driven table (`:::table rowsFrom=...`) over an empty array renders its header row only (nothing with
   `header=false`); it failed with "rows must contain at least one row". See [Table](templating/template-format.md#table).
 - CLI: the new `template schema --template <file> [--output <file>] [--force] [--record]` writes the JSON Schema of
