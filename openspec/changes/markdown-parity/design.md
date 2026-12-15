@@ -82,6 +82,8 @@ them fails validation, as any missing glyph does.
 - `TextLayouter` lays out a sequence of styled spans. A word may cross spans (`**foo**bar`), and each piece is
   measured in its own face.
 - Lines hold several `TextRun`s; justification spreads space over the runs of a line.
+- Every line of a text block has the same height and ascent: the largest over the faces its spans use, so lines
+  mixing faces never overlap and stay evenly spaced. Text in one face keeps that face's metrics.
 - Containers (quote, list item) lay out their children in a narrower box and split between lines across pages, the
   way paragraphs do. A list marker stays with the first line of its item.
 - "Headings stay with the following block" applies inside containers too.

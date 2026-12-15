@@ -319,14 +319,14 @@ internal static class LayoutEngine
                         continue;
                     case TextBlock { KeepTogether: true } heading:
                     {
-                        var (lines, lineHeight, _, _) = MeasureText(heading);
-                        total += (lines.Count * lineHeight) + heading.SpaceAfter;
+                        var (lines, metrics) = MeasureText(heading, _width);
+                        total += (lines.Count * metrics.LineHeight) + heading.SpaceAfter;
                         continue;
                     }
                     case TextBlock paragraph:
                     {
-                        var (lines, lineHeight, _, _) = MeasureText(paragraph);
-                        return lines.Count == 0 ? null : total + lineHeight;
+                        var (lines, metrics) = MeasureText(paragraph, _width);
+                        return lines.Count == 0 ? null : total + metrics.LineHeight;
                     }
                     case TableBlock table:
                         return total + MeasureTableStart(table);
@@ -345,12 +345,10 @@ internal static class LayoutEngine
             return null;
         }
 
-        private (IReadOnlyList<TextLine> Lines, double LineHeight, IFontMetrics Font, FontStyle Style) MeasureText(TextBlock block)
+        private (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
         {
-            var style = new FontStyle(block.Style.Bold, block.Style.Italic);
-            var font = _resources.GetFont(style);
-            var lines = TextLayouter.Layout(block.Text, font, block.Style.FontSize, _width, block.Alignment);
-            return (lines, font.LineHeight(block.Style.FontSize), font, style);
+            var lines = TextLayouter.Layout(block.Spans, _resources.GetFont, block.Style.FontSize, width, block.Alignment);
+            return (lines, LineMetrics.Of(block, _resources));
         }
 
         // A table's header row (when shown) and first row: what has to fit before the table starts on a page.
@@ -374,7 +372,8 @@ internal static class LayoutEngine
 
         private void AddFlowText(TextBlock block, double? keepWithNext)
         {
-            var (lines, lineHeight, font, style) = MeasureText(block);
+            var (lines, metrics) = MeasureText(block, _width);
+            var lineHeight = metrics.LineHeight;
 
             if (lines.Count != 0 && lineHeight > ContentHeight + Tolerance)
             {
@@ -403,7 +402,7 @@ internal static class LayoutEngine
                     NewPage();
                 }
 
-                PlaceLine(Items, line, font, style, block.Style.FontSize, _left, _cursor, RgbColor.Black);
+                PlaceLine(Items, line, metrics.Ascent, block.Style.Face, block.Style.FontSize, _left, _cursor, RgbColor.Black);
                 _cursor += lineHeight;
             }
 
@@ -412,12 +411,10 @@ internal static class LayoutEngine
 
         private void AddPositionedText(TextBlock block, FramePosition position)
         {
-            var style = new FontStyle(block.Style.Bold, block.Style.Italic);
-            var font = _resources.GetFont(style);
             var frameWidth = position.Width ?? Math.Max(Cm, _pageWidth - position.Left - _marginRight);
             var textWidth = Math.Max(1, frameWidth - (2 * position.Padding));
-            var lines = TextLayouter.Layout(block.Text, font, block.Style.FontSize, textWidth, block.Alignment);
-            var textHeight = lines.Count * font.LineHeight(block.Style.FontSize);
+            var (lines, metrics) = MeasureText(block, textWidth);
+            var textHeight = lines.Count * metrics.LineHeight;
 
             if (position.Border)
             {
@@ -432,15 +429,18 @@ internal static class LayoutEngine
                     FrameBorderWidth));
             }
 
-            PlaceLines(
-                Items,
-                lines,
-                font,
-                style,
-                block.Style.FontSize,
-                position.Left + position.Padding,
-                position.Top + position.Padding,
-                RgbColor.Black);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                PlaceLine(
+                    Items,
+                    lines[i],
+                    metrics.Ascent,
+                    block.Style.Face,
+                    block.Style.FontSize,
+                    position.Left + position.Padding,
+                    position.Top + position.Padding + (i * metrics.LineHeight),
+                    RgbColor.Black);
+            }
         }
 
         // A flow image's size, narrowed to the body width.
@@ -672,24 +672,40 @@ internal static class LayoutEngine
             var lineHeight = font.LineHeight(fontSize);
             for (var i = 0; i < lines.Count; i++)
             {
-                PlaceLine(items, lines[i], font, style, fontSize, left, top + (i * lineHeight), color);
+                PlaceLine(items, lines[i], font.Ascent * fontSize, style, fontSize, left, top + (i * lineHeight), color);
             }
         }
 
         private static void PlaceLine(
             List<LaidOutItem> items,
             TextLine line,
-            IFontMetrics font,
+            double ascent,
             FontStyle style,
             double fontSize,
             double left,
             double top,
             RgbColor color)
         {
-            var baseline = top + (font.Ascent * fontSize);
+            var baseline = top + ascent;
             foreach (var segment in line.Segments)
             {
-                items.Add(new TextRun(segment.Text, style, fontSize, left + segment.Offset, baseline, segment.Width, color));
+                items.Add(new TextRun(segment.Text, segment.Style ?? style, fontSize, left + segment.Offset, baseline, segment.Width, color));
+            }
+        }
+
+        /// <summary>
+        /// The line height and ascent (points) of a text block: the largest over the faces its spans use, so a line
+        /// mixing faces never overlaps the next. Text in one face keeps that face's metrics.
+        /// </summary>
+        private readonly record struct LineMetrics(double LineHeight, double Ascent)
+        {
+            public static LineMetrics Of(TextBlock block, ILayoutResources resources)
+            {
+                var faces = block.Spans.Select(span => span.Style).Append(block.Style.Face).Distinct();
+                var fonts = faces.Select(resources.GetFont).ToArray();
+                return new LineMetrics(
+                    fonts.Max(font => font.LineHeight(block.Style.FontSize)),
+                    fonts.Max(font => font.Ascent * block.Style.FontSize));
             }
         }
 

@@ -62,4 +62,92 @@ public sealed class TextLayouterTests
         });
         Assert.Equal(word, string.Concat(pieces));
     }
+
+    private static readonly FontStyle Bold = new(Bold: true, Italic: false);
+    private static readonly FontStyle Italic = new(Bold: false, Italic: true);
+
+    private static IFontMetrics Helvetica(FontStyle style) =>
+        new StandardFontMetrics(FontRegistry.GetStandardFont(StandardFontFamily.Helvetica, style));
+
+    private static StyledText Span(string text, FontStyle style = default, string? link = null) => new(text, style, link);
+
+    [Fact]
+    public void Spans_OneSegmentPerRunOfTheSameFace_MeasuredInItsOwnFace()
+    {
+        var lines = TextLayouter.Layout(
+            [Span("Pay "), Span("before", Italic), Span(" the "), Span("due date", Bold)],
+            Helvetica,
+            10,
+            500,
+            TextAlignment.Left);
+
+        var segments = Assert.Single(lines).Segments;
+        Assert.Equal(["Pay ", "before", " the ", "due date"], segments.Select(segment => segment.Text));
+        Assert.Equal([FontStyle.Regular, Italic, FontStyle.Regular, Bold], segments.Select(segment => segment.Style!.Value));
+        Assert.Equal(Helvetica(Bold).MeasureWidth("due date", 10), segments[3].Width, 9);
+        Assert.Equal(segments[2].Offset + segments[2].Width, segments[3].Offset, 9);
+        Assert.Equal("Pay before the due date", string.Concat(segments.Select(segment => segment.Text)));
+    }
+
+    [Fact]
+    public void WordAcrossSpans_StaysWhole()
+    {
+        // "foobar" is one word in two faces: the line breaks before it, not inside it.
+        var width = Helvetica(FontStyle.Regular).MeasureWidth("aaaa foo", 10);
+
+        var lines = TextLayouter.Layout([Span("aaaa "), Span("foo", Bold), Span("bar")], Helvetica, 10, width, TextAlignment.Left);
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(["foo", "bar"], lines[1].Segments.Select(segment => segment.Text));
+    }
+
+    [Fact]
+    public void Justify_SpreadsSpaceBetweenWordsOnly()
+    {
+        var spans = new[] { Span("aa "), Span("foo", Bold), Span("bar cc dd ee ff gg hh ii jj") };
+        var width = Helvetica(FontStyle.Regular).MeasureWidth("aa foobar cc dd ee", 10) + 5;
+
+        var lines = TextLayouter.Layout(spans, Helvetica, 10, width, TextAlignment.Justify);
+
+        var first = lines[0].Segments;
+        var foo = first.Single(segment => segment.Text == "foo");
+        var bar = first.Single(segment => segment.Text.StartsWith("bar", StringComparison.Ordinal));
+        Assert.Equal(foo.Offset + foo.Width, bar.Offset, 9);
+        var last = first[^1];
+        Assert.Equal(width, last.Offset + last.Width, 6);
+    }
+
+    [Fact]
+    public void Justify_LineBeforeAHardBreak_IsNotStretched()
+    {
+        var lines = TextLayouter.Layout([Span("short line"), Span("\n", Bold), Span("next")], Helvetica, 10, 500, TextAlignment.Justify);
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(["short line"], lines[0].Segments.Select(segment => segment.Text));
+        Assert.Equal(0, lines[0].Segments[0].Offset);
+    }
+
+    [Fact]
+    public void Link_IsCarriedToItsSegments_AndSplitsWithTheLine()
+    {
+        var width = Helvetica(FontStyle.Regular).MeasureWidth("see the full", 10);
+
+        var lines = TextLayouter.Layout([Span("see "), Span("the full terms", link: "https://x.test")], Helvetica, 10, width, TextAlignment.Left);
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal([null, "https://x.test"], lines[0].Segments.Select(segment => segment.Link));
+        Assert.Equal("https://x.test", Assert.Single(lines[1].Segments).Link);
+    }
+
+    [Fact]
+    public void SoftHyphenAcrossSpans_HyphenTakesTheFaceBeforeIt()
+    {
+        var width = Helvetica(FontStyle.Regular).MeasureWidth("xx ", 10) + Helvetica(Bold).MeasureWidth("abc-", 10) + 0.5;
+
+        var lines = TextLayouter.Layout([Span("xx "), Span("abc\u00AD", Bold), Span("de")], Helvetica, 10, width, TextAlignment.Left);
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(("abc-", Bold), (lines[0].Segments[^1].Text, lines[0].Segments[^1].Style!.Value));
+        Assert.Equal("de", Assert.Single(lines[1].Segments).Text);
+    }
 }

@@ -18,7 +18,7 @@
 ## 2. Inline rendering
 
 - [ ] 2.1 Styled spans through binding (values as literal text) into the layout
-- [ ] 2.2 `TextLayouter` over styled spans: words across spans, per-face measurement, hard breaks, justification over runs
+- [x] 2.2 `TextLayouter` over styled spans: words across spans, per-face measurement, hard breaks, justification over runs
 - [ ] 2.3 Code font (`theme.codeFontName`, default Courier)
 - [ ] 2.4 Link annotations in the PDF writer (URI action, print flag, one per line); scheme check after binding; a linked PDF/A sample in the veraPDF job
 - [ ] 2.5 Wire the parser into templates (phase 1 is internal until here); docs for inline Markdown in the same push

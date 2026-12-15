@@ -1,4 +1,5 @@
 using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
 
@@ -10,7 +11,10 @@ internal enum TextAlignment
     Justify
 }
 
-internal readonly record struct TextStyle(double FontSize, bool Bold, bool Italic);
+internal readonly record struct TextStyle(double FontSize, bool Bold, bool Italic)
+{
+    public FontStyle Face => new(Bold, Italic);
+}
 
 /// <summary>An absolute position on the page (points from the top-left corner), outside the flow.</summary>
 internal sealed record FramePosition(double Left, double Top, double? Width, double? Height, bool Border, double Padding);
@@ -22,12 +26,14 @@ internal sealed record FramePosition(double Left, double Top, double? Width, dou
 internal abstract record LayoutBlock(int Index);
 
 /// <summary>
-/// A heading or a paragraph. A heading (<see cref="KeepTogether"/>) keeps its lines together and with the first line
-/// of the next block (it moves to the next page with it); a paragraph splits between lines.
+/// A heading or a paragraph: styled spans whose faces already include the block's own bold and italic
+/// (<see cref="Style"/> gives the size and the face of plain text). A heading (<see cref="KeepTogether"/>) keeps its
+/// lines together and with the first line of the next block (it moves to the next page with it); a paragraph splits
+/// between lines.
 /// </summary>
 internal sealed record TextBlock(
     int Index,
-    string Text,
+    IReadOnlyList<StyledText> Spans,
     TextStyle Style,
     TextAlignment Alignment,
     double SpaceAfter,
@@ -100,10 +106,11 @@ internal static class LayoutBlockMapper
                 3 => 12,
                 _ => 18
             };
+            var style = new TextStyle(size, block.Bold ?? true, block.Italic ?? false);
             return new TextBlock(
                 index,
-                block.Text ?? string.Empty,
-                new TextStyle(size, block.Bold ?? true, block.Italic ?? false),
+                MapSpans(block, style),
+                style,
                 ParseAlignment(block.Alignment),
                 HeadingSpaceAfter,
                 KeepTogether: true,
@@ -112,10 +119,11 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.Paragraph))
         {
+            var style = new TextStyle(block.FontSize ?? baseFontSize, block.Bold ?? false, block.Italic ?? false);
             return new TextBlock(
                 index,
-                block.Text ?? string.Empty,
-                new TextStyle(block.FontSize ?? baseFontSize, block.Bold ?? false, block.Italic ?? false),
+                MapSpans(block, style),
+                style,
                 ParseAlignment(block.Alignment),
                 ParagraphSpaceAfter,
                 KeepTogether: false,
@@ -173,6 +181,9 @@ internal static class LayoutBlockMapper
 
         throw new InvalidOperationException($"blocks[{index}].type '{block.Type}' is unsupported.");
     }
+
+    private static IReadOnlyList<StyledText> MapSpans(DocumentBlockSpec block, TextStyle style) =>
+        [new StyledText(block.Text ?? string.Empty, style.Face)];
 
     private static FramePosition? MapPosition(DocumentBlockSpec block)
     {
