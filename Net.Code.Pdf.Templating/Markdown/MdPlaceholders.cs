@@ -76,9 +76,10 @@ internal sealed class MdPlaceholders
                 continue;
             }
 
+            // An escaped backslash is matched with the braces after it (a lookahead), so its source alone is "\\".
             var source = _sources[index];
             var match = MarkdownTemplateDocumentCompiler.PlaceholderPattern().Match(source);
-            if (match.Groups["backslash"].Success)
+            if (source == "\\\\")
             {
                 literal.Append('\\');
             }

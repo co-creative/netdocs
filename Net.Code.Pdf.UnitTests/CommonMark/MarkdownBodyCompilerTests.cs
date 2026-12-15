@@ -74,6 +74,16 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     [Fact]
+    public void EscapedBackslashBeforeBraces_IsOneLiteralBackslash()
+    {
+        var spans = Paragraph("C:\\out\\\\{{ file }} and \\\\\\{{ lit \\}}");
+
+        Assert.Equal(
+            [(TemplateSpanKind.Text, @"C:\out\"), (TemplateSpanKind.Placeholder, "{{ file }}"), (TemplateSpanKind.Text, @" and \{{ lit }}")],
+            spans.Select(span => (span.Kind, span.Text)));
+    }
+
+    [Fact]
     public void PlaceholderInACodeSpan_IsAPlaceholderInTheCodeStyle()
     {
         var span = Assert.Single(Paragraph("`{{ code }}`"));
@@ -96,7 +106,7 @@ public sealed class MarkdownBodyCompilerTests
     public void Heading_GivesSpansAndLevel()
     {
         var nodes = Compile("text\n\n## Total *due*");
-        var heading = Assert.IsType<MarkdownInlineHeadingNode>(nodes[1]);
+        var heading = Assert.IsType<MarkdownHeadingNode>(nodes[1]);
 
         Assert.Equal((2, FirstLine + 2), (heading.Level, heading.LineNumber));
         Assert.Equal(TemplateSpanStyle.Italic, heading.Spans[^1].Style);
@@ -191,7 +201,7 @@ public sealed class MarkdownBodyCompilerTests
     [Fact]
     public void SetextHeading_IsAHeading()
     {
-        var heading = Assert.IsType<MarkdownInlineHeadingNode>(Assert.Single(Compile("Title\n---")));
+        var heading = Assert.IsType<MarkdownHeadingNode>(Assert.Single(Compile("Title\n---")));
 
         Assert.Equal(2, heading.Level);
     }
@@ -236,7 +246,7 @@ public sealed class MarkdownBodyCompilerTests
         var nodes = Compile("Some text\n:::spacer height=1\n:::\nmore");
 
         Assert.Equal(
-            [typeof(MarkdownInlineParagraphNode), typeof(MarkdownDirectiveNode), typeof(MarkdownInlineParagraphNode)],
+            [typeof(MarkdownParagraphNode), typeof(MarkdownDirectiveNode), typeof(MarkdownParagraphNode)],
             nodes.Select(node => node.GetType()));
         var spacer = (MarkdownDirectiveNode)nodes[1];
         Assert.Equal(("spacer", "1", FirstLine + 1), (spacer.Name, spacer.Attributes["height"], spacer.LineNumber));
@@ -268,7 +278,7 @@ public sealed class MarkdownBodyCompilerTests
 
         Assert.Equal("a", node.Condition);
         Assert.Equal(
-            [typeof(MarkdownInlineHeadingNode), typeof(MarkdownIfNode), typeof(MarkdownInlineParagraphNode)],
+            [typeof(MarkdownHeadingNode), typeof(MarkdownIfNode), typeof(MarkdownParagraphNode)],
             node.Children.Select(child => child.GetType()));
         Assert.Equal(FirstLine + 5, node.Children[2].LineNumber);
     }
@@ -321,7 +331,7 @@ public sealed class MarkdownBodyCompilerTests
         var nodes = Compile("a {{\n x }} b\n\n# Next");
 
         Assert.Equal(FirstLine + 3, nodes[1].LineNumber);
-        Assert.Equal(TemplateSpanKind.Placeholder, ((MarkdownInlineParagraphNode)nodes[0]).Spans[1].Kind);
+        Assert.Equal(TemplateSpanKind.Placeholder, ((MarkdownParagraphNode)nodes[0]).Spans[1].Kind);
     }
 
     [Fact]
@@ -334,7 +344,7 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     private static List<TemplateSpan> Paragraph(string markdown) =>
-        Compile(markdown).OfType<MarkdownInlineParagraphNode>().First().Spans.ToList();
+        Compile(markdown).OfType<MarkdownParagraphNode>().First().Spans.ToList();
 
     private static List<MarkdownTemplateNode> Compile(string markdown) =>
         MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md");
