@@ -24,6 +24,10 @@
   problems and their paths (`items[1].amount`) in one error. Without it, the shape is inferred from the template.
   `DocumentTemplate.DataSchema` exports either as JSON Schema 2020-12. See
   [Data declaration](templating/template-format.md#data-declaration).
+- Data declaration: a field declared optional (`note: string?`, `items[]?:`) that is missing or `null` binds as
+  `null`: its placeholder prints nothing (`default` prints its text), a `:::if` on it is false and a table over it
+  has no rows. It failed with "could not be resolved" when it was missing. Templates without a declaration keep that
+  error.
 - A data-driven table (`:::table rowsFrom=...`) over an empty array renders its header row only (nothing with
   `header=false`); it failed with "rows must contain at least one row". See [Table](templating/template-format.md#table).
 - CLI: the new `template schema --template <file> [--output <file>] [--force] [--record]` writes the JSON Schema of

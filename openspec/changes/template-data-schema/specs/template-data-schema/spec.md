@@ -51,6 +51,32 @@ reported together, each with its path, in one error naming the record. Fields th
 - **WHEN** a record has a field `internalId` that isn't declared
 - **THEN** the record renders
 
+### Requirement: Optional fields bind as null
+A path that stops at a field declared optional (`?`) in the `data:` section SHALL bind as `null` when the record
+leaves the field out or sets it to `null` (or an optional object on the path is missing or `null`): a
+placeholder SHALL print empty text (the `default` filter SHALL still print its text), a `:::if` condition on it
+SHALL be false, and a `rowsFrom` over it SHALL give no rows, as an empty array does (the table shows its header row
+only). Required fields, paths below an `any` field, and templates without a declaration SHALL keep failing with
+"could not be resolved" when a path is missing.
+
+#### Scenario: Missing optional placeholder
+- **WHEN** `note: string?` is declared, the body reads `[{{ note }}] {{ note | default:"none" }}` and the record has
+  no `note`
+- **THEN** the record renders `[] none`
+
+#### Scenario: Condition and table on a missing optional array
+- **WHEN** `lines[]?:` is declared, the body has `:::if condition="lines"` and `:::table rowsFrom=lines`, and the
+  record's `lines` is missing or `null`
+- **THEN** the `:::if` block is left out and the table has no rows
+
+#### Scenario: Optional field of a row item
+- **WHEN** `lines[]:` declares `extra: string?` and an item has no `extra`
+- **THEN** that item's row prints `{{ extra }}` as empty text
+
+#### Scenario: No declaration
+- **WHEN** a template without `data:` reads `{{ note }}` and the record has no `note`
+- **THEN** rendering fails stating that `note` could not be resolved
+
 ### Requirement: Inferred data shape
 Without a `data:` declaration, the library SHALL infer the record's shape from the template: the fields its
 placeholders, `rowsFrom`, conditions, image paths and link destinations use; arrays from `rowsFrom` with the row's

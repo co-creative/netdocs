@@ -606,9 +606,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 };
             })
             .ToList();
+        var itemFields = options?.RowsFrom is { } source ? DeclaredItemFields(source, context) : null;
         var cells = options?.RowsFrom is { } rowsFrom
             ? ResolveTableRows(rowsFrom, context, directiveLine).EnumerateArray()
-                .Select(item => node.Rows[0].Cells.Select(cell => BindSpans(cell, context with { Local = item })).ToList())
+                .Select(item => node.Rows[0].Cells
+                    .Select(cell => BindSpans(cell, context with { Local = item, LocalFields = itemFields }))
+                    .ToList())
                 .ToList()
             : node.Rows
                 .Select(row => row.Cells.Select(cell => BindSpans(cell, context)).ToList())
@@ -637,6 +640,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 lineNumber,
                 context.Record,
                 $"Table rows source '{rowsFrom}' could not be resolved." + SuggestField(rowsFrom, context));
+        }
+
+        // An optional array (declared with '?') that is null gives no rows.
+        if (rowsSource.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined && IsMissingOptional(rowsFrom, context))
+        {
+            return EmptyArray;
         }
 
         if (rowsSource.ValueKind != JsonValueKind.Array)
@@ -1224,16 +1233,128 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         // A `record.` prefix always addresses the record, also inside a table row.
         if (path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
         {
-            return TryResolveFromElement(context.Root, path["record.".Length..], out resolved);
+            if (TryResolveFromElement(context.Root, path["record.".Length..], out resolved))
+            {
+                return true;
+            }
         }
-
-        if (context.Local is JsonElement local &&
-            TryResolveFromElement(local, path, out resolved))
+        else if ((context.Local is JsonElement local && TryResolveFromElement(local, path, out resolved)) ||
+            TryResolveFromElement(context.Root, path, out resolved))
         {
             return true;
         }
 
-        return TryResolveFromElement(context.Root, path, out resolved);
+        // A field declared optional that is missing (or an optional object on the way that is null) binds as null.
+        if (IsMissingOptional(path, context))
+        {
+            resolved = default;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static readonly JsonElement EmptyArray = ParseElement("[]");
+
+    private static JsonElement ParseElement(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    // Whether the path stops at a field the template's data: section declares optional ('?'): missing or null in the
+    // data. Only with a declaration; scopes as binding: record. the record, else the row's item, then the record.
+    private bool IsMissingOptional(string path, BindingContext context)
+    {
+        if (_definition.Data is not { } data)
+        {
+            return false;
+        }
+
+        if (path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
+        {
+            return StopsAtOptional(context.Root, data.Fields, path["record.".Length..]);
+        }
+
+        return (context.Local is JsonElement local && context.LocalFields is { } itemFields && StopsAtOptional(local, itemFields, path)) ||
+            StopsAtOptional(context.Root, data.Fields, path);
+    }
+
+    // Walks the data and the declared fields together; true when the data stops (missing or null) at an optional field.
+    // A miss below an 'any' value, an undeclared field or an index out of range isn't optional.
+    private static bool StopsAtOptional(JsonElement source, IReadOnlyList<DataField> fields, string path)
+    {
+        var current = source;
+        IReadOnlyList<DataField>? children = fields;
+        DataField? array = null;
+        foreach (var segment in path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (children is not null)
+            {
+                if (DataField.Find(children, segment) is not { } field || current.ValueKind != JsonValueKind.Object)
+                {
+                    return false;
+                }
+
+                if (!TryGetPropertyCaseInsensitive(current, segment, out var next) || next.ValueKind == JsonValueKind.Null)
+                {
+                    return field.Optional;
+                }
+
+                current = next;
+                children = field.Kind == DataFieldKind.Object ? field.Children : null;
+                array = field.Kind == DataFieldKind.Array ? field : null;
+            }
+            else if (array is not null &&
+                current.ValueKind == JsonValueKind.Array &&
+                int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out var index) &&
+                index < current.GetArrayLength())
+            {
+                current = current[index];
+                children = array.ItemKind == DataFieldKind.Object ? array.Children : null;
+                array = null;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    // The declared fields of the items of a table's rowsFrom array (an array of objects), or null without a declaration.
+    private IReadOnlyList<DataField>? DeclaredItemFields(string rowsFrom, BindingContext context)
+    {
+        if (_definition.Data is not { } data)
+        {
+            return null;
+        }
+
+        if (rowsFrom.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
+        {
+            return ItemFields(data.Fields, rowsFrom["record.".Length..]);
+        }
+
+        return (context.LocalFields is { } itemFields ? ItemFields(itemFields, rowsFrom) : null) ?? ItemFields(data.Fields, rowsFrom);
+    }
+
+    private static IReadOnlyList<DataField>? ItemFields(IReadOnlyList<DataField> fields, string path)
+    {
+        var children = fields;
+        DataField? field = null;
+        foreach (var segment in path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (field is { Kind: not DataFieldKind.Object } || DataField.Find(children, segment) is not { } next)
+            {
+                return null;
+            }
+
+            field = next;
+            children = next.Children;
+        }
+
+        return field is { Kind: DataFieldKind.Array, ItemKind: DataFieldKind.Object } ? field.Children : null;
     }
 
     private static bool TryResolveFromElement(
@@ -1422,11 +1543,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         RegexOptions.CultureInvariant)]
     internal static partial Regex PlaceholderPattern();
 
+    // LocalFields: the declared fields of the row's item (with a data: section), to bind its optional fields as null.
     private readonly record struct BindingContext(
         JsonElement Root,
         JsonElement? Local,
         RecordReference Record,
-        CultureInfo Culture);
+        CultureInfo Culture,
+        IReadOnlyList<DataField>? LocalFields = null);
 
     private readonly record struct ParagraphDirectiveOptions(
         double? LeftCm,

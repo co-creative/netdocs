@@ -127,6 +127,11 @@ Record 2 for 'invoice.md' doesn't match the template's data declaration:
 
 Fields the declaration doesn't name are allowed, so a record may carry more than the template prints.
 
+A field declared optional binds as `null` when the record leaves it out or sets it to `null` (also when an optional
+object on its path is missing): a placeholder prints nothing (the `default` filter prints its text), a `:::if`
+condition on it is false, and a `rowsFrom` over it gives no rows. Without a declaration, and for a path below an
+`any` field, a missing field still fails with "could not be resolved".
+
 Without a declaration nothing is checked against a shape; the shape is inferred from the template instead (for the
 [JSON Schema export](library-usage.md#data-schema)): the paths it uses become fields (dots make objects), a `rowsFrom`
 makes an array whose items have the row's fields (a row path without `record.` is taken as a field of the item),
