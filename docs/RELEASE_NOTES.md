@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.5 (2026-12-15)
 
 - **Breaking:** the template body is CommonMark 0.31.2. Paragraphs, headings and `:::paragraph` bodies take inline
   Markdown: `*italic*`, `**bold**`, `` `code` `` (in `theme.codeFontName`, default Courier) and links, which are
