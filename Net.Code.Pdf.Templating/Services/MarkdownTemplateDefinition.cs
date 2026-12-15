@@ -65,6 +65,27 @@ internal sealed record MarkdownParagraphNode(int LineNumber, IReadOnlyList<Templ
 internal sealed record MarkdownHeadingNode(int LineNumber, int Level, IReadOnlyList<TemplateSpan> Spans)
     : MarkdownTemplateNode(LineNumber);
 
+/// <summary>A block quote and the blocks inside it.</summary>
+internal sealed record MarkdownQuoteNode(int LineNumber, IReadOnlyList<MarkdownTemplateNode> Children)
+    : MarkdownTemplateNode(LineNumber);
+
+/// <summary>
+/// A bullet list (<paramref name="Ordered"/> false) or an ordered list starting at <paramref name="Start"/> with
+/// <paramref name="Delimiter"/> (<c>.</c> or <c>)</c>); <paramref name="Level"/> is its nesting among lists, from 1.
+/// </summary>
+internal sealed record MarkdownListNode(
+    int LineNumber,
+    bool Ordered,
+    int Start,
+    char Delimiter,
+    bool Tight,
+    int Level,
+    IReadOnlyList<MarkdownListItemNode> Items) : MarkdownTemplateNode(LineNumber);
+
+/// <summary>A list item and the blocks inside it.</summary>
+internal sealed record MarkdownListItemNode(int LineNumber, IReadOnlyList<MarkdownTemplateNode> Children)
+    : MarkdownTemplateNode(LineNumber);
+
 [Flags]
 internal enum TemplateSpanStyle
 {

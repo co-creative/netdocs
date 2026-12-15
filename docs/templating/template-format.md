@@ -230,6 +230,29 @@ headings; levels 4 to 6 fail validation. Paragraphs are separated by blank lines
 Emphasis inside a heading adds to its bold face. Links may take their destination from the data
 (`[Pay online]({{ paymentUrl }})`); `:::paragraph` bodies are inline Markdown too.
 
+### Lists and block quotes
+
+```md
+- Bullet item with **bold** text
+- Second item
+  - Nested item
+- Third item
+
+3. Ordered lists keep their start number
+4. and their delimiter (`1.` or `1)`)
+
+> A block quote: indented, with a rule
+> in the accent colour along its left side.
+```
+
+Bullets are `•` at the first level and `–` at the second, then alternate. Ordered lists keep the source's start
+number and delimiter, with the numbers right-aligned in one column. A list item's continuation lines hang under its
+text, and nested lists and quotes indent further. A tight list (no blank lines between its items) has no space
+between items; a loose list puts the paragraph gap between them. Lists and quotes split across pages between lines,
+the marker stays with its item's first line, and each page's part of a quote has its own rule. Directives can't be
+used inside lists or quotes. Lists, quotes and `:::if` blocks nest at most 64 levels deep, and the indentation must
+leave at least 1 cm of the page's width for the text.
+
 ### Not supported
 
 These fail validation with a message naming the line:
@@ -239,8 +262,8 @@ These fail validation with a message naming the line:
   from the data is checked per record, and a record with another scheme fails naming the record and the line.
 - Images inside text (`Signed ![](sig.png) by us`). An image alone in its paragraph isn't rendered yet either; use
   `:::image`.
-- Lists, block quotes, code blocks, thematic breaks (`---` between paragraphs; use `:::divider`) and pipe tables:
-  they're recognised and will be rendered in a later version.
+- Code blocks, thematic breaks (`---` between paragraphs; use `:::divider`) and pipe tables: they're recognised and
+  will be rendered in a later version.
 
 Text that was plain before can now have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting
 with `-`, `+`, `*`, `1.` or `>`, lines indented four spaces, and a line of `---` or `===` under a paragraph line

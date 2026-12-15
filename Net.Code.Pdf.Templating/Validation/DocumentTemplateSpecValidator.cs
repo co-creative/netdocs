@@ -284,6 +284,7 @@ internal static partial class DocumentTemplateSpecValidator
             }
             else if (!Is(block, DocumentBlockTypes.Spacer) &&
                 !Is(block, DocumentBlockTypes.Divider) &&
+                !Is(block, DocumentBlockTypes.EmptyItem) &&
                 !Is(block, DocumentBlockTypes.PageBreak))
             {
                 errors.Add($"{label}.type '{block.Type}' is unsupported.");

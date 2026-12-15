@@ -30,6 +30,12 @@ internal static class LayoutEngine
     public const double DividerThickness = 1;
     public const double TableBorderWidth = 0.5;
     public const double FrameBorderWidth = 0.5;
+
+    /// <summary>The rule along a block quote's left side.</summary>
+    public const double QuoteRuleWidth = 1.5;
+
+    /// <summary>The narrowest content a block may keep inside its lists and quotes.</summary>
+    public const double MinimumContentWidth = 1 * Cm;
     public const double CellHorizontalPadding = 0.12 * Cm;
     public const double HeaderRowVerticalPadding = 0.12 * Cm;
     public const double BodyRowVerticalPadding = 0.1 * Cm;
@@ -67,7 +73,7 @@ internal static class LayoutEngine
         ArgumentNullException.ThrowIfNull(resources);
 
         var state = new LayoutState(spec, resources);
-        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize);
+        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular));
         for (var index = 0; index < blocks.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -163,6 +169,14 @@ internal static class LayoutEngine
         private readonly string _pageNumberText;
         private double _cursor;
 
+        // The flow block being added: its left edge and width inside its lists and quotes.
+        private double _frameLeft;
+        private double _frameWidth;
+
+        // List items whose marker is placed, and the rule of every open block quote on its current page.
+        private readonly HashSet<LayoutContainer> _placedMarkers = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<LayoutContainer, QuoteRule> _quoteRules = new(ReferenceEqualityComparer.Instance);
+
         public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
         {
             _resources = resources;
@@ -229,6 +243,8 @@ internal static class LayoutEngine
         /// <summary>Adds <paramref name="block"/>, which is <paramref name="blocks"/>[<paramref name="index"/>].</summary>
         public void Add(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
         {
+            (_frameLeft, _frameWidth) = FrameOf(block);
+            CloseQuoteRules(block);
             switch (block)
             {
                 case TextBlock { Position: { } position } text:
@@ -249,14 +265,17 @@ internal static class LayoutEngine
                 case ImageBlock image:
                     AddFlowImage(image);
                     break;
-                case DividerBlock:
-                    AddDivider();
+                case DividerBlock divider:
+                    AddDivider(divider);
                     break;
                 case SpacerBlock spacer:
                     _cursor = Math.Min(_bottom, _cursor + spacer.Height);
                     break;
                 case PageBreakBlock:
                     NewPage();
+                    break;
+                case EmptyItemBlock empty:
+                    AddEmptyItem(empty);
                     break;
                 default:
                     throw new InvalidOperationException($"blocks[{block.Index}] has an unsupported block type.");
@@ -265,6 +284,13 @@ internal static class LayoutEngine
 
         public LaidOutDocument Finish()
         {
+            foreach (var rule in _quoteRules.Values.ToArray())
+            {
+                DrawQuoteRule(rule);
+            }
+
+            _quoteRules.Clear();
+
             var bandFont = _resources.GetFont(FontStyle.Regular);
             var bandLineHeight = bandFont.LineHeight(BandFontSize);
             var pageCount = _pages.Count;
@@ -300,6 +326,94 @@ internal static class LayoutEngine
             _cursor = _top;
         }
 
+        /// <summary>The left edge and width of a flow block inside its lists and quotes.</summary>
+        private (double Left, double Width) FrameOf(LayoutBlock block)
+        {
+            var indent = block.Indent;
+            if (indent <= 0)
+            {
+                return (_left, _width);
+            }
+
+            if (_width - indent < MinimumContentWidth - Tolerance)
+            {
+                throw new InvalidOperationException(
+                    $"blocks[{block.Index}] is indented {indent / Cm:0.##} cm by its lists and quotes, which leaves less " +
+                    $"than {MinimumContentWidth / Cm:0.##} cm of the {_width / Cm:0.##} cm body width for its content.");
+            }
+
+            return (_left + indent, _width - indent);
+        }
+
+        /// <summary>
+        /// Records content of <paramref name="block"/> placed on the current page from <paramref name="top"/> to
+        /// <paramref name="bottom"/>: the markers of the list items it starts go on the line at
+        /// <paramref name="baseline"/>, and the rules of its block quotes reach over it.
+        /// </summary>
+        private void Placed(LayoutBlock block, double top, double bottom, double baseline)
+        {
+            var left = _left;
+            foreach (var container in block.Containers)
+            {
+                if (container.Kind == DocumentContainerKind.ListItem && container.Marker is { } marker && _placedMarkers.Add(container))
+                {
+                    var font = _resources.GetFont(FontStyle.Regular);
+                    var width = font.MeasureWidth(marker, BaseFontSize);
+                    Items.Add(new TextRun(marker, FontStyle.Regular, BaseFontSize, left + container.MarkerColumn - width, baseline, width, RgbColor.Black));
+                }
+                else if (container.Kind == DocumentContainerKind.Quote)
+                {
+                    var page = _pages.Count - 1;
+                    if (_quoteRules.TryGetValue(container, out var rule) && rule.Page == page)
+                    {
+                        _quoteRules[container] = rule with { Bottom = Math.Max(rule.Bottom, bottom) };
+                    }
+                    else
+                    {
+                        if (rule is not null)
+                        {
+                            DrawQuoteRule(rule);
+                        }
+
+                        _quoteRules[container] = new QuoteRule(page, left + (QuoteRuleWidth / 2), top, bottom);
+                    }
+                }
+
+                left += container.Indent;
+            }
+        }
+
+        // Draws the rules of the block quotes that end before block, which isn't inside them.
+        private void CloseQuoteRules(LayoutBlock block)
+        {
+            foreach (var (container, rule) in _quoteRules.ToArray())
+            {
+                if (!block.Containers.Contains(container))
+                {
+                    DrawQuoteRule(rule);
+                    _quoteRules.Remove(container);
+                }
+            }
+        }
+
+        private void DrawQuoteRule(QuoteRule rule) =>
+            _pages[rule.Page].Add(new LineItem(rule.X, rule.Top, rule.X, rule.Bottom, QuoteRuleWidth, _accent));
+
+        // The baseline of a block's first line when it isn't text (an image, a divider, a table row).
+        private double MarkerBaseline(double top) => top + (_resources.GetFont(FontStyle.Regular).Ascent * BaseFontSize);
+
+        private void AddEmptyItem(EmptyItemBlock block)
+        {
+            var lineHeight = _resources.GetFont(FontStyle.Regular).LineHeight(block.FontSize);
+            if (!AtPageTop && _cursor + lineHeight > _bottom + Tolerance)
+            {
+                NewPage();
+            }
+
+            Placed(block, _cursor, _cursor + lineHeight, MarkerBaseline(_cursor));
+            _cursor += lineHeight + block.SpaceAfter;
+        }
+
         /// <summary>
         /// The room a flow heading at <paramref name="index"/> needs below the cursor to stay on the current page: its
         /// lines and space after, plus the first line of the next flow block (a paragraph line, a table's header and
@@ -319,19 +433,21 @@ internal static class LayoutEngine
                         continue;
                     case TextBlock { KeepTogether: true } heading:
                     {
-                        var (lines, metrics) = MeasureText(heading, _width);
+                        var (lines, metrics) = MeasureText(heading, FrameOf(heading).Width);
                         total += (lines.Count * metrics.LineHeight) + heading.SpaceAfter;
                         continue;
                     }
                     case TextBlock paragraph:
                     {
-                        var (lines, metrics) = MeasureText(paragraph, _width);
+                        var (lines, metrics) = MeasureText(paragraph, FrameOf(paragraph).Width);
                         return lines.Count == 0 ? null : total + metrics.LineHeight;
                     }
                     case TableBlock table:
-                        return total + MeasureTableStart(table);
+                        return total + MeasureTableStart(table, FrameOf(table).Width);
                     case ImageBlock image:
-                        return total + ResolveFlowImageSize(image).Height;
+                        return total + ResolveFlowImageSize(image, FrameOf(image).Width).Height;
+                    case EmptyItemBlock empty:
+                        return total + _resources.GetFont(FontStyle.Regular).LineHeight(empty.FontSize);
                     case DividerBlock:
                         return total + DividerSpaceBefore + DividerThickness;
                     case SpacerBlock spacer:
@@ -352,9 +468,9 @@ internal static class LayoutEngine
         }
 
         // A table's header row (when shown) and first row: what has to fit before the table starts on a page.
-        private double MeasureTableStart(TableBlock table)
+        private double MeasureTableStart(TableBlock table, double width)
         {
-            var widths = ResolveColumnWidths(table.Columns, _width);
+            var widths = ResolveColumnWidths(table.Columns, width);
             var header = table.HeaderRow
                 ? LayoutRow(
                     table.Columns.Select(column => column.Header).ToArray(),
@@ -372,7 +488,7 @@ internal static class LayoutEngine
 
         private void AddFlowText(TextBlock block, double? keepWithNext)
         {
-            var (lines, metrics) = MeasureText(block, _width);
+            var (lines, metrics) = MeasureText(block, _frameWidth);
             var lineHeight = metrics.LineHeight;
 
             if (lines.Count != 0 && lineHeight > ContentHeight + Tolerance)
@@ -402,7 +518,8 @@ internal static class LayoutEngine
                     NewPage();
                 }
 
-                PlaceLine(Items, line, metrics, block.Style.Face, block.Style.FontSize, _left, _cursor, RgbColor.Black, _accent);
+                Placed(block, _cursor, _cursor + lineHeight, _cursor + metrics.Ascent);
+                PlaceLine(Items, line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft, _cursor, RgbColor.Black, _accent);
                 _cursor += lineHeight;
             }
 
@@ -445,15 +562,15 @@ internal static class LayoutEngine
         }
 
         // A flow image's size, narrowed to the body width.
-        private (double Width, double Height) ResolveFlowImageSize(ImageBlock block)
+        private (double Width, double Height) ResolveFlowImageSize(ImageBlock block, double frameWidth)
         {
             var info = _resources.GetImage(block.ImagePath);
             var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.NaturalWidth, info.NaturalHeight);
 
-            if (width > _width)
+            if (width > frameWidth)
             {
-                height = block.KeepAspectRatio ? height * _width / width : height;
-                width = _width;
+                height = block.KeepAspectRatio ? height * frameWidth / width : height;
+                width = frameWidth;
             }
 
             return (width, height);
@@ -461,7 +578,7 @@ internal static class LayoutEngine
 
         private void AddFlowImage(ImageBlock block)
         {
-            var (width, height) = ResolveFlowImageSize(block);
+            var (width, height) = ResolveFlowImageSize(block, _frameWidth);
 
             if (height > ContentHeight + Tolerance)
             {
@@ -477,11 +594,12 @@ internal static class LayoutEngine
 
             var x = block.Alignment switch
             {
-                TextAlignment.Center => _left + ((_width - width) / 2),
-                TextAlignment.Right => _left + _width - width,
-                _ => _left
+                TextAlignment.Center => _frameLeft + ((_frameWidth - width) / 2),
+                TextAlignment.Right => _frameLeft + _frameWidth - width,
+                _ => _frameLeft
             };
 
+            Placed(block, _cursor, _cursor + height, MarkerBaseline(_cursor));
             Items.Add(new ImageItem(block.ImagePath, x, _cursor, width, height));
             _cursor += height + ImageSpaceAfter;
         }
@@ -493,7 +611,7 @@ internal static class LayoutEngine
             Items.Add(new ImageItem(block.ImagePath, position.Left, position.Top, width, height));
         }
 
-        private void AddDivider()
+        private void AddDivider(DividerBlock block)
         {
             _cursor += DividerSpaceBefore;
             if (!AtPageTop && _cursor + DividerThickness > _bottom + Tolerance)
@@ -502,13 +620,14 @@ internal static class LayoutEngine
             }
 
             var y = _cursor + (DividerThickness / 2);
-            Items.Add(new LineItem(_left, y, _left + _width, y, DividerThickness, _accent));
+            Items.Add(new LineItem(_frameLeft, y, _frameLeft + _frameWidth, y, DividerThickness, _accent));
+            Placed(block, _cursor, _cursor + DividerThickness, MarkerBaseline(_cursor));
             _cursor += DividerThickness + DividerSpaceAfter;
         }
 
         private void AddTable(TableBlock table)
         {
-            var widths = ResolveColumnWidths(table.Columns, _width);
+            var widths = ResolveColumnWidths(table.Columns, _frameWidth);
             var boldStyle = new FontStyle(Bold: true, Italic: false);
             var regular = _resources.GetFont(FontStyle.Regular);
             var bold = _resources.GetFont(boldStyle);
@@ -559,7 +678,7 @@ internal static class LayoutEngine
             var partStart = true;
             if (header is not null)
             {
-                PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                PlaceRow(table, header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
                 partStart = false;
             }
 
@@ -571,13 +690,13 @@ internal static class LayoutEngine
                     partStart = true;
                     if (header is not null)
                     {
-                        PlaceRow(header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                        PlaceRow(table, header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
                         partStart = false;
                     }
                 }
 
                 RgbColor? fill = table.Zebra && rowIndex % 2 == 1 ? ZebraColor : null;
-                PlaceRow(rows[rowIndex], widths, regular, FontStyle.Regular, fontSize, fill, RgbColor.Black, BodyRowVerticalPadding, table.Borders, partStart);
+                PlaceRow(table, rows[rowIndex], widths, regular, FontStyle.Regular, fontSize, fill, RgbColor.Black, BodyRowVerticalPadding, table.Borders, partStart);
                 partStart = false;
             }
 
@@ -608,6 +727,7 @@ internal static class LayoutEngine
         }
 
         private void PlaceRow(
+            TableBlock table,
             RowLayout row,
             IReadOnlyList<double> widths,
             IFontMetrics font,
@@ -620,9 +740,10 @@ internal static class LayoutEngine
             bool firstOnPage)
         {
             var tableWidth = widths.Sum();
+            var left = _frameLeft;
             if (fill is { } fillColor)
             {
-                Items.Add(new RectangleItem(_left, _cursor, tableWidth, row.Height, fillColor, null, 0));
+                Items.Add(new RectangleItem(left, _cursor, tableWidth, row.Height, fillColor, null, 0));
             }
 
             if (borders == TableBorders.Rows)
@@ -630,14 +751,14 @@ internal static class LayoutEngine
                 // A rule above the first row of every page part and under every row.
                 if (firstOnPage)
                 {
-                    Items.Add(new LineItem(_left, _cursor, _left + tableWidth, _cursor, TableBorderWidth, RgbColor.Black));
+                    Items.Add(new LineItem(left, _cursor, left + tableWidth, _cursor, TableBorderWidth, RgbColor.Black));
                 }
 
                 var bottom = _cursor + row.Height;
-                Items.Add(new LineItem(_left, bottom, _left + tableWidth, bottom, TableBorderWidth, RgbColor.Black));
+                Items.Add(new LineItem(left, bottom, left + tableWidth, bottom, TableBorderWidth, RgbColor.Black));
             }
 
-            var x = _left;
+            var x = left;
             for (var column = 0; column < widths.Count; column++)
             {
                 PlaceLines(
@@ -657,6 +778,7 @@ internal static class LayoutEngine
                 x += widths[column];
             }
 
+            Placed(table, _cursor, _cursor + row.Height, MarkerBaseline(_cursor + verticalPadding));
             _cursor += row.Height;
         }
 
@@ -735,6 +857,8 @@ internal static class LayoutEngine
                     fonts.Max(font => font.Ascent * block.Style.FontSize));
             }
         }
+
+        private sealed record QuoteRule(int Page, double X, double Top, double Bottom);
 
         private sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, double Height);
     }

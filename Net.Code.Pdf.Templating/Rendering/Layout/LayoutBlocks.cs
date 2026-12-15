@@ -23,7 +23,30 @@ internal sealed record FramePosition(double Left, double Top, double? Width, dou
 /// A block of the bound document with its defaults resolved and lengths in points: the typed input of the layout
 /// engine. <see cref="Index"/> is the block's position in <see cref="DocumentTemplateSpec.Blocks"/>, for errors.
 /// </summary>
-internal abstract record LayoutBlock(int Index);
+internal abstract record LayoutBlock(int Index)
+{
+    /// <summary>The block quotes and list items around the block, outermost first.</summary>
+    public IReadOnlyList<LayoutContainer> Containers { get; init; } = [];
+
+    /// <summary>How far the containers indent the block (points).</summary>
+    public double Indent => Containers.Sum(container => container.Indent);
+}
+
+/// <summary>
+/// A block quote or a list item around flow blocks; one instance per container, shared by its blocks. A list item's
+/// <see cref="Marker"/> is right-aligned in a column <see cref="MarkerColumn"/> wide at the item's left edge, and its
+/// content starts <see cref="Indent"/> from that edge.
+/// </summary>
+internal sealed class LayoutContainer(DocumentContainerKind kind, double indent, string? marker = null, double markerColumn = 0)
+{
+    public DocumentContainerKind Kind { get; } = kind;
+
+    public double Indent { get; } = indent;
+
+    public string? Marker { get; } = marker;
+
+    public double MarkerColumn { get; } = markerColumn;
+}
 
 /// <summary>
 /// A heading or a paragraph: styled spans whose faces already include the block's own bold and italic
@@ -73,6 +96,9 @@ internal sealed record SpacerBlock(int Index, double Height) : LayoutBlock(Index
 
 internal sealed record PageBreakBlock(int Index) : LayoutBlock(Index);
 
+/// <summary>A list item without content: one empty line that shows the item's marker.</summary>
+internal sealed record EmptyItemBlock(int Index, double FontSize, double SpaceAfter) : LayoutBlock(Index);
+
 /// <summary>Maps the string-typed <see cref="DocumentBlockSpec"/> onto typed layout blocks.</summary>
 internal static class LayoutBlockMapper
 {
@@ -83,17 +109,113 @@ internal static class LayoutBlockMapper
     public const double ParagraphSpaceAfter = 0.15 * PointsPerCentimeter;
     public const double DefaultSpacerHeight = 0.2 * PointsPerCentimeter;
 
-    public static IReadOnlyList<LayoutBlock> Map(IReadOnlyList<DocumentBlockSpec> blocks, double baseFontSize)
+    /// <summary>The indent of a block quote's content.</summary>
+    public const double QuoteIndent = 0.6 * PointsPerCentimeter;
+
+    /// <summary>The space between a list marker's column and the item's content.</summary>
+    public const double MarkerGap = 0.25 * PointsPerCentimeter;
+
+    /// <summary>
+    /// Maps every block; <paramref name="markerFont"/> (the regular face, at <paramref name="baseFontSize"/>) measures
+    /// list markers for their column.
+    /// </summary>
+    public static IReadOnlyList<LayoutBlock> Map(IReadOnlyList<DocumentBlockSpec> blocks, double baseFontSize, IFontMetrics markerFont)
     {
         ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(markerFont);
 
+        var containers = new Dictionary<DocumentContainerSpec, LayoutContainer>(ReferenceEqualityComparer.Instance);
+        var columns = new Dictionary<DocumentListSpec, double>(ReferenceEqualityComparer.Instance);
         var result = new List<LayoutBlock>(blocks.Count);
         for (var index = 0; index < blocks.Count; index++)
         {
-            result.Add(Map(blocks[index], index, baseFontSize));
+            var block = Map(blocks[index], index, baseFontSize);
+            if (blocks[index].Containers is { Count: > 0 } path)
+            {
+                block = block with
+                {
+                    Containers = path.Select(container => MapContainer(container, containers, columns, baseFontSize, markerFont)).ToArray()
+                };
+            }
+
+            result.Add(block);
         }
 
+        ApplyListSpacing(blocks, result);
         return result;
+    }
+
+    private static LayoutContainer MapContainer(
+        DocumentContainerSpec container,
+        Dictionary<DocumentContainerSpec, LayoutContainer> containers,
+        Dictionary<DocumentListSpec, double> columns,
+        double fontSize,
+        IFontMetrics markerFont)
+    {
+        if (containers.TryGetValue(container, out var mapped))
+        {
+            return mapped;
+        }
+
+        if (container.Kind == DocumentContainerKind.Quote)
+        {
+            mapped = new LayoutContainer(DocumentContainerKind.Quote, QuoteIndent);
+        }
+        else
+        {
+            var list = container.List ?? throw new InvalidOperationException("A list item needs its list.");
+            if (!columns.TryGetValue(list, out var column))
+            {
+                column = list.Markers.Select(marker => markerFont.MeasureWidth(marker, fontSize)).DefaultIfEmpty(0).Max();
+                columns[list] = column;
+            }
+
+            mapped = new LayoutContainer(DocumentContainerKind.ListItem, column + MarkerGap, container.Marker, column);
+        }
+
+        containers[container] = mapped;
+        return mapped;
+    }
+
+    /// <summary>
+    /// List spacing: a paragraph directly in an item of a tight list has no space after it. Where an item ends, the
+    /// next item follows after nothing (tight) or the paragraph gap (loose); where a whole list ends, the paragraph gap
+    /// follows. An outer list's rule wins over an inner one's at the same place.
+    /// </summary>
+    private static void ApplyListSpacing(IReadOnlyList<DocumentBlockSpec> specs, List<LayoutBlock> blocks)
+    {
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            var path = specs[index].Containers ?? [];
+            if (path.Count == 0)
+            {
+                continue;
+            }
+
+            var next = index + 1 < specs.Count ? specs[index + 1].Containers ?? [] : [];
+            double? gap = null;
+            if (path[^1] is { Kind: DocumentContainerKind.ListItem, List.Tight: true } &&
+                specs[index].Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
+            {
+                gap = 0;
+            }
+
+            for (var level = path.Count - 1; level >= 0 && !next.Contains(path[level]); level--)
+            {
+                if (path[level] is { Kind: DocumentContainerKind.ListItem, List: { } list })
+                {
+                    var listContinues = next.Any(container => ReferenceEquals(container.List, list));
+                    gap = listContinues && list.Tight ? 0 : ParagraphSpaceAfter;
+                }
+            }
+
+            blocks[index] = (blocks[index], gap) switch
+            {
+                (TextBlock text, { } value) => text with { SpaceAfter = value },
+                (EmptyItemBlock empty, { } value) => empty with { SpaceAfter = value },
+                _ => blocks[index]
+            };
+        }
     }
 
     private static LayoutBlock Map(DocumentBlockSpec block, int index, double baseFontSize)
@@ -177,6 +299,11 @@ internal static class LayoutBlockMapper
         if (Is(block, DocumentBlockTypes.PageBreak))
         {
             return new PageBreakBlock(index);
+        }
+
+        if (Is(block, DocumentBlockTypes.EmptyItem))
+        {
+            return new EmptyItemBlock(index, baseFontSize, ParagraphSpaceAfter);
         }
 
         throw new InvalidOperationException($"blocks[{index}].type '{block.Type}' is unsupported.");

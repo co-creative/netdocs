@@ -60,7 +60,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         var blocks = new List<DocumentBlockSpec>();
         var blockLines = new List<int>();
 
-        BindNodes(_definition.Nodes, context, blocks, blockLines);
+        BindNodes(_definition.Nodes, context, blocks, blockLines, containers: null);
 
         var documentTitle = string.IsNullOrWhiteSpace(_definition.DocumentTitleTemplate)
             ? null
@@ -112,6 +112,16 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 case MarkdownIfNode ifNode:
                     CollectTemplateBlocks(ifNode.Children, blocks);
+                    break;
+                case MarkdownQuoteNode quoteNode:
+                    CollectTemplateBlocks(quoteNode.Children, blocks);
+                    break;
+                case MarkdownListNode listNode:
+                    foreach (var item in listNode.Items)
+                    {
+                        CollectTemplateBlocks(item.Children, blocks);
+                    }
+
                     break;
             }
         }
@@ -188,6 +198,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         MarkdownHeadingNode heading => heading.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownDirectiveNode { Spans: { } spans } => spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
+        MarkdownQuoteNode quoteNode => HasCode(quoteNode.Children),
+        MarkdownListNode listNode => listNode.Items.Any(item => HasCode(item.Children)),
         _ => false
     });
 
@@ -211,6 +223,18 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     ValidateConditionExpression(ifNode.Condition, ifNode.LineNumber);
                     ValidateStaticNodes(ifNode.Children);
                     break;
+                case MarkdownQuoteNode quoteNode:
+                    ValidateStaticNodes(quoteNode.Children);
+                    break;
+                case MarkdownListNode listNode:
+                    foreach (var item in listNode.Items)
+                    {
+                        ValidateStaticNodes(item.Children);
+                    }
+
+                    break;
+                default:
+                    throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
             }
         }
     }
@@ -383,7 +407,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         IReadOnlyList<MarkdownTemplateNode> nodes,
         BindingContext context,
         List<DocumentBlockSpec> blocks,
-        List<int> blockLines)
+        List<int> blockLines,
+        IReadOnlyList<DocumentContainerSpec>? containers)
     {
         foreach (var node in nodes)
         {
@@ -403,7 +428,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         Type = DocumentBlockTypes.Paragraph,
                         Text = text,
                         Spans = spans,
-                        Alignment = _definition.DefaultParagraphAlignment
+                        Alignment = _definition.DefaultParagraphAlignment,
+                        Containers = containers
                     });
                     blockLines.Add(paragraphNode.LineNumber);
                     break;
@@ -422,7 +448,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         Type = DocumentBlockTypes.Heading,
                         Text = text,
                         Spans = spans,
-                        Level = headingNode.Level
+                        Level = headingNode.Level,
+                        Containers = containers
                     });
                     blockLines.Add(headingNode.LineNumber);
                     break;
@@ -434,12 +461,47 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownIfNode ifNode:
                     if (EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber))
                     {
-                        BindNodes(ifNode.Children, context, blocks, blockLines);
+                        BindNodes(ifNode.Children, context, blocks, blockLines, containers);
                     }
 
                     break;
+                case MarkdownQuoteNode quoteNode:
+                    BindNodes(quoteNode.Children, context, blocks, blockLines, [.. containers ?? [], new DocumentContainerSpec { Kind = DocumentContainerKind.Quote }]);
+                    break;
+                case MarkdownListNode listNode:
+                    BindList(listNode, context, blocks, blockLines, containers);
+                    break;
                 default:
                     throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
+            }
+        }
+    }
+
+    // Every item gets its marker; an item without content (or whose content binds to nothing) is an empty item, so its
+    // marker still shows.
+    private void BindList(
+        MarkdownListNode node,
+        BindingContext context,
+        List<DocumentBlockSpec> blocks,
+        List<int> blockLines,
+        IReadOnlyList<DocumentContainerSpec>? containers)
+    {
+        var markers = node.Items
+            .Select((_, index) => node.Ordered
+                ? $"{(node.Start + (long)index).ToString(CultureInfo.InvariantCulture)}{node.Delimiter}"
+                : node.Level % 2 == 1 ? "\u2022" : "\u2013")
+            .ToArray();
+        var list = new DocumentListSpec { Tight = node.Tight, Markers = markers };
+        for (var index = 0; index < node.Items.Count; index++)
+        {
+            var item = new DocumentContainerSpec { Kind = DocumentContainerKind.ListItem, Marker = markers[index], List = list };
+            IReadOnlyList<DocumentContainerSpec> itemContainers = [.. containers ?? [], item];
+            var count = blocks.Count;
+            BindNodes(node.Items[index].Children, context, blocks, blockLines, itemContainers);
+            if (blocks.Count == count)
+            {
+                blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.EmptyItem, Containers = itemContainers });
+                blockLines.Add(node.Items[index].LineNumber);
             }
         }
     }

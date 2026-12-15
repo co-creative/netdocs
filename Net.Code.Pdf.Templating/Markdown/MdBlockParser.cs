@@ -363,7 +363,7 @@ internal sealed partial class MdBlockParser
             }
 
             CloseUnmatchedBlocks();
-            AddChild(MdKind.BlockQuote);
+            CheckNesting(AddChild(MdKind.BlockQuote));
             return 1;
         }
 
@@ -461,6 +461,7 @@ internal sealed partial class MdBlockParser
 
             var item = AddChild(MdKind.Item);
             item.ListData = data;
+            CheckNesting(item);
             return 1;
         }
 
@@ -474,6 +475,20 @@ internal sealed partial class MdBlockParser
         }
 
         return 0;
+    }
+
+    // Fail at the first container too deep, before opening thousands of them (each line walks the open blocks).
+    private void CheckNesting(MdNode block)
+    {
+        var depth = 0;
+        for (var node = block; node is not null; node = node.Parent)
+        {
+            if (node.Kind is MdKind.BlockQuote or MdKind.List or MdKind.DirectiveBlock &&
+                ++depth > MarkdownTemplateParser.MaxNestingDepth)
+            {
+                throw new MdSyntaxException(_lineNumber, $"Blocks are nested more than {MarkdownTemplateParser.MaxNestingDepth} levels deep.");
+            }
+        }
     }
 
     private void StartDirective(MdNode container, string payload)

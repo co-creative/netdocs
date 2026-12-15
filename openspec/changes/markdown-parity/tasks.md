@@ -36,9 +36,22 @@
 
 ## 3. Blocks
 
-- [ ] 3.1 Indented containers in the layout engine, split across pages; headings stay with the next block inside them
-- [ ] 3.2 Lists: markers, ordered numbering column, nesting, tight and loose spacing
-- [ ] 3.3 Block quotes with the left rule on every page part
+- [x] 3.1 Indented containers in the layout engine, split across pages; headings stay with the next block inside them
+  - Blocks stay a flat list: each carries its containers (quotes, list items), outermost first, so validation, error
+    lines and the walkers over `spec.Blocks` are unchanged. The layout gives each block a frame (left, width); a block
+    whose containers leave less than 1 cm of width fails naming the block.
+  - Lists, quotes and `:::if` count together toward the nesting limit of 64, checked in the block parser itself
+    (100,000 nested `>` took minutes before failing) and in the compiler. `MdNode.Descendants` no longer recurses
+    (deep nesting overflowed the stack).
+- [x] 3.2 Lists: markers, ordered numbering column, nesting, tight and loose spacing
+  - The bullet alternates with the nesting among all lists (an ordered list counts as a level). Markers are in the
+    regular face at the base size, on the baseline of the item's first line, whatever block starts it. An item without
+    content (or whose content binds to nothing) is an `EmptyItem` block: one line with the marker.
+  - Tight: no space after a paragraph directly in an item, none between items. Loose: the paragraph gap between items.
+    A list ends with the paragraph gap.
+- [x] 3.3 Block quotes with the left rule on every page part
+  - The rule runs from the top of the quote's first content to the bottom of its last on each page, not over the
+    space after it.
 - [ ] 3.4 Code blocks: kept spaces, background, character breaks
 - [ ] 3.5 Thematic breaks as dividers; setext headings; `![alt](path)` paragraphs as flow images
 

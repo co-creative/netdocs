@@ -201,16 +201,33 @@ internal sealed class MdNode(MdKind kind, int startLine)
         Previous = null;
     }
 
-    /// <summary>All nodes of the subtree, this one first, in document order.</summary>
+    /// <summary>
+    /// All nodes of the subtree, this one first, in document order. Walks the links without recursion, so deeply
+    /// nested containers can't exhaust the stack.
+    /// </summary>
     public IEnumerable<MdNode> Descendants()
     {
-        yield return this;
-        for (var child = FirstChild; child is not null; child = child.Next)
+        var node = this;
+        while (true)
         {
-            foreach (var node in child.Descendants())
+            yield return node;
+            if (node.FirstChild is not null)
             {
-                yield return node;
+                node = node.FirstChild;
+                continue;
             }
+
+            while (node != this && node.Next is null)
+            {
+                node = node.Parent!;
+            }
+
+            if (node == this)
+            {
+                yield break;
+            }
+
+            node = node.Next!;
         }
     }
 }

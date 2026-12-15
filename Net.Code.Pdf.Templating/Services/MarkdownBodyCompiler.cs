@@ -106,10 +106,7 @@ internal static partial class MarkdownBodyCompiler
             {
                 var attributes = DirectiveAttributes(block, context);
                 var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);
-                if (depth >= MarkdownTemplateParser.MaxNestingDepth)
-                {
-                    throw context.Error(line, $"Blocks are nested more than {MarkdownTemplateParser.MaxNestingDepth} levels deep.");
-                }
+                CheckDepth(line, depth, context);
 
                 return new MarkdownIfNode(context.Line(line), condition, CompileBlocks(block, context, depth + 1));
             }
@@ -117,9 +114,25 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.HtmlBlock:
                 throw context.Error(line, $"HTML isn't supported in templates: '{FirstLine(context.Placeholders.Restore(block.Literal))}'.");
             case MdKind.List:
-                throw context.Error(line, "Lists aren't supported yet.");
+            {
+                CheckDepth(line, depth, context);
+                var data = block.ListData!;
+                var items = block.Children
+                    .Select(item => new MarkdownListItemNode(context.Line(item.StartLine), CompileBlocks(item, context, depth + 1)))
+                    .ToList();
+                return new MarkdownListNode(
+                    context.Line(line),
+                    data.Ordered,
+                    data.Start,
+                    data.Delimiter,
+                    data.Tight,
+                    1 + CountAncestors(block, MdKind.List),
+                    items);
+            }
+
             case MdKind.BlockQuote:
-                throw context.Error(line, "Block quotes aren't supported yet.");
+                CheckDepth(line, depth, context);
+                return new MarkdownQuoteNode(context.Line(line), CompileBlocks(block, context, depth + 1));
             case MdKind.CodeBlock:
                 throw context.Error(line, "Code blocks aren't supported yet.");
             case MdKind.ThematicBreak:
@@ -129,6 +142,29 @@ internal static partial class MarkdownBodyCompiler
             default:
                 throw context.Error(line, $"Unexpected Markdown block '{block.Kind}'.");
         }
+    }
+
+    // Conditions, lists and quotes together nest at most MaxNestingDepth levels deep.
+    private static void CheckDepth(int line, int depth, Context context)
+    {
+        if (depth >= MarkdownTemplateParser.MaxNestingDepth)
+        {
+            throw context.Error(line, $"Blocks are nested more than {MarkdownTemplateParser.MaxNestingDepth} levels deep.");
+        }
+    }
+
+    private static int CountAncestors(MdNode node, MdKind kind)
+    {
+        var count = 0;
+        for (var parent = node.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent.Kind == kind)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static MarkdownDirectiveNode CompileDirective(MdNode block, Context context)

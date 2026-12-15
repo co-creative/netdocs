@@ -116,7 +116,7 @@ public sealed class InlineBindingTests
     [Fact]
     public void Spans_ReachTheLayoutBlock_WithTheBlocksOwnStyleAdded()
     {
-        var blocks = LayoutBlockMapper.Map(Bind("# Title *here*\n\n[a **b**](https://x.test)"), 10);
+        var blocks = LayoutBlockMapper.Map(Bind("# Title *here*\n\n[a **b**](https://x.test)"), 10, new StandardFontMetrics(StandardFont.Helvetica));
 
         var heading = Assert.IsType<TextBlock>(blocks[0]);
         Assert.Equal(

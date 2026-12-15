@@ -182,9 +182,6 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     [Theory]
-    [InlineData("- item", "Lists")]
-    [InlineData("1. item", "Lists")]
-    [InlineData("> quote", "Block quotes")]
     [InlineData("```\ncode\n```", "Code blocks")]
     [InlineData("    code", "Code blocks")]
     [InlineData("---", "Thematic breaks")]
@@ -196,6 +193,43 @@ public sealed class MarkdownBodyCompilerTests
 
         Assert.Contains(construct, message);
         Assert.Contains("aren't supported yet", message);
+    }
+
+    [Fact]
+    public void Lists_KeepTheirKindStartTightnessAndLevel()
+    {
+        var list = Assert.IsType<MarkdownListNode>(Assert.Single(Compile("3) a\n4) b\n   - c")));
+
+        Assert.True(list.Ordered);
+        Assert.Equal(3, list.Start);
+        Assert.Equal(')', list.Delimiter);
+        Assert.True(list.Tight);
+        Assert.Equal(1, list.Level);
+        Assert.Equal(2, list.Items.Count);
+        var nested = Assert.IsType<MarkdownListNode>(list.Items[1].Children[1]);
+        Assert.False(nested.Ordered);
+        Assert.Equal(2, nested.Level);
+        Assert.False(Assert.IsType<MarkdownListNode>(Assert.Single(Compile("- a\n\n- b"))).Tight);
+    }
+
+    [Fact]
+    public void BlockQuote_HoldsItsBlocks()
+    {
+        var quote = Assert.IsType<MarkdownQuoteNode>(Assert.Single(Compile("> # Title\n> text\n>> inner")));
+
+        Assert.IsType<MarkdownHeadingNode>(quote.Children[0]);
+        Assert.IsType<MarkdownParagraphNode>(quote.Children[1]);
+        Assert.IsType<MarkdownQuoteNode>(quote.Children[2]);
+    }
+
+    [Theory]
+    [InlineData(">")]
+    [InlineData("- ")]
+    public void DeeplyNestedContainers_FailWithTheNestingLimit_WithoutExhaustingTheStack(string marker)
+    {
+        var body = string.Concat(Enumerable.Repeat(marker, 100_000)) + "text";
+
+        Assert.Contains("nested more than", CompileFails(body).Message);
     }
 
     [Fact]

@@ -54,4 +54,7 @@ internal sealed class DocumentBlockSpec
 
     /// <summary>Table borders: <c>grid</c> (default), <c>rows</c> or <c>none</c>.</summary>
     public string? Borders { get; init; }
+
+    /// <summary>The block quotes and list items around the block, outermost first; <see langword="null"/> for none.</summary>
+    public IReadOnlyList<DocumentContainerSpec>? Containers { get; init; }
 }

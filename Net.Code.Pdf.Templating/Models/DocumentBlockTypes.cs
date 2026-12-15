@@ -9,4 +9,7 @@ internal static class DocumentBlockTypes
     public const string Divider = "Divider";
     public const string Spacer = "Spacer";
     public const string PageBreak = "PageBreak";
+
+    /// <summary>A list item without content: only its marker is shown.</summary>
+    public const string EmptyItem = "EmptyItem";
 }
