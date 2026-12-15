@@ -18,9 +18,12 @@ internal sealed class BodyDiagnostics
     private readonly List<Entry> _entries = [];
     private readonly List<(TemplateWarning Warning, Entry? Entry)> _warnings = [];
 
-    /// <summary>The warnings, by line (in reading order within a line).</summary>
+    /// <summary>
+    /// The warnings, by line (in reading order within a line), read-only: a parsed template is shared between
+    /// threads, so a caller can't change its list.
+    /// </summary>
     public IReadOnlyList<TemplateWarning> Warnings() =>
-        _warnings.Select(item => item.Warning).OrderBy(warning => warning.Line).ToArray();
+        Array.AsReadOnly(_warnings.Select(item => item.Warning).OrderBy(warning => warning.Line).ToArray());
 
     /// <summary>The outline, in document order.</summary>
     public IReadOnlyList<TemplateOutlineEntry> Outline() =>

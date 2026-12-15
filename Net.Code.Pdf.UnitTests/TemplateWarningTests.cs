@@ -280,6 +280,16 @@ public sealed class TemplateWarningTests
     }
 
     [Fact]
+    public void Warnings_CantBeChangedByTheCaller()
+    {
+        var template = DocumentTemplate.Parse("Total due\n---\n");
+        var list = Assert.IsAssignableFrom<IList<TemplateWarning>>(template.Warnings);
+
+        Assert.Throws<NotSupportedException>(() => list[0] = new TemplateWarning("X", 1, "Changed."));
+        Assert.Equal("SETEXT_HEADING", template.Warnings[0].Code);
+    }
+
+    [Fact]
     public void Warning_ToString_NamesLineAndCode()
     {
         var warning = new TemplateWarning("SETEXT_HEADING", 4, "Message.");
