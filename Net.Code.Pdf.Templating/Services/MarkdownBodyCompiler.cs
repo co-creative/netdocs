@@ -74,7 +74,8 @@ internal static partial class MarkdownBodyCompiler
                 TemplateWarningCodes.UndefinedReference,
                 context.Line(reference.Line),
                 $"'{text}' prints as text: it reads as {what} reference, but the template defines no link " +
-                $"'[label]: url' for it. Escape the bracket ('\\{text}') to print it without this warning, or add the definition.");
+                $"'[label]: url' for it. Escape the brackets ('{text.Replace("[", "\\[", StringComparison.Ordinal)}') to print it " +
+                "without this warning, or add the definition.");
         }
     }
 

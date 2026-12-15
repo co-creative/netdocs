@@ -633,7 +633,7 @@ parses and renders as written, and `template validate` reports the warning with 
 | `SETEXT_HEADING` | A `---` or `===` line directly under text: it makes the text a level-2 or level-1 heading. | `## Heading` for a heading; a blank line before `---` for a divider. |
 | `ORDERED_LIST_START` | A block that starts with a number, a `.` or `)` and a space other than `1.` (`2026. A good year`), and has one item: it is an ordered list numbered from that number. | Escape the delimiter: `2026\. A good year`. |
 | `INDENTED_CODE` | Text indented by four spaces or more after a blank line: it is a code block. | Remove the indentation, or fence the code block with ```` ``` ````. |
-| `UNDEFINED_REFERENCE` | `[text]`, `[text][label]` or `[text][]` with no definition `[label]: url`: it reads as a link reference and prints as text. Not reported when a placeholder is inside (`[{{ n }}]`). | Escape the bracket (`\[note]`), or add the definition. |
+| `UNDEFINED_REFERENCE` | `[text]`, `[text][label]` or `[text][]` with no definition `[label]: url`: it reads as a link reference and prints as text. Not reported when a placeholder is inside (`[{{ n }}]`). | Escape each opening bracket (`\[note]`, `\[text]\[label]`), or add the definition. |
 | `COLLAPSED_BLANK_LINES` | With `markdown.blankLines: collapse`, more than one blank line between blocks: the extra lines have no effect. | Remove the extra lines, or use `blankLines: space`. |
 
 For example, this body gives a `SETEXT_HEADING` warning at its second line, and renders "Total due" as a heading:

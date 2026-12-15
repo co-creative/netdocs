@@ -151,6 +151,19 @@ public sealed class TemplateWarningTests
         Assert.Contains($"'{text}'", warning.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("See [note].\n", "\\[note]")]
+    [InlineData("See [text][label].\n", "\\[text]\\[label]")]
+    [InlineData("See [text][].\n", "\\[text]\\[]")]
+    [InlineData("See ![logo].\n", "!\\[logo]")]
+    public void Reference_SuggestedEscape_PrintsTheTextWithoutAWarning(string body, string escaped)
+    {
+        var warning = Assert.Single(DocumentTemplate.Parse(body).Warnings);
+
+        Assert.Contains($"'{escaped}'", warning.Message, StringComparison.Ordinal);
+        Assert.Empty(DocumentTemplate.Parse($"See {escaped}.\n").Warnings);
+    }
+
     [Fact]
     public void Reference_OnALaterLineOfAParagraph_HasThatLine()
     {

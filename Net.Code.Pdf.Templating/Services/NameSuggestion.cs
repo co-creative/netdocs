@@ -2,8 +2,7 @@ namespace Net.Code.Pdf.Templating.Services;
 
 /// <summary>
 /// Finds the known name an unknown one probably meant: a candidate equal ignoring case, else the single closest
-/// candidate at most two edits away (Damerau-Levenshtein, ignoring case; a tie suggests none). A name is never
-/// suggested for one shorter than the edits it takes.
+/// candidate at most two edits away (Damerau-Levenshtein, ignoring case; a tie suggests none).
 /// </summary>
 internal static class NameSuggestion
 {
@@ -45,7 +44,7 @@ internal static class NameSuggestion
             }
         }
 
-        return best is not null && !tie && bestDistance <= MaxDistance && bestDistance < name.Length ? best : null;
+        return best is not null && !tie && bestDistance <= MaxDistance ? best : null;
     }
 
     /// <summary><c> Did you mean 'x'?</c> for the candidate <see cref="Find"/> returns, or an empty string.</summary>
