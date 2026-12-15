@@ -171,10 +171,10 @@ internal static class MarkdownTemplateParser
                         "The data section takes indented fields ('name: type' lines), not a value after 'data:'.");
                 }
 
-                // Every following line that is indented (or blank) belongs to the declaration.
+                // Every following line that is indented, blank or a comment belongs to the declaration.
                 var dataLines = new List<TemplateLine>();
                 while (i + 1 < closingIndex &&
-                    (string.IsNullOrWhiteSpace(lines[i + 1].Text) || lines[i + 1].Text[0] is ' ' or '\t'))
+                    (string.IsNullOrWhiteSpace(lines[i + 1].Text) || lines[i + 1].Text[0] is ' ' or '\t' or '#'))
                 {
                     i++;
                     if (lines[i].Text.Contains('\t'))

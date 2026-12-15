@@ -147,20 +147,32 @@ public sealed class TemplateDataSchemaTests
     }
 
     [Fact]
-    public void Inferred_RowFieldsOfATableUnderAnIf_AreRequiredWithinTheirItem()
+    public void Inferred_FieldsOfATableUnderAnIf_AreOptional()
     {
         var shape = Infer("""
-            :::if condition=items
+            :::if condition=showItems
             :::table rowsFrom=items
-            | A |
-            |---|
-            | {{ amount | number }} |
+            | A | B |
+            |---|---|
+            | {{ amount | number }} | {{ record.currency }} |
             :::
             :::
             """);
 
         var items = Field(shape, "items");
         Assert.Equal(DataFieldKind.Array, items.Kind);
+        Assert.True(items.Optional);
+        Assert.True(Assert.Single(items.Children).Optional);
+        Assert.True(Field(shape, "currency").Optional);
+        Assert.False(Field(shape, "showItems").Optional);
+    }
+
+    [Fact]
+    public void Inferred_RowFieldsOfATableOutsideAnIf_AreRequired()
+    {
+        var shape = Infer(":::table rowsFrom=items\n| A |\n|---|\n| {{ amount | number }} |\n:::\n");
+
+        var items = Field(shape, "items");
         Assert.False(items.Optional);
         Assert.False(Assert.Single(items.Children).Optional);
     }

@@ -82,6 +82,14 @@ public sealed class TemplateDataDeclarationTests
     }
 
     [Fact]
+    public void CommentsAtTheStartOfALine_DontEndTheSection()
+    {
+        var shape = Parse("---\ndata:\n  a: string\n# the totals\n  b: number\n# after\nculture: nl-BE\n---\nBody\n");
+
+        Assert.Equal(["a", "b"], shape.Fields.Select(field => field.Name));
+    }
+
+    [Fact]
     public void TypesAndTheDataKey_IgnoreCase()
     {
         var shape = Parse("---\nDATA:\n  total: Number\n  when: DateTime?\n---\nBody\n");

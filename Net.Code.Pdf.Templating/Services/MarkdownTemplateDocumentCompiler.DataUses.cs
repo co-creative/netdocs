@@ -127,8 +127,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         foreach (var cell in table.Rows.SelectMany(row => row.Cells))
         {
-            // A row field is only conditional within its item: the :::if around the table applies to the array.
-            CollectSpanUses(cell, rowsFrom is null && conditional, rowsFrom, uses);
+            CollectSpanUses(cell, conditional, rowsFrom, uses);
         }
     }
 
