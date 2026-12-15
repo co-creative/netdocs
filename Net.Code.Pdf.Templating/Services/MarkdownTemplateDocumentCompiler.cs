@@ -1339,22 +1339,30 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return (context.LocalFields is { } itemFields ? ItemFields(itemFields, rowsFrom) : null) ?? ItemFields(data.Fields, rowsFrom);
     }
 
+    // A numeric segment indexes an array of objects (rowsFrom=groups.0.lines).
     private static IReadOnlyList<DataField>? ItemFields(IReadOnlyList<DataField> fields, string path)
     {
-        var children = fields;
-        DataField? field = null;
+        IReadOnlyList<DataField>? children = fields;
+        DataField? array = null;
         foreach (var segment in path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            if (field is { Kind: not DataFieldKind.Object } || DataField.Find(children, segment) is not { } next)
+            if (children is not null && DataField.Find(children, segment) is { } next)
+            {
+                children = next.Kind == DataFieldKind.Object ? next.Children : null;
+                array = next.Kind == DataFieldKind.Array ? next : null;
+            }
+            else if (array is not null && int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            {
+                children = array.ItemKind == DataFieldKind.Object ? array.Children : null;
+                array = null;
+            }
+            else
             {
                 return null;
             }
-
-            field = next;
-            children = next.Children;
         }
 
-        return field is { Kind: DataFieldKind.Array, ItemKind: DataFieldKind.Object } ? field.Children : null;
+        return array is { ItemKind: DataFieldKind.Object } ? array.Children : null;
     }
 
     private static bool TryResolveFromElement(

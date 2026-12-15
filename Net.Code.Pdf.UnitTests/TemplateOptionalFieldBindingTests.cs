@@ -106,6 +106,29 @@ public sealed class TemplateOptionalFieldBindingTests
     }
 
     [Fact]
+    public void OptionalFieldOfARowItem_UnderAnIndexedRowsFrom_PrintsEmptyText()
+    {
+        const string Template = """
+            ---
+            data:
+              groups[]:
+                lines[]:
+                  text: string
+                  extra: string?
+            ---
+            :::table rowsFrom=groups.0.lines
+            | Text | Extra |
+            |------|-------|
+            | {{ text }} | [{{ extra }}] |
+            :::
+            """;
+
+        var pdf = DocumentTemplate.Parse(Template).Render(Json("""{ "groups": [ { "lines": [ { "text": "A" } ] } ] }"""));
+
+        Assert.Contains("[]", DocumentTemplateTests.PdfText(pdf), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RecordPrefixedOptionalField_InARow_PrintsEmptyText()
     {
         const string Body = """
