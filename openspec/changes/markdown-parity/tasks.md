@@ -1,14 +1,14 @@
 ## 0. Decisions
 
-- [ ] 0.1 Owner: licence of the conformance data (CC-BY-SA 4.0 test data, not packed) and source of the HTML5 entity table
+- [x] 0.1 Owner: licence of the conformance data (CC-BY-SA 4.0 test data, not packed) and source of the HTML5 entity table
 
 ## 1. Parser and conformance
 
-- [ ] 1.1 Pin the CommonMark 0.31.2 examples and the GitHub pipe-table examples as test data, with their licence
-- [ ] 1.2 Placeholder layer: placeholders and escapes read first, as opaque tokens
-- [ ] 1.3 Block parser: containers (block quotes, list items), leaf blocks, directives at the top level and in `:::if`, pipe tables
-- [ ] 1.4 Inline parser: delimiter runs for emphasis, code spans, escapes, entities (HTML5 table), links and reference definitions, autolinks, raw HTML, line breaks
-- [ ] 1.5 Test-only HTML serializer; the conformance suite passes every example
+- [x] 1.1 Pin the CommonMark 0.31.2 examples and the GitHub pipe-table examples as test data, with their licence
+- [x] 1.2 Placeholder layer: placeholders and escapes read first, as opaque tokens
+- [x] 1.3 Block parser: containers (block quotes, list items), leaf blocks, directives at the top level and in `:::if`, pipe tables
+- [x] 1.4 Inline parser: delimiter runs for emphasis, code spans, escapes, entities (HTML5 table), links and reference definitions, autolinks, raw HTML, line breaks
+- [x] 1.5 Test-only HTML serializer; the conformance suite passes every example
 - [ ] 1.6 Compiler: syntax tree to blocks; errors for raw HTML, inline images and unsupported link schemes
 
 ## 2. Inline rendering
@@ -16,7 +16,8 @@
 - [ ] 2.1 Styled spans through binding (values as literal text) into the layout
 - [ ] 2.2 `TextLayouter` over styled spans: words across spans, per-face measurement, hard breaks, justification over runs
 - [ ] 2.3 Code font (`theme.codeFontName`, default Courier)
-- [ ] 2.4 Link annotations in the PDF writer (URI action, print flag, one per line); scheme check after binding
+- [ ] 2.4 Link annotations in the PDF writer (URI action, print flag, one per line); scheme check after binding; a linked PDF/A sample in the veraPDF job
+- [ ] 2.5 Wire the parser into templates (phase 1 is internal until here); docs for inline Markdown in the same push
 
 ## 3. Blocks
 

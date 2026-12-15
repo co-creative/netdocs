@@ -50,6 +50,18 @@ parsing as ordinary text. The value bound to a placeholder SHALL never be parsed
 - **WHEN** a paragraph reads `Note: {{ note }}` and the note is `*urgent* <b>`
 - **THEN** the text prints `Note: *urgent* <b>` in the regular style, and validation doesn't report HTML
 
+#### Scenario: Placeholder inside a word
+- **WHEN** a paragraph reads `a**{{ x }}**b` and x is "Z"
+- **THEN** "Z" is set in bold between "a" and "b"
+
+#### Scenario: Filter with a pipe in a table cell
+- **WHEN** a pipe-table row reads `| Total | {{ amount | currency:EUR }} |`
+- **THEN** the row has two cells, and the second shows the formatted amount
+
+#### Scenario: Front matter text isn't Markdown
+- **WHEN** `theme.footerText` is `*Confidential*`
+- **THEN** the footer prints `*Confidential*` with its asterisks
+
 #### Scenario: Placeholder as a link destination
 - **WHEN** a paragraph reads `[Pay online]({{ paymentUrl }})` and the URL is `https://pay.example/123`
 - **THEN** "Pay online" links to `https://pay.example/123`

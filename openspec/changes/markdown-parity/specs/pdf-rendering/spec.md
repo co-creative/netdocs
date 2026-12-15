@@ -67,6 +67,10 @@ Fenced and indented code blocks SHALL be set in the code font (`theme.codeFontNa
 background, with spaces kept and no justification. A line too long for the width SHALL break at the character that
 no longer fits.
 
+#### Scenario: Code in an archival PDF without a declared code font
+- **WHEN** a template with a code span renders as PDF/A-2b and `theme.codeFontName` is a standard font
+- **THEN** validation fails stating that PDF/A needs an embedded (declared) font
+
 #### Scenario: Spaces kept
 - **WHEN** a fenced code block contains `a   b` with three spaces
 - **THEN** the PDF shows the three spaces, in the code font

@@ -132,12 +132,27 @@ Phases, each one buildable, tested and pushed:
 
 The next preview version carries the whole change.
 
-## Open Questions (for the owner)
+## Decisions taken with the owner
 
-- **Licence of the conformance data.** The CommonMark spec (and the GitHub spec derived from it) is CC-BY-SA 4.0,
-  which is not on our list (MIT, Apache-2.0, BSD, OFL for fonts). Proposal: commit the extracted examples as test
-  data only, with the licence file next to them; they are never packed into the NuGet package. The alternative,
-  downloading them in CI, makes local test runs depend on the network.
-- **Source of the HTML5 entity table.** WHATWG's `entities.json` is CC-BY 4.0. The alternative is the table of a
-  permissively licensed implementation (Markdig and commonmark.js are BSD-2). Either way the table ships in the
-  package, with its licence file next to it, like `ADOBE-CORE14-NOTICE.txt`.
+- **Conformance data.** The CommonMark 0.31.2 `spec.txt` and the eight pipe-table examples of the GitHub spec 0.29
+  (both CC-BY-SA 4.0) are committed as test data in `Net.Code.Pdf.UnitTests/CommonMark/`, with the licence next to
+  them. They are never packed.
+- **Entity table.** `entities.json` of the `entities` package 2.2.0 (BSD-2-Clause, the table commonmark.js uses):
+  2,125 names, all ending in a semicolon, which is what CommonMark recognises. It is embedded in the library, and
+  its notice (`ENTITIES-NOTICE.txt`) is packed next to it like the other bundled data.
+
+## Scope notes
+
+- **Inline-only bodies.** `:::paragraph` bodies, table cells and header cells, and heading text are inline Markdown.
+  Front-matter text (`documentTitle`, `headerText`, `footerText`, `pageNumberText`) is not Markdown.
+- **Placeholder token class.** For the emphasis rules, a placeholder counts as an ordinary character (neither
+  whitespace nor punctuation), so `a**{{ x }}**b` is bold. Placeholders are read before block parsing, so the `|`
+  of a filter (`{{ amount | currency:EUR }}`) never splits a table cell.
+- **Code and PDF/A.** Courier is a standard font and isn't embedded. A template with code spans or code blocks
+  therefore fails PDF/A validation unless `theme.codeFontName` names a declared TrueType font, just as body text
+  in a standard font fails today. The veraPDF sample uses a declared monospace font: a new OFL font in
+  `example/fonts` with its licence file.
+- **veraPDF timing.** Links get a veraPDF sample in the phase that adds annotations (phase 2), not at the end.
+- **Rollout.** The parser lands first as an internal component that templates don't use yet, so `master`, the
+  playground and the docs never show a half-supported format. It is wired in when inline rendering lands, with the
+  docs in the same push.
