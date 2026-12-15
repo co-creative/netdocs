@@ -52,9 +52,10 @@ nothing changes (the soft break was a space). Alternative considered: keep the e
 ### Blank lines: counted between sibling blocks
 
 The compiler gives each block the number of blank lines before it: for two consecutive blocks in the same container
-(the document, a quote, a list item, a `:::if`), the source lines between `previous.EndLine` and `next.StartLine`
-that are empty or whitespace only (inside a quote, after its `>` markers). Lines that produce no block, such as link
-reference definitions, are not blank and add nothing. Directive opening and closing lines are part of the directive
+(the document, a quote, a list item, a `:::if`), the longest run of consecutive source lines between
+`previous.EndLine` and `next.StartLine` that are empty or whitespace only (inside a quote, after its `>` markers).
+Lines that produce no block, such as link reference definitions, are not blank and split the run, so blank line,
+definition, blank line adds nothing. Directive opening and closing lines are part of the directive
 block, so they don't count as blank. A block's `ExtraSpaceLines` is
 `max(0, blankLines - 1)` with `blankLines: space`, and 0 with `collapse`. List items follow the same rule between
 items; a blank line still makes a list loose, as CommonMark says.
@@ -88,9 +89,8 @@ structure is a deliberate one.
 
 ## Migration Plan
 
-One change, pushed in two steps: (1) the switches with `breaks: false` and `blankLines: collapse` as defaults, with
-tests; (2) the defaults flipped together with the migrated templates and docs, so `master` never renders examples
-differently without their review. Rollback: set both keys in the affected templates.
+One commit with the switches, the new defaults and the migrated templates and docs, after rendering every example
+before and after (only `example/markdown` wrapped prose; once joined, every example renders identically). Rollback: set both keys in the affected templates.
 
 ## Open Questions
 

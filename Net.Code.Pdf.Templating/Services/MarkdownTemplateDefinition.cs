@@ -25,13 +25,33 @@ internal sealed class MarkdownTemplateDefinition
 
     public string? DefaultParagraphAlignment { get; init; }
 
+    /// <summary>The front matter <c>markdown</c> section: how newlines and blank lines render.</summary>
+    public MarkdownSettings Markdown { get; init; } = MarkdownSettings.Default;
+
     /// <summary>The line of every front matter key and section, by dotted path (case-insensitive).</summary>
     public IReadOnlyDictionary<string, int> FrontMatterLines { get; init; } = new Dictionary<string, int>();
 
     public List<MarkdownTemplateNode> Nodes { get; init; } = [];
 }
 
-internal abstract record MarkdownTemplateNode(int LineNumber);
+internal abstract record MarkdownTemplateNode(int LineNumber)
+{
+    /// <summary>
+    /// Body lines of extra space before this block: its longest run of blank lines before it, minus one, with
+    /// <c>markdown.blankLines: space</c> (0 for the first block of its container, and with <c>collapse</c>).
+    /// </summary>
+    public int ExtraLinesBefore { get; init; }
+}
+
+/// <summary>
+/// The front matter <c>markdown</c> section. <see cref="Breaks"/>: a newline inside a paragraph is a line break (else
+/// a space, as in CommonMark). <see cref="BlankLines"/>: each blank line beyond the first adds a line of space (else
+/// any number of blank lines is one gap, as in CommonMark).
+/// </summary>
+internal sealed record MarkdownSettings(bool Breaks, bool BlankLines)
+{
+    public static MarkdownSettings Default { get; } = new(Breaks: true, BlankLines: true);
+}
 
 /// <summary>
 /// A directive; <c>Spans</c> is the inline Markdown of a <c>:::paragraph</c> body, <c>Table</c> the pipe table of a

@@ -42,7 +42,8 @@ internal static class MarkdownTemplateParser
         var nodes = MarkdownBodyCompiler.Compile(
             string.Join('\n', bodyLines.Select(line => line.Text)),
             frontMatter.BodyStartIndex + 1,
-            templateName);
+            templateName,
+            frontMatter.Markdown);
 
         return new MarkdownTemplateDefinition
         {
@@ -54,6 +55,7 @@ internal static class MarkdownTemplateParser
             Culture = frontMatter.Culture,
             Conformance = frontMatter.Conformance,
             DefaultParagraphAlignment = frontMatter.DefaultParagraphAlignment,
+            Markdown = frontMatter.Markdown,
             FrontMatterLines = frontMatter.Lines,
             Nodes = nodes
         };
@@ -63,7 +65,7 @@ internal static class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, new Dictionary<string, int>(), 0);
+            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, new Dictionary<string, int>(), 0);
         }
 
         var closingIndex = -1;
@@ -91,6 +93,7 @@ internal static class MarkdownTemplateParser
         string? defaultParagraphAlignment = null;
         CultureInfo? culture = null;
         PdfConformance? conformance = null;
+        var markdown = MarkdownSettings.Default;
 
         // Line of every key and section (lower-case dotted path), so validation errors can point at their line.
         var keyLines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -174,6 +177,12 @@ internal static class MarkdownTemplateParser
                 continue;
             }
 
+            if (fullPath.Length == 2 && fullPath[0].Equals("markdown", StringComparison.OrdinalIgnoreCase))
+            {
+                markdown = ApplyMarkdownSetting(markdown, key, ParseYamlScalar(rawValue), line.LineNumber, templateName);
+                continue;
+            }
+
             if (fullPath.Length == 1 && key.Equals("conformance", StringComparison.OrdinalIgnoreCase))
             {
                 conformance = ParseConformance(ParseYamlScalar(rawValue), line.LineNumber, templateName);
@@ -203,8 +212,46 @@ internal static class MarkdownTemplateParser
             culture,
             conformance,
             defaultParagraphAlignment,
+            markdown,
             keyLines,
             closingIndex + 1);
+    }
+
+    private static MarkdownSettings ApplyMarkdownSetting(
+        MarkdownSettings settings,
+        string key,
+        string value,
+        int lineNumber,
+        string? templateName)
+    {
+        switch (key.ToLowerInvariant())
+        {
+            case "breaks":
+                return value.ToLowerInvariant() switch
+                {
+                    "true" => settings with { Breaks = true },
+                    "false" => settings with { Breaks = false },
+                    _ => throw CreateParseException(
+                        templateName,
+                        lineNumber,
+                        $"markdown.breaks takes 'true' (a newline is a line break) or 'false' (a newline is a space), not '{value}'.")
+                };
+            case "blanklines":
+                return value.ToLowerInvariant() switch
+                {
+                    "space" => settings with { BlankLines = true },
+                    "collapse" => settings with { BlankLines = false },
+                    _ => throw CreateParseException(
+                        templateName,
+                        lineNumber,
+                        $"markdown.blankLines takes 'space' (each extra blank line adds a line of space) or 'collapse' (blank lines are one gap), not '{value}'.")
+                };
+            default:
+                throw CreateParseException(
+                    templateName,
+                    lineNumber,
+                    $"Unsupported front matter key 'markdown.{key}' (supported: markdown.breaks, markdown.blankLines).");
+        }
     }
 
     /// <summary>The dotted, unquoted path of a front matter key, as validation messages name it.</summary>
@@ -497,6 +544,7 @@ internal static class MarkdownTemplateParser
         var path = string.Join(".", sectionStack.Select(section => section.Name));
         if (path.Equals("page", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("theme", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("markdown", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("defaults", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("defaults.paragraph", StringComparison.OrdinalIgnoreCase))
         {
@@ -726,6 +774,7 @@ internal static class MarkdownTemplateParser
         CultureInfo? Culture,
         PdfConformance? Conformance,
         string? DefaultParagraphAlignment,
+        MarkdownSettings Markdown,
         IReadOnlyDictionary<string, int> Lines,
         int BodyStartIndex);
 

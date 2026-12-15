@@ -14,9 +14,13 @@ internal static partial class MarkdownBodyCompiler
     private static readonly string[] LinkSchemes = ["http", "https", "mailto"];
 
     /// <summary>Compiles <paramref name="body"/>, whose first line is line <paramref name="firstLine"/> of the template.</summary>
-    public static List<MarkdownTemplateNode> Compile(string body, int firstLine, string? templateName)
+    public static List<MarkdownTemplateNode> Compile(
+        string body,
+        int firstLine,
+        string? templateName,
+        MarkdownSettings? settings = null)
     {
-        var context = new Context(new MdPlaceholders(), firstLine, templateName);
+        var context = new Context(new MdPlaceholders(), firstLine, templateName, settings ?? MarkdownSettings.Default);
         var reserved = MdPlaceholders.IndexOfReserved(body);
         if (reserved >= 0)
         {
@@ -27,6 +31,7 @@ internal static partial class MarkdownBodyCompiler
 
         var protectedBody = context.Placeholders.Protect(body);
         CheckLeftoverBraces(body, protectedBody, context);
+        context.BodyLines = protectedBody.Split('\n');
 
         MdNode document;
         try
@@ -80,10 +85,45 @@ internal static partial class MarkdownBodyCompiler
         var nodes = new List<MarkdownTemplateNode>();
         foreach (var block in parent.Children)
         {
-            nodes.Add(CompileBlock(block, context, depth));
+            var node = CompileBlock(block, context, depth);
+            var extra = ExtraLinesBefore(block, context);
+            nodes.Add(extra == 0 ? node : node with { ExtraLinesBefore = extra });
         }
 
         return nodes;
+    }
+
+    // The longest run of blank lines between a block and its previous sibling, minus one (with blankLines: space).
+    // Only empty lines count (inside a quote, a line of only '>' markers): a link reference definition between two
+    // blank lines splits the run, so it adds nothing.
+    private static int ExtraLinesBefore(MdNode block, Context context)
+    {
+        if (!context.Settings.BlankLines || block.Previous is not { } previous)
+        {
+            return 0;
+        }
+
+        int longest = 0, run = 0;
+        for (var line = previous.EndLine + 1; line < block.StartLine && line <= context.BodyLines.Length; line++)
+        {
+            run = IsBlankLine(context.BodyLines[line - 1]) ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
+
+        return Math.Max(0, longest - 1);
+    }
+
+    private static bool IsBlankLine(string line)
+    {
+        foreach (var c in line)
+        {
+            if (c is not (' ' or '\t' or '>'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static MarkdownTemplateNode CompileBlock(MdNode block, Context context, int depth)
@@ -118,7 +158,10 @@ internal static partial class MarkdownBodyCompiler
                 CheckDepth(line, depth, context);
                 var data = block.ListData!;
                 var items = block.Children
-                    .Select(item => new MarkdownListItemNode(context.Line(item.StartLine), CompileBlocks(item, context, depth + 1)))
+                    .Select(item => new MarkdownListItemNode(context.Line(item.StartLine), CompileBlocks(item, context, depth + 1))
+                    {
+                        ExtraLinesBefore = ExtraLinesBefore(item, context)
+                    })
                     .ToList();
                 return new MarkdownListNode(
                     context.Line(line),
@@ -251,6 +294,9 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.Code:
                 AddText(node.Literal ?? string.Empty, node.Kind == MdKind.Code ? style | TemplateSpanStyle.Code : style, link, node.StartLine, spans, context);
                 break;
+            case MdKind.SoftBreak when context.Settings.Breaks:
+                spans.Add(new TemplateSpan(TemplateSpanKind.LineBreak, string.Empty, style, link, context.Line(node.StartLine)));
+                break;
             case MdKind.SoftBreak:
                 AddText(" ", style, link, node.StartLine, spans, context);
                 break;
@@ -347,8 +393,11 @@ internal static partial class MarkdownBodyCompiler
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9+.-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex Scheme();
 
-    private sealed record Context(MdPlaceholders Placeholders, int FirstLine, string? TemplateName)
+    private sealed record Context(MdPlaceholders Placeholders, int FirstLine, string? TemplateName, MarkdownSettings Settings)
     {
+        /// <summary>The body's lines after the placeholder layer (same line count as the body).</summary>
+        public string[] BodyLines { get; set; } = [];
+
         /// <summary>The template line of a body line.</summary>
         public int Line(int bodyLine) => FirstLine + bodyLine - 1;
 

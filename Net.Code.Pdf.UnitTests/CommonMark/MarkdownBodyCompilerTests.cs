@@ -92,14 +92,73 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     [Fact]
-    public void HardAndSoftBreaks()
+    public void HardAndSoftBreaks_AreLineBreaksByDefault()
     {
         var spans = Paragraph("one\\\ntwo\nthree");
+
+        Assert.Equal(
+            [(TemplateSpanKind.Text, "one"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "two"),
+             (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "three")],
+            spans.Select(span => (span.Kind, span.Text)));
+        Assert.Equal(FirstLine + 2, spans[^1].LineNumber);
+    }
+
+    [Fact]
+    public void SoftBreak_IsASpace_WithBreaksFalse()
+    {
+        var spans = Compile("one\\\ntwo\nthree", CommonMark).OfType<MarkdownParagraphNode>().First().Spans;
 
         Assert.Equal(
             [(TemplateSpanKind.Text, "one"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "two three")],
             spans.Select(span => (span.Kind, span.Text)));
         Assert.Equal(FirstLine + 1, spans[^1].LineNumber);
+    }
+
+    [Fact]
+    public void SoftBreaks_InHeadingsQuotesAndItems_AreLineBreaks()
+    {
+        var nodes = Compile("Total\ndue\n===\n\n> a\n> b\n\n- c\n  d");
+
+        Assert.Contains(Assert.IsType<MarkdownHeadingNode>(nodes[0]).Spans, span => span.Kind == TemplateSpanKind.LineBreak);
+        var quoted = Assert.IsType<MarkdownParagraphNode>(Assert.Single(Assert.IsType<MarkdownQuoteNode>(nodes[1]).Children));
+        Assert.Contains(quoted.Spans, span => span.Kind == TemplateSpanKind.LineBreak);
+        var item = Assert.Single(Assert.IsType<MarkdownListNode>(nodes[2]).Items);
+        Assert.Contains(Assert.IsType<MarkdownParagraphNode>(Assert.Single(item.Children)).Spans, span => span.Kind == TemplateSpanKind.LineBreak);
+    }
+
+    [Theory]
+    [InlineData("a\n\nb", 0)]
+    [InlineData("a\n\n\nb", 1)]
+    [InlineData("a\n\n\n\nb", 2)]
+    [InlineData("a\n   \n \n\nb", 2)]
+    [InlineData("a\n\n[x]: https://example.com\n\nb", 0)]
+    [InlineData("a\n\n\n[x]: https://example.com\n\nb", 1)]
+    [InlineData("```\ncode\n```\n\n\nb", 1)]
+    [InlineData(":::spacer\n:::\n\n\n\nb", 2)]
+    public void ExtraLinesBefore_CountTheLongestRunOfBlankLines(string markdown, int expected)
+    {
+        var nodes = Compile(markdown);
+
+        Assert.Equal(0, nodes[0].ExtraLinesBefore);
+        Assert.Equal(expected, nodes[^1].ExtraLinesBefore);
+    }
+
+    [Fact]
+    public void ExtraLinesBefore_InsideQuotesListsAndIf()
+    {
+        var nodes = Compile("> a\n>\n>\n> b\n\n- c\n\n\n- d\n\n:::if condition=\"x\"\ne\n\n\n\nf\n:::");
+
+        Assert.Equal(1, Assert.IsType<MarkdownQuoteNode>(nodes[0]).Children[1].ExtraLinesBefore);
+        Assert.Equal(1, Assert.IsType<MarkdownListNode>(nodes[1]).Items[1].ExtraLinesBefore);
+        Assert.Equal(2, Assert.IsType<MarkdownIfNode>(nodes[2]).Children[1].ExtraLinesBefore);
+    }
+
+    [Fact]
+    public void ExtraLinesBefore_AreZero_WithBlankLinesCollapse()
+    {
+        var nodes = Compile("a\n\n\n\nb", CommonMark);
+
+        Assert.Equal(0, nodes[1].ExtraLinesBefore);
     }
 
     [Fact]
@@ -412,8 +471,10 @@ public sealed class MarkdownBodyCompilerTests
     private static List<TemplateSpan> Paragraph(string markdown) =>
         Compile(markdown).OfType<MarkdownParagraphNode>().First().Spans.ToList();
 
-    private static List<MarkdownTemplateNode> Compile(string markdown) =>
-        MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md");
+    private static readonly MarkdownSettings CommonMark = new(Breaks: false, BlankLines: false);
+
+    private static List<MarkdownTemplateNode> Compile(string markdown, MarkdownSettings? settings = null) =>
+        MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md", settings);
 
     private static DocumentTemplateException CompileFails(string markdown) =>
         Assert.Throws<DocumentTemplateException>(() => MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md"));

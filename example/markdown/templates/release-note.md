@@ -24,8 +24,7 @@ theme:
 
 # {{ product }} {{ version }}
 
-Released on {{ released | date:d MMMM yyyy }}. This note lists what changed, how to upgrade and what to check
-afterwards. The full history is on [the release page]({{ releaseUrl }}).
+Released on {{ released | date:d MMMM yyyy }}. This note lists what changed, how to upgrade and what to check afterwards. The full history is on [the release page]({{ releaseUrl }}).
 
 ## What's new
 
@@ -35,8 +34,7 @@ afterwards. The full history is on [the release page]({{ releaseUrl }}).
   - `sync.retry`, the number of attempts (default `3`)
   - `sync.timeout`, the time per attempt (default `30s`)
 
-> **Note:** version {{ version }} reads the settings files of earlier versions,
-> but writes them in the new format. Keep a copy if you may need to go back.
+> **Note:** version {{ version }} reads the settings files of earlier versions, but writes them in the new format. Keep a copy if you may need to go back.
 
 ## Upgrade
 
@@ -63,5 +61,4 @@ afterwards. The full history is on [the release page]({{ releaseUrl }}).
 
 ---
 
-Questions? Write to <support@example.com>, or read the
-[documentation](https://example.com/docs/sync).
+Questions? Write to <support@example.com>, or read the [documentation](https://example.com/docs/sync).

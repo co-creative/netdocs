@@ -101,6 +101,10 @@ Supported keys:
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
 - `defaults.paragraph.alignment`
+- `markdown.breaks`: `true` (the default) prints every newline inside a paragraph as a line break; `false` joins the
+  lines with a space, as CommonMark does (see [Line breaks and blank lines](#line-breaks-and-blank-lines))
+- `markdown.blankLines`: `space` (the default) adds a line of space for every blank line beyond the first between two
+  blocks; `collapse` makes any number of blank lines one gap, as CommonMark does
 
 ## Markdown
 
@@ -108,6 +112,10 @@ The body after the front matter is parsed as [CommonMark 0.31.2](https://spec.co
 directives for what Markdown can't say. Placeholders are read first, so they work anywhere (in emphasis, link text
 and destinations, code spans), and a value from the record is never Markdown: `**{{ name }}**` is bold, but a `*` in
 the name prints as `*`.
+
+Two things differ from other Markdown renderers by default, so that the text prints the way it is typed: a newline
+inside a paragraph is a line break, and extra blank lines add space (see
+[Line breaks and blank lines](#line-breaks-and-blank-lines)). Parsing is CommonMark either way.
 
 ### How Markdown renders
 
@@ -117,7 +125,9 @@ the name prints as `*`.
 | `*em*`, `**strong**` | The italic, bold or bold-italic face of the paragraph's font family (a declared family without that face uses its regular face) |
 | `` `code` `` | `theme.codeFontName` (default Courier), at the paragraph's size |
 | Link | Accent colour, clickable: one link annotation per line the link covers. Only `http:`, `https:` and `mailto:` |
-| Hard line break | A forced line break; in justified text the line before it isn't stretched |
+| Newline inside a paragraph | A line break (with `markdown.breaks: false`, a space); in justified text the line before it isn't stretched |
+| Hard line break (`\` at the end of a line) | A line break, also with `markdown.breaks: false` |
+| Blank lines between blocks | One: the block's usual gap. Each one more: a line of space at the body font size (with `markdown.blankLines: collapse`, nothing) |
 | Bullet list | `•` at the first level, `–` at the second, then alternating; the text indented by the marker's width plus 0.25 cm, continuation lines hanging under it |
 | Ordered list | The source's start number and delimiter (`1.` or `1)`), numbers right-aligned in one column |
 | Tight and loose lists | Tight: no space between items. Loose: the paragraph gap |
@@ -138,12 +148,47 @@ without them fails validation, as any missing glyph does.
 Section heading
 ---------------
 
-Thank you for your request. Lines of one paragraph
-are joined with a space.
+Thank you for your request.
+Each line of a paragraph starts a new line.
 ```
 
 ATX (`#`, `##`, `###`) and setext headings (underlined with `===` for level 1 or `---` for level 2) become
 headings; levels 4 to 6 fail validation. Paragraphs are separated by blank lines.
+
+### Line breaks and blank lines
+
+By default the body prints the way it is typed:
+
+```md
+{{ customer.name }}
+{{ customer.street }}
+{{ customer.street2 }}
+{{ customer.city }}
+
+
+
+Dear {{ customer.contact }},
+```
+
+- Every line of the address prints on a line of its own.
+- A line made only of placeholders that bind to empty text is left out, with its line break: a customer without a
+  `street2` gets no empty line between the street and the city. A line with any other text stays
+  (`Ref: {{ reference }}` prints `Ref:`).
+- The four blank lines put the paragraph gap plus three lines of space (at `theme.fontSize`) before "Dear". Only
+  empty lines count, and only the longest run of them: a link reference definition between two blank lines adds
+  nothing. The space is left out at the top of a page, and a positioned `:::paragraph` or `:::image` ignores it.
+
+For prose wrapped over several source lines, or for the plain CommonMark behaviour, set:
+
+```md
+---
+markdown:
+  breaks: false
+  blankLines: collapse
+---
+```
+
+With `breaks: false`, end a line with `\` to break it.
 
 ### Inline formatting
 
@@ -153,7 +198,7 @@ headings; levels 4 to 6 fail validation. Paragraphs are separated by blank lines
 | `**text**` or `__text__` | bold (`***both***` is bold italic) |
 | `` `code` `` | `theme.codeFontName` (default Courier), at the paragraph's size |
 | `[text](https://example.com)`, `<https://example.com>`, `<info@example.com>` | a clickable link in the accent colour |
-| a line ending in `\` or two spaces | a hard line break |
+| a line ending in `\` or two spaces | a hard line break (also with `markdown.breaks: false`) |
 | `\*`, `&amp;`, `&#169;` | the literal character (backslash escapes, entity and numeric references) |
 
 Emphasis inside a heading adds to its bold face. Links may take their destination from the data
@@ -177,7 +222,8 @@ Emphasis inside a heading adds to its bold face. Links may take their destinatio
 Bullets are `•` at the first level and `–` at the second, then alternate. Ordered lists keep the source's start
 number and delimiter, with the numbers right-aligned in one column. A list item's continuation lines hang under its
 text, and nested lists and quotes indent further. A tight list (no blank lines between its items) has no space
-between items; a loose list puts the paragraph gap between them. Lists and quotes split across pages between lines,
+between items; a loose list puts the paragraph gap between them, and each blank line beyond the first adds a line
+of space. Lists and quotes split across pages between lines,
 the marker stays with its item's first line, and each page's part of a quote has its own rule. Directives can't be
 used inside lists or quotes. Lists, quotes and `:::if` blocks nest at most 64 levels deep, and the indentation must
 leave at least 1 cm of the page's width for the text.

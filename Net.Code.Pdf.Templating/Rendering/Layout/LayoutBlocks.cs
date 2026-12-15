@@ -30,6 +30,12 @@ internal abstract record LayoutBlock(int Index)
 
     /// <summary>How far the containers indent the block (points).</summary>
     public double Indent => Containers.Sum(container => container.Indent);
+
+    /// <summary>
+    /// Extra space before the block (points), from blank lines in the template: left out at the top of a page, and
+    /// ignored by positioned blocks.
+    /// </summary>
+    public double SpaceBefore { get; init; }
 }
 
 /// <summary>
@@ -134,6 +140,11 @@ internal static class LayoutBlockMapper
         for (var index = 0; index < blocks.Count; index++)
         {
             var block = Map(blocks[index], index, baseFontSize);
+            if (blocks[index].ExtraLinesBefore > 0)
+            {
+                block = block with { SpaceBefore = blocks[index].ExtraLinesBefore * markerFont.LineHeight(baseFontSize) };
+            }
+
             if (blocks[index].Containers is { Count: > 0 } path)
             {
                 block = block with

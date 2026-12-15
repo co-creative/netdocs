@@ -1,5 +1,14 @@
 # Release Notes
 
+## Unreleased
+
+- **Breaking:** the body prints the way it is typed. A newline inside a paragraph, heading, list item, quote or
+  `:::paragraph` is a line break (it was a space), and each blank line beyond the first between two blocks adds a
+  line of space (they collapsed into one gap). A line made only of placeholders that bind to empty text is left out
+  with its line break, so an empty optional address line leaves no gap. Templates with prose wrapped over several
+  lines join it, or restore the CommonMark behaviour with `markdown: breaks: false` and `blankLines: collapse` in
+  the front matter. See [Line breaks and blank lines](templating/template-format.md#line-breaks-and-blank-lines).
+
 ## 0.1.0-preview.5 (2026-12-15)
 
 - **Breaking:** the template body is CommonMark 0.31.2. Paragraphs, headings and `:::paragraph` bodies take inline

@@ -257,6 +257,7 @@ internal static class LayoutEngine
         {
             (_frameLeft, _frameWidth) = FrameOf(block);
             CloseQuoteRules(block);
+            AddSpaceBefore(block);
             switch (block)
             {
                 case TextBlock { Position: { } position } text:
@@ -295,6 +296,23 @@ internal static class LayoutEngine
                 default:
                     throw new InvalidOperationException($"blocks[{block.Index}] has an unsupported block type.");
             }
+        }
+
+        // Blank-line space: none at the top of a page; when it doesn't fit, the page ends and the block starts the next.
+        private void AddSpaceBefore(LayoutBlock block)
+        {
+            if (block.SpaceBefore <= 0 || AtPageTop || block is PageBreakBlock or TextBlock { Position: not null } or ImageBlock { Position: not null })
+            {
+                return;
+            }
+
+            if (_cursor + block.SpaceBefore >= _bottom - Tolerance)
+            {
+                NewPage();
+                return;
+            }
+
+            _cursor += block.SpaceBefore;
         }
 
         public LaidOutDocument Finish()

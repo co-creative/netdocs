@@ -459,96 +459,115 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         List<int> blockLines,
         IReadOnlyList<DocumentContainerSpec>? containers)
     {
+        // Extra lines of a node that bound to no block (an empty paragraph, a false :::if) go to the next block.
+        var pendingExtraLines = 0;
         foreach (var node in nodes)
         {
-            switch (node)
+            var count = blocks.Count;
+            pendingExtraLines = Math.Max(pendingExtraLines, node.ExtraLinesBefore);
+            BindNode(node, context, blocks, blockLines, containers);
+            if (blocks.Count > count && pendingExtraLines > 0)
             {
-                case MarkdownParagraphNode paragraphNode:
-                {
-                    var spans = BindSpans(paragraphNode.Spans, context);
-                    var text = string.Concat(spans.Select(span => span.Text));
-                    if (string.IsNullOrWhiteSpace(text))
-                    {
-                        continue;
-                    }
-
-                    blocks.Add(new DocumentBlockSpec
-                    {
-                        Type = DocumentBlockTypes.Paragraph,
-                        Text = text,
-                        Spans = spans,
-                        Alignment = _definition.DefaultParagraphAlignment,
-                        Containers = containers
-                    });
-                    blockLines.Add(paragraphNode.LineNumber);
-                    break;
-                }
-                case MarkdownHeadingNode headingNode:
-                {
-                    var spans = BindSpans(headingNode.Spans, context);
-                    var text = string.Concat(spans.Select(span => span.Text));
-                    if (string.IsNullOrWhiteSpace(text))
-                    {
-                        continue;
-                    }
-
-                    blocks.Add(new DocumentBlockSpec
-                    {
-                        Type = DocumentBlockTypes.Heading,
-                        Text = text,
-                        Spans = spans,
-                        Level = headingNode.Level,
-                        Containers = containers
-                    });
-                    blockLines.Add(headingNode.LineNumber);
-                    break;
-                }
-                case MarkdownDirectiveNode directiveNode:
-                    blocks.Add(BindDirective(directiveNode, context));
-                    blockLines.Add(directiveNode.LineNumber);
-                    break;
-                case MarkdownIfNode ifNode:
-                    if (EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber))
-                    {
-                        BindNodes(ifNode.Children, context, blocks, blockLines, containers);
-                    }
-
-                    break;
-                case MarkdownThematicBreakNode breakNode:
-                    blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Containers = containers });
-                    blockLines.Add(breakNode.LineNumber);
-                    break;
-                case MarkdownImageNode imageNode:
-                    blocks.Add(new DocumentBlockSpec
-                    {
-                        Type = DocumentBlockTypes.Image,
-                        ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber),
-                        ImagePathFromData = ContainsPlaceholder(imageNode.Path),
-                        Containers = containers
-                    });
-                    blockLines.Add(imageNode.LineNumber);
-                    break;
-                case MarkdownCodeNode codeNode:
-                {
-                    // An empty code block still shows its (empty) box.
-                    var text = string.Concat(BindSpans(codeNode.Spans, context).Select(span => span.Text));
-                    blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.Code, Text = text, Containers = containers });
-                    blockLines.Add(codeNode.LineNumber);
-                    break;
-                }
-                case MarkdownTableNode tableNode:
-                    blocks.Add(BindTable(tableNode, context, containers));
-                    blockLines.Add(tableNode.LineNumber);
-                    break;
-                case MarkdownQuoteNode quoteNode:
-                    BindNodes(quoteNode.Children, context, blocks, blockLines, [.. containers ?? [], new DocumentContainerSpec { Kind = DocumentContainerKind.Quote }]);
-                    break;
-                case MarkdownListNode listNode:
-                    BindList(listNode, context, blocks, blockLines, containers);
-                    break;
-                default:
-                    throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
+                blocks[count].ExtraLinesBefore = pendingExtraLines;
+                pendingExtraLines = 0;
             }
+        }
+    }
+
+    private void BindNode(
+        MarkdownTemplateNode node,
+        BindingContext context,
+        List<DocumentBlockSpec> blocks,
+        List<int> blockLines,
+        IReadOnlyList<DocumentContainerSpec>? containers)
+    {
+        switch (node)
+        {
+            case MarkdownParagraphNode paragraphNode:
+            {
+                var spans = BindSpans(paragraphNode.Spans, context);
+                var text = string.Concat(spans.Select(span => span.Text));
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    return;
+                }
+
+                blocks.Add(new DocumentBlockSpec
+                {
+                    Type = DocumentBlockTypes.Paragraph,
+                    Text = text,
+                    Spans = spans,
+                    Alignment = _definition.DefaultParagraphAlignment,
+                    Containers = containers
+                });
+                blockLines.Add(paragraphNode.LineNumber);
+                break;
+            }
+            case MarkdownHeadingNode headingNode:
+            {
+                var spans = BindSpans(headingNode.Spans, context);
+                var text = string.Concat(spans.Select(span => span.Text));
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    return;
+                }
+
+                blocks.Add(new DocumentBlockSpec
+                {
+                    Type = DocumentBlockTypes.Heading,
+                    Text = text,
+                    Spans = spans,
+                    Level = headingNode.Level,
+                    Containers = containers
+                });
+                blockLines.Add(headingNode.LineNumber);
+                break;
+            }
+            case MarkdownDirectiveNode directiveNode:
+                blocks.Add(BindDirective(directiveNode, context));
+                blockLines.Add(directiveNode.LineNumber);
+                break;
+            case MarkdownIfNode ifNode:
+                if (EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber))
+                {
+                    BindNodes(ifNode.Children, context, blocks, blockLines, containers);
+                }
+
+                break;
+            case MarkdownThematicBreakNode breakNode:
+                blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Containers = containers });
+                blockLines.Add(breakNode.LineNumber);
+                break;
+            case MarkdownImageNode imageNode:
+                blocks.Add(new DocumentBlockSpec
+                {
+                    Type = DocumentBlockTypes.Image,
+                    ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber),
+                    ImagePathFromData = ContainsPlaceholder(imageNode.Path),
+                    Containers = containers
+                });
+                blockLines.Add(imageNode.LineNumber);
+                break;
+            case MarkdownCodeNode codeNode:
+            {
+                // An empty code block still shows its (empty) box.
+                var text = string.Concat(BindSpans(codeNode.Spans, context).Select(span => span.Text));
+                blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.Code, Text = text, Containers = containers });
+                blockLines.Add(codeNode.LineNumber);
+                break;
+            }
+            case MarkdownTableNode tableNode:
+                blocks.Add(BindTable(tableNode, context, containers));
+                blockLines.Add(tableNode.LineNumber);
+                break;
+            case MarkdownQuoteNode quoteNode:
+                BindNodes(quoteNode.Children, context, blocks, blockLines, [.. containers ?? [], new DocumentContainerSpec { Kind = DocumentContainerKind.Quote }]);
+                break;
+            case MarkdownListNode listNode:
+                BindList(listNode, context, blocks, blockLines, containers);
+                break;
+            default:
+                throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
         }
     }
 
@@ -640,25 +659,37 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.EmptyItem, Containers = itemContainers });
                 blockLines.Add(node.Items[index].LineNumber);
             }
+
+            blocks[count].ExtraLinesBefore = Math.Max(blocks[count].ExtraLinesBefore, node.Items[index].ExtraLinesBefore);
         }
     }
 
     /// <summary>
     /// Binds inline spans: literal text as is, a placeholder's value as literal text in its span's style (never Markdown),
-    /// a hard line break as <c>\n</c>. Neighbouring pieces with the same style and link become one span.
+    /// a hard line break as <c>\n</c>. Neighbouring pieces with the same style and link become one span. With
+    /// <c>markdown.breaks</c>, a line of only placeholders that binds to blank text is left out with its line break.
     /// </summary>
     private List<DocumentSpanSpec> BindSpans(IReadOnlyList<TemplateSpan> spans, BindingContext context)
     {
-        var result = new List<DocumentSpanSpec>();
-        var links = new Dictionary<TemplateLink, string>(ReferenceEqualityComparer.Instance);
-        foreach (var span in spans)
-        {
-            var text = span.Kind switch
+        var bound = spans
+            .Select(span => span.Kind switch
             {
                 TemplateSpanKind.Placeholder => Interpolate(span.Text, context, span.LineNumber),
                 TemplateSpanKind.LineBreak => "\n",
                 _ => span.Text
-            };
+            })
+            .ToArray();
+        if (_definition.Markdown.Breaks)
+        {
+            DropEmptyPlaceholderLines(spans, bound);
+        }
+
+        var result = new List<DocumentSpanSpec>();
+        var links = new Dictionary<TemplateLink, string>(ReferenceEqualityComparer.Instance);
+        for (var index = 0; index < spans.Count; index++)
+        {
+            var span = spans[index];
+            var text = bound[index];
             if (text.Length == 0)
             {
                 continue;
@@ -684,6 +715,64 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
 
         return result;
+    }
+
+    // Clears, in bound, each line (the spans between line breaks) made of placeholders and blank text that bound to
+    // blank text, with the line break after it (or, for the last line, before it). A line with literal text stays.
+    private static void DropEmptyPlaceholderLines(IReadOnlyList<TemplateSpan> spans, string[] bound)
+    {
+        var start = 0;
+        for (var end = 0; end <= spans.Count; end++)
+        {
+            if (end < spans.Count && spans[end].Kind != TemplateSpanKind.LineBreak)
+            {
+                continue;
+            }
+
+            var lineHasBreak = end < spans.Count || start > 0;
+            if (lineHasBreak && IsEmptyPlaceholderLine(spans, bound, start, end))
+            {
+                for (var i = start; i < end; i++)
+                {
+                    bound[i] = string.Empty;
+                }
+
+                if (end < spans.Count)
+                {
+                    bound[end] = string.Empty;
+                }
+                else
+                {
+                    // The last line: drop the break before it, unless an earlier empty line took it already.
+                    bound[start - 1] = string.Empty;
+                }
+            }
+
+            start = end + 1;
+        }
+    }
+
+    private static bool IsEmptyPlaceholderLine(IReadOnlyList<TemplateSpan> spans, string[] bound, int start, int end)
+    {
+        var hasPlaceholder = false;
+        for (var i = start; i < end; i++)
+        {
+            if (spans[i].Kind == TemplateSpanKind.Placeholder)
+            {
+                hasPlaceholder = true;
+            }
+            else if (!string.IsNullOrWhiteSpace(spans[i].Text))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(bound[i]))
+            {
+                return false;
+            }
+        }
+
+        return hasPlaceholder;
     }
 
     // The destination with its placeholders bound; a scheme that comes from the data is checked here.

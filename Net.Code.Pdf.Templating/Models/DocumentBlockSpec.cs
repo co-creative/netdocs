@@ -63,4 +63,7 @@ internal sealed class DocumentBlockSpec
 
     /// <summary>The block quotes and list items around the block, outermost first; <see langword="null"/> for none.</summary>
     public IReadOnlyList<DocumentContainerSpec>? Containers { get; init; }
+
+    /// <summary>Body lines of extra space before the block, from blank lines in the template (0 for none).</summary>
+    public int ExtraLinesBefore { get; set; }
 }
