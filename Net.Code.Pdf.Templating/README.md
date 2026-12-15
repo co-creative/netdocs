@@ -58,7 +58,7 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 
 ## Features
 
-- Templates: Markdown headings and paragraphs, `:::` directives for positioned text, images, tables (with repeating
+- Templates: CommonMark headings and paragraphs with bold, italic, code and clickable links, `:::` directives for positioned text, images, tables (with repeating
   header rows, zebra rows, `header=false`, `borders=grid|rows|none`), conditionals, spacers, dividers and page breaks.
 - Formatting: `{{ value | number:2 }}`, `currency:EUR`, `percent`, `date:d MMMM yyyy`, `default:"-"` in the
   template's `culture` (or one set per render).

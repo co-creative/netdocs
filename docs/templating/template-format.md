@@ -3,7 +3,8 @@
 A template is a Markdown file (`.md` or `.markdown`), used by the library and the `netpdf` CLI alike:
 
 - YAML front matter for the document, page and theme settings.
-- Markdown for headings and paragraphs.
+- A body in [CommonMark](https://spec.commonmark.org/0.31.2/): headings, paragraphs and inline formatting (emphasis,
+  code, links, line breaks), see [Markdown](#markdown).
 - `:::` directives for positioned blocks, images, tables, conditionals and page flow.
 
 ## Data Contract
@@ -22,7 +23,8 @@ A template is a Markdown file (`.md` or `.markdown`), used by the library and th
   they print exactly as they are.
 - For a backslash directly before a placeholder, double it: `\\` right before `{{` or `}}` writes one backslash and
   the braces keep their meaning, so `C:\out\\{{ file }}` prints `C:\out\` followed by the value, and `\\\{{` prints
-  `\{{`. A backslash anywhere else prints as is (`a\\b` stays `a\\b`). Inside a quoted value (a directive
+  `\{{`. Elsewhere a backslash follows Markdown: before punctuation it escapes it (`5 \* 3` prints `5 * 3`,
+  `a\\b` prints `a\b`), before anything else it prints as is (`C:\out`). Inside a quoted value (a directive
   attribute such as `path="..."`, a quoted front matter value or table cell) `\\` is already read as one backslash,
   so write `\\\\{{` there: `path="img\\\\{{ logo }}"` reads `img\` and the value.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
@@ -58,7 +60,8 @@ Supported keys:
 - `culture`: an IETF tag such as `nl-BE`, `fr-BE` or `en-GB` for the formatting filters (see
   [Formatting values](#formatting-values)); without it the invariant culture applies
 - `conformance`: `pdfa-2b` or `pdfa-3b` renders an archival PDF/A file, `none` (the default) a plain PDF; it needs a
-  declared TrueType font as `theme.fontName` (see [Fonts](#fonts)) and RGB or grayscale JPEGs (a CMYK JPEG fails
+  declared TrueType font as `theme.fontName` (and as `theme.codeFontName` when the template has code spans, see
+  [Fonts](#fonts)) and RGB or grayscale JPEGs (a CMYK JPEG fails
   validation). The CLI's `--conformance` and the library's
   `RenderSettings.Conformance` override it. Attachments (PDF/A-3b) are added through the library, see
   [Archiving and attachments](library-usage.md#archiving-and-attachments).
@@ -67,6 +70,7 @@ Supported keys:
 - `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
 - `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
 - `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
+- `theme.codeFontName`: the font family of code spans, a declared family or a standard font; default `Courier`
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
@@ -133,6 +137,8 @@ theme:
 ```
 
 - `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
+- Code spans use `theme.codeFontName` (default `Courier`), a declared family or a standard font, in the bold or
+  italic face of the text around them. Its characters are checked against that family.
 - Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
   font's licence allows embedding. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
   "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
@@ -166,7 +172,10 @@ usage](library-usage.md#assets)).
 ## Rendering
 
 - Text wraps at spaces (a word longer than the line breaks at the character that no longer fits) and is aligned
-  left, center, right or justify; the last line of a justified paragraph is left-aligned.
+  left, center, right or justify; the last line of a justified paragraph, and a line that ends in a hard line break,
+  is left-aligned. A line may mix styles (regular, bold, italic, code, links); each piece is measured in its own face,
+  and a word stays whole across a change of style (`**net**work`).
+- Links are drawn in `theme.accentColor` and are clickable: each line a link covers gets a link annotation.
 - A soft hyphen (U+00AD, `&shy;` in HTML) marks where a word may be hyphenated: it is invisible inside a line, and
   when the line breaks there it prints as `-`. A word that doesn't fit breaks at its last soft hyphen that fits
   with the hyphen, before it would move to the next line or break at a character. The font needs a glyph for `-`,
@@ -185,28 +194,57 @@ usage](library-usage.md#assets)).
   creation date, document ID derived from the content), on any operating system with Microsoft's .NET builds (see
   the compression note in [library usage](library-usage.md#output)).
 
-## Markdown Blocks
+## Markdown
 
-### Headings
+The body after the front matter is parsed as [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/), with
+directives for what Markdown can't say. Placeholders are read first, so they work anywhere (in emphasis, link text
+and destinations, code spans), and a value from the record is never Markdown: `**{{ name }}**` is bold, but a `*` in
+the name prints as `*`.
 
-Use Markdown headings:
-
-```md
-## Section heading
-### Subheading
-```
-
-Mapped to `Heading` blocks with corresponding level.
-
-### Paragraphs
-
-Plain Markdown paragraphs are mapped to `Paragraph` blocks.
+### Headings and paragraphs
 
 ```md
-This is a normal paragraph.
+# Quote {{ number }}
 
-This is another one.
+Section heading
+---------------
+
+Thank you for your request. Lines of one paragraph
+are joined with a space.
 ```
+
+ATX (`#`, `##`, `###`) and setext headings (underlined with `===` for level 1 or `---` for level 2) become
+headings; levels 4 to 6 fail validation. Paragraphs are separated by blank lines.
+
+### Inline formatting
+
+| Markdown | Renders as |
+|---|---|
+| `*text*` or `_text_` | italic |
+| `**text**` or `__text__` | bold (`***both***` is bold italic) |
+| `` `code` `` | `theme.codeFontName` (default Courier), at the paragraph's size |
+| `[text](https://example.com)`, `<https://example.com>`, `<info@example.com>` | a clickable link in the accent colour |
+| a line ending in `\` or two spaces | a hard line break |
+| `\*`, `&amp;`, `&#169;` | the literal character (backslash escapes, entity and numeric references) |
+
+Emphasis inside a heading adds to its bold face. Links may take their destination from the data
+(`[Pay online]({{ paymentUrl }})`); `:::paragraph` bodies are inline Markdown too.
+
+### Not supported
+
+These fail validation with a message naming the line:
+
+- HTML, as blocks (`<div>`) or inline (`Line<br>break`).
+- Links other than `http:`, `https:` and `mailto:` (anchors `#totals`, relative paths, `javascript:`). A destination
+  from the data is checked per record, and a record with another scheme fails naming the record and the line.
+- Images inside text (`Signed ![](sig.png) by us`). An image alone in its paragraph isn't rendered yet either; use
+  `:::image`.
+- Lists, block quotes, code blocks, thematic breaks (`---` between paragraphs; use `:::divider`) and pipe tables:
+  they're recognised and will be rendered in a later version.
+
+Text that was plain before can now have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting
+with `-`, `+`, `*`, `1.` or `>`, lines indented four spaces, and a line of `---` or `===` under a paragraph line
+(which makes it a heading). Escape such a character with a backslash (`\*`) to print it.
 
 ## Directives
 
@@ -217,6 +255,8 @@ This is another one.
 Text with {{ placeholders }}.
 :::
 ```
+
+The body is inline Markdown (emphasis, code, links), joined into one paragraph.
 
 Supported attributes:
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`

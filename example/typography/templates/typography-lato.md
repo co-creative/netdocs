@@ -94,6 +94,8 @@ Sed lectus. Integer euismod lacus luctus magna. Quisque cursus, metus vitae phar
 
 Sed non quam. In vel mi sit amet augue congue elementum. Morbi in ipsum sit amet pede facilisis laoreet. Donec lacus nunc, viverra nec, blandit vel, egestas et, augue. Vestibulum tincidunt malesuada tellus. Ut ultrices ultrices enim. Curabitur sit amet mauris.
 
+Plura de *typographia* et **litteris** in [commonmark.org](https://commonmark.org) leguntur.
+
 ## Appendix
 
 ### A. Tabula exempli
