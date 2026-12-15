@@ -17,6 +17,18 @@ Validate with sample data:
 netpdf template validate --template .\templates\invoice.md --data .\data\invoices.single.json
 ```
 
+Fail on [warnings](template-format.md#warnings) too, for example in CI:
+
+```powershell
+netpdf template validate --template .\templates\invoice.md --warnings-as-errors
+```
+
+See how the body was read, one line per block, with the warnings:
+
+```powershell
+netpdf template explain --template .\templates\invoice.md
+```
+
 ## Render Single PDF
 
 When the input array contains one record, `--output` is a file path.

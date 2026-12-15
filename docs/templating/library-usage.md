@@ -216,11 +216,30 @@ wrong type for a filter, invalid blocks and missing or unsupported images. With 
 prevents rendering with their conformance level, attachments and XMP metadata, and binds with their culture.
 Template errors were already reported by parsing.
 
+### Warnings
+
+```csharp
+var template = DocumentTemplate.Parse("Total due\n---\n");
+foreach (TemplateWarning warning in template.Warnings)
+{
+    Console.WriteLine($"line {warning.Line}: {warning.Code} {warning.Message}");
+}
+```
+
+`Warnings` lists text that parses but probably doesn't mean what it looks like, by line: a `---` line under text
+(a heading, not a divider), a single list item numbered like a year, text indented into a code block, a `[note]`
+without a link definition, extra blank lines with `markdown.blankLines: collapse`. Each `TemplateWarning` has a
+stable `Code` (`SETEXT_HEADING`, `ORDERED_LIST_START`, `INDENTED_CODE`, `UNDEFINED_REFERENCE`,
+`COLLAPSED_BLANK_LINES`), the template `Line` and a `Message` that says what to write instead. Warnings never fail
+parsing or rendering; they are computed once when the template is parsed, not per record. See
+[Warnings](template-format.md#warnings).
+
 ## Errors
 
 Every error is a `DocumentTemplateException` whose message names the template, the line and the record (its index
 counted from 1, or `RenderSettings.RecordId`), plus the field, filter or asset path involved: a missing field
-(`Field 'customer.vat' could not be resolved`), a filter on a value of the wrong type, an invalid block, a missing
+(`Field 'customer.vat' could not be resolved`; when a name in the record is close, the message ends with a
+suggestion: `Field 'custmer.vat' could not be resolved. Did you mean 'customer'?`), a filter on a value of the wrong type, an invalid block, a missing
 image, a table row that doesn't fit on a page, or a render setting that can't be honoured (a standard font with a
 conformance level, attachments with PDF/A-2b, duplicate attachment names). Its properties carry the same information: `TemplateName`, `Line` (when known), `Record` (`null` at parse time) and
 `Errors` (all messages, when there are several). An empty template, a record that isn't a JSON object or can't be
@@ -234,7 +253,7 @@ an empty path).
 ## Public API
 
 The package's public types are the ones above: `DocumentTemplate` and `DocumentTemplateException` (namespace
-`Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `PdfConformance`,
+`Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `TemplateWarning`, `PdfConformance`,
 `PdfAttachment` and `AttachmentRelationship` (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
 `DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`
 (`Net.Code.Pdf.Templating.Assets`). Everything else is internal and may change between versions.

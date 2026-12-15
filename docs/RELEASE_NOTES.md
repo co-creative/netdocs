@@ -8,6 +8,17 @@
   with its line break, so an empty optional address line leaves no gap. Templates with prose wrapped over several
   lines join it, or restore the CommonMark behaviour with `markdown: breaks: false` and `blankLines: collapse` in
   the front matter. See [Line breaks and blank lines](templating/template-format.md#line-breaks-and-blank-lines).
+- Template warnings: text that parses but probably doesn't mean what it looks like (a `---` line under text, a
+  single list item numbered like a year, text indented into a code block, a `[note]` without a definition, extra
+  blank lines with `blankLines: collapse`) is listed in `DocumentTemplate.Warnings` (`TemplateWarning`: code, line,
+  message). Warnings never fail parsing or rendering. See [Warnings](templating/template-format.md#warnings).
+- Errors about an unknown directive, directive attribute, filter, front matter key or record field suggest the
+  closest known name (`Did you mean 'rowsFrom'?`).
+- **Breaking:** directive attribute names are case-sensitive: `:::table rowsfrom=lines` fails, suggesting
+  `rowsFrom` (it was accepted).
+- CLI: `template validate` lists the warnings after its result, and `--warnings-as-errors` makes them fail it;
+  `template render` prints them on stderr once per run; the new `template explain --template <file>` shows how the
+  body was read, one line per block, with the warnings. See the [CLI reference](CLI.md).
 
 ## 0.1.0-preview.5 (2026-12-15)
 

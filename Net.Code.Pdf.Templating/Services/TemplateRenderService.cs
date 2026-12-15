@@ -17,7 +17,13 @@ internal interface ITemplateRenderService
     /// </summary>
     RenderResult Render(RenderOptions options, CancellationToken cancellationToken = default);
 
-    ValidationResult Validate(TemplateValidationOptions options);
+    TemplateValidationReport Validate(TemplateValidationOptions options);
+
+    /// <summary>
+    /// Parses a template and returns how its body was read and its warnings. An invalid template throws a
+    /// <see cref="DocumentTemplateException"/>.
+    /// </summary>
+    TemplateExplanation Explain(string templateContent, string templateName);
 }
 
 /// <summary>
@@ -80,10 +86,10 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         cancellationToken.ThrowIfCancellationRequested();
         staging.Commit();
 
-        return new RenderResult(outputPaths);
+        return new RenderResult(outputPaths) { Warnings = template.Warnings };
     }
 
-    public ValidationResult Validate(TemplateValidationOptions options)
+    public TemplateValidationReport Validate(TemplateValidationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -93,7 +99,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         }
         catch (DocumentTemplateException ex)
         {
-            return new ValidationResult(false, ex.Errors);
+            return new TemplateValidationReport(false, ex.Errors);
         }
 
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
@@ -109,18 +115,18 @@ internal sealed class TemplateRenderService : ITemplateRenderService
                 .Conformance;
             if (options.Records is null)
             {
-                return ValidationResult.Success();
+                return TemplateValidationReport.From(ValidationResult.Success(), template.Warnings);
             }
 
             records = ResolveRecords(options.Records.Value, options.TemplateName!);
         }
         catch (DocumentTemplateException ex)
         {
-            return new ValidationResult(false, ex.Errors);
+            return new TemplateValidationReport(false, ex.Errors);
         }
         catch (Exception ex)
         {
-            return ValidationResult.Failure(ex.Message);
+            return new TemplateValidationReport(false, [ex.Message]);
         }
 
         var errors = new List<string>();
@@ -137,9 +143,16 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             }
         }
 
-        return errors.Count == 0
-            ? ValidationResult.Success()
-            : new ValidationResult(false, errors);
+        return new TemplateValidationReport(errors.Count == 0, errors) { Warnings = template.Warnings };
+    }
+
+    public TemplateExplanation Explain(string templateContent, string templateName)
+    {
+        ArgumentNullException.ThrowIfNull(templateContent);
+
+        EnsureMarkdownTemplateName(templateName);
+        var template = CreateTemplate(templateContent, templateName, ResolveTemplateBaseDirectory(templateName, _fileSystem), assetRoot: null);
+        return new TemplateExplanation(template.Outline, template.Warnings);
     }
 
     private DocumentTemplate CreateTemplate(

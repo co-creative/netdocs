@@ -5,8 +5,8 @@ using System.Runtime.InteropServices;
 namespace Net.Code.Pdf.Commands;
 
 /// <summary>
-/// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c> and
-/// <c>template validate</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c>,
+/// <c>template validate</c> and <c>template explain</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
 /// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
@@ -175,6 +175,7 @@ public static class NetPdfCommandLine
         {
             CreateRenderCommand(stdin),
             CreateValidateCommand(stdin),
+            CreateExplainCommand(stdin),
         };
     }
 
@@ -257,6 +258,10 @@ public static class NetPdfCommandLine
             Description = "Also check that the template can be rendered as pdfa-2b or pdfa-3b.",
         };
         var assets = CreateAssetsOption();
+        var warningsAsErrors = new Option<bool>("--warnings-as-errors")
+        {
+            Description = "Fail (exit code 1) when the template has warnings.",
+        };
 
         var command = new Command("validate", "Validate a template, optionally against sample JSON array data.")
         {
@@ -264,13 +269,33 @@ public static class NetPdfCommandLine
             data,
             conformance,
             assets,
+            warningsAsErrors,
         };
 
         command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Validate(
             parseResult.GetRequiredValue(template),
             parseResult.GetValue(data),
             parseResult.GetValue(conformance),
-            parseResult.GetValue(assets)));
+            parseResult.GetValue(assets),
+            parseResult.GetValue(warningsAsErrors)));
+
+        return command;
+    }
+
+    private static Command CreateExplainCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+
+        var command = new Command("explain", "Show how a template's body was read, one line per block, and its warnings.")
+        {
+            template,
+        };
+
+        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Explain(parseResult.GetRequiredValue(template)));
 
         return command;
     }

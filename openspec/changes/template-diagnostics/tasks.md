@@ -13,7 +13,7 @@
 
 ## 3. CLI
 
-- [ ] 3.1 `template validate`: warnings after the result; `--warnings-as-errors` (exit 1)
-- [ ] 3.2 `template render`: warnings on stderr once per run
-- [ ] 3.3 `template explain --template <file>`: the outline and the warnings; exit 1 with the error when parsing fails
-- [ ] 3.4 Docs: `CLI.md`, `template-format.md` (warnings), `library-usage.md` (`Warnings`), release notes
+- [x] 3.1 `template validate`: warnings after the result; `--warnings-as-errors` (exit 1)
+- [x] 3.2 `template render`: warnings on stderr once per run
+- [x] 3.3 `template explain --template <file>`: the outline and the warnings; exit 1 with the error when parsing fails
+- [x] 3.4 Docs: `CLI.md`, `template-format.md` (warnings), `library-usage.md` (`Warnings`), release notes

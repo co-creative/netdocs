@@ -7,7 +7,7 @@ commands, see the [CLI examples](templating/cli-examples.md).
 The CLI isn't published as a package yet: run it from a clone of the repository with
 `dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
-## Template render and validate
+## Template render, validate and explain
 
 `netpdf template render` renders one PDF per record:
 
@@ -21,6 +21,10 @@ The CLI isn't published as a package yet: run it from a clone of the repository 
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
 | `--force` | Replace output files that already exist. |
 
+When the template has [warnings](templating/template-format.md#warnings) (text that parses but probably doesn't mean
+what it looks like), `render` prints them on stderr once, however many records it renders, and renders as usual:
+`Warning: quote.md line 4: SETEXT_HEADING ...`.
+
 `netpdf template validate` checks a template without writing anything:
 
 | Option | Meaning |
@@ -29,6 +33,32 @@ The CLI isn't published as a package yet: run it from a clone of the repository 
 | `--data <file>` | Optional sample data (a JSON array, or `-` for standard input): also checks every record. |
 | `--assets <dir>` | As for `render`. |
 | `--conformance <level>` | Also checks that the template can be rendered as `pdfa-2b` or `pdfa-3b`. |
+| `--warnings-as-errors` | Fails (exit code 1) when the template has warnings. |
+
+After "Template is valid." it lists the template's warnings, each with its line and code, and still returns 0;
+with `--warnings-as-errors` a warning fails the command, on stderr. When the template has errors, the warnings
+follow them.
+
+`netpdf template explain --template <file>` shows how the body was read: one line per block with its template
+line, its kind indented by nesting (heading with its level, paragraph, list with its type, items and tight or
+loose, item, quote, code block, thematic break, image, table with its columns and rows, and each directive with its
+attributes), and the codes of its warnings; then the warnings. A template that doesn't parse returns 1 with the
+error.
+
+```text
+ 4  heading 1      Quote {{ number }}
+ 6  paragraph      warning UNDEFINED_REFERENCE
+ 8  list           bullet, 2 items, tight
+ 8    item
+ 8      paragraph
+13  :::table       rowsFrom=lines, 2 columns, 1 row
+19  :::if          condition=paid
+20    heading 2    Total due  warning SETEXT_HEADING
+
+Warnings (2):
+- line 6: UNDEFINED_REFERENCE '[note]' prints as text: ...
+- line 21: SETEXT_HEADING The '---' line directly under 'Total due' makes it a level-2 heading; ...
+```
 
 The data is always a JSON array: one record gives one file, several give a directory of files named with `--name`.
 Two records whose names differ only in case

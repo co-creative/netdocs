@@ -17,7 +17,8 @@ public sealed class CommandLineParserTests
     [InlineData("merge", "--output,--force")]
     [InlineData("split", "--ranges,--output,--suffixes,--force")]
     [InlineData("template render", "--template,--data,--output,--name,--force,--conformance,--assets")]
-    [InlineData("template validate", "--template,--data,--conformance,--assets")]
+    [InlineData("template validate", "--template,--data,--conformance,--assets,--warnings-as-errors")]
+    [InlineData("template explain", "--template")]
     public void Command_HasExactlyTheDocumentedOptions(string path, string options)
     {
         var command = Find(path);
@@ -32,6 +33,7 @@ public sealed class CommandLineParserTests
     [InlineData("split", "input")]
     [InlineData("template render", "")]
     [InlineData("template validate", "")]
+    [InlineData("template explain", "")]
     public void Command_HasExactlyTheDocumentedArguments(string path, string arguments)
     {
         var command = Find(path);
@@ -57,6 +59,8 @@ public sealed class CommandLineParserTests
     [InlineData("template validate", "--data", false)]
     [InlineData("template validate", "--conformance", false)]
     [InlineData("template validate", "--assets", false)]
+    [InlineData("template validate", "--warnings-as-errors", false)]
+    [InlineData("template explain", "--template", true)]
     public void Option_IsRequiredOnlyWhenItHasNoDefault(string path, string option, bool required)
     {
         Assert.Equal(required, Find(path).Options.Single(o => o.Name == option).Required);
@@ -303,6 +307,7 @@ public sealed class CommandLineParserTests
     [InlineData("Option '--output' is required.", "merge", "a.pdf", "b.pdf")]
     [InlineData("Option '--ranges' is required.", "split", "a.pdf")]
     [InlineData("Option '--template' is required.", "template", "validate")]
+    [InlineData("Option '--template' is required.", "template", "explain")]
     [InlineData("Option '--data' is required.", "template", "render", "--template", "t.md", "--output", "o.pdf")]
     public void MissingRequiredOption_ReturnsOneWithErrorOnStderr(string message, params string[] args)
     {

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Services;
@@ -6,7 +8,7 @@ using Net.Code.Pdf.Validation;
 namespace Net.Code.Pdf.Commands;
 
 /// <summary>
-/// The <c>template render</c> and <c>template validate</c> commands. <see cref="NetPdfCommandLine"/> maps the
+/// The <c>template render</c>, <c>template validate</c> and <c>template explain</c> commands. <see cref="NetPdfCommandLine"/> maps the
 /// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
 /// (the console by default).
 /// </summary>
@@ -68,6 +70,12 @@ public sealed class TemplateCommands
                     AssetRoot: assetRoot),
                 cancellationToken);
 
+            // Warnings are about the template, so they are written once, whatever the number of records.
+            foreach (var warning in result.Warnings)
+            {
+                Error.WriteLine($"Warning: {Path.GetFileName(templatePath)} {warning}");
+            }
+
             Output.WriteLine($"Created {result.WrittenFiles.Count} file(s):");
             foreach (var path in result.WrittenFiles)
             {
@@ -88,7 +96,12 @@ public sealed class TemplateCommands
         }
     }
 
-    public int Validate(string template, string? data = null, string? conformance = null, string? assets = null)
+    public int Validate(
+        string template,
+        string? data = null,
+        string? conformance = null,
+        string? assets = null,
+        bool warningsAsErrors = false)
     {
         try
         {
@@ -106,24 +119,99 @@ public sealed class TemplateCommands
                     Conformance: level,
                     AssetRoot: assetRoot));
 
-            if (result.IsValid)
+            if (result.IsValid && (result.Warnings.Count == 0 || !warningsAsErrors))
             {
                 Output.WriteLine("Template is valid.");
+                WriteWarnings(Output, result.Warnings);
                 return 0;
             }
 
-            Error.WriteLine("Template validation failed:");
-            foreach (var error in result.Errors)
+            if (result.IsValid)
             {
-                Error.WriteLine($"- {error}");
+                Error.WriteLine(
+                    $"Template validation failed: {result.Warnings.Count} warning(s), which --warnings-as-errors makes errors.");
+            }
+            else
+            {
+                Error.WriteLine("Template validation failed:");
+                foreach (var error in result.Errors)
+                {
+                    Error.WriteLine($"- {error}");
+                }
             }
 
+            WriteWarnings(Error, result.Warnings);
             return 1;
         }
         catch (Exception ex)
         {
             Error.WriteLine(ex.Message);
             return 1;
+        }
+    }
+
+    /// <summary>
+    /// Prints how the template's body was read, one line per block (template line, kind indented by nesting, detail
+    /// and the codes of its warnings), then the warnings.
+    /// </summary>
+    public int Explain(string template)
+    {
+        try
+        {
+            var templatePath = NormalizeExistingPath(template, nameof(template));
+            var explanation = _templateService.Explain(File.ReadAllText(templatePath), templatePath);
+
+            var lineWidth = explanation.Outline.Count == 0 ? 1 : explanation.Outline.Max(entry => entry.Line).ToString(CultureInfo.InvariantCulture).Length;
+            var kindWidth = explanation.Outline.Count == 0 ? 0 : explanation.Outline.Max(entry => (2 * entry.Depth) + entry.Kind.Length);
+            foreach (var entry in explanation.Outline)
+            {
+                var line = new StringBuilder();
+                line.Append(entry.Line.ToString(CultureInfo.InvariantCulture).PadLeft(lineWidth))
+                    .Append("  ")
+                    .Append((new string(' ', 2 * entry.Depth) + entry.Kind).PadRight(kindWidth));
+                if (entry.Detail.Length != 0)
+                {
+                    line.Append("  ").Append(entry.Detail);
+                }
+
+                if (entry.WarningCodes.Count != 0)
+                {
+                    line.Append("  warning ").Append(string.Join(", ", entry.WarningCodes));
+                }
+
+                Output.WriteLine(line.ToString().TrimEnd());
+            }
+
+            Output.WriteLine();
+            if (explanation.Warnings.Count == 0)
+            {
+                Output.WriteLine("No warnings.");
+            }
+            else
+            {
+                WriteWarnings(Output, explanation.Warnings);
+            }
+
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    private static void WriteWarnings(TextWriter writer, IReadOnlyList<TemplateWarning> warnings)
+    {
+        if (warnings.Count == 0)
+        {
+            return;
+        }
+
+        writer.WriteLine($"Warnings ({warnings.Count}):");
+        foreach (var warning in warnings)
+        {
+            writer.WriteLine($"- {warning}");
         }
     }
 
