@@ -5,9 +5,9 @@
 
 ## 2. Checks
 
-- [ ] 2.1 Template check: placeholders, `rowsFrom` (an array), conditions, image paths, link destinations; item-then-record scopes and `record.`; suggestions
-- [ ] 2.2 Filter and type compatibility (`number`/`currency`/`percent`, `date`; `default` and `any` everywhere)
-- [ ] 2.3 Record check before binding: all problems with JSON paths in one error naming the record; undeclared fields allowed
+- [x] 2.1 Template check: placeholders, `rowsFrom` (an array), conditions, image paths, link destinations; item-then-record scopes and `record.`; suggestions
+- [x] 2.2 Filter and type compatibility (`number`/`currency`/`percent`, `date`; `default` and `any` everywhere)
+- [x] 2.3 Record check before binding: all problems with JSON paths in one error naming the record; undeclared fields allowed
 
 ## 3. Inference and export
 

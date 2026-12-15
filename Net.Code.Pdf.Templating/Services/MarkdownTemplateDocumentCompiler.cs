@@ -41,6 +41,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
 
         ValidateStaticNodes(_definition.Nodes);
+
+        // With a data declaration, every path the template uses must name a declared field of a suitable type.
+        if (_definition.Data is { } data && DataShapeChecker.Check(data, DataUses()) is { } problem)
+        {
+            throw CreateBindingException(problem.Line, problem.Message);
+        }
     }
 
     /// <summary>Whether the template has code spans, which are set in the code font.</summary>

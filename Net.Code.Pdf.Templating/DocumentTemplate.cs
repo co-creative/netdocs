@@ -298,6 +298,7 @@ public sealed partial class DocumentTemplate
                 recordLabel);
         }
 
+        ValidateDeclaredData(record, recordLabel);
         var bound = _compiler.Bind(record, recordReference, culture ?? Culture);
 
         var errors = DocumentTemplateSpecValidator.ValidateRecord(bound.Spec);
@@ -315,6 +316,36 @@ public sealed partial class DocumentTemplate
 
         ValidateImages(bound, recordLabel, conformance);
         return bound;
+    }
+
+    /// <summary>
+    /// Checks a record against the template's <c>data:</c> declaration, when it has one: every problem, each with its
+    /// JSON path and the line that declares the field, in one error naming the record.
+    /// </summary>
+    private void ValidateDeclaredData(JsonElement record, string recordLabel)
+    {
+        if (_compiler.Definition.Data is not { } shape)
+        {
+            return;
+        }
+
+        var problems = DataRecordValidator.Validate(shape, record);
+        if (problems.Count == 0)
+        {
+            return;
+        }
+
+        // Located here, not with Locate: a field named like a front matter key (page, theme) isn't that key.
+        var located = problems
+            .Select(problem => $"{problem} (in '{Name}' at line {problem.Line} for record {recordLabel})")
+            .ToArray();
+        throw new DocumentTemplateException(
+            $"Record {recordLabel} for '{Name}' doesn't match the template's data declaration:{Environment.NewLine}" +
+            string.Join(Environment.NewLine, located),
+            Name,
+            problems[0].Line,
+            recordLabel,
+            located);
     }
 
     /// <summary>

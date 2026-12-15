@@ -199,7 +199,7 @@ internal static class ValueFormatter
         {
             if (DateTime.TryParseExact(
                 raw,
-                ["yyyy-MM-dd", "yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-ddTHH:mm:ss.FFFFFFF"],
+                [.. DataRecordValidator.DateFormats, .. DataRecordValidator.LocalDateTimeFormats],
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
                 out var local))
@@ -219,7 +219,7 @@ internal static class ValueFormatter
             // With an offset or 'Z', the time is printed as written (never converted to the machine's time zone).
             if (DateTimeOffset.TryParseExact(
                 raw,
-                ["yyyy-MM-ddTHH:mmK", "yyyy-MM-ddTHH:mm:ssK", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK"],
+                DataRecordValidator.OffsetDateTimeFormats,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
                 out var withOffset))
