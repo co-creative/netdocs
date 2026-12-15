@@ -105,5 +105,18 @@
 
 ## 6. Docs and release
 
-- [ ] 6.1 `template-format.md` rewritten (CommonMark plus tables plus directives, rendering choices); library usage, `QUICKSTART.md`, examples
-- [ ] 6.2 A veraPDF sample with lists, code and links; release notes (no migration section)
+- [x] 6.1 `template-format.md` rewritten (CommonMark plus tables plus directives, rendering choices); library usage, `QUICKSTART.md`, examples
+  - `template-format.md`: an overview with a complete template, then Markdown (with a table of how each construct
+    renders), directives (with an overview table), formatting, fonts, rendering and validation (the Markdown rules
+    added). The quick start and the playground's quote use bold text, a link and a pipe table; the feature lists of
+    the site, the package README and the root README name the Markdown. `library-usage.md` holds no template syntax.
+  - `DocsSnippetTests` parses every `md` snippet of the user docs, so a snippet can't keep removed syntax.
+- [x] 6.2 A veraPDF sample with lists, code and links; release notes (no migration section)
+  - `example/markdown/`: a release note with headings, emphasis, inline code, links (one from the data), a nested
+    list, an ordered list with code blocks, a quote, a data-driven pipe table, a thematic break and the letterhead's
+    SVG. Code is in JetBrains Mono 2.305 (SIL OFL 1.1, static TrueType, `example/fonts/JetBrainsMono` with its
+    `OFL.txt`). CI validates it as PDF/A-2b with veraPDF; it is on the site, in `EXAMPLES.md` and a playground sample
+    (rendered as PDF/A-2b and 3b in `PlaygroundTests`). The playground now embeds the fonts' OFL texts with them.
+  - Not checked here: how the note looks. PdfPig confirms the words, fonts, positions and links; no rasteriser was
+    available locally. Look at the site's PDF once.
+  - Validated locally too, with the pinned veraPDF image run through `wslc`: all six PDF/A samples pass.

@@ -15,6 +15,18 @@ an item table with zebra rows, a totals table without borders and Dutch page num
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/invoices/data/invoices.batch.json)
 - Try it: [open the invoice in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=invoice)
 
+## Markdown
+
+A release note that shows the Markdown a template can hold: headings, bold, italic and inline code, links (one from
+the data), a nested bullet list, an ordered list with code blocks in its items, a block quote, a pipe table with rows
+from the data, a thematic break and an SVG logo. Code is set in a declared monospace font, JetBrains Mono, so CI can
+validate the note as PDF/A-2b with veraPDF.
+
+- PDF: [release-note.pdf](https://jhgbrt.github.io/netpdf/examples/markdown/release-note.pdf)
+- Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/markdown/templates/release-note.md),
+  [data](https://github.com/jhgbrt/netpdf/blob/master/example/markdown/data/release.json)
+- Try it: [open the release note in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=markdown)
+
 ## Archiving (PDF/A)
 
 The invoice rendered through the library as an archival PDF/A file. The PDF/A-3b version has the invoice's UBL XML
@@ -39,7 +51,8 @@ group and a shape with one opacity over its fill and outline. CI validates its P
 
 ## Typography
 
-The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text and a divider.
+The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text, a thematic
+break and a link.
 The page breaks fall in different places for each font; a heading never ends a page on its own.
 
 - PDFs: [Lato](https://jhgbrt.github.io/netpdf/examples/typography/typography-lato.pdf) (embedded TrueType),

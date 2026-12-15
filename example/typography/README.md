@@ -1,7 +1,7 @@
 # Example: Typography
 
 This folder renders the same lorem ipsum document in four fonts, to show how text flows: justified paragraphs,
-`#`/`##`/`###` headings, an italic paragraph, a divider, and headings that stay with the block after them at a page
+`#`/`##`/`###` headings, an italic paragraph, a thematic break (`---`), a link, and headings that stay with the block after them at a page
 break.
 
 | Template | Font |

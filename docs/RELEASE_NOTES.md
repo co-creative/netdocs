@@ -21,6 +21,8 @@
   [Table](templating/template-format.md#table).
 - Thematic breaks (`---`, `***`, `___`) as dividers, and an image alone in its paragraph (`![alt](path)`) as a flow
   image at its natural size. See [Thematic breaks and images](templating/template-format.md#thematic-breaks-and-images).
+- A [Markdown example](EXAMPLES.md#markdown): a release note with lists, a quote, code in a declared monospace
+  font (JetBrains Mono) and links, validated as PDF/A-2b. It is also a playground sample.
 - SVG images, drawn as vectors: paths and basic shapes, transforms, `use`, solid colours, opacity, and linear and
   radial gradients, from files or `data:image/svg+xml` URIs. Unsupported SVG content (text, style sheets, filters,
   clipping, ...) fails validation naming the element and its line. See

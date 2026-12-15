@@ -71,6 +71,14 @@ jobs:
           --data example/letterhead/data/letter.json
           --output "$RUNNER_TEMP/samples/letter.pdfa-2b.pdf"
           --conformance pdfa-2b
+      # Markdown: lists, a quote, code blocks and inline code in a declared monospace font, and links (annotations).
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/markdown/templates/release-note.md
+          --data example/markdown/data/release.json
+          --output "$RUNNER_TEMP/samples/release-note.pdfa-2b.pdf"
+          --conformance pdfa-2b
       # The image is pinned by digest. The step doesn't rely on veraPDF's exit code alone: the text report must have
       # one "PASS <file> <flavour>" line per sample and no "FAIL" line.
       - name: Validate the PDF/A samples with veraPDF
@@ -78,7 +86,7 @@ jobs:
         run: |
           samples=(
             /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf /data/invoice.fullfont.pdfa-2b.pdf
-            /data/typography-lato.pdfa-3b.pdf /data/letter.pdfa-2b.pdf
+            /data/typography-lato.pdfa-3b.pdf /data/letter.pdfa-2b.pdf /data/release-note.pdfa-2b.pdf
           )
           docker run --rm -v "$RUNNER_TEMP/samples:/data" \
             verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb \

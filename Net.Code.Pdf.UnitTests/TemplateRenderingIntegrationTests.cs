@@ -130,6 +130,44 @@ public class TemplateRenderingIntegrationTests
         }
     }
 
+    [Fact]
+    public void Render_MarkdownExample_SetsCodeInTheMonospaceFont_AndLinksEveryLink()
+    {
+        using var scope = new TempDirectory();
+        var templatePath = ExamplePath("markdown", "templates", "release-note.md");
+        var output = Path.Combine(scope.Path, "release-note.pdf");
+
+        new TemplateRenderService().Render(new RenderOptions(
+            TemplateContent: File.ReadAllText(templatePath),
+            TemplateName: templatePath,
+            Records: LoadJson(ExamplePath("markdown", "data", "release.json")),
+            OutputPath: output,
+            Conformance: PdfConformance.PdfA2B), TestContext.Current.CancellationToken);
+
+        using var pdf = PdfDocument.Open(output);
+        var page = Assert.Single(pdf.GetPages());
+        var words = page.GetWords().ToArray();
+        string FontOf(string text) => words.First(word => word.Text == text).Letters[0].FontName ?? string.Empty;
+        Assert.Contains("JetBrainsMono", FontOf("sync.retry,"), StringComparison.Ordinal);
+        Assert.Contains("JetBrainsMono", FontOf("--verbose"), StringComparison.Ordinal);
+        Assert.Contains("Lato-Bold", FontOf("Upgrade"), StringComparison.Ordinal);
+        Assert.Contains("Lato-Italic", FontOf("Offline"), StringComparison.Ordinal);
+        Assert.Contains("•", page.Text, StringComparison.Ordinal);
+        Assert.Contains("–", page.Text, StringComparison.Ordinal);
+
+        var links = page.GetAnnotations()
+            .Select(annotation => (annotation.Action as UglyToad.PdfPig.Actions.UriAction)?.Uri)
+            .OfType<string>()
+            .ToArray();
+        Assert.Equal(
+            [
+                "https://example.com/releases/2.4.0", "https://example.com/issues/412", "https://example.com/issues/398",
+                "https://example.com/issues/405", "https://example.com/issues/421", "mailto:support@example.com",
+                "https://example.com/docs/sync",
+            ],
+            links);
+    }
+
     private static RenderResult RenderInvoice(string output)
     {
         var templatePath = ExamplePath("invoices", "templates", "invoice.md");

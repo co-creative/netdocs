@@ -20,6 +20,8 @@ netpdf template render --template example/invoices/templates/invoice.md \
 dotnet run example/archiving/render-pdfa.cs -- "$examples/archiving"
 netpdf template render --template example/letterhead/templates/letterhead.md \
   --data example/letterhead/data/letter.json --output "$examples/letterhead/letter.pdf"
+netpdf template render --template example/markdown/templates/release-note.md \
+  --data example/markdown/data/release.json --output "$examples/markdown/release-note.pdf"
 for font in lato helvetica times courier; do
   netpdf template render --template "example/typography/templates/typography-$font.md" \
     --data example/typography/data/sample.json --output "$examples/typography/typography-$font.pdf"

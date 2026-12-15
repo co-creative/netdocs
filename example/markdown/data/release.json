@@ -1,0 +1,16 @@
+[
+  {
+    "product": "Northwind Sync",
+    "version": "2.4.0",
+    "released": "2026-12-01",
+    "releaseUrl": "https://example.com/releases/2.4.0",
+    "batchSize": 500,
+    "offlineDays": 14,
+    "changes": [
+      { "area": "Sync", "summary": "Uploads changes in batches instead of one by one.", "issue": 412 },
+      { "area": "Offline", "summary": "Keeps a local queue for up to 14 days without a connection.", "issue": 398 },
+      { "area": "Settings", "summary": "Adds the retry and timeout settings; reads the old settings format.", "issue": 405 },
+      { "area": "Logging", "summary": "Status output lists the last sync and the size of the queue.", "issue": 421 }
+    ]
+  }
+]

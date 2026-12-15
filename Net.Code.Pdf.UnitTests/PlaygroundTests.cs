@@ -18,8 +18,8 @@ public sealed class PlaygroundTests
             data.Add(sample.Name, PdfConformance.None);
         }
 
-        // PDF/A needs embedded fonts: the samples that declare Lato.
-        foreach (var name in new[] { "invoice", "typography", "letterhead" })
+        // PDF/A needs embedded fonts: the samples that declare Lato (and JetBrains Mono for code).
+        foreach (var name in new[] { "invoice", "typography", "letterhead", "markdown" })
         {
             data.Add(name, PdfConformance.PdfA2B);
             data.Add(name, PdfConformance.PdfA3B);
@@ -48,8 +48,10 @@ public sealed class PlaygroundTests
     [Fact]
     public void Samples_IncludeTheQuoteInvoiceAndTypography_WithTheirAssets()
     {
-        Assert.Equal(["quote", "invoice", "typography", "letterhead"], Samples.All.Select(sample => sample.Name));
+        Assert.Equal(["quote", "invoice", "typography", "letterhead", "markdown"], Samples.All.Select(sample => sample.Name));
         Assert.Contains("Lato-Regular.ttf", Samples.Assets.Keys);
+        Assert.Contains("JetBrainsMono-Regular.ttf", Samples.Assets.Keys);
+        Assert.Contains("mark.svg", Samples.Assets.Keys);
         Assert.Contains("logo.png", Samples.Assets.Keys);
         Assert.All(Samples.All, sample => Assert.DoesNotContain('\r', sample.Template + sample.Data));
     }

@@ -31,6 +31,12 @@
     <EmbeddedResource Include="..\example\typography\data\sample.json" LogicalName="samples/typography/data.json" Link="Samples\typography.json" />
     <EmbeddedResource Include="..\example\letterhead\templates\letterhead.md" LogicalName="samples/letterhead/template.md" Link="Samples\letterhead.md" />
     <EmbeddedResource Include="..\example\letterhead\data\letter.json" LogicalName="samples/letterhead/data.json" Link="Samples\letterhead.json" />
+    <EmbeddedResource Include="..\example\markdown\templates\release-note.md" LogicalName="samples/markdown/template.md" Link="Samples\markdown.md" />
+    <EmbeddedResource Include="..\example\markdown\data\release.json" LogicalName="samples/markdown/data.json" Link="Samples\markdown.json" />
+    <EmbeddedResource Include="..\example\fonts\JetBrainsMono\JetBrainsMono-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <!-- The fonts' licences (SIL OFL) go with them. -->
+    <EmbeddedResource Include="..\example\fonts\OFL.txt" LogicalName="licences/Lato-OFL.txt" Link="Assets\Lato-OFL.txt" />
+    <EmbeddedResource Include="..\example\fonts\JetBrainsMono\OFL.txt" LogicalName="licences/JetBrainsMono-OFL.txt" Link="Assets\JetBrainsMono-OFL.txt" />
     <EmbeddedResource Include="..\example\fonts\Lato-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\example\invoices\assets\logo.png" LogicalName="assets/logo.png" Link="Assets\logo.png" />
     <EmbeddedResource Include="..\example\letterhead\assets\mark.svg" LogicalName="assets/mark.svg" Link="Assets\mark.svg" />
