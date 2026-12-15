@@ -101,7 +101,7 @@ them fails validation, as any missing glyph does.
 - Without `rowsFrom`, the pipe table's rows are static (they may hold placeholders).
 - With `rowsFrom`, the table must have exactly one body row, which is repeated per item.
 - `header=false` hides the header row, whose cells may then be empty.
-- A `:::table` without a pipe table inside, or with a YAML body, fails with a migration hint.
+- A `:::table` without a pipe table inside, or with a YAML body, fails with a message to write a pipe table.
 
 ### Removed syntax
 
@@ -114,7 +114,7 @@ There is no compatibility mode: there are no users yet.
 
 - **Silent meaning changes in existing text.** Examples: `* prices excl. VAT` becomes a list, `Total\n---`
   becomes a heading, and four-space indentation becomes a code block. Mitigation: every repository template is
-  migrated and reviewed, and the migration notes list these cases. Validation can't detect intent.
+  migrated and reviewed. Validation can't detect intent. (No migration notes: there are no users yet.)
 - **Parser correctness.** CommonMark's emphasis and list rules are subtle. Mitigation: the full conformance suite
   from the first commit; no construct is rendered before its examples pass.
 - **Layout complexity.** Styled runs and containers touch the core of the layout engine. Mitigation: implement

@@ -2,6 +2,9 @@
 
 - [x] 0.1 Owner: licence of the conformance data (CC-BY-SA 4.0 test data, not packed) and source of the HTML5 entity table
 
+- Owner (2026-12-15): no user-facing migration guidance: there are no users yet. Removed syntax fails with a plain
+  message naming what to write instead; 6.1 and 6.2 get no migration sections.
+
 ## 1. Parser and conformance
 
 - [x] 1.1 Pin the CommonMark 0.31.2 examples and the GitHub pipe-table examples as test data, with their licence
@@ -76,13 +79,16 @@
   - An empty header cell and a table without rows fail at the table's line (the message names no `header=false`
     yet: 4.2 adds it). Columns share the width equally until `widths` (4.2).
 - [ ] 4.2 `:::table` around a pipe table: `rowsFrom` with one template row, `zebra`, `borders`, `header=false`, `widths`
+  - Open from 4.1: a header cell that binds to empty fails with the generic "header is required (or hide the header
+    row with header=false)"; make it name the pipe table once `header=false` applies to it. Mention `header=false` in
+    the empty-header-cell message too.
 
 ## 5. Removal and migration
 
-- [ ] 5.1 `:::divider` and the YAML table body fail with migration hints
+- [ ] 5.1 `:::divider` and the YAML table body fail, naming what to write instead (no migration guide)
 - [ ] 5.2 Migrate the examples, the playground samples, and the templates in tests and docs; review rendered PDFs for meaning changes
 
 ## 6. Docs and release
 
-- [ ] 6.1 `template-format.md` rewritten (CommonMark plus tables plus directives, rendering choices, migration); library usage, `QUICKSTART.md`, examples
-- [ ] 6.2 A veraPDF sample with lists, code and links; release notes with a migration section
+- [ ] 6.1 `template-format.md` rewritten (CommonMark plus tables plus directives, rendering choices); library usage, `QUICKSTART.md`, examples
+- [ ] 6.2 A veraPDF sample with lists, code and links; release notes (no migration section)

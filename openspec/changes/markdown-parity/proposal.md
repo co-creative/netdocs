@@ -85,5 +85,5 @@ Non-goals:
 - **Docs:**
   - `template-format.md` rewritten around "CommonMark plus tables plus directives";
   - library usage, `QUICKSTART.md` and the examples;
-  - release notes with a migration section.
+  - release notes listing the breaking changes (no migration guide: there are no users yet).
 - **Version:** the next preview, with the breaking changes listed.
