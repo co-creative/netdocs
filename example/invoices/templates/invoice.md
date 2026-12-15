@@ -14,6 +14,28 @@ theme:
   accentColor: "#11558F"
   footerText: "Contoso Ltd - BE0123.456.789"
   pageNumberText: "Pagina {page} van {pages}"
+# The data each record has: checked when the template is parsed and before each record is rendered.
+data:
+  invoiceNo: string
+  issueDate: date
+  dueDate: date
+  # optional: may be missing or null
+  reference: string?
+  customer:
+    name: string
+    address1: string
+    city: string
+  items[]:
+    description: string
+    quantity: number
+    unitPrice: number
+    taxRate: number
+    amount: number
+  totals[]:
+    label: string
+    amount: number
+  notes: string
+  paymentTerms: string
 ---
 
 :::image path="../assets/logo.png" width=2.8 keepAspectRatio=true

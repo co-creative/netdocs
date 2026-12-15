@@ -56,6 +56,84 @@ A discount of {{ discount | percent }} applies.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
 
+## Data Declaration
+
+The front matter's `data` section declares the fields of a record, so the template states the shape of its data:
+
+```md
+---
+data:
+  invoiceNo: string
+  issueDate: date
+  total: number
+  # optional: may be missing or null
+  reference: string?
+  customer:
+    name: string
+  # an array of objects
+  items[]:
+    description: string
+    amount: number
+  # an array of values
+  tags[]: string
+---
+# Invoice {{ invoiceNo }}
+
+{{ customer.name }}, {{ issueDate | date:d MMMM yyyy }}, reference {{ reference | default:"-" }}
+
+:::table rowsFrom=items
+| Description | Amount |
+|---|---:|
+| {{ description }} | {{ amount | currency:EUR }} |
+:::
+
+Total: {{ total | currency:EUR }}
+```
+
+One field per line, indented by two spaces per level:
+
+- `name: type` is a value. The types are `string`, `number` (a JSON number), `integer` (a whole number), `boolean`,
+  `date` (an ISO-8601 date string, `"2026-02-10"`), `datetime` (an ISO-8601 date-time string, with or without an
+  offset: `"2026-02-10T14:30:00"`, `"2026-02-10T14:30:00+01:00"`) and `any` (any value, also an object or an array).
+- `name: type?` is optional: the record may leave it out or set it to `null`. Every other field is required.
+- `name:` followed by indented fields is an object; `name?:` an optional one.
+- `name[]:` followed by indented fields is an array of objects (`name[]?:` an optional one); `name[]: type` is an
+  array of values (`name[]: type?` an optional one).
+- A name is letters, digits, `_` and `-`. Whole-line `#` comments are ignored. An unknown type, a malformed line or a
+  field declared twice fails parsing, naming the line.
+
+With a declaration, the template is checked against it when it is parsed:
+
+- Every placeholder, `rowsFrom`, `:::if` condition, image path and link destination must name a declared field.
+  Inside a data-driven table's row, a path is looked up in the item's fields first, then in the record's;
+  `record.` always addresses the record. A numeric segment indexes an array (`items.0.amount`), and every path below
+  an `any` field is accepted.
+- `rowsFrom` must name an array.
+- A filter must suit the field's type: `number`, `currency` and `percent` need a `number` or `integer`, `date` needs a
+  `date` or `datetime`. `default` goes with any field, and an `any` field takes every filter.
+- An error names the line and suggests the closest declared field:
+  `Field 'customer.nmae' is not declared in the template's data section. Did you mean 'customer.name'?`
+
+Every record is then checked against the declaration before it is bound: required fields must be present and not
+`null`, and every value must be of its declared type (a `number` must be a JSON number: the string `"12.50"` is
+rejected, although a template without a declaration formats it). All problems of a record are reported together in
+one error naming the record, each with the path of its value and the line that declares the field:
+
+```text
+Record 2 for 'invoice.md' doesn't match the template's data declaration:
+'invoiceNo' is missing (in 'invoice.md' at line 3 for record 2)
+'items[1].amount' should be a number, but is the string "ten" (in 'invoice.md' at line 13 for record 2)
+```
+
+Fields the declaration doesn't name are allowed, so a record may carry more than the template prints.
+
+Without a declaration nothing is checked against a shape; the shape is inferred from the template instead (for the
+[JSON Schema export](library-usage.md#data-schema)): the paths it uses become fields (dots make objects), a `rowsFrom`
+makes an array whose items have the row's fields (a row path without `record.` is taken as a field of the item),
+filters set the type (`number`, `currency` and `percent` a number, `date` a date; two different ones, or none, give
+`any`), and a field is optional when every use of it is inside a `:::if` or has the `default` filter. A `:::if`
+condition itself counts as a required use, because a condition on a missing field fails.
+
 ## Front Matter
 
 Front matter is optional but usually used for title/page/theme/defaults:
@@ -101,6 +179,7 @@ Supported keys:
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
 - `defaults.paragraph.alignment`
+- `data`: the fields of a record (see [Data declaration](#data-declaration))
 - `markdown.breaks`: `true` (the default) prints every newline inside a paragraph as a line break; `false` joins the
   lines with a space, as CommonMark does (see [Line breaks and blank lines](#line-breaks-and-blank-lines))
 - `markdown.blankLines`: `space` (the default) adds a line of space for every blank line beyond the first between two
@@ -617,6 +696,8 @@ and table rows, images, characters the standard fonts can show) are checked for 
 - Table `borders` must be `grid`, `rows` or `none`.
 - Headings are levels 1 to 3. HTML, images inside text and links other than `http:`, `https:` and `mailto:` fail
   (a link destination from the data is checked per record).
+- With a `data` section, every path the template uses must name a declared field of a type that suits its filter,
+  and every record must match the declaration (see [Data declaration](#data-declaration)).
 - Lists, quotes and `:::if` blocks nest at most 64 levels deep, and leave at least 1 cm of width for the text.
 - A pipe table has at least one row and no empty header cell (unless `:::table header=false`); with `rowsFrom` it
   has exactly one row. The body of `:::table` is one pipe table.

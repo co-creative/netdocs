@@ -3,7 +3,7 @@
 A .NET command-line tool (`netpdf`) and library to split and merge PDFs, and to render PDFs from Markdown templates
 plus JSON data.
 
-- **CLI** (`Net.Code.Pdf/`, assembly `netpdf`): `split`, `merge`, `template validate`, `template render` and `template explain`.
+- **CLI** (`Net.Code.Pdf/`, assembly `netpdf`): `split`, `merge`, `template validate`, `template render`, `template explain` and `template schema`.
 - **Library** (`Net.Code.Pdf.Templating/`, package `Net.Code.Pdf.Templating`, preview): parse a Markdown template
   once and render records in-process to a byte array or a stream, with culture-aware formatting, embedded fonts and
   images from disk, memory, embedded resources or `data:` URIs, PDF/A-2b/3b output and file attachments (for

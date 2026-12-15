@@ -17,5 +17,5 @@
 
 ## 4. Docs and example
 
-- [ ] 4.1 `data:` in the invoice example; every example's records pass (test)
-- [ ] 4.2 `template-format.md` "Data declaration", `CLI.md`, `library-usage.md`, release notes
+- [x] 4.1 `data:` in the invoice example; every example's records pass (test)
+- [x] 4.2 `template-format.md` "Data declaration", `CLI.md`, `library-usage.md`, release notes

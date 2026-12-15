@@ -16,6 +16,16 @@
   closest known name (`Did you mean 'rowsFrom'?`).
 - **Breaking:** directive attribute names are case-sensitive: `:::table rowsfrom=lines` fails, suggesting
   `rowsFrom` (it was accepted).
+- Data declaration: the front matter's `data` section declares a record's fields (`invoiceNo: string`,
+  `reference: string?`, `customer:` with indented fields, `items[]:` for an array of objects, `tags[]: string`), with
+  the types `string`, `number`, `integer`, `boolean`, `date`, `datetime` and `any`. With it, the template is checked
+  when parsed (every placeholder, `rowsFrom`, condition, image path and link must name a declared field, filters must
+  suit its type, errors suggest the closest field), and every record is checked before it is bound, with all its
+  problems and their paths (`items[1].amount`) in one error. Without it, the shape is inferred from the template.
+  `DocumentTemplate.DataSchema` exports either as JSON Schema 2020-12. See
+  [Data declaration](templating/template-format.md#data-declaration).
+- CLI: the new `template schema --template <file> [--output <file>] [--force] [--record]` writes the JSON Schema of
+  the data file (or of one record). See the [CLI reference](CLI.md).
 - CLI: `template validate` lists the warnings after its result, and `--warnings-as-errors` makes them fail it;
   `template render` prints them on stderr once per run; the new `template explain --template <file>` shows how the
   body was read, one line per block, with the warnings. See the [CLI reference](CLI.md).

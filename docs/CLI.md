@@ -7,7 +7,7 @@ commands, see the [CLI examples](templating/cli-examples.md).
 The CLI isn't published as a package yet: run it from a clone of the repository with
 `dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
-## Template render, validate and explain
+## Template render, validate, explain and schema
 
 `netpdf template render` renders one PDF per record:
 
@@ -59,6 +59,25 @@ Warnings (2):
 - line 6: UNDEFINED_REFERENCE '[note]' prints as text: ...
 - line 21: SETEXT_HEADING The '---' line directly under 'Total due' makes it a level-2 heading; ...
 ```
+
+`netpdf template schema` writes the JSON Schema (draft 2020-12) of the template's data, for whoever produces the
+JSON: declared in the template's [data section](templating/template-format.md#data-declaration), or, without one,
+inferred from the fields the template uses.
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template. Required. |
+| `--output <file>` | The schema file. Default: standard output. |
+| `--force` | Replace the output file when it already exists. |
+| `--record` | Write the schema of one record instead of the data file (a JSON array of records). |
+
+```text
+netpdf template schema --template invoice.md --output invoice.schema.json
+```
+
+With a data section, `render` and `validate` check every record against it before binding, and report all problems
+of a record at once, each with the path of its value (`'items[1].amount' should be a number, but is the string
+"ten"`).
 
 The data is always a JSON array: one record gives one file, several give a directory of files named with `--name`.
 Two records whose names differ only in case

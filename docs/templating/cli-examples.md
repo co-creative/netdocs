@@ -29,6 +29,17 @@ See how the body was read, one line per block, with the warnings:
 netpdf template explain --template .\templates\invoice.md
 ```
 
+## Export The Data Schema
+
+Write the JSON Schema of the data file (an array of records), declared in the template's
+[data section](template-format.md#data-declaration) or inferred from it, for whoever produces the JSON:
+
+```powershell
+netpdf template schema --template .\templates\invoice.md --output .\data\invoices.schema.json
+```
+
+`--record` writes the schema of one record instead; without `--output` the schema goes to standard output.
+
 ## Render Single PDF
 
 When the input array contains one record, `--output` is a file path.

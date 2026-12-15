@@ -2,6 +2,8 @@ using System.CommandLine;
 using System.Text.Json;
 using Net.Code.Pdf.Commands;
 using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -413,6 +415,65 @@ public sealed class TemplateDataSchemaTests
         Assert.Equal(1, run.ExitCode);
         Assert.Contains("'money'", run.Error, StringComparison.Ordinal);
         Assert.Empty(run.Output);
+    }
+
+    // ---- Examples ----
+
+    public static TheoryData<string, string> ExampleTemplatesAndData()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var example in Directory.GetDirectories(TemplateRenderingIntegrationTests.ExamplePath()).Order(StringComparer.Ordinal))
+        {
+            var templates = Path.Combine(example, "templates");
+            var records = Path.Combine(example, "data");
+            if (!Directory.Exists(templates) || !Directory.Exists(records))
+            {
+                continue;
+            }
+
+            foreach (var template in Directory.GetFiles(templates, "*.md").Order(StringComparer.Ordinal))
+            {
+                foreach (var file in Directory.GetFiles(records, "*.json").Order(StringComparer.Ordinal))
+                {
+                    data.Add(
+                        string.Join('/', Path.GetFileName(example), "templates", Path.GetFileName(template)),
+                        string.Join('/', Path.GetFileName(example), "data", Path.GetFileName(file)));
+                }
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ExampleTemplatesAndData))]
+    public void EveryExamplesRecords_PassTheTemplatesDataDeclaration(string template, string data)
+    {
+        var example = TemplateRenderingIntegrationTests.ExamplePath(template.Split('/')[0]);
+        var parsed = DocumentTemplate.Load(
+            TemplateRenderingIntegrationTests.ExamplePath(template.Split('/')),
+            new TemplateOptions { Assets = new DirectoryAssetProvider(TemplateRenderingIntegrationTests.ExamplePath(), Path.Combine(example, "templates")) });
+        using var records = JsonDocument.Parse(File.ReadAllText(TemplateRenderingIntegrationTests.ExamplePath(data.Split('/'))));
+
+        var result = parsed.Validate(records.RootElement.EnumerateArray().Select(record => (object)record.Clone()).ToList());
+
+        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+    }
+
+    [Fact]
+    public void InvoiceExample_DeclaresItsData()
+    {
+        var invoice = DocumentTemplate.Load(
+            TemplateRenderingIntegrationTests.ExamplePath("invoices", "templates", "invoice.md"),
+            new TemplateOptions
+            {
+                Assets = new DirectoryAssetProvider(
+                    TemplateRenderingIntegrationTests.ExamplePath("invoices"),
+                    TemplateRenderingIntegrationTests.ExamplePath("invoices", "templates"))
+            });
+
+        Assert.True(invoice.DataShape.Declared);
+        Assert.Contains(invoice.DataShape.Fields, field => field.Name == "items" && field.Kind == DataFieldKind.Array);
     }
 
     private static DataShape Infer(string markdown) => DocumentTemplate.Parse(markdown).DataShape;

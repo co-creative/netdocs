@@ -16,6 +16,9 @@ The invoice is in Dutch (Belgium) and shows the formatting features:
 - A totals block: a table with `header=false borders=none` over the record's `totals` rows (the caller computes the
   amounts; the template only formats them).
 - `theme.pageNumberText: "Pagina {page} van {pages}"` for Dutch page numbering in the footer.
+- A `data` section in the front matter that declares the fields of an invoice: the template is checked against it,
+  and every record is checked before it renders (`reference: string?` may be missing or null). `netpdf template
+  schema --template example/invoices/templates/invoice.md` writes it as JSON Schema.
 
 The template declares Lato, so the font is embedded and the PDF looks the same everywhere (and PDF/A, which requires
 embedded fonts, works).

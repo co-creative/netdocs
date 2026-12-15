@@ -211,8 +211,8 @@ if (!result.IsValid) { foreach (var error in result.Errors) Console.WriteLine(er
 ValidationResult archival = template.Validate(sampleRecords, new RenderSettings { Conformance = PdfConformance.PdfA2B });
 ```
 
-`Validate` binds sample records without writing PDFs and reports every failing record: missing fields, values of the
-wrong type for a filter, invalid blocks and missing or unsupported images. With render settings it also reports what
+`Validate` binds sample records without writing PDFs and reports every failing record: missing fields, values that
+don't match the template's [data section](template-format.md#data-declaration), values of the wrong type for a filter, invalid blocks and missing or unsupported images. With render settings it also reports what
 prevents rendering with their conformance level, attachments and XMP metadata, and binds with their culture.
 Template errors were already reported by parsing.
 
@@ -233,6 +233,21 @@ stable `Code` (`SETEXT_HEADING`, `ORDERED_LIST_START`, `INDENTED_CODE`, `UNDEFIN
 `COLLAPSED_BLANK_LINES`), the template `Line` and a `Message` that says what to write instead. Warnings never fail
 parsing or rendering; they are computed once when the template is parsed, not per record. See
 [Warnings](template-format.md#warnings).
+
+## Data Schema
+
+```csharp
+var template = DocumentTemplate.Load("templates/invoice.md");
+File.WriteAllText("invoice.schema.json", template.DataSchema);
+```
+
+`DataSchema` is the JSON Schema (draft 2020-12) of one record, as JSON text, computed once when the template is
+parsed. With a [data section](template-format.md#data-declaration) it describes the declared fields; the template was
+checked against it when parsed, and every record is checked against it before it is bound (`Render`, `RenderAsync`
+and `Validate`), with all problems of a record in one `DocumentTemplateException`, one entry per problem in
+`Errors`. Without a data section it is inferred from the fields the template uses and describes them, but nothing is
+enforced. Properties are in template order; optional fields are left out of `required` and also accept `null`;
+`date` and `datetime` fields are strings with `format: date` and `date-time`; other properties are allowed.
 
 ## Errors
 
