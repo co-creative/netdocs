@@ -92,7 +92,13 @@
 ## 5. Removal and migration
 
 - [ ] 5.1 `:::divider` and the YAML table body fail, naming what to write instead (no migration guide)
-- [ ] 5.2 Migrate the examples, the playground samples, and the templates in tests and docs; review rendered PDFs for meaning changes
+- [x] 5.2 Migrate the examples, the playground samples, and the templates in tests and docs; review rendered PDFs for meaning changes
+  - Done before 5.1, so every push stays green. Tables became pipe tables in `:::table` (`widths` for `widthCm`),
+    `:::divider` became `---`. A test that needed an invalid column `align` (a pipe table can't hold one) now uses an
+    image `width=0` as its record-independent block error.
+  - Review: every example rendered at `v0.1.0-preview.4` and after the migration, compared word by word with PdfPig.
+    The invoices have the same words at the same positions; the typography samples differ only by the linked
+    paragraph that 2.4 added (one page more for Lato and Helvetica).
 
 ## 6. Docs and release
 

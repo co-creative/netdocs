@@ -264,12 +264,9 @@ public sealed class TemplateFormattingTests
             ---
 
             :::table rowsFrom=lines
-            columns:
-              - header: "Item"
-              - header: "Amount"
-            cells:
-              - "{{ description }}"
-              - "{{ amount | number:2 }}"
+            | Item | Amount |
+            |---|---|
+            | {{ description }} | {{ amount | number:2 }} |
             :::
             """;
 
@@ -365,14 +362,10 @@ public sealed class TemplateFormattingTests
     public void TotalsBlock_HeaderFalseBordersNone_HasNoHeaderRowAndNoBorders()
     {
         const string template = """
-            :::table rowsFrom=totals header=false borders=none
-            columns:
-              - widthCm: 4
-              - widthCm: 3
-                align: right
-            cells:
-              - "{{ label }}"
-              - "{{ amount | number:2 }}"
+            :::table rowsFrom=totals header=false borders=none widths="4 3"
+            |  |  |
+            |---|---:|
+            | {{ label }} | {{ amount | number:2 }} |
             :::
             """;
         var record = Record("""
@@ -399,12 +392,9 @@ public sealed class TemplateFormattingTests
     {
         const string template = """
             :::table rowsFrom=rows borders=rows
-            columns:
-              - header: "A"
-              - header: "B"
-            cells:
-              - "{{ a }}"
-              - "{{ b }}"
+            | A | B |
+            |---|---|
+            | {{ a }} | {{ b }} |
             :::
             """;
 
@@ -421,12 +411,9 @@ public sealed class TemplateFormattingTests
     {
         const string template = """
             :::table rowsFrom=rows
-            columns:
-              - header: "A"
-              - header: "B"
-            cells:
-              - "{{ a }}"
-              - "{{ b }}"
+            | A | B |
+            |---|---|
+            | {{ a }} | {{ b }} |
             :::
             """;
 
@@ -441,7 +428,7 @@ public sealed class TemplateFormattingTests
     public void Table_HeaderFalse_ParsesIntoTheModel_AndColumnHeadersAreOptional()
     {
         var bound = Bind(
-            ":::table rowsFrom=rows header=false borders=rows\ncolumns:\n  - align: right\ncells:\n  - \"{{ a }}\"\n:::\n",
+            ":::table rowsFrom=rows header=false borders=rows\n|  |\n|---:|\n| {{ a }} |\n:::\n",
             Record("""{ "rows": [ { "a": "1" } ] }"""));
 
         var table = Assert.Single(bound.Spec.Blocks);
@@ -454,7 +441,7 @@ public sealed class TemplateFormattingTests
     [InlineData("borders=dotted")]
     public void Table_InvalidOption_Fails(string option)
     {
-        var template = $":::table rowsFrom=rows {option}\ncolumns:\n  - header: \"A\"\ncells:\n  - \"{{{{ a }}}}\"\n:::\n";
+        var template = $":::table rowsFrom=rows {option}\n| A |\n|---|\n| {{{{ a }}}} |\n:::\n";
 
         var exception = Catch(() => DocumentTemplate.Parse(template, new TemplateOptions { Name = "doc.md" })
             .Render(new { rows = new[] { new { a = "1" } } }));
@@ -466,7 +453,7 @@ public sealed class TemplateFormattingTests
     [Fact]
     public void Table_WithHeaderRow_RequiresColumnHeaders()
     {
-        var template = ":::table rowsFrom=rows\ncolumns:\n  - align: right\ncells:\n  - \"{{ a }}\"\n:::\n";
+        var template = ":::table rowsFrom=rows\n|  |\n|---:|\n| {{ a }} |\n:::\n";
 
         var exception = Catch(() => DocumentTemplate.Parse(template).Render(new { rows = new[] { new { a = "1" } } }));
 

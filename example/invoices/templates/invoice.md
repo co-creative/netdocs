@@ -25,41 +25,16 @@ theme:
 
 Factuurdatum: {{ issueDate | date:d MMMM yyyy }} - Vervaldag: {{ dueDate | date:d MMMM yyyy }} - Uw referentie: {{ reference | default:"-" }}
 
-:::table rowsFrom=items zebra=true
-columns:
-  - header: "Omschrijving"
-    align: left
-    widthCm: 7.4
-  - header: "Aantal"
-    align: right
-    widthCm: 2.0
-  - header: "Eenheidsprijs"
-    align: right
-    widthCm: 3.0
-  - header: "Btw"
-    align: right
-    widthCm: 2.0
-  - header: "Bedrag"
-    align: right
-    widthCm: 3.0
-cells:
-  - "{{ description }}"
-  - "{{ quantity | number }}"
-  - "{{ unitPrice | currency:EUR }}"
-  - "{{ taxRate | percent }}"
-  - "{{ amount | currency:EUR }}"
+:::table rowsFrom=items zebra=true widths="7.4 2 3 2 3"
+| Omschrijving | Aantal | Eenheidsprijs | Btw | Bedrag |
+|:-------------|-------:|--------------:|----:|-------:|
+| {{ description }} | {{ quantity | number }} | {{ unitPrice | currency:EUR }} | {{ taxRate | percent }} | {{ amount | currency:EUR }} |
 :::
 
-:::table rowsFrom=totals header=false borders=none
-columns:
-  - widthCm: 10.4
-  - widthCm: 4.0
-  - align: right
-    widthCm: 3.0
-cells:
-  - ""
-  - "{{ label }}"
-  - "{{ amount | currency:EUR }}"
+:::table rowsFrom=totals header=false borders=none widths="10.4 4 3"
+|  |  |  |
+|--|--|-:|
+|  | {{ label }} | {{ amount | currency:EUR }} |
 :::
 
 :::spacer spacingCm=0.3

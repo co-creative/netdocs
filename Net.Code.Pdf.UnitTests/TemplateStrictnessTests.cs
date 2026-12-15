@@ -157,10 +157,9 @@ public sealed class TemplateStrictnessTests
             :::
 
             :::table rowsFrom=lines
-            columns:
-              - header: "Head \{{x\}}"
-            cells:
-              - "Cell \{{ item \}} {{ item }}"
+            | Head \{{x\}} |
+            |---|
+            | Cell \{{ item \}} {{ item }} |
             :::
             """;
         var template = DocumentTemplate.Parse(markdown);
@@ -221,7 +220,8 @@ public sealed class TemplateStrictnessTests
     [Fact]
     public void DoubleBackslash_BeforeBraces_WorksInTitleTableCellsAndImagePaths()
     {
-        // A quoted front matter, table or attribute value already reads \\ as one backslash, so it needs \\\\ there.
+        // A quoted front matter or attribute value already reads \\ as one backslash, so it needs \\\\ there; in a
+        // table cell (Markdown) \\ is an escaped backslash, as in a paragraph.
         const string markdown = """
             ---
             documentTitle: "Dir \\\\{{ name }}"
@@ -230,10 +230,9 @@ public sealed class TemplateStrictnessTests
             Intro
 
             :::table rowsFrom=lines
-            columns:
-              - header: Item
-            cells:
-              - C:\\{{ item }}
+            | Item |
+            |---|
+            | C:\\{{ item }} |
             :::
 
             :::image path="img\\\\{{ logo }}" width=2

@@ -20,13 +20,9 @@ theme:
 Date: {{ date | date:d MMMM yyyy }}
 
 :::table rowsFrom=lines
-columns:
-  - header: "Description"
-  - header: "Amount"
-    align: right
-cells:
-  - "{{ description }}"
-  - "{{ amount | currency:EUR }}"
+| Description | Amount |
+|---|---:|
+| {{ description }} | {{ amount | currency:EUR }} |
 :::
 ```
 

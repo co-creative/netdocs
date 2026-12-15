@@ -26,13 +26,9 @@ theme:
 Datum: {{ date | date:d MMMM yyyy }}
 
 :::table rowsFrom=lines
-columns:
-  - header: "Omschrijving"
-  - header: "Bedrag"
-    align: right
-cells:
-  - "{{ description }}"
-  - "{{ amount | currency:EUR }}"
+| Omschrijving | Bedrag |
+|---|---:|
+| {{ description }} | {{ amount | currency:EUR }} |
 :::
 ```
 

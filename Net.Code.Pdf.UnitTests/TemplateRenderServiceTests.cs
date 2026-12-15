@@ -39,25 +39,10 @@ public class TemplateRenderServiceTests
 
         # Invoice {{ invoiceNo }}
 
-        :::table rowsFrom=items zebra=true
-        columns:
-          - header: "Description"
-            align: left
-            widthCm: 8.5
-          - header: "Qty"
-            align: right
-            widthCm: 2.0
-          - header: "Unit"
-            align: right
-            widthCm: 3.0
-          - header: "Tax %"
-            align: right
-            widthCm: 2.0
-        cells:
-          - "{{ description }}"
-          - "{{ quantity }}"
-          - "{{ unitPrice }}"
-          - "{{ taxRate }}"
+        :::table rowsFrom=items zebra=true widths="8.5 2 3 2"
+        | Description | Qty | Unit | Tax % |
+        |:---|---:|---:|---:|
+        | {{ description }} | {{ quantity }} | {{ unitPrice }} | {{ taxRate }} |
         :::
 
         :::spacer spacingCm=0.4
@@ -76,17 +61,10 @@ public class TemplateRenderServiceTests
 
         # Invoice {{ invoiceNo }}
 
-        :::table rowsFrom=items
-        columns:
-          - header: "Description"
-            align: left
-            widthCm: 10.0
-          - header: "Amount"
-            align: right
-            widthCm: 5.0
-        cells:
-          - "{{ description }}"
-          - "{{ unitPrice }}"
+        :::table rowsFrom=items widths="10 5"
+        | Description | Amount |
+        |:---|---:|
+        | {{ description }} | {{ unitPrice }} |
         :::
         """;
 
@@ -175,17 +153,10 @@ public class TemplateRenderServiceTests
         Discount applies for this invoice.
         :::
 
-        :::table rowsFrom=items zebra=true
-        columns:
-          - header: "Description"
-            align: left
-            widthCm: 8.5
-          - header: "Qty"
-            align: right
-            widthCm: 2.0
-        cells:
-          - "{{ description }}"
-          - "{{ quantity }}"
+        :::table rowsFrom=items zebra=true widths="8.5 2"
+        | Description | Qty |
+        |:---|---:|
+        | {{ description }} | {{ quantity }} |
         :::
 
         Payment terms: {{ paymentTerms }}
@@ -206,13 +177,10 @@ public class TemplateRenderServiceTests
         documentTitle: "Rows source check"
         ---
 
-        :::table rowsFrom=unknownRows
-        columns:
-          - header: "Description"
-            align: left
-            widthCm: 8.5
-        cells:
-          - "{{ description }}"
+        :::table rowsFrom=unknownRows widths="8.5"
+        | Description |
+        |:---|
+        | {{ description }} |
         :::
         """;
 
@@ -722,12 +690,7 @@ public class TemplateRenderServiceTests
             :::
             :::
 
-            :::table rowsFrom=lines
-            columns:
-              - header: Item
-                align: diagonal
-            cells:
-              - "{{ item }}"
+            :::image path="logo.png" width=0
             :::
             """;
         var renderer = new StubRenderer();
@@ -744,8 +707,8 @@ public class TemplateRenderServiceTests
         Assert.Single(validation.Errors, error => error.Contains("paragraph.alignment", StringComparison.Ordinal) &&
             error.Contains("at line 4", StringComparison.Ordinal));
         Assert.Single(validation.Errors, error => error.Contains("paragraph.fontSize", StringComparison.Ordinal));
-        Assert.Single(validation.Errors, error => error.Contains("table.columns[0].align", StringComparison.Ordinal) &&
-            error.Contains("at line 11", StringComparison.Ordinal));
+        Assert.Single(validation.Errors, error => error.Contains("image.widthCm", StringComparison.Ordinal) &&
+            error.Contains("at line 9", StringComparison.Ordinal));
         Assert.All(validation.Errors, error => Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase));
         Assert.Null(exception.Record);
         Assert.Equal(4, exception.Line);

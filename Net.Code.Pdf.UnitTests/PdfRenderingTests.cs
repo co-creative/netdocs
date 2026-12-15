@@ -267,16 +267,10 @@ public sealed class PdfRenderingTests
     private static string TableTemplate(string font)
     {
         return Template(font, """
-            :::table rowsFrom=items
-            columns:
-              - header: "Description"
-                widthCm: 8
-              - header: "Amount"
-                align: right
-                widthCm: 4
-            cells:
-              - "{{ name }}"
-              - "{{ amount }}"
+            :::table rowsFrom=items widths="8 4"
+            | Description | Amount |
+            |---|---:|
+            | {{ name }} | {{ amount }} |
             :::
             """);
     }

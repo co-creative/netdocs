@@ -20,13 +20,9 @@ public sealed class DocumentTemplateTests
         Customer: {{ customer.name }}
 
         :::table rowsFrom=lines
-        columns:
-          - header: "Item"
-          - header: "Price"
-            align: right
-        cells:
-          - "{{ description }}"
-          - "{{ price | number:2 }}"
+        | Item | Price |
+        |---|---:|
+        | {{ description }} | {{ price | number:2 }} |
         :::
         """;
 
@@ -204,7 +200,7 @@ public sealed class DocumentTemplateTests
     [InlineData("Intro\n\nTotal: {{ total | number:2 }", 3, "{{ total | number:2 }")]
     [InlineData("Intro\n\n# Ratio {{ a/b }}", 3, "{{ a/b }}")]
     [InlineData("Intro\n\nTotal: total }} EUR", 3, "total }}")]
-    [InlineData("Intro\n\n:::table rowsFrom=rows\ncolumns:\n  - header: \"A\"\ncells:\n  - \"{{ a b }}\"\n:::\n", 7, "{{ a b }}")]
+    [InlineData("Intro\n\n:::table rowsFrom=rows\n| A |\n|---|\n| {{ a b }} |\n:::\n", 6, "{{ a b }}")]
     [InlineData("---\ndocumentTitle: \"Quote {{ number\"\n---\n\nHello", 2, "{{ number")]
     public void Parse_MalformedPlaceholder_FailsNamingLineAndFragment(string markdown, int line, string fragment)
     {
@@ -455,7 +451,7 @@ public sealed class DocumentTemplateTests
     public void Render_LayoutError_FailsNamingTemplateLineAndRecord()
     {
         var template = DocumentTemplate.Parse(
-            "Intro\n\n:::table rowsFrom=rows\ncolumns:\n  - header: \"A\"\ncells:\n  - \"{{ text }}\"\n:::\n",
+            "Intro\n\n:::table rowsFrom=rows\n| A |\n|---|\n| {{ text }} |\n:::\n",
             new TemplateOptions { Name = "doc.md" });
         var text = string.Join(' ', Enumerable.Repeat("abcdefghij", 8000));
 
@@ -470,7 +466,7 @@ public sealed class DocumentTemplateTests
     public void Render_RecordPrefixInATableCell_ReadsTheRecordNotTheRow()
     {
         var template = DocumentTemplate.Parse(
-            ":::table rowsFrom=items\ncolumns:\n  - header: \"Row\"\n  - header: \"Record\"\ncells:\n  - \"row={{ total }}\"\n  - \"record={{ record.total }}\"\n:::\n");
+            ":::table rowsFrom=items\n| Row | Record |\n|---|---|\n| row={{ total }} | record={{ record.total }} |\n:::\n");
 
         var text = PdfText(template.Render(new { total = 99, items = new[] { new { total = 1 } } }));
 
