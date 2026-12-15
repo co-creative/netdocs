@@ -1,0 +1,88 @@
+using System.Text;
+using System.Text.Json;
+using Microsoft.JSInterop;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.LanguageService;
+
+namespace Net.Code.Pdf.Playground;
+
+/// <summary>
+/// What the editors (<c>wwwroot/js/editors.js</c>) call in .NET: completions and diagnostics from the library's
+/// language service, and the edited text. Results go to JavaScript as JSON text written here, so publishing with
+/// trimming can't drop a property.
+/// </summary>
+public sealed class EditorBridge(Func<string, string, Task> textChanged)
+{
+    private readonly TemplateLanguageService _service = new(
+        new TemplateOptions { Name = PlaygroundRenderer.TemplateName, Assets = new FileNameAssetProvider(Samples.Assets) },
+        Samples.Assets.Keys);
+
+    /// <summary>The editors' text changed (typed, pasted, a snippet).</summary>
+    [JSInvokable]
+    public Task TextChanged(string template, string data) => textChanged(template, data);
+
+    /// <summary>
+    /// The completions at <paramref name="offset"/> (UTF-16, as CodeMirror counts) of the template, as a JSON array of
+    /// <c>{ label, kind, detail, insert, from, to, snippet }</c>, best first.
+    /// </summary>
+    [JSInvokable]
+    public string Complete(string template, int offset, string data)
+    {
+        var completions = _service.Complete(template, offset, data);
+        return Write(writer =>
+        {
+            writer.WriteStartArray();
+            foreach (var completion in completions)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("label", completion.Label);
+                writer.WriteString("kind", completion.Kind.ToString().ToLowerInvariant());
+                writer.WriteString("detail", completion.Detail);
+                writer.WriteString("insert", completion.Insert);
+                writer.WriteNumber("from", completion.From);
+                writer.WriteNumber("to", completion.To);
+                writer.WriteBoolean("snippet", completion.IsSnippet);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        });
+    }
+
+    /// <summary>
+    /// The template's and the data's errors and warnings, as a JSON array of
+    /// <c>{ target: "template" | "data", line, severity: "error" | "warning", code, message }</c>.
+    /// </summary>
+    [JSInvokable]
+    public string Diagnose(string template, string data)
+    {
+        var diagnostics = _service.Diagnose(template, data);
+        return Write(writer =>
+        {
+            writer.WriteStartArray();
+            foreach (var diagnostic in diagnostics)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("target", diagnostic.Target.ToString().ToLowerInvariant());
+                writer.WriteNumber("line", diagnostic.Line);
+                writer.WriteString("severity", diagnostic.Severity.ToString().ToLowerInvariant());
+                writer.WriteString("code", diagnostic.Code);
+                writer.WriteString("message", diagnostic.Message);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        });
+    }
+
+    private static string Write(Action<Utf8JsonWriter> write)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            write(writer);
+        }
+
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+}

@@ -216,11 +216,14 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         }
         catch (JsonException e)
         {
-            var message = e.Message;
-            var location = message.IndexOf(" LineNumber:", StringComparison.Ordinal);
-            message = location > 0 ? message[..location] : message;
-            diagnostics.Add(new TemplateDiagnostic(
-                DiagnosticTarget.Data, (int)(e.LineNumber ?? 0) + 1, DiagnosticSeverity.Error, TemplateDiagnostic.JsonError, message.Trim()));
+            // The reader's own message, without its location; a trimmed app (the browser) has only a resource key.
+            var detail = e.Message;
+            var location = detail.IndexOf(" LineNumber:", StringComparison.Ordinal);
+            detail = (location > 0 ? detail[..location] : detail).Trim();
+            var line = (int)(e.LineNumber ?? 0) + 1;
+            var message = string.Create(CultureInfo.InvariantCulture, $"The data stops being valid JSON at line {line}, character {(e.BytePositionInLine ?? 0) + 1}") +
+                (detail.Contains(' ', StringComparison.Ordinal) ? ": " + detail : ".");
+            diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Data, line, DiagnosticSeverity.Error, TemplateDiagnostic.JsonError, message));
             return;
         }
 

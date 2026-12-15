@@ -1,7 +1,8 @@
 @using System.Diagnostics
 @using System.Globalization
 @using Net.Code.Pdf.Templating.Abstractions
-@implements IDisposable
+@using Net.Code.Pdf.Templating.LanguageService
+@implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 
@@ -62,17 +63,32 @@
       }
     </div>
 
-    <label class="editor template" for="template">Template <span>Markdown with front matter and <code>{{ placeholders }}</code></span></label>
-    <textarea id="template" class="template" spellcheck="false" autocomplete="off"
-              @bind="_template" @bind:event="oninput" @bind:after="TextChanged"></textarea>
+    <div class="editor-heading">
+      <span class="editor" id="template-label">Template <span>Markdown with front matter and <code>{{ placeholders }}</code></span></span>
+      <span class="insert" @onkeydown="InsertMenuKey">
+        <button type="button" aria-controls="insert-menu" aria-expanded="@(_insertOpen ? "true" : "false")" @onclick="ToggleInsertMenu" @ref="_insertButton">Insert</button>
+        @if (_insertOpen)
+        {
+          <ul id="insert-menu" aria-label="Insert at the cursor">
+            @foreach (var snippet in TemplateLanguageService.Snippets)
+            {
+              <li><button type="button" title="@snippet.Description" @onclick="() => Insert(snippet)">@snippet.Label</button></li>
+            }
+          </ul>
+        }
+      </span>
+    </div>
+    <div id="template-editor" class="code template"></div>
 
-    <label class="editor" for="data">Data <span>a JSON array of records; one record is previewed</span></label>
-    <textarea id="data" class="data" spellcheck="false" autocomplete="off"
-              @bind="_data" @bind:event="oninput" @bind:after="TextChanged"></textarea>
+    <span class="editor" id="data-label">Data <span>a JSON array of records; one record is previewed</span></span>
+    <div id="data-editor" class="code data"></div>
+
+    <ul id="diagnostics" class="diagnostics" aria-label="Errors and warnings" aria-live="polite" hidden></ul>
 
     <p class="assets">
-      Fonts and images you can use: @string.Join(", ", Samples.Assets.Keys) (any path ending in one of these names),
-      the standard fonts Helvetica, Times and Courier, and <code>data:</code> URI images.
+      Ctrl+Space completes keys, directives, attributes, fields and filters; Insert adds a block, Tab moves through its
+      fields. Fonts and images you can use: @string.Join(", ", Samples.Assets.Keys) (any path ending in one of these
+      names), the standard fonts Helvetica, Times and Courier, and <code>data:</code> URI images.
       <a href="../templating/template-format.html">Template format</a>
     </p>
   </section>
@@ -115,6 +131,10 @@
     private string _status = "Rendering…";
     private bool _copied;
     private CancellationTokenSource? _typing;
+    private IJSObjectReference? _editors;
+    private DotNetObjectReference<EditorBridge>? _bridge;
+    private bool _insertOpen;
+    private ElementReference _insertButton;
 
     protected override void OnInitialized()
     {
@@ -145,6 +165,7 @@
         if (firstRender)
         {
             await Js("playground.setQuery", Query());
+            await CreateEditors();
         }
     }
 
@@ -173,6 +194,14 @@
             _status = string.Create(CultureInfo.InvariantCulture, $"Rendered {pdf.Length / 1024.0:0.0} KB in {watch.ElapsedMilliseconds} ms");
         }
     }
+
+    // The editors' text, after each change (EditorBridge.TextChanged).
+    private Task EditorTextChanged(string template, string data) => InvokeAsync(() =>
+    {
+        _template = template;
+        _data = data;
+        return TextChanged();
+    });
 
     private async Task TextChanged()
     {
@@ -203,6 +232,7 @@
         if (Samples.Find(e.Value as string) is { } sample)
         {
             Load(sample);
+            await Editors("setText", _template, _data);
             await RenderAndRemember();
         }
     }
@@ -253,5 +283,70 @@
         }
     }
 
-    public void Dispose() => _typing?.Dispose();
+    // The editors and their bundle are loaded once, eagerly, so editing keeps working offline after the page loads.
+    private async Task CreateEditors()
+    {
+        _bridge = DotNetObjectReference.Create(new EditorBridge(EditorTextChanged));
+        try
+        {
+            _editors = await JS.InvokeAsync<IJSObjectReference>("import", new Uri(new Uri(Navigation.BaseUri), "js/editors.js").ToString());
+            await _editors.InvokeVoidAsync("create", _bridge, _template, _data);
+        }
+        catch (JSException e)
+        {
+            _error = "The editor failed to load: " + e.Message;
+            StateHasChanged();
+        }
+    }
+
+    private async Task Editors(string identifier, params object?[] args)
+    {
+        if (_editors is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _editors.InvokeVoidAsync(identifier, args);
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    private void ToggleInsertMenu() => _insertOpen = !_insertOpen;
+
+    private async Task Insert(TemplateSnippet snippet)
+    {
+        _insertOpen = false;
+        await Editors("insertSnippet", snippet.Text);
+    }
+
+    private async Task InsertMenuKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && _insertOpen)
+        {
+            _insertOpen = false;
+            await _insertButton.FocusAsync();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _typing?.Dispose();
+        if (_editors is not null)
+        {
+            try
+            {
+                await _editors.InvokeVoidAsync("dispose");
+                await _editors.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        _bridge?.Dispose();
+    }
 }

@@ -69,6 +69,7 @@ public sealed class TemplateLanguageServiceTests
         Assert.Equal(DiagnosticTarget.Data, diagnostic.Target);
         Assert.Equal(TemplateDiagnostic.JsonError, diagnostic.Code);
         Assert.Equal(4, diagnostic.Line);
+        Assert.StartsWith("The data stops being valid JSON at line 4", diagnostic.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("LineNumber", diagnostic.Message, StringComparison.Ordinal);
     }
 

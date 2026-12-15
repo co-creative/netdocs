@@ -1,0 +1,133 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Net.Code.Pdf.Playground;
+
+namespace Net.Code.Pdf.UnitTests;
+
+/// <summary>
+/// The playground's editors (openspec/changes/playground-editor): what <see cref="EditorBridge"/> gives the
+/// JavaScript editors, and that the editor script uses only the vendored bundle.
+/// </summary>
+public sealed partial class PlaygroundEditorTests
+{
+    private static readonly string WebRoot = Path.Combine(RepositoryRoot(), "Net.Code.Pdf.Playground", "wwwroot");
+
+    [Fact]
+    public void Complete_GivesTheCompletionsAsJson()
+    {
+        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+
+        using var json = JsonDocument.Parse(bridge.Complete("# Hi\n\n:::", 9, "[{}]"));
+
+        var items = json.RootElement.EnumerateArray().ToList();
+        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if"], items.Select(item => item.GetProperty("label").GetString()));
+        var table = items[4];
+        Assert.Equal("directive", table.GetProperty("kind").GetString());
+        Assert.Equal("table ", table.GetProperty("insert").GetString());
+        Assert.Equal(9, table.GetProperty("from").GetInt32());
+        Assert.Equal(9, table.GetProperty("to").GetInt32());
+        Assert.False(table.GetProperty("snippet").GetBoolean());
+    }
+
+    [Fact]
+    public void Complete_FieldsComeFromTheEditorsData()
+    {
+        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+
+        using var json = JsonDocument.Parse(bridge.Complete("Dear {{ customer.", 17, """[{ "customer": { "name": "Ada" } }]"""));
+
+        var item = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal(("name", "field"), (item.GetProperty("label").GetString(), item.GetProperty("kind").GetString()));
+    }
+
+    [Fact]
+    public void Diagnose_GivesTemplateAndDataDiagnosticsAsJson()
+    {
+        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+
+        using var json = JsonDocument.Parse(bridge.Diagnose("# Quote\n\n:::table rowsfrom=lines\n| A |\n|---|\n| {{ a }} |\n:::\n", "[\n  { \"a\": 1 }\n"));
+
+        var items = json.RootElement.EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+        Assert.Equal(("template", 3, "error", "TEMPLATE"), Read(items[0]));
+        Assert.Contains("Did you mean 'rowsFrom'?", items[0].GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Equal(("data", 3, "error", "JSON"), Read(items[1]));
+    }
+
+    [Fact]
+    public void Diagnose_EverySample_HasNoErrors()
+    {
+        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+
+        Assert.All(Samples.All, sample =>
+        {
+            using var json = JsonDocument.Parse(bridge.Diagnose(sample.Template, sample.Data));
+            Assert.DoesNotContain(json.RootElement.EnumerateArray(), item => item.GetProperty("severity").GetString() == "error");
+        });
+    }
+
+    [Fact]
+    public async Task TextChanged_PassesTheTextOn()
+    {
+        (string, string)? received = null;
+        var bridge = new EditorBridge((template, data) =>
+        {
+            received = (template, data);
+            return Task.CompletedTask;
+        });
+
+        await bridge.TextChanged("# T", "[]");
+
+        Assert.Equal(("# T", "[]"), received);
+    }
+
+    [Fact]
+    public void EditorScript_ImportsOnlyWhatTheBundleExports()
+    {
+        var script = File.ReadAllText(Path.Combine(WebRoot, "js", "editors.js"));
+        var bundle = File.ReadAllText(Path.Combine(WebRoot, "lib", "codemirror", "editor.js"));
+
+        var import = ImportFromBundle().Match(script);
+        Assert.True(import.Success, "editors.js imports from ../lib/codemirror/editor.js");
+        var exported = BundleExports().Match(bundle);
+        Assert.True(exported.Success, "The bundle ends with its export list.");
+        var exports = exported.Groups["list"].Value.Split(',')
+            .Select(item => item.Contains(" as ", StringComparison.Ordinal) ? item[(item.IndexOf(" as ", StringComparison.Ordinal) + 4)..] : item)
+            .Select(name => name.Trim())
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var name in import.Groups["names"].Value.Split(',').Select(name => name.Trim()).Where(name => name.Length != 0))
+        {
+            Assert.Contains(name, exports);
+        }
+    }
+
+    [Fact]
+    public void Page_LoadsNothingFromACdn()
+    {
+        foreach (var file in new[] { Path.Combine(WebRoot, "index.html"), Path.Combine(WebRoot, "js", "editors.js") })
+        {
+            var text = File.ReadAllText(file);
+            Assert.DoesNotMatch(@"(src|href)=""https?://|import[^;]*from\s+""https?://|import\(\s*""https?://", text);
+        }
+    }
+
+    private static (string?, int, string?, string?) Read(JsonElement item) =>
+        (item.GetProperty("target").GetString(), item.GetProperty("line").GetInt32(), item.GetProperty("severity").GetString(), item.GetProperty("code").GetString());
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Net.Code.Pdf.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("Repository root (Net.Code.Pdf.slnx) not found.");
+    }
+
+    [GeneratedRegex(@"import\s*\{(?<names>[^}]*)\}\s*from\s*""\.\./lib/codemirror/editor\.js""")]
+    private static partial Regex ImportFromBundle();
+
+    [GeneratedRegex(@"export\s*\{(?<list>[^}]*)\}\s*;?\s*$")]
+    private static partial Regex BundleExports();
+}

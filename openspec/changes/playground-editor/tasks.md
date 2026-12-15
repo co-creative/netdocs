@@ -12,8 +12,8 @@
 
 ## 3. Playground
 
-- [ ] 3.1 Replace the text areas with the editors (template: Markdown with placeholder and directive highlighting; data: JSON); keep share links, samples, render and download working
-- [ ] 3.2 Completion and lint sources calling the service through `[JSInvokable]` methods
-- [ ] 3.3 Insert menu with the snippets
+- [x] 3.1 Replace the text areas with the editors (template: Markdown with placeholder and directive highlighting; data: JSON); keep share links, samples, render and download working
+- [x] 3.2 Completion and lint sources calling the service through `[JSInvokable]` methods
+- [x] 3.3 Insert menu with the snippets
 - [ ] 3.4 Check in the browser: completion in each context, markers and messages, snippets with Tab stops, offline after load, keyboard only
-- [ ] 3.5 `PlaygroundTests` still pass; docs (playground page, release notes)
+- [x] 3.5 `PlaygroundTests` still pass; docs (playground page, release notes)

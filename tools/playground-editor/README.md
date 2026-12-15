@@ -35,6 +35,13 @@ Commit the changed `editor.js` and `LICENSES.txt`.
 1. Check the licence of the new version and of every package it brings in (`npm view <package>@<version> license`):
    only MIT is accepted (`build.mjs` checks the bundled ones).
 2. Set the exact version in `package.json`, then `npm install` in this folder to update `package-lock.json`.
-3. Run `build.sh`, try the playground (`dotnet run --project Net.Code.Pdf.Playground`), and commit `package.json`,
-   `package-lock.json`, `editor.js` and `LICENSES.txt` together. `PlaygroundEditorBundleTests` checks that the
+3. Run `build.sh`, try the playground (below), and commit `package.json`, `package-lock.json`, `editor.js` and
+   `LICENSES.txt` together. `PlaygroundEditorBundleTests` checks that the
    versions in the bundle match `package.json` and `package-lock.json`.
+
+## Try the playground locally
+
+- With the site's styles: `tools/build-site.sh` (writes `_site/`), then serve that folder with any static file
+  server, such as `python -m http.server 8080 --directory _site`, and open `http://localhost:8080/playground/`.
+- Quicker, without the site's stylesheet (`../assets/site.css` is outside the app): `dotnet run --project
+  Net.Code.Pdf.Playground` and open `/index.html` at the address it prints.

@@ -29,6 +29,15 @@
 - CLI: `template validate` lists the warnings after its result, and `--warnings-as-errors` makes them fail it;
   `template render` prints them on stderr once per run; the new `template explain --template <file>` shows how the
   body was read, one line per block, with the warnings. See the [CLI reference](CLI.md).
+- Playground: the template and data editors are code editors (CodeMirror 6, MIT, served from the site, no CDN).
+  The template editor highlights placeholders, directives and the front matter, and completes (Ctrl+Space, and
+  while typing) front matter keys and values, directive names, attributes and their values, field paths (from the
+  `data:` declaration, else the sample data, else the template; in a data-driven table the item's fields first),
+  filters and their arguments. Errors and warnings are marked at their line as you type, with the message on hover
+  and in a list under the editors; the data editor marks invalid JSON and records that don't match the `data:`
+  declaration. An Insert menu (and Ctrl+Space at the start of a line) adds a table from data, a static table, an
+  `:::if` block, an image, a positioned paragraph, a spacer, a page break, a list, a code block, a link or a `data:`
+  declaration, with Tab moving through the parts to fill in.
 
 ## 0.1.0-preview.5 (2026-12-15)
 

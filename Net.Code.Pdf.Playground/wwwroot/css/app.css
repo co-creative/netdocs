@@ -22,16 +22,48 @@ select, .preview button {
 .preview button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .preview button:disabled { opacity: .5; cursor: default; }
 
-label.editor { margin-top: .35rem; color: var(--heading); font-size: .85rem; font-weight: 650; }
-label.editor span { color: var(--muted); font-weight: 400; margin-left: .4rem; }
-textarea {
-  min-height: 6rem; resize: vertical; width: 100%;
-  font: .84rem/1.55 var(--mono); font-variant-ligatures: none; tab-size: 2;
-  color: var(--text); background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .8rem;
+.editor { margin-top: .35rem; color: var(--heading); font-size: .85rem; font-weight: 650; }
+.editor span { color: var(--muted); font-weight: 400; margin-left: .4rem; }
+.editor-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+
+/* The editors (CodeMirror, js/editors.js): the hosts size them; colours come from the site's variables. */
+.code { min-height: 6rem; display: flex; flex-direction: column; overflow: hidden; }
+.code > .cm-editor { flex: 1; min-height: 0; }
+.code.template { flex: 3; }
+.code.data { flex: 2; }
+.tok-heading { color: var(--heading); font-weight: 700; }
+.tok-emphasis { font-style: italic; }
+.tok-strong { font-weight: 700; }
+.tok-link, .tok-url { color: var(--accent); }
+.tok-monospace, .tok-string { color: var(--warm); }
+.tok-number, .tok-bool, .tok-atom { color: var(--accent); }
+.tok-propertyName { color: var(--heading); }
+.tok-meta, .tok-comment, .tok-punctuation, .tok-processingInstruction { color: var(--muted); }
+.np-front-matter .tok-heading, .np-front-matter .tok-meta { color: inherit; font-weight: inherit; }
+.np-key { color: var(--heading); font-weight: 600; }
+.np-directive { color: var(--accent); font-weight: 600; }
+.np-placeholder { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 3px; }
+
+.insert { position: relative; }
+.insert > button, .insert li button {
+  font: inherit; font-size: .82rem; color: var(--heading); background: var(--panel); cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: .22rem .6rem;
 }
-textarea:focus { outline: none; border-color: var(--accent); }
-textarea.template { flex: 3; }
-textarea.data { flex: 2; }
+.insert > button:hover, .insert > button[aria-expanded="true"], .insert li button:hover, .insert li button:focus-visible { border-color: var(--accent); }
+.insert ul {
+  position: absolute; right: 0; top: calc(100% + .3rem); z-index: 20; margin: 0; padding: .3rem; list-style: none;
+  display: grid; gap: .2rem; min-width: 14rem; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px;
+  box-shadow: 0 8px 24px color-mix(in srgb, #000 25%, transparent);
+}
+.insert li button { width: 100%; text-align: left; border-color: transparent; }
+
+.diagnostics { margin: 0; padding: 0; list-style: none; max-height: 8.5rem; overflow: auto; display: grid; gap: .2rem; }
+.diagnostics button {
+  width: 100%; text-align: left; cursor: pointer; font: .78rem/1.45 var(--mono); color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warm); border-radius: 6px; padding: .3rem .55rem;
+}
+.diagnostics button.warning { border-left-color: var(--muted); }
+.diagnostics button:hover, .diagnostics button:focus-visible { border-color: var(--accent); }
 .assets { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.5; }
 .assets code { font: .9em var(--mono); }
 
@@ -53,7 +85,7 @@ textarea.data { flex: 2; }
 @media (max-width: 900px) {
   html, body { height: auto; }
   .playground { grid-template-columns: 1fr; }
-  textarea.template { min-height: 22rem; }
-  textarea.data { min-height: 12rem; }
+  .code.template { min-height: 22rem; }
+  .code.data { min-height: 12rem; }
   #pdf { min-height: 80vh; }
 }
