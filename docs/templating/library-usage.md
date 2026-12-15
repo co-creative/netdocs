@@ -254,8 +254,8 @@ properties are allowed. The schema accepts the records the record check accepts.
 ## Errors
 
 Every error is a `DocumentTemplateException` whose message names the template, the line and the record (its index
-counted from 1, or `RenderSettings.RecordId`), plus the field, filter or asset path involved: a missing field
-(`Field 'customer.vat' could not be resolved`; when a name in the record is close, the message ends with a
+counted from 1, or `RenderSettings.RecordId`), plus the field, filter or asset path involved: a missing field that
+the data section doesn't declare optional (`Field 'customer.vat' could not be resolved`; when a name in the record is close, the message ends with a
 suggestion: `Field 'custmer.vat' could not be resolved. Did you mean 'customer'?`), a filter on a value of the wrong type, an invalid block, a missing
 image, a table row that doesn't fit on a page, or a render setting that can't be honoured (a standard font with a
 conformance level, attachments with PDF/A-2b, duplicate attachment names). Its properties carry the same information: `TemplateName`, `Line` (when known), `Record` (`null` at parse time) and

@@ -112,7 +112,8 @@ With a declaration, the template is checked against it when it is parsed:
 - A placeholder (also in an image path, a link destination or the title) must not name an object or an array, with
   or without a filter (`default` doesn't make one printable): `{{ customer }}` fails, listing the fields to print
   instead (`'customer.name', 'customer.email'`); `{{ items }}` fails, pointing to `:::table rowsFrom=items`. A
-  `:::if` condition may name either.
+  `:::if` condition may name an array (true when it has items); an object in a condition parses but fails for every
+  record that has it (see [Conditional](#conditional)), so test one of its fields instead.
 - A filter must suit the field's type: `number`, `currency` and `percent` need a `number` or `integer`, `date` needs a
   `date` or `datetime`. `default` goes with any field, and an `any` field takes every filter.
 - An error names the line and suggests the closest declared field:
@@ -133,8 +134,11 @@ Fields the declaration doesn't name are allowed, so a record may carry more than
 
 A field declared optional binds as `null` when the record leaves it out or sets it to `null` (also when an optional
 object on its path is missing): a placeholder prints nothing (the `default` filter prints its text), a `:::if`
-condition on it is false, and a `rowsFrom` over it gives no rows. Without a declaration, and for a path below an
-`any` field, a missing field still fails with "could not be resolved".
+condition on it is false, and a `rowsFrom` over it gives no rows. A condition on an optional object is false when the
+object is missing, but fails when it is there (an object is not a condition): test one of its fields instead
+(`contact.email`). An image path or link destination that binds to empty text still fails, as it does for `null`.
+Without a declaration, and for a path below an `any` field, a missing field still fails with "could not be
+resolved".
 
 Without a declaration nothing is checked against a shape; the shape is inferred from the template instead (for the
 [JSON Schema export](library-usage.md#data-schema)): the paths it uses become fields (dots make objects), a `rowsFrom`
@@ -505,7 +509,8 @@ Supported condition forms:
 
 Conditions are strict:
 - A field that is missing from the record is an error naming the template, the line, the record and the field.
-  Add the field (`"discount": null` or `false`) to the data when it is optional.
+  Add the field (`"discount": null` or `false`) to the data when it is optional, or declare it optional in a
+  [data section](#data-declaration) (`discount: number?`): a missing optional field is false.
 - `true` and `false` (also the strings `"true"` and `"false"`, case-insensitive) are themselves.
 - A number is true unless it is `0`.
 - `null` is false.
@@ -538,7 +543,8 @@ Conditions are strict:
   the remaining width equally. Widths that exceed the text width are scaled down together.
 
 Rules:
-- `rowsFrom` must resolve to an array.
+- `rowsFrom` must resolve to an array (or to a missing or `null` field the [data section](#data-declaration)
+  declares optional, which gives no rows).
 - The body of `:::table` is one pipe table, and nothing else.
 - Row placeholders resolve against the current item first, then the record. Prefix a path with `record.` to read the
   record even when the item has a field with the same name. Header placeholders resolve against the record.

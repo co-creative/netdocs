@@ -55,7 +55,8 @@ field) give `any`.
 
 Written with `Utf8JsonWriter` (no dependency), properties in declaration order (deterministic): `$schema`
 2020-12, `type: object`, `properties`, `required`, `additionalProperties` omitted (open). Types map to `string`,
-`number`, `integer`, `boolean`, `string` + `format: date` / `date-time`, `{}` for `any`; optional fields are left out
+`number`, `integer`, `boolean`, `string` + `format: date` / `date-time`, `{"not": {"type": "null"}}` for a required
+`any` and an `any` array's items, `{}` for an optional `any`; optional fields are left out
 of `required` and accept `null` (`type: [..., "null"]`). The CLI wraps it in `type: array, items: …` unless `--record`.
 `DocumentTemplate.DataSchema` is a `string` (the JSON text), computed once at parse time.
 

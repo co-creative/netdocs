@@ -47,7 +47,8 @@ runs only after the same debounce as the render, not on every key.
 Found from the text around the offset, without requiring the template to parse (it is being typed):
 - inside the front matter: the section path from indentation, then key or value;
 - a body line starting with `:::`: directive name, or attribute names and values on that line; a bare `:::` under
-  a directive that is still open is its closing line, so it offers nothing and Enter ends the line;
+  a directive that is still open is its closing line, so while typing it offers nothing and Enter ends the line; on
+  request (Ctrl+Space, `context.explicit`) it offers the directive names;
 - inside an unclosed `{{`: a path (segments split at `.`), or after `|` a filter, or after `filter:` its argument;
 - in `rowsFrom=` or `condition=` values: a path.
 
