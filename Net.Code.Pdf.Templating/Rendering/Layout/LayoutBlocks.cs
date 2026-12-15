@@ -63,7 +63,8 @@ internal sealed record TextBlock(
     bool KeepTogether,
     FramePosition? Position) : LayoutBlock(Index);
 
-internal sealed record TableColumn(string Header, double? Width, TextAlignment Alignment);
+/// <summary>A table column; the header cell's spans already carry the header row's bold face.</summary>
+internal sealed record TableColumn(IReadOnlyList<StyledText> Header, double? Width, TextAlignment Alignment);
 
 /// <summary>Cell borders: every cell framed, a rule under every row, or none.</summary>
 internal enum TableBorders
@@ -76,7 +77,7 @@ internal enum TableBorders
 internal sealed record TableBlock(
     int Index,
     IReadOnlyList<TableColumn> Columns,
-    IReadOnlyList<IReadOnlyList<string>> Rows,
+    IReadOnlyList<IReadOnlyList<IReadOnlyList<StyledText>>> Rows,
     bool Zebra,
     bool HeaderRow = true,
     TableBorders Borders = TableBorders.Grid) : LayoutBlock(Index);
@@ -258,14 +259,21 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.Table))
         {
+            var header = new TextStyle(baseFontSize, Bold: true, Italic: false);
+            var body = new TextStyle(baseFontSize, Bold: false, Italic: false);
             var columns = (block.Columns ?? throw new InvalidOperationException($"blocks[{index}].columns are required."))
                 .Select(column => new TableColumn(
-                    column.Header ?? string.Empty,
+                    MapSpans(column.HeaderSpans, column.Header, header),
                     column.WidthCm is > 0 ? column.WidthCm.Value * PointsPerCentimeter : null,
                     ParseAlignment(column.Align)))
                 .ToArray();
             var rows = (block.Rows ?? throw new InvalidOperationException($"blocks[{index}].rows are required."))
-                .Select(row => (IReadOnlyList<string>)row.ToArray())
+                .Select((row, rowIndex) => (IReadOnlyList<IReadOnlyList<StyledText>>)row
+                    .Select((cell, cellIndex) => MapSpans(
+                        block.CellSpans is { } cells && rowIndex < cells.Count && cellIndex < cells[rowIndex].Count ? cells[rowIndex][cellIndex] : null,
+                        cell,
+                        body))
+                    .ToArray())
                 .ToArray();
             var borders = block.Borders?.ToLowerInvariant() switch
             {
@@ -320,12 +328,15 @@ internal static class LayoutBlockMapper
 
     // Plain text is one span; inline Markdown adds its bold and italic to the block's own.
     private static IReadOnlyList<StyledText> MapSpans(DocumentBlockSpec block, TextStyle style) =>
-        block.Spans is { } spans
+        MapSpans(block.Spans, block.Text, style);
+
+    private static IReadOnlyList<StyledText> MapSpans(IReadOnlyList<DocumentSpanSpec>? spans, string? text, TextStyle style) =>
+        spans is not null
             ? spans.Select(span => new StyledText(
                 span.Text,
                 new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code),
                 span.Link)).ToArray()
-            : [new StyledText(block.Text ?? string.Empty, style.Face)];
+            : [new StyledText(text ?? string.Empty, style.Face)];
 
     private static FramePosition? MapPosition(DocumentBlockSpec block)
     {

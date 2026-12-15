@@ -443,6 +443,116 @@ public sealed class BlockRenderingTests
         Assert.Equal(["first", "a", "b", "c"], Runs(document).Where(run => run.Style.Code).Select(run => run.Text));
     }
 
+    [Fact]
+    public void PipeTable_HasAHeaderRowAndItsRows_WithTheDelimiterRowsAlignment()
+    {
+        var document = Layout("| Item | Amount |\n|------|-------:|\n| a | 1 |\n| b | 22 |\n| c | 333 |");
+
+        var runs = Runs(document);
+        Assert.Equal(["Item", "Amount", "a", "1", "b", "22", "c", "333"], runs.Select(run => run.Text.Trim()));
+        Assert.All(runs.Take(2), run => Assert.Equal(new FontStyle(Bold: true, Italic: false), run.Style));
+        Assert.All(runs.Take(2), run => Assert.Equal(RgbColor.White, run.Color));
+        Assert.All(runs.Skip(2), run => Assert.Equal(FontStyle.Regular, run.Style));
+
+        // Two columns share the width; the second is right-aligned, the first (no colon) left-aligned.
+        var amountsRight = Right - LayoutEngine.CellHorizontalPadding;
+        Assert.All(new[] { "1", "22", "333" }, text => Assert.Equal(amountsRight, Run(document, text).X + Run(document, text).Width, 6));
+        Assert.All(new[] { "a", "b", "c" }, text => Assert.Equal(Left + LayoutEngine.CellHorizontalPadding, Run(document, text).X, 6));
+        Assert.Equal(4, document.Pages[0].Items.OfType<RectangleItem>().Count(rectangle => rectangle.Stroke is not null && rectangle.X == Left));
+    }
+
+    [Fact]
+    public void PipeTableCells_HoldInlineMarkdown_EscapedPipes_AndFilters()
+    {
+        var document = Layout(
+            "| **Total** *due* | Link |\n|---|---|\n| a \\| b `c` | [pay](https://pay.example/{{ id }}) {{ amount | currency:EUR }} |",
+            """{ "id": 7, "amount": 1234.5 }""");
+
+        var runs = Runs(document);
+        Assert.Equal(new FontStyle(Bold: true, Italic: false), Run(document, "Total").Style);
+        Assert.Equal(new FontStyle(Bold: true, Italic: true), Run(document, "due").Style);
+        Assert.Equal(FontStyle.Regular, Assert.Single(runs, run => run.Text.StartsWith("a | b", StringComparison.Ordinal)).Style);
+        Assert.Equal(new FontStyle(false, false, Code: true), Run(document, "c").Style);
+        Assert.Contains(runs, run => run.Text.Contains("1,234.50", StringComparison.Ordinal));
+
+        // A link in a body cell is in the accent colour (the header row's fill) and clickable.
+        var accent = document.Pages[0].Items.OfType<RectangleItem>().First(rectangle => rectangle.Fill is not null).Fill;
+        Assert.Equal(accent, Run(document, "pay").Color);
+        var link = Assert.Single(document.Pages[0].Items.OfType<LinkItem>());
+        Assert.Equal("https://pay.example/7", link.Uri);
+        Assert.Equal(Run(document, "pay").X, link.X, 6);
+    }
+
+    [Fact]
+    public void LinkInTheHeaderRow_StaysWhite()
+    {
+        var document = Layout("| [Docs](https://example.com) |\n|---|\n| a |");
+
+        Assert.Equal(RgbColor.White, Run(document, "Docs").Color);
+        Assert.Single(document.Pages[0].Items.OfType<LinkItem>());
+    }
+
+    [Fact]
+    public void PipeTableInAListItem_SitsInTheItemsFrame()
+    {
+        var document = Layout("- item\n\n  | a |\n  |---|\n  | 1 |");
+
+        var contentLeft = Left + Width("•") + (0.25 * Cm);
+        Assert.Equal(contentLeft + LayoutEngine.CellHorizontalPadding, Run(document, "a").X, 6);
+        Assert.All(
+            document.Pages[0].Items.OfType<RectangleItem>(),
+            rectangle => Assert.Equal((contentLeft, Right - contentLeft), (rectangle.X, rectangle.Width)));
+    }
+
+    [Fact]
+    public void PipeTable_RendersToPdf_WithItsTextInOrder()
+    {
+        var bytes = DocumentTemplateRenderer.RenderToBytes(
+            Bind("| Item | Amount |\n|---|---:|\n| **Coffee** | 3 |\n| Tea *green* | 2 |"),
+            new AssetLoader(new InMemoryAssetProvider([])),
+            null,
+            PdfArchiveOptions.None,
+            CancellationToken.None);
+
+        using var pdf = PdfDocument.Open(bytes);
+        var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToArray();
+        Assert.Equal(["Item", "Amount", "Coffee", "3", "Tea", "green", "2", "1", "/", "1"], words);
+    }
+
+    [Fact]
+    public void CodeInAPipeTableCell_UsesTheCodeFont_ForArchivingAndCharacterChecks()
+    {
+        var compiler = new MarkdownTemplateDocumentCompiler("---\ndocumentTitle: T\n---\n| a |\n|---|\n| `Ł` |", "t.md");
+        Assert.True(compiler.UsesCodeFont);
+
+        var spec = compiler.Bind(JsonDocument.Parse("{}").RootElement, new RecordReference(0, null), CultureInfo.InvariantCulture).Spec;
+        var error = Assert.Single(Net.Code.Pdf.Templating.Validation.DocumentTemplateSpecValidator.ValidateRecord(spec));
+        Assert.Contains("theme.codeFontName", error, StringComparison.Ordinal);
+        Assert.Contains("rows[0][0]", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CharacterOutsideWinAnsi_InAPipeTableHeader_FailsForTheBodyFont()
+    {
+        var spec = Bind("| Ł |\n|---|\n| a |");
+
+        var error = Assert.Single(Net.Code.Pdf.Templating.Validation.DocumentTemplateSpecValidator.ValidateRecord(spec));
+        Assert.Contains("columns[0].header", error, StringComparison.Ordinal);
+        Assert.Contains("theme.fontName", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Intro\n\n| a |  |\n|---|---|\n| 1 | 2 |\n", "header cells can't be empty")]
+    [InlineData("Intro\n\n| a | b |\n|---|---|\n", "at least one row")]
+    public void PipeTable_WithAnEmptyHeaderCellOrNoRows_FailsAtItsLine(string body, string message)
+    {
+        var exception = Assert.Throws<Net.Code.Pdf.Templating.DocumentTemplateException>(
+            () => Net.Code.Pdf.Templating.DocumentTemplate.Parse(body, new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" }));
+
+        Assert.Equal(3, exception.Line);
+        Assert.Contains(message, exception.Message, StringComparison.Ordinal);
+    }
+
     private sealed class FixedResources : ILayoutResources
     {
         public IFontMetrics GetFont(FontStyle style) => new FixedWidthFont();

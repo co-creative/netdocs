@@ -47,6 +47,12 @@ internal sealed class DocumentBlockSpec
 
     public List<List<string>>? Rows { get; init; }
 
+    /// <summary>
+    /// Inline Markdown of a pipe table's cells: <see cref="Rows"/> as styled pieces (row, cell, span), or
+    /// <see langword="null"/> for plain text.
+    /// </summary>
+    public List<List<List<DocumentSpanSpec>>>? CellSpans { get; init; }
+
     public bool? Zebra { get; init; }
 
     /// <summary>Whether a table shows its header row; <see langword="null"/> means it does.</summary>

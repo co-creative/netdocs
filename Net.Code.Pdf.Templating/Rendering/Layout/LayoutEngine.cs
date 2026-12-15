@@ -48,6 +48,9 @@ internal static class LayoutEngine
     public const double HeaderRowVerticalPadding = 0.12 * Cm;
     public const double BodyRowVerticalPadding = 0.1 * Cm;
 
+    /// <summary>The face of a table's header row (inline styles add to it).</summary>
+    private static readonly FontStyle HeaderFace = new(Bold: true, Italic: false);
+
     /// <summary>The smallest width given to a table column without a declared width.</summary>
     public const double MinimumAutoColumnWidth = 1.5 * Cm;
 
@@ -581,12 +584,11 @@ internal static class LayoutEngine
                     table.Columns.Select(column => column.Header).ToArray(),
                     table.Columns,
                     widths,
-                    _resources.GetFont(new FontStyle(Bold: true, Italic: false)),
-                    BaseFontSize,
+                    HeaderFace,
                     HeaderRowVerticalPadding).Height
                 : 0;
             var firstRow = table.Rows.Count != 0
-                ? LayoutRow(table.Rows[0], table.Columns, widths, _resources.GetFont(FontStyle.Regular), BaseFontSize, BodyRowVerticalPadding).Height
+                ? LayoutRow(table.Rows[0], table.Columns, widths, FontStyle.Regular, BodyRowVerticalPadding).Height
                 : 0;
             return header + firstRow;
         }
@@ -733,10 +735,6 @@ internal static class LayoutEngine
         private void AddTable(TableBlock table)
         {
             var widths = ResolveColumnWidths(table.Columns, _frameWidth);
-            var boldStyle = new FontStyle(Bold: true, Italic: false);
-            var regular = _resources.GetFont(FontStyle.Regular);
-            var bold = _resources.GetFont(boldStyle);
-            var fontSize = BaseFontSize;
 
             RowLayout? header = null;
             if (table.HeaderRow)
@@ -745,8 +743,7 @@ internal static class LayoutEngine
                     table.Columns.Select(column => column.Header).ToArray(),
                     table.Columns,
                     widths,
-                    bold,
-                    fontSize,
+                    HeaderFace,
                     HeaderRowVerticalPadding);
                 if (header.Height > ContentHeight + Tolerance)
                 {
@@ -761,7 +758,7 @@ internal static class LayoutEngine
             var rows = new List<RowLayout>(table.Rows.Count);
             for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
             {
-                var row = LayoutRow(table.Rows[rowIndex], table.Columns, widths, regular, fontSize, BodyRowVerticalPadding);
+                var row = LayoutRow(table.Rows[rowIndex], table.Columns, widths, FontStyle.Regular, BodyRowVerticalPadding);
                 if (row.Height > available + Tolerance)
                 {
                     var below = header is null ? string.Empty : " below the header row";
@@ -783,7 +780,7 @@ internal static class LayoutEngine
             var partStart = true;
             if (header is not null)
             {
-                PlaceRow(table, header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
                 partStart = false;
             }
 
@@ -795,25 +792,25 @@ internal static class LayoutEngine
                     partStart = true;
                     if (header is not null)
                     {
-                        PlaceRow(table, header, widths, bold, boldStyle, fontSize, _accent, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                        PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
                         partStart = false;
                     }
                 }
 
                 RgbColor? fill = table.Zebra && rowIndex % 2 == 1 ? ZebraColor : null;
-                PlaceRow(table, rows[rowIndex], widths, regular, FontStyle.Regular, fontSize, fill, RgbColor.Black, BodyRowVerticalPadding, table.Borders, partStart);
+                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, RgbColor.Black, _accent, BodyRowVerticalPadding, table.Borders, partStart);
                 partStart = false;
             }
 
             _cursor += TableSpaceAfter;
         }
 
-        private static RowLayout LayoutRow(
-            IReadOnlyList<string> values,
+        // The row's lines share one height and ascent: the largest over the row's face and the faces its cells use.
+        private RowLayout LayoutRow(
+            IReadOnlyList<IReadOnlyList<StyledText>> values,
             IReadOnlyList<TableColumn> columns,
             IReadOnlyList<double> widths,
-            IFontMetrics font,
-            double fontSize,
+            FontStyle face,
             double verticalPadding)
         {
             var cells = new IReadOnlyList<TextLine>[columns.Count];
@@ -821,25 +818,25 @@ internal static class LayoutEngine
 
             for (var column = 0; column < columns.Count; column++)
             {
-                var value = column < values.Count ? values[column] : string.Empty;
+                var value = column < values.Count ? values[column] : [];
                 var cellWidth = Math.Max(1, widths[column] - (2 * CellHorizontalPadding));
-                cells[column] = TextLayouter.Layout(value, font, fontSize, cellWidth, columns[column].Alignment);
+                cells[column] = TextLayouter.Layout(value, _resources.GetFont, BaseFontSize, cellWidth, columns[column].Alignment);
                 maxLines = Math.Max(maxLines, cells[column].Count);
             }
 
-            var height = (maxLines * font.LineHeight(fontSize)) + (2 * verticalPadding);
-            return new RowLayout(cells, height);
+            var metrics = LineMetrics.Of(values.SelectMany(cell => cell).Select(span => span.Style).Append(face), BaseFontSize, _resources);
+            var height = (maxLines * metrics.LineHeight) + (2 * verticalPadding);
+            return new RowLayout(cells, metrics, height);
         }
 
         private void PlaceRow(
             TableBlock table,
             RowLayout row,
             IReadOnlyList<double> widths,
-            IFontMetrics font,
             FontStyle style,
-            double fontSize,
             RgbColor? fill,
             RgbColor textColor,
+            RgbColor linkColor,
             double verticalPadding,
             TableBorders borders,
             bool firstOnPage)
@@ -866,15 +863,13 @@ internal static class LayoutEngine
             var x = left;
             for (var column = 0; column < widths.Count; column++)
             {
-                PlaceLines(
-                    Items,
-                    row.Cells[column],
-                    font,
-                    style,
-                    fontSize,
-                    x + CellHorizontalPadding,
-                    _cursor + verticalPadding,
-                    textColor);
+                var lines = row.Cells[column];
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    var top = _cursor + verticalPadding + (i * row.Metrics.LineHeight);
+                    PlaceLine(Items, lines[i], row.Metrics, style, BaseFontSize, x + CellHorizontalPadding, top, textColor, linkColor);
+                }
+
                 if (borders == TableBorders.Grid)
                 {
                     Items.Add(new RectangleItem(x, _cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth));
@@ -953,18 +948,20 @@ internal static class LayoutEngine
         /// </summary>
         private readonly record struct LineMetrics(double LineHeight, double Ascent)
         {
-            public static LineMetrics Of(TextBlock block, ILayoutResources resources)
+            public static LineMetrics Of(TextBlock block, ILayoutResources resources) =>
+                Of(block.Spans.Select(span => span.Style).Append(block.Style.Face), block.Style.FontSize, resources);
+
+            public static LineMetrics Of(IEnumerable<FontStyle> faces, double fontSize, ILayoutResources resources)
             {
-                var faces = block.Spans.Select(span => span.Style).Append(block.Style.Face).Distinct();
-                var fonts = faces.Select(resources.GetFont).ToArray();
+                var fonts = faces.Distinct().Select(resources.GetFont).ToArray();
                 return new LineMetrics(
-                    fonts.Max(font => font.LineHeight(block.Style.FontSize)),
-                    fonts.Max(font => font.Ascent * block.Style.FontSize));
+                    fonts.Max(font => font.LineHeight(fontSize)),
+                    fonts.Max(font => font.Ascent * fontSize));
             }
         }
 
         private sealed record QuoteRule(LayoutContainer Container, int Page, double X, double Top, double Bottom);
 
-        private sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, double Height);
+        private sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, LineMetrics Metrics, double Height);
     }
 }

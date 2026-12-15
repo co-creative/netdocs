@@ -144,10 +144,28 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.ThematicBreak:
                 return new MarkdownThematicBreakNode(context.Line(line));
             case MdKind.Table:
-                throw context.Error(line, "Pipe tables aren't supported yet.");
+                return CompileTable(block, context);
             default:
                 throw context.Error(line, $"Unexpected Markdown block '{block.Kind}'.");
         }
+    }
+
+    // The first row is the header row; the delimiter row set the alignments.
+    private static MarkdownTableNode CompileTable(MdNode table, Context context)
+    {
+        var rows = table.Children.ToList();
+        var header = rows[0].Children.ToList();
+        var columns = table.Alignments!
+            .Select((alignment, index) => new MarkdownTableColumn(
+                alignment == MdAlignment.None ? null : alignment.ToString(),
+                CompileInlines(header[index], context)))
+            .ToList();
+        var body = rows.Skip(1)
+            .Select(row => new MarkdownTableRow(
+                context.Line(row.StartLine),
+                row.Children.Select(cell => (IReadOnlyList<TemplateSpan>)CompileInlines(cell, context)).ToList()))
+            .ToList();
+        return new MarkdownTableNode(context.Line(table.StartLine), columns, body);
     }
 
     // Conditions, lists and quotes together nest at most MaxNestingDepth levels deep.

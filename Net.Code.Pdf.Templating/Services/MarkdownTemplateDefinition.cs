@@ -69,6 +69,19 @@ internal sealed record MarkdownHeadingNode(int LineNumber, int Level, IReadOnlyL
 internal sealed record MarkdownCodeNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)
     : MarkdownTemplateNode(LineNumber);
 
+/// <summary>
+/// A pipe table: per column its alignment (<c>Left</c>, <c>Center</c>, <c>Right</c> or <see langword="null"/>) and
+/// header cell, then the body rows; every cell is inline Markdown.
+/// </summary>
+internal sealed record MarkdownTableNode(
+    int LineNumber,
+    IReadOnlyList<MarkdownTableColumn> Columns,
+    IReadOnlyList<MarkdownTableRow> Rows) : MarkdownTemplateNode(LineNumber);
+
+internal sealed record MarkdownTableColumn(string? Align, IReadOnlyList<TemplateSpan> Header);
+
+internal sealed record MarkdownTableRow(int LineNumber, IReadOnlyList<IReadOnlyList<TemplateSpan>> Cells);
+
 /// <summary>A thematic break (<c>---</c>, <c>***</c>, <c>___</c>): a divider.</summary>
 internal sealed record MarkdownThematicBreakNode(int LineNumber) : MarkdownTemplateNode(LineNumber);
 

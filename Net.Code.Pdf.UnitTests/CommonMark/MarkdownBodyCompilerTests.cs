@@ -181,14 +181,21 @@ public sealed class MarkdownBodyCompilerTests
         Assert.Contains("Images must be alone in their paragraph", CompileFails(markdown).Message);
     }
 
-    [Theory]
-    [InlineData("| a | b |\n|---|---|\n| 1 | 2 |", "Pipe tables")]
-    public void BlocksNotRenderedYet_FailInsteadOfBeingDropped(string markdown, string construct)
+    [Fact]
+    public void PipeTables_KeepAlignmentsHeaderAndInlineCells()
     {
-        var message = CompileFails(markdown).Message;
+        var table = Assert.IsType<MarkdownTableNode>(Assert.Single(Compile(
+            "| Item | Amount |\n|------|-------:|\n| **a \\| b** | {{ amount | currency:EUR }} |\n| `c` | 2 |")));
 
-        Assert.Contains(construct, message);
-        Assert.Contains("aren't supported yet", message);
+        Assert.Equal(FirstLine, table.LineNumber);
+        Assert.Equal([null, "Right"], table.Columns.Select(column => column.Align));
+        Assert.Equal("Item", Assert.Single(table.Columns[0].Header).Text);
+        Assert.Equal([FirstLine + 2, FirstLine + 3], table.Rows.Select(row => row.LineNumber));
+
+        var bold = Assert.Single(table.Rows[0].Cells[0]);
+        Assert.Equal(("a | b", TemplateSpanStyle.Bold), (bold.Text, bold.Style));
+        Assert.Equal(TemplateSpanKind.Placeholder, Assert.Single(table.Rows[0].Cells[1]).Kind);
+        Assert.Equal(TemplateSpanStyle.Code, Assert.Single(table.Rows[1].Cells[0]).Style);
     }
 
     [Fact]

@@ -68,7 +68,13 @@
 
 ## 4. Tables
 
-- [ ] 4.1 Pipe tables to the table block: header, alignment, inline cells, static rows
+- [x] 4.1 Pipe tables to the table block: header, alignment, inline cells, static rows
+  - Table blocks keep the cells' plain text (`Header`, `Rows`) next to their spans (`HeaderSpans`, `CellSpans`), as
+    paragraphs keep `Text` next to `Spans`; the YAML table has no spans until it goes in 5.1. A row's lines share the
+    largest line height over the faces it uses. Links in body cells are in the accent colour; in the header row they
+    stay white (the header is filled with the accent colour).
+  - An empty header cell and a table without rows fail at the table's line (the message names no `header=false`
+    yet: 4.2 adds it). Columns share the width equally until `widths` (4.2).
 - [ ] 4.2 `:::table` around a pipe table: `rowsFrom` with one template row, `zebra`, `borders`, `header=false`, `widths`
 
 ## 5. Removal and migration

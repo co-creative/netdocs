@@ -285,6 +285,22 @@ alone in its paragraph is a flow image at its natural size, left-aligned and nar
 wider. Its path follows the `:::image` rules (relative to the template, from the data, a `data:` URI); the alt text
 isn't shown. Use `:::image` for a sized, aligned or positioned image.
 
+### Pipe tables
+
+```md
+| Item | Amount |
+|------|-------:|
+| **Coffee** | {{ coffee | currency:EUR }} |
+| Tea \| herbal | {{ tea | currency:EUR }} |
+```
+
+A pipe table (a header row, a delimiter row, then one or more rows) is a static table across the text width, with
+its columns sharing the width equally. The delimiter row sets each column's alignment: `:---` or `---` left, `:---:`
+centred, `---:` right. Cells take inline Markdown and placeholders; a filter's `|` inside `{{ }}` doesn't split a
+cell, and `\|` prints a pipe. The header row is bold on the accent colour, repeats on every page the table continues
+on, and its cells can't be empty. Rows aren't split across pages. A table inside a list item or a quote takes that
+block's width. For rows from the data, use the [`:::table` directive](#table).
+
 ### Not supported
 
 These fail validation with a message naming the line:
@@ -293,7 +309,6 @@ These fail validation with a message naming the line:
 - Links other than `http:`, `https:` and `mailto:` (anchors `#totals`, relative paths, `javascript:`). A destination
   from the data is checked per record, and a record with another scheme fails naming the record and the line.
 - Images inside text (`Signed ![](sig.png) by us`): put the image in a paragraph of its own.
-- Pipe tables: they're recognised and will be rendered in a later version.
 
 Text that was plain before can now have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting
 with `-`, `+`, `*`, `1.` or `>`, lines indented four spaces, and a line of `---` or `===` under a paragraph line

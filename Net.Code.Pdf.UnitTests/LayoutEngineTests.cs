@@ -434,12 +434,12 @@ public sealed class LayoutEngineTests
         Assert.Equal(
             [5 * Cm, 6 * Cm, 6 * Cm],
             LayoutEngine.ResolveColumnWidths(
-                [new TableColumn("a", 5 * Cm, TextAlignment.Left), new TableColumn("b", null, TextAlignment.Left), new TableColumn("c", null, TextAlignment.Left)],
+                [Column("a", 5 * Cm, TextAlignment.Left), Column("b", null, TextAlignment.Left), Column("c", null, TextAlignment.Left)],
                 17 * Cm),
             new ToleranceComparer());
 
         var scaled = LayoutEngine.ResolveColumnWidths(
-            [new TableColumn("a", 10 * Cm, TextAlignment.Left), new TableColumn("b", 30 * Cm, TextAlignment.Left)],
+            [Column("a", 10 * Cm, TextAlignment.Left), Column("b", 30 * Cm, TextAlignment.Left)],
             20 * Cm);
         Assert.Equal([5 * Cm, 15 * Cm], scaled.Select(width => Math.Round(width, 9)), new ToleranceComparer());
     }
@@ -651,6 +651,9 @@ public sealed class LayoutEngineTests
     {
         return new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = text, Alignment = alignment };
     }
+
+    private static TableColumn Column(string header, double? width, TextAlignment alignment) =>
+        new([new StyledText(header, new FontStyle(Bold: true, Italic: false))], width, alignment);
 
     private static DocumentBlockSpec Table(List<List<string>> rows, bool zebra = false)
     {

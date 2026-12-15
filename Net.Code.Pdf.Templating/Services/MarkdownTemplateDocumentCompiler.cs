@@ -116,6 +116,17 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownImageNode imageNode:
                     blocks.Add(new TemplateBlock(new DocumentBlockSpec { Type = DocumentBlockTypes.Image }, "image", imageNode.LineNumber, []));
                     break;
+                case MarkdownTableNode tableNode:
+                    blocks.Add(new TemplateBlock(
+                        new DocumentBlockSpec
+                        {
+                            Type = DocumentBlockTypes.Table,
+                            Columns = tableNode.Columns.Select(column => new DocumentTableColumnSpec { Align = column.Align }).ToList()
+                        },
+                        "table",
+                        tableNode.LineNumber,
+                        []));
+                    break;
                 case MarkdownQuoteNode quoteNode:
                     CollectTemplateBlocks(quoteNode.Children, blocks);
                     break;
@@ -195,6 +206,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         };
     }
 
+    private static bool IsCode(TemplateSpan span) => span.Style.HasFlag(TemplateSpanStyle.Code);
+
     private static bool HasCode(IReadOnlyList<MarkdownTemplateNode> nodes) => nodes.Any(node => node switch
     {
         MarkdownParagraphNode paragraph => paragraph.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
@@ -202,6 +215,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         MarkdownDirectiveNode { Spans: { } spans } => spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
         MarkdownCodeNode => true,
+        MarkdownTableNode table => table.Columns.Any(column => column.Header.Any(IsCode)) ||
+            table.Rows.Any(row => row.Cells.Any(cell => cell.Any(IsCode))),
         MarkdownQuoteNode quoteNode => HasCode(quoteNode.Children),
         MarkdownListNode listNode => listNode.Items.Any(item => HasCode(item.Children)),
         _ => false
@@ -235,6 +250,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 case MarkdownThematicBreakNode:
                     break;
+                case MarkdownTableNode tableNode:
+                    ValidateTable(tableNode);
+                    break;
                 case MarkdownQuoteNode quoteNode:
                     ValidateStaticNodes(quoteNode.Children);
                     break;
@@ -248,6 +266,29 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 default:
                     throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
             }
+        }
+    }
+
+    private void ValidateTable(MarkdownTableNode node)
+    {
+        if (node.Columns.Any(column => column.Header.Count == 0))
+        {
+            throw CreateBindingException(node.LineNumber, "A pipe table's header cells can't be empty.");
+        }
+
+        if (node.Rows.Count == 0)
+        {
+            throw CreateBindingException(node.LineNumber, "A pipe table needs at least one row below its delimiter row.");
+        }
+
+        foreach (var column in node.Columns)
+        {
+            ValidateSpanPlaceholders(column.Header);
+        }
+
+        foreach (var cell in node.Rows.SelectMany(row => row.Cells))
+        {
+            ValidateSpanPlaceholders(cell);
         }
     }
 
@@ -499,6 +540,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     blockLines.Add(codeNode.LineNumber);
                     break;
                 }
+                case MarkdownTableNode tableNode:
+                    blocks.Add(BindTable(tableNode, context, containers));
+                    blockLines.Add(tableNode.LineNumber);
+                    break;
                 case MarkdownQuoteNode quoteNode:
                     BindNodes(quoteNode.Children, context, blocks, blockLines, [.. containers ?? [], new DocumentContainerSpec { Kind = DocumentContainerKind.Quote }]);
                     break;
@@ -510,6 +555,31 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             }
         }
     }
+
+    // A static pipe table: its cells keep their plain text (Header, Rows) next to their styled spans.
+    private DocumentBlockSpec BindTable(MarkdownTableNode node, BindingContext context, IReadOnlyList<DocumentContainerSpec>? containers)
+    {
+        var columns = node.Columns
+            .Select(column =>
+            {
+                var header = BindSpans(column.Header, context);
+                return new DocumentTableColumnSpec { Header = PlainText(header), HeaderSpans = header, Align = column.Align };
+            })
+            .ToList();
+        var cells = node.Rows
+            .Select(row => row.Cells.Select(cell => BindSpans(cell, context)).ToList())
+            .ToList();
+        return new DocumentBlockSpec
+        {
+            Type = DocumentBlockTypes.Table,
+            Columns = columns,
+            Rows = cells.Select(row => row.Select(PlainText).ToList()).ToList(),
+            CellSpans = cells,
+            Containers = containers
+        };
+    }
+
+    private static string PlainText(List<DocumentSpanSpec> spans) => string.Concat(spans.Select(span => span.Text));
 
     // Every item gets its marker; an item without content (or whose content binds to nothing) is an empty item, so its
     // marker still shows.

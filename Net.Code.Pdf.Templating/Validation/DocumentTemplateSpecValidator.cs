@@ -130,6 +130,11 @@ internal static partial class DocumentTemplateSpecValidator
                     CheckStandardFontText(span.Text, $"blocks[{index}].text", code, errors, "theme.codeFontName");
                 }
 
+                foreach (var (text, label) in TableTexts(spec.Blocks[index], $"blocks[{index}]", code: true))
+                {
+                    CheckStandardFontText(text, label, code, errors, "theme.codeFontName");
+                }
+
                 if (Is(spec.Blocks[index], DocumentBlockTypes.Code))
                 {
                     CheckStandardFontText(spec.Blocks[index].Text, $"blocks[{index}].text", code, errors, "theme.codeFontName");
@@ -160,25 +165,35 @@ internal static partial class DocumentTemplateSpecValidator
                 : block.Text;
             CheckStandardFontText(text, $"{label}.text", family, errors);
 
-            if (block.Columns is not null)
+            foreach (var (cellText, cellLabel) in TableTexts(block, label, code: false))
             {
-                for (var column = 0; column < block.Columns.Count; column++)
-                {
-                    CheckStandardFontText(block.Columns[column].Header, $"{label}.columns[{column}].header", family, errors);
-                }
-            }
-
-            if (block.Rows is not null)
-            {
-                for (var row = 0; row < block.Rows.Count; row++)
-                {
-                    for (var cell = 0; cell < block.Rows[row].Count; cell++)
-                    {
-                        CheckStandardFontText(block.Rows[row][cell], $"{label}.rows[{row}][{cell}]", family, errors);
-                    }
-                }
+                CheckStandardFontText(cellText, cellLabel, family, errors);
             }
         }
+    }
+
+    // A table's header and cell texts with their labels: the code spans (code) or everything else (not code). Plain
+    // text cells are never code.
+    private static IEnumerable<(string? Text, string Label)> TableTexts(DocumentBlockSpec block, string label, bool code)
+    {
+        for (var column = 0; column < (block.Columns?.Count ?? 0); column++)
+        {
+            var header = block.Columns![column];
+            yield return (Select(header.HeaderSpans, header.Header, code), $"{label}.columns[{column}].header");
+        }
+
+        for (var row = 0; row < (block.Rows?.Count ?? 0); row++)
+        {
+            for (var cell = 0; cell < block.Rows![row].Count; cell++)
+            {
+                var spans = block.CellSpans is { } rows && row < rows.Count && cell < rows[row].Count ? rows[row][cell] : null;
+                yield return (Select(spans, block.Rows[row][cell], code), $"{label}.rows[{row}][{cell}]");
+            }
+        }
+
+        static string? Select(List<DocumentSpanSpec>? spans, string? plain, bool code) => spans is null
+            ? code ? null : plain
+            : string.Concat(spans.Where(span => span.Code == code).Select(span => span.Text));
     }
 
     private static void CheckStandardFontText(
