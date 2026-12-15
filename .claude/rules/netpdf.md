@@ -29,11 +29,16 @@ co-creative rules so that onboarding later is a small step.
     resource; render records to `byte[]` or a `Stream`), with `Abstractions/` (`TemplateOptions`, `RenderSettings`)
     and `Assets/` (`IAssetProvider`: directory, in-memory, embedded resources; `data:` URI images). The CLI's
     `TemplateRenderService` is a thin batch layer on top of it (JSON array, output files, `--force`).
+    `LanguageService/` (internal, for editors): `TemplateLanguageService` gives diagnostics, completions and the
+    snippet catalogue (`TemplateSnippets`) on half-typed text; the playground calls it through `[JSInvokable]`.
   - `Net.Code.Pdf.Site/`: the documentation site generator (copied from netcsv's `Net.Code.Csv.Site`, Markdig): builds
     `docs/` into `_site/`, failing on pages missing from `docs/site.json` and on broken links. Not packable.
   - `Net.Code.Pdf.Playground/`: the Blazor WebAssembly playground on the site (`/playground/`), modelled on graph's:
-    template and JSON editors, samples embedded from `example/` (assets resolved by file name), PDF preview, share
-    links. Not packable; styled by the site's `assets/site.css`. Every sample must render (`PlaygroundTests`).
+    template and JSON editors (CodeMirror 6 with completion, markers and an Insert menu; `wwwroot/js/editors.js`),
+    samples embedded from `example/` (assets resolved by file name), PDF preview, share links. Not packable; styled
+    by the site's `assets/site.css`. Every sample must render (`PlaygroundTests`). The editor bundle
+    `wwwroot/lib/codemirror/editor.js` (with `LICENSES.txt`) is committed and built by `tools/playground-editor/`
+    (`build.sh`: pinned npm packages, MIT only; rebuild and commit it after changing the versions).
   - `Net.Code.Pdf.UnitTests/`: unit and integration tests for the CLI, the library, the site generator and the
     playground.
 - **Build:** `dotnet build Net.Code.Pdf.slnx` (warnings are errors). **Test:** `dotnet test Net.Code.Pdf.slnx`
