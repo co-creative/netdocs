@@ -183,8 +183,9 @@ usage](library-usage.md#assets)).
 - Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
   page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
   rendering error naming the block.
-- A heading stays with the block after it: when the first line of the next flow block (a paragraph line, a table's
-  header and first row, an image, a divider) doesn't fit below the heading, the heading moves to the next page too.
+- A heading stays with the block after it: when the first line of the next flow block (a paragraph or list item
+  line, the first line of a code block, a table's header and first row, an image, a divider) doesn't fit below the
+  heading, the heading moves to the next page too. This holds inside lists and quotes too.
   Consecutive headings move together. Positioned blocks are skipped; a page break or the end of the document leaves
   the heading where it is, and so does a heading that couldn't fit with that first line even on an empty page.
 - Tables repeat their header row on every page they continue on.
