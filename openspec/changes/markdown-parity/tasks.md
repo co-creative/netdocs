@@ -54,7 +54,7 @@
     space after it.
 - [x] 3.4 Code blocks: kept spaces, background, character breaks
   - At the body size, 0.15 cm padding, background `#F2F2F2`; tabs stop every 4 characters; the info string is
-    ignored. The final line break is dropped; an empty code block still shows its box. Placeholder values print
+    ignored. `\r\n` and `\r` in bound values end a line. The final line break is dropped; an empty code block still shows its box. Placeholder values print
     literally and may add lines. Code blocks count as code for PDF/A (`theme.codeFontName` must be declared) and are
     checked against the code family for standard-font characters.
 - [x] 3.5 Thematic breaks as dividers; setext headings; `![alt](path)` paragraphs as flow images
@@ -62,6 +62,9 @@
   - An image paragraph binds its destination like a `:::image` path (placeholders, `data:` URIs, the asset rules) and
     goes through the same per-record image checks; the alt text and the title are ignored. Setext headings were
     already parsed; they now have a rendering test.
+
+- Open (older than this phase): a declared font without a glyph (a list marker as any body character) fails at
+  render naming the font, the character and the record, but not the template line.
 
 ## 4. Tables
 

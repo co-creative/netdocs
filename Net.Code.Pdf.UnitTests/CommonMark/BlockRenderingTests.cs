@@ -409,6 +409,40 @@ public sealed class BlockRenderingTests
         Assert.Contains("missing.png", exception.Message, StringComparison.Ordinal);
     }
 
+    // A marker fails as a missing glyph in the text does: naming the font, the character and the record.
+    [Theory]
+    [InlineData("Intro\n\n- item\n")]
+    [InlineData("Intro\n\nitem\u2022\n")]
+    public void DeclaredFontWithoutTheBullet_FailsAsAMissingGlyphInTheText(string body)
+    {
+        var font = new SyntheticTrueTypeFont();
+        foreach (var character in "Intro item ".Distinct().Order())
+        {
+            font.Map(character);
+        }
+
+        var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
+            $"---\nfonts:\n  Plain:\n    regular: plain.ttf\ntheme:\n  fontName: Plain\n  headerText: \"\"\n  pageNumberText: \"\"\n---\n{body}",
+            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions
+            {
+                Name = "doc.md",
+                Assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("plain.ttf", font.Build())])
+            });
+
+        var exception = Assert.Throws<Net.Code.Pdf.Templating.DocumentTemplateException>(() => template.Render(new { }));
+
+        Assert.Contains("Font Plain (plain.ttf) has no glyph for '\u2022' (U+2022)", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("for record 1", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CodeBlock_WithCarriageReturns_StartsNewLinesInsteadOfPrintingThem()
+    {
+        var document = Layout("```\r\nfirst\r\n{{ v }}\r\n```\r\n", """{ "v": "a\r\nb\rc" }""");
+
+        Assert.Equal(["first", "a", "b", "c"], Runs(document).Where(run => run.Style.Code).Select(run => run.Text));
+    }
+
     private sealed class FixedResources : ILayoutResources
     {
         public IFontMetrics GetFont(FontStyle style) => new FixedWidthFont();

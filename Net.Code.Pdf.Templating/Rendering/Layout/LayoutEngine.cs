@@ -181,9 +181,10 @@ internal static class LayoutEngine
         private double _frameLeft;
         private double _frameWidth;
 
-        // List items whose marker is placed, and the rule of every open block quote on its current page.
+        // List items whose marker is placed, and the rule of every open block quote on its current page, outermost
+        // first (a list, so the rules are written in a fixed order).
         private readonly HashSet<LayoutContainer> _placedMarkers = new(ReferenceEqualityComparer.Instance);
-        private readonly Dictionary<LayoutContainer, QuoteRule> _quoteRules = new(ReferenceEqualityComparer.Instance);
+        private readonly List<QuoteRule> _quoteRules = [];
 
         public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
         {
@@ -295,7 +296,7 @@ internal static class LayoutEngine
 
         public LaidOutDocument Finish()
         {
-            foreach (var rule in _quoteRules.Values.ToArray())
+            foreach (var rule in _quoteRules)
             {
                 DrawQuoteRule(rule);
             }
@@ -375,18 +376,23 @@ internal static class LayoutEngine
                 else if (container.Kind == DocumentContainerKind.Quote)
                 {
                     var page = _pages.Count - 1;
-                    if (_quoteRules.TryGetValue(container, out var rule) && rule.Page == page)
+                    var index = _quoteRules.FindIndex(rule => ReferenceEquals(rule.Container, container));
+                    if (index >= 0 && _quoteRules[index].Page == page)
                     {
-                        _quoteRules[container] = rule with { Bottom = Math.Max(rule.Bottom, bottom) };
+                        _quoteRules[index] = _quoteRules[index] with { Bottom = Math.Max(_quoteRules[index].Bottom, bottom) };
                     }
                     else
                     {
-                        if (rule is not null)
+                        var rule = new QuoteRule(container, page, left + (QuoteRuleWidth / 2), top, bottom);
+                        if (index >= 0)
                         {
-                            DrawQuoteRule(rule);
+                            DrawQuoteRule(_quoteRules[index]);
+                            _quoteRules[index] = rule;
                         }
-
-                        _quoteRules[container] = new QuoteRule(page, left + (QuoteRuleWidth / 2), top, bottom);
+                        else
+                        {
+                            _quoteRules.Add(rule);
+                        }
                     }
                 }
 
@@ -397,13 +403,10 @@ internal static class LayoutEngine
         // Draws the rules of the block quotes that end before block, which isn't inside them.
         private void CloseQuoteRules(LayoutBlock block)
         {
-            foreach (var (container, rule) in _quoteRules.ToArray())
+            foreach (var rule in _quoteRules.Where(rule => !block.Containers.Contains(rule.Container)).ToArray())
             {
-                if (!block.Containers.Contains(container))
-                {
-                    DrawQuoteRule(rule);
-                    _quoteRules.Remove(container);
-                }
+                DrawQuoteRule(rule);
+                _quoteRules.Remove(rule);
             }
         }
 
@@ -465,13 +468,14 @@ internal static class LayoutEngine
             _cursor += block.SpaceAfter;
         }
 
-        // The lines of a code block with their widths: one per source line (at least one), each broken where the next
-        // character no longer fits (a line keeps at least one character).
+        // The lines of a code block with their widths: one per source line (at least one; \r\n, \r and \n all end a
+        // line), each broken where the next character no longer fits (a line keeps at least one character).
         private static List<(string Text, double Width)> BreakCodeLines(string text, IFontMetrics font, double fontSize, double width)
         {
             var lines = new List<(string, double)>();
             var line = new System.Text.StringBuilder();
-            foreach (var source in text.Split('\n'))
+            // A bound value may hold Windows or old Mac line breaks: each starts a line, never a printed character.
+            foreach (var source in text.ReplaceLineEndings("\n").Split('\n'))
             {
                 var lineWidth = 0d;
                 var column = 0;
@@ -959,7 +963,7 @@ internal static class LayoutEngine
             }
         }
 
-        private sealed record QuoteRule(int Page, double X, double Top, double Bottom);
+        private sealed record QuoteRule(LayoutContainer Container, int Page, double X, double Top, double Bottom);
 
         private sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, double Height);
     }
