@@ -226,6 +226,15 @@ public sealed class TemplateLanguageServiceTests
     }
 
     [Fact]
+    public void Complete_DirectiveName_AddsASpaceOnlyBeforeAttributes()
+    {
+        var completions = Complete("# Hi\n\n:::|^|");
+
+        Assert.Equal("table ", completions.Single(completion => completion.Label == "table").Insert);
+        Assert.Equal("pageBreak", completions.Single(completion => completion.Label == "pageBreak").Insert);
+    }
+
+    [Fact]
     public void Complete_InAPlaceholder_OffersTheSampleDataFields()
     {
         var labels = Labels("Dear {{ customer.|^|", """[{ "customer": { "name": "Ada" }, "total": 1 }]""");

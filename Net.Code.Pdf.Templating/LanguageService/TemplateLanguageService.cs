@@ -119,9 +119,11 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
 
                 break;
             case CompletionContextKind.DirectiveName:
+                // A space only before attributes: 'pageBreak' has none, so Enter after it ends the line.
                 foreach (var name in MarkdownTemplateParser.DirectiveNames)
                 {
-                    Add(name, CompletionKind.Directive, DirectiveDetails[name], name + " ");
+                    var hasAttributes = MarkdownTemplateParser.DirectiveAttributes[name.ToLowerInvariant()].Length > 0;
+                    Add(name, CompletionKind.Directive, DirectiveDetails[name], hasAttributes ? name + " " : name);
                 }
 
                 break;
