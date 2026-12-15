@@ -70,7 +70,11 @@ internal sealed record CompletionContext(CompletionContextKind Kind, int From, i
 /// <summary>Finds the <see cref="CompletionContext"/> at an offset of a template that may be half-typed.</summary>
 internal static class CompletionContextFinder
 {
-    public static CompletionContext Find(string text, int offset)
+    /// <summary>
+    /// The context at <paramref name="offset"/>. <paramref name="requested"/>: the user asked for completions
+    /// (Ctrl+Space) rather than typing, so a bare <c>:::</c> closing an open directive still offers the directive names.
+    /// </summary>
+    public static CompletionContext Find(string text, int offset, bool requested = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         offset = Math.Clamp(offset, 0, text.Length);
@@ -100,8 +104,9 @@ internal static class CompletionContextFinder
 
         if (before.StartsWith(":::", StringComparison.Ordinal))
         {
-            // A bare ':::' under an open directive closes it: no names, so Enter ends the line.
-            if (before.Length == 3 && HasOpenDirective(lines, line, frontMatterEnd))
+            // A bare ':::' under an open directive closes it: while typing no names, so Enter ends the line; on request
+            // the names (the line still closes the directive when none is picked).
+            if (!requested && before.Length == 3 && HasOpenDirective(lines, line, frontMatterEnd))
             {
                 return CompletionContext.None(offset) with { Line = line };
             }

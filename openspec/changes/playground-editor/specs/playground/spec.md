@@ -6,10 +6,19 @@ their known values, directive names after `:::`, the attributes of the directive
 known values, field paths inside `{{ }}`, in `rowsFrom` and in `:::if` conditions, and filter names after `|` with
 their arguments. Field paths SHALL come from the template's `data:` declaration when it has one, else from the
 first record of the sample data, else from the shape inferred from the template; inside a data-driven table the
-item's fields SHALL come first.
+item's fields SHALL come first. A bare `:::` line inside an open directive closes it: while typing it SHALL offer
+nothing, so Enter ends the line; on request it SHALL offer the directive names.
 
 #### Scenario: Directive names
 - **WHEN** the user types `:::` at the start of a line in the body
+- **THEN** the editor offers `paragraph`, `image`, `table`, `if`, `spacer` and `pageBreak`
+
+#### Scenario: Closing line while typing
+- **WHEN** a `:::if` block is open and the user types `:::` at the start of a line
+- **THEN** the editor offers nothing, and Enter ends the line
+
+#### Scenario: Closing line on request
+- **WHEN** a `:::if` block is open, a line reads `:::` and the user presses Ctrl+Space at its end
 - **THEN** the editor offers `paragraph`, `image`, `table`, `if`, `spacer` and `pageBreak`
 
 #### Scenario: Fields from the sample data

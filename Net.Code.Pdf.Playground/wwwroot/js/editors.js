@@ -95,7 +95,7 @@ const completionTypes = {
 async function complete(context) {
   if (!bridge) return null;
   const items = JSON.parse(await bridge.invokeMethodAsync(
-    "Complete", context.state.doc.toString(), context.pos, data ? data.state.doc.toString() : ""));
+    "Complete", context.state.doc.toString(), context.pos, data ? data.state.doc.toString() : "", context.explicit));
   // Snippets only on request (Ctrl+Space), so typing a word at the start of a line never inserts a block.
   const options = items.filter(item => context.explicit || !item.snippet);
   if (options.length === 0) return null;

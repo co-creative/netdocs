@@ -23,12 +23,13 @@ public sealed class EditorBridge(Func<string, string, Task> textChanged)
 
     /// <summary>
     /// The completions at <paramref name="offset"/> (UTF-16, as CodeMirror counts) of the template, as a JSON array of
-    /// <c>{ label, kind, detail, insert, from, to, snippet }</c>, best first.
+    /// <c>{ label, kind, detail, insert, from, to, snippet }</c>, best first. <paramref name="requested"/>: asked for
+    /// with Ctrl+Space (CodeMirror's <c>context.explicit</c>), not while typing.
     /// </summary>
     [JSInvokable]
-    public string Complete(string template, int offset, string data)
+    public string Complete(string template, int offset, string data, bool requested)
     {
-        var completions = _service.Complete(template, offset, data);
+        var completions = _service.Complete(template, offset, data, requested);
         return Write(writer =>
         {
             writer.WriteStartArray();

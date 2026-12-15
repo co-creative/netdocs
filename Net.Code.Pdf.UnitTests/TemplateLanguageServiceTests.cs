@@ -193,6 +193,25 @@ public sealed class TemplateLanguageServiceTests
         Assert.Equal(offset - prefix.Length, context.From);
     }
 
+    [Theory]
+    [InlineData(":::table\n| a |\n|---|\n| b |\n:::|^|")]
+    [InlineData(":::if condition=x\nText\n:::|^|\n\nMore")]
+    public void BareClosingLine_OffersTheDirectiveNamesOnRequestOnly(string marked)
+    {
+        var (text, offset) = Split(marked);
+        var service = new TemplateLanguageService();
+
+        // While typing, the ':::' closes the open directive: no list, so Enter ends the line.
+        Assert.Equal(CompletionContextKind.None, CompletionContextFinder.Find(text, offset).Kind);
+        Assert.Empty(service.Complete(text, offset, null));
+
+        // On request (Ctrl+Space), the directive names, inserted after the ':::'.
+        Assert.Equal(CompletionContextKind.DirectiveName, CompletionContextFinder.Find(text, offset, requested: true).Kind);
+        var completions = service.Complete(text, offset, null, requested: true);
+        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if"], completions.Select(completion => completion.Label));
+        Assert.All(completions, completion => Assert.Equal((offset, offset), (completion.From, completion.To)));
+    }
+
     [Fact]
     public void Find_GivesTheSectionsTheNamesAndTheSegments()
     {

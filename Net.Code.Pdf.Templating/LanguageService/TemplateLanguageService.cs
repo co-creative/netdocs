@@ -92,11 +92,14 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         return diagnostics;
     }
 
-    /// <summary>The completions at <paramref name="offset"/> of <paramref name="template"/>, best first.</summary>
-    public IReadOnlyList<TemplateCompletion> Complete(string template, int offset, string? data)
+    /// <summary>
+    /// The completions at <paramref name="offset"/> of <paramref name="template"/>, best first.
+    /// <paramref name="requested"/>: the user asked for them (Ctrl+Space) rather than typing.
+    /// </summary>
+    public IReadOnlyList<TemplateCompletion> Complete(string template, int offset, string? data, bool requested = false)
     {
         ArgumentNullException.ThrowIfNull(template);
-        var context = CompletionContextFinder.Find(template, offset);
+        var context = CompletionContextFinder.Find(template, offset, requested);
         var items = new List<TemplateCompletion>();
         void Add(string label, CompletionKind kind, string? detail = null, string? insert = null) =>
             items.Add(new TemplateCompletion(label, kind, detail, insert ?? label, context.From, context.To));

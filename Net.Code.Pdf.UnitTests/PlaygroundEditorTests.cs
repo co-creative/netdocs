@@ -17,7 +17,7 @@ public sealed partial class PlaygroundEditorTests
     {
         var bridge = new EditorBridge((_, _) => Task.CompletedTask);
 
-        using var json = JsonDocument.Parse(bridge.Complete("# Hi\n\n:::", 9, "[{}]"));
+        using var json = JsonDocument.Parse(bridge.Complete("# Hi\n\n:::", 9, "[{}]", false));
 
         var items = json.RootElement.EnumerateArray().ToList();
         Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if"], items.Select(item => item.GetProperty("label").GetString()));
@@ -30,11 +30,32 @@ public sealed partial class PlaygroundEditorTests
     }
 
     [Fact]
+    public void Complete_OnRequest_OffersDirectiveNamesOnAClosingLine()
+    {
+        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        const string Template = ":::if condition=x\nText\n:::";
+
+        using var typing = JsonDocument.Parse(bridge.Complete(Template, Template.Length, "[{}]", false));
+        using var requested = JsonDocument.Parse(bridge.Complete(Template, Template.Length, "[{}]", true));
+
+        Assert.Empty(typing.RootElement.EnumerateArray());
+        Assert.Contains(requested.RootElement.EnumerateArray(), item => item.GetProperty("label").GetString() == "table");
+    }
+
+    [Fact]
+    public void EditorScript_PassesWhetherCompletionWasRequested()
+    {
+        var script = File.ReadAllText(Path.Combine(WebRoot, "js", "editors.js"));
+
+        Assert.Matches(@"invokeMethodAsync\(\s*""Complete""[^;]*context\.explicit\)\)", script);
+    }
+
+    [Fact]
     public void Complete_FieldsComeFromTheEditorsData()
     {
         var bridge = new EditorBridge((_, _) => Task.CompletedTask);
 
-        using var json = JsonDocument.Parse(bridge.Complete("Dear {{ customer.", 17, """[{ "customer": { "name": "Ada" } }]"""));
+        using var json = JsonDocument.Parse(bridge.Complete("Dear {{ customer.", 17, """[{ "customer": { "name": "Ada" } }]""", false));
 
         var item = Assert.Single(json.RootElement.EnumerateArray());
         Assert.Equal(("name", "field"), (item.GetProperty("label").GetString(), item.GetProperty("kind").GetString()));

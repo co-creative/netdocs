@@ -4,6 +4,7 @@
 - [x] 1.2 Completion context detection on half-typed text (front matter, directive line, `{{ }}`, filter, filter argument, `rowsFrom`/`condition` values); tests
 - [x] 1.3 Completions: front-matter keys and values, directives and attributes, paths (declared, sample data, inferred; row fields first), filters and arguments; tests
 - [x] 1.4 Snippet catalogue (one definition for the menu and completion); tests that every snippet, filled with its defaults, parses
+- [x] 1.5 A bare `:::` closing an open directive: no completions while typing, the directive names on request (Ctrl+Space, `context.explicit` passed to `Complete`); tests
 
 ## 2. Editor bundle
 

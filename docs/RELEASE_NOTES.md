@@ -44,7 +44,8 @@
   The template editor highlights placeholders, directives and the front matter, and completes (Ctrl+Space, and
   while typing) front matter keys and values, directive names, attributes and their values, field paths (from the
   `data:` declaration, else the sample data, else the template; in a data-driven table the item's fields first),
-  filters and their arguments. Errors and warnings are marked at their line as you type, with the message on hover
+  filters and their arguments. A bare `:::` inside an open directive is its closing line, so typing it offers
+  nothing and Enter ends the line; Ctrl+Space there still offers the directive names. Errors and warnings are marked at their line as you type, with the message on hover
   and in a list under the editors; the data editor marks invalid JSON and records that don't match the `data:`
   declaration. An Insert menu (and Ctrl+Space at the start of a line) adds a table from data, a static table, an
   `:::if` block, an image, a positioned paragraph, a spacer, a page break, a list, a code block, a link or a `data:`
