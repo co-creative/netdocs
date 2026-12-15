@@ -53,3 +53,8 @@ editing.
   lock file, build script) to rebuild it.
 - Site build size grows by the bundle (about 300 KB minified, less compressed).
 - Docs: the playground page text, release notes.
+
+## Order
+
+Apply in this order: `markdown-line-layout`, `template-diagnostics`, `template-data-schema`, `playground-editor`.
+Each later change builds on the earlier ones (blank-line counts, warnings and suggestions, data shapes).

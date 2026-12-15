@@ -13,7 +13,7 @@ reference without a definition; and, with `markdown.blankLines: collapse`, more 
   blank line before `---` makes a divider
 
 #### Scenario: A year at the start of a line
-- **WHEN** a paragraph line reads `2026. A good year`
+- **WHEN** a block starts with the line `2026. A good year` (after a blank line or at the start of the body)
 - **THEN** the template has a warning that the line starts an ordered list numbered from 2026, and that `2026\.`
   prints the text as written
 

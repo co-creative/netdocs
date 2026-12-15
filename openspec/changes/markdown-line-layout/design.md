@@ -41,11 +41,21 @@ Soft breaks occur in paragraphs, headings (setext headings with several lines), 
 them, list items and quotes. Code spans turn newlines into spaces before inline parsing (CommonMark), so they keep
 doing that.
 
+### Lines that bind to nothing
+
+With `breaks: true`, an address written as `{{ street }}` / `{{ street2 }}` / `{{ city }}` would print an empty line
+when `street2` is empty. The binder drops a source line that holds only placeholders (and whitespace) and binds to
+empty text, together with the line break that ends it. A line with any literal text is kept. With `breaks: false`
+nothing changes (the soft break was a space). Alternative considered: keep the empty line and let authors write
+`:::if`. Rejected: optional address and reference lines are the most common case this change is for.
+
 ### Blank lines: counted between sibling blocks
 
 The compiler gives each block the number of blank lines before it: for two consecutive blocks in the same container
-(the document, a quote, a list item, a `:::if`), `next.StartLine - previous.EndLine - 1`. Directive opening and
-closing lines are part of the directive block, so they don't count as blank. A block's `ExtraSpaceLines` is
+(the document, a quote, a list item, a `:::if`), the source lines between `previous.EndLine` and `next.StartLine`
+that are empty or whitespace only (inside a quote, after its `>` markers). Lines that produce no block, such as link
+reference definitions, are not blank and add nothing. Directive opening and closing lines are part of the directive
+block, so they don't count as blank. A block's `ExtraSpaceLines` is
 `max(0, blankLines - 1)` with `blankLines: space`, and 0 with `collapse`. List items follow the same rule between
 items; a blank line still makes a list loose, as CommonMark says.
 
@@ -71,6 +81,8 @@ structure is a deliberate one.
   `breaks: false` in a comment, and `template-diagnostics` can later warn about long wrapped paragraphs.
 - [Differs from every other Markdown renderer by default] → It matches what GitHub does in comments and
   issues; the CommonMark mode is one line away, and the docs name it.
+- [Dropping a line the author wanted empty] → Only lines made of placeholders that bind to nothing are dropped; a
+  line with literal text, or an explicit `\` hard break on its own, stays.
 - [Blank lines inside a list item's content] → Counted the same way inside the item's container; tests cover a loose
   list with extra blank lines.
 

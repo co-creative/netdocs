@@ -22,7 +22,7 @@ Lines under `data:`, indented by two spaces per level (as the other sections):
   `datetime`, `any`.
 - `name:` (or `name?:`) followed by deeper lines: an object.
 - `name[]:` (or `name[]?:`) followed by deeper lines: an array of objects; `name[]: type`: an array of values.
-- Names follow the placeholder path rules (letters, digits, `_`, `-`). Comments after `#` are ignored, as elsewhere.
+- Names follow the placeholder path rules (letters, digits, `_`, `-`). Whole-line `#` comments are ignored, as elsewhere in the front matter (there are no trailing comments).
 
 Model: `DataShape` (immutable): `DataField(Name, Kind, Optional, Children, ItemType, Line)`. Alternative
 considered: JSON Schema in YAML form inside the front matter. Rejected: our parser reads a YAML subset, and JSON

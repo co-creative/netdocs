@@ -15,13 +15,16 @@ field names to complete.
     invoiceNo: string
     issueDate: date
     total: number
-    reference: string?      # optional: may be missing or null
+    # optional: may be missing or null
+    reference: string?
     customer:
       name: string
-    items[]:                # an array of objects
+    # an array of objects
+    items[]:
       description: string
       amount: number
-    tags[]: string          # an array of values
+    # an array of values
+    tags[]: string
   ```
 
   Types: `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `any`; `?` marks a field optional.
@@ -65,3 +68,8 @@ beyond what it does today (it already binds the records it is given, which now i
 - Docs: `template-format.md` (a "Data declaration" section), `CLI.md`, `library-usage.md`, an example using `data:`
   (the invoice), release notes.
 - No new dependencies.
+
+## Order
+
+Apply in this order: `markdown-line-layout`, `template-diagnostics`, `template-data-schema`, `playground-editor`.
+Each later change builds on the earlier ones (blank-line counts, warnings and suggestions, data shapes).

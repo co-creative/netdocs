@@ -44,3 +44,8 @@ the body is parsed.
   prose), playground samples and docs.
 - Docs: `template-format.md` (Markdown section, front matter), release notes.
 - No new dependencies.
+
+## Order
+
+Apply in this order: `markdown-line-layout`, `template-diagnostics`, `template-data-schema`, `playground-editor`.
+Each later change builds on the earlier ones (blank-line counts, warnings and suggestions, data shapes).

@@ -38,8 +38,9 @@ IReadOnlyList<Completion> Complete(string template, int offset, string? data); /
 ```
 
 Kept internal: the public API is versioned, and a second consumer (a VS Code extension) should shape it before it
-is published. The playground calls it through `[JSInvokable]` methods; CodeMirror's completion source and linter
-call those asynchronously, so a slow parse never blocks typing.
+is published. The playground calls it through `[JSInvokable]` methods. Blazor WebAssembly runs .NET on the browser's UI thread,
+so a call blocks typing while it runs: completion works on local text and the last good parse (cheap), and diagnosis
+runs only after the same debounce as the render, not on every key.
 
 ### Completion context
 
@@ -71,6 +72,7 @@ completion list show the same set; CodeMirror's snippet support handles the Tab 
   `tools/playground-editor/README.md`; the bundle's versions are checked by a test.
 - [Completion on text that doesn't parse] → Context from local text, shapes from the last good parse; tests cover
   half-typed templates.
+- [A long parse blocks the editor] → Diagnosis after the debounce only; completion never parses the whole template.
 - [Bundle size on the site] → About 300 KB minified; loaded only by the playground page.
 
 ## Migration Plan

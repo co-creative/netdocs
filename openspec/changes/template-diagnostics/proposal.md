@@ -51,3 +51,8 @@ configurable list of warnings or suppression comments; editor integration (that 
   command (System.CommandLine).
 - Docs: `CLI.md`, `template-format.md` (a "Warnings" part under Validation), `library-usage.md`, release notes.
 - No new dependencies.
+
+## Order
+
+Apply in this order: `markdown-line-layout`, `template-diagnostics`, `template-data-schema`, `playground-editor`.
+Each later change builds on the earlier ones (blank-line counts, warnings and suggestions, data shapes).

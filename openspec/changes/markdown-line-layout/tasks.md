@@ -6,11 +6,12 @@
 ## 2. Line breaks
 
 - [ ] 2.1 Soft break as a `LineBreak` span when `breaks` is on (paragraphs, headings, `:::paragraph`, items, quotes); tests for each, justification and a link across the break
-- [ ] 2.2 The CommonMark conformance suite unchanged (parser untouched)
+- [ ] 2.2 Drop placeholder-only lines that bind to empty text, with their break (only with `breaks: true`); tests (address, a line with literal text kept)
+- [ ] 2.3 The CommonMark conformance suite unchanged (parser untouched)
 
 ## 3. Blank lines
 
-- [ ] 3.1 Count blank lines between sibling blocks in the compiler (document, quote, item, `:::if`); `ExtraSpaceLines` on the block spec
+- [ ] 3.1 Count real blank lines (empty or whitespace only) between sibling blocks in the compiler (document, quote, item, `:::if`); link reference definitions add nothing; `ExtraSpaceLines` on the block spec
 - [ ] 3.2 Layout: extra space before a block, dropped at a page top and before the first block, never moving a block alone; layout tests without a PDF
 - [ ] 3.3 Positioned blocks ignore it; a loose list with extra blank lines; determinism kept
 

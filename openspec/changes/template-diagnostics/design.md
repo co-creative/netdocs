@@ -26,6 +26,10 @@ Detected while compiling the syntax tree, where the facts are cheap:
   `[x][]`) but found no definition; it already looks them up, so it only has to report the miss. Brackets with a
   placeholder inside (`[{{ n }}]`) are not reported.
 - `COLLAPSED_BLANK_LINES`: from the blank-line counts that `markdown-line-layout` adds, when `blankLines: collapse`.
+  That change is applied first.
+
+`ORDERED_LIST_START` only fires where CommonMark starts such a list: at the start of a block, since a list that
+doesn't start at 1 can't interrupt a paragraph.
 
 Codes are stable strings, so tests, the CLI and the playground can rely on them; messages may improve.
 
