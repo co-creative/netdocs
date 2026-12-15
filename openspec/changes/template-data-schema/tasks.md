@@ -9,6 +9,7 @@
 - [x] 2.2 Filter and type compatibility (`number`/`currency`/`percent`, `date`; `default` and `any` everywhere)
 - [x] 2.3 Record check before binding: all problems with JSON paths in one error naming the record; undeclared fields allowed
 - [x] 2.4 Optional fields bind as null: a missing or null field declared with `?` prints empty text (`default` applies), is a false condition and gives no rows; a data-driven table over an empty array shows its header only; no change without a declaration; tests
+- [x] 2.5 Template check: a placeholder (any filter, `default` too) on a declared object or array fails with its line, naming the fields to print; tests
 
 ## 3. Inference and export
 

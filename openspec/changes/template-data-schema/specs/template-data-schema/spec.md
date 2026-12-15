@@ -19,7 +19,9 @@ parsing naming the line.
 
 ### Requirement: Template checked against the declaration
 The template SHALL be checked against its `data:` declaration when it has one: every placeholder path,
-`rowsFrom`, `:::if` condition, image path and link destination SHALL name a declared field; a `rowsFrom` SHALL name an array; inside a data-driven table a path SHALL resolve
+`rowsFrom`, `:::if` condition, image path and link destination SHALL name a declared field; a `rowsFrom` SHALL name an array;
+a placeholder SHALL NOT name a declared object or array, with or without a filter (`default` included), and its error
+SHALL name the fields that can be printed instead; inside a data-driven table a path SHALL resolve
 against the item's fields, then the record's, and `record.` SHALL address the record. A filter SHALL suit the
 field's type: `number`, `currency` and `percent` a `number` or `integer`, `date` a `date` or `datetime`. Violations
 SHALL fail parsing naming the line, with the closest declared field suggested.
@@ -31,6 +33,15 @@ SHALL fail parsing naming the line, with the closest declared field suggested.
 #### Scenario: Filter on the wrong type
 - **WHEN** `reference: string` is declared and the body reads `{{ reference | currency:EUR }}`
 - **THEN** parsing fails stating that `currency` needs a number and `reference` is a string
+
+#### Scenario: Placeholder on an object
+- **WHEN** the declaration has `customer:` with `name: string` and the body reads `{{ customer }}` or
+  `{{ customer | default:"-" }}`
+- **THEN** parsing fails naming `customer` as an object and its line, and suggests `customer.name`
+
+#### Scenario: Placeholder on an array
+- **WHEN** `items[]:` is declared and the body reads `{{ items }}`
+- **THEN** parsing fails naming `items` as an array and its line, and points to `:::table rowsFrom=items`
 
 #### Scenario: Row field
 - **WHEN** `items[]:` declares `amount: number` and a `:::table rowsFrom=items` row reads `{{ amount }}`

@@ -109,6 +109,10 @@ With a declaration, the template is checked against it when it is parsed:
   `record.` always addresses the record. A numeric segment indexes an array (`items.0.amount`), and every path below
   an `any` field is accepted.
 - `rowsFrom` must name an array.
+- A placeholder (also in an image path, a link destination or the title) must not name an object or an array, with
+  or without a filter (`default` doesn't make one printable): `{{ customer }}` fails, listing the fields to print
+  instead (`'customer.name', 'customer.email'`); `{{ items }}` fails, pointing to `:::table rowsFrom=items`. A
+  `:::if` condition may name either.
 - A filter must suit the field's type: `number`, `currency` and `percent` need a `number` or `integer`, `date` needs a
   `date` or `datetime`. `default` goes with any field, and an `any` field takes every filter.
 - An error names the line and suggests the closest declared field:

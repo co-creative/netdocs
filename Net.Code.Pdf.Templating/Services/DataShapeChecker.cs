@@ -5,7 +5,8 @@ namespace Net.Code.Pdf.Templating.Services;
 /// <summary>
 /// Checks a template against its <c>data:</c> declaration: every path it uses names a declared field (in a
 /// data-driven table's row, the item's fields first, then the record's; <c>record.</c> addresses the record), a
-/// <c>rowsFrom</c> names an array, and every filter suits its field's type. Paths below an <c>any</c> field pass.
+/// <c>rowsFrom</c> names an array, a placeholder doesn't name an object or an array (it can never print one, with any
+/// filter), and every filter suits its field's type. Paths below an <c>any</c> field pass.
 /// </summary>
 internal static class DataShapeChecker
 {
@@ -43,6 +44,11 @@ internal static class DataShapeChecker
             return $"Table rows source '{use.Path}' must be an array, but it is declared as {DataField.NameOf(node.Kind)}.";
         }
 
+        if (use.Kind == DataUseKind.Placeholder && node.Kind is DataFieldKind.Object or DataFieldKind.Array)
+        {
+            return Unprintable(use.Path, node);
+        }
+
         return use.Filter switch
         {
             PlaceholderFilterKind.Number or PlaceholderFilterKind.Currency or PlaceholderFilterKind.Percent
@@ -53,6 +59,24 @@ internal static class DataShapeChecker
                 $"Filter 'date' needs a date or datetime, but '{use.Path}' is declared as {DataField.NameOf(node.Kind)}.",
             _ => null
         };
+    }
+
+    // A placeholder prints a value; an object or an array never prints, so name what can.
+    private static string Unprintable(string path, ShapeNode node)
+    {
+        if (node.Kind == DataFieldKind.Object)
+        {
+            var fields = node.Children.Select(child => $"'{path}.{child.Name}'").ToList();
+            return fields.Count == 0
+                ? $"Field '{path}' is declared as an object and can't be printed; print one of its fields."
+                : $"Field '{path}' is declared as an object and can't be printed; print one of its fields: {string.Join(", ", fields)}.";
+        }
+
+        var item = node.ItemKind == DataFieldKind.Object && node.Children.Count != 0
+            ? $"'{path}.0.{node.Children[0].Name}'"
+            : $"'{path}.0'";
+        return $"Field '{path}' is declared as an array and can't be printed; repeat its items with " +
+            $"':::table rowsFrom={path}', or print one item, such as {item}.";
     }
 
     // As binding resolves: record. addresses the record; in a row the whole path on the item, then on the record.

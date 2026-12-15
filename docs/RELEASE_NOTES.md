@@ -30,6 +30,9 @@
   error.
 - Data schema: a required `any` field, and an item of an `any[]` array, is written as `{"not": {"type": "null"}}`
   (it was `{}`, which accepted `null` where the record check rejects it); an optional `any` field stays `{}`.
+- Data declaration: a placeholder that names a declared object or array (`{{ customer }}`), with or without a filter,
+  fails when the template is parsed, with its line and the fields to print instead (`'customer.name'`); it could
+  never render.
 - A data-driven table (`:::table rowsFrom=...`) over an empty array renders its header row only (nothing with
   `header=false`); it failed with "rows must contain at least one row". See [Table](templating/template-format.md#table).
 - CLI: the new `template schema --template <file> [--output <file>] [--force] [--record]` writes the JSON Schema of

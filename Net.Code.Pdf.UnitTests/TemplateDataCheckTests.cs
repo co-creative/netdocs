@@ -67,12 +67,42 @@ public sealed class TemplateDataCheckTests
     [Theory]
     [InlineData("{{ invoiceNo | number }}", "Filter 'number' needs a number, but 'invoiceNo' is declared as string.")]
     [InlineData("{{ paid | percent }}", "Filter 'percent' needs a number, but 'paid' is declared as boolean.")]
-    [InlineData("{{ customer | currency:EUR }}", "Filter 'currency' needs a number, but 'customer' is declared as an object.")]
     [InlineData("{{ invoiceNo | date }}", "Filter 'date' needs a date or datetime, but 'invoiceNo' is declared as string.")]
     [InlineData("{{ total | date:yyyy }}", "Filter 'date' needs a date or datetime, but 'total' is declared as number.")]
     public void FilterNeedsASuitableType(string body, string message)
     {
         Assert.Contains(message, ParseFails(body + "\n").Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("{{ customer }}")]
+    [InlineData("{{ customer | default:\"-\" }}")]
+    [InlineData("{{ customer | currency:EUR }}")]
+    [InlineData("{{ record.customer }}")]
+    public void PlaceholderOnAnObject_FailsNamingItsFields(string body)
+    {
+        var exception = ParseFails("Intro\n\n" + body + "\n");
+
+        Assert.Equal(BodyLine(3), exception.Line);
+        Assert.Contains("is declared as an object and can't be printed; print one of its fields:", exception.Message, StringComparison.Ordinal);
+        var prefix = body.Contains("record.", StringComparison.Ordinal) ? "record.customer" : "customer";
+        Assert.Contains($"'{prefix}.name', '{prefix}.email'.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("{{ items }}", "Field 'items' is declared as an array and can't be printed; repeat its items with ':::table rowsFrom=items', or print one item, such as 'items.0.description'.")]
+    [InlineData("{{ tags | default:\"-\" }}", "Field 'tags' is declared as an array and can't be printed; repeat its items with ':::table rowsFrom=tags', or print one item, such as 'tags.0'.")]
+    [InlineData("{{ items.0 }}", "Field 'items.0' is declared as an object and can't be printed; print one of its fields: 'items.0.description', 'items.0.amount'.")]
+    [InlineData("[link]({{ customer }})", "Field 'customer' is declared as an object")]
+    public void PlaceholderOnAnArrayOrAnItem_Fails(string body, string message)
+    {
+        Assert.Contains(message, ParseFails(body + "\n").Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ObjectsAndArrays_InConditionsAndRowsFrom_AndBelowAny_StillParse()
+    {
+        Parse(":::if condition=\"customer\"\nYes\n:::\n\n:::if condition=\"items\"\nYes\n:::\n\n{{ extra }} {{ extra.anything }}\n");
     }
 
     [Fact]
