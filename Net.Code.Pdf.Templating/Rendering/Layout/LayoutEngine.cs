@@ -301,19 +301,24 @@ internal static class LayoutEngine
         // Blank-line space: none at the top of a page; when it doesn't fit, the page ends and the block starts the next.
         private void AddSpaceBefore(LayoutBlock block)
         {
-            if (block.SpaceBefore <= 0 || AtPageTop || block is PageBreakBlock or TextBlock { Position: not null } or ImageBlock { Position: not null })
+            var space = SpaceBeforeOf(block);
+            if (space <= 0 || AtPageTop)
             {
                 return;
             }
 
-            if (_cursor + block.SpaceBefore >= _bottom - Tolerance)
+            if (_cursor + space >= _bottom - Tolerance)
             {
                 NewPage();
                 return;
             }
 
-            _cursor += block.SpaceBefore;
+            _cursor += space;
         }
+
+        // Positioned blocks don't move the cursor, and a page break starts a page anyway.
+        private static double SpaceBeforeOf(LayoutBlock block) =>
+            block is PageBreakBlock or TextBlock { Position: not null } or ImageBlock { Position: not null } ? 0 : block.SpaceBefore;
 
         public LaidOutDocument Finish()
         {
@@ -550,6 +555,11 @@ internal static class LayoutEngine
             var total = 0d;
             for (var i = index; i < blocks.Count; i++)
             {
+                if (i > index)
+                {
+                    total += SpaceBeforeOf(blocks[i]);
+                }
+
                 switch (blocks[i])
                 {
                     case TextBlock { Position: not null }:

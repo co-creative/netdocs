@@ -743,8 +743,16 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 }
                 else
                 {
-                    // The last line: drop the break before it, unless an earlier empty line took it already.
-                    bound[start - 1] = string.Empty;
+                    // The last line: drop the nearest break before it that is still there (empty lines before it
+                    // took their own breaks already).
+                    for (var i = start - 1; i >= 0; i--)
+                    {
+                        if (spans[i].Kind == TemplateSpanKind.LineBreak && bound[i].Length != 0)
+                        {
+                            bound[i] = string.Empty;
+                            break;
+                        }
+                    }
                 }
             }
 

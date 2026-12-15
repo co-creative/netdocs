@@ -112,11 +112,34 @@ public sealed class LineLayoutTests
     [Theory]
     [InlineData("{{ a }}\n{{ b }}\n{{ c }}", """{"a":"","b":"B","c":""}""", new[] { "B" })]
     [InlineData("{{ a }}\n{{ b }}", """{"a":"","b":""}""", new string[0])]
+    [InlineData("A\n{{ b }}\n{{ c }}", """{"b":"","c":""}""", new[] { "A" })]
     [InlineData("{{ a }} {{ b }}\nC", """{"a":"","b":" "}""", new[] { "C" })]
     [InlineData("Ref: {{ a }}\nC", """{"a":""}""", new[] { "Ref:", "C" })]
     public void OnlyLinesOfPlaceholdersThatBindEmpty_AreLeftOut(string body, string json, string[] expected)
     {
         Assert.Equal(expected, Runs(Layout(body, json: json)).Select(run => run.Text.Trim()));
+    }
+
+    [Fact]
+    public void TrailingEmptyPlaceholderLines_LeaveNoGap()
+    {
+        var trailing = Runs(Layout("A\n{{ b }}\n{{ c }}\n\nNext", json: """{"b":"","c":""}"""));
+        var plain = Runs(Layout("A\n\nNext"));
+
+        Assert.Equal(plain[1].Baseline, trailing[1].Baseline, 6);
+    }
+
+    [Fact]
+    public void HeadingBeforeBlankLineSpace_MovesToTheNextPageWithItsBlock()
+    {
+        // 49 paragraphs leave room for the heading, but not for the heading, ten lines of space and the paragraph.
+        var lines = string.Join("\n\n", Enumerable.Range(1, 49).Select(i => $"p{i}"));
+        var document = Layout(lines + "\n\n## H\n" + string.Concat(Enumerable.Repeat("\n", 11)) + "text");
+
+        var heading = Runs(document).Single(run => run.Text.Trim() == "H");
+        var text = Runs(document).Single(run => run.Text.Trim() == "text");
+        Assert.Contains(document.Pages[^1].Items, item => item == heading);
+        Assert.Contains(document.Pages[^1].Items, item => item == text);
     }
 
     [Fact]

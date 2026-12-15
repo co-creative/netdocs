@@ -83,7 +83,8 @@ structure is a deliberate one.
 - [Differs from every other Markdown renderer by default] → It matches what GitHub does in comments and
   issues; the CommonMark mode is one line away, and the docs name it.
 - [Dropping a line the author wanted empty] → Only lines made of placeholders that bind to nothing are dropped; a
-  line with literal text, or an explicit `\` hard break on its own, stays.
+  line with literal text stays. With `breaks: true` a hard break (`\`) and a newline are the same line break, so a
+  placeholder-only line ending in `\` is dropped too; deliberate space is a blank line or `:::spacer`.
 - [Blank lines inside a list item's content] → Counted the same way inside the item's container; tests cover a loose
   list with extra blank lines.
 
