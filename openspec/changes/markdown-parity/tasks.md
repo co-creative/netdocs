@@ -1,0 +1,42 @@
+## 0. Decisions
+
+- [ ] 0.1 Owner: licence of the conformance data (CC-BY-SA 4.0 test data, not packed) and source of the HTML5 entity table
+
+## 1. Parser and conformance
+
+- [ ] 1.1 Pin the CommonMark 0.31.2 examples and the GitHub pipe-table examples as test data, with their licence
+- [ ] 1.2 Placeholder layer: placeholders and escapes read first, as opaque tokens
+- [ ] 1.3 Block parser: containers (block quotes, list items), leaf blocks, directives at the top level and in `:::if`, pipe tables
+- [ ] 1.4 Inline parser: delimiter runs for emphasis, code spans, escapes, entities (HTML5 table), links and reference definitions, autolinks, raw HTML, line breaks
+- [ ] 1.5 Test-only HTML serializer; the conformance suite passes every example
+- [ ] 1.6 Compiler: syntax tree to blocks; errors for raw HTML, inline images and unsupported link schemes
+
+## 2. Inline rendering
+
+- [ ] 2.1 Styled spans through binding (values as literal text) into the layout
+- [ ] 2.2 `TextLayouter` over styled spans: words across spans, per-face measurement, hard breaks, justification over runs
+- [ ] 2.3 Code font (`theme.codeFontName`, default Courier)
+- [ ] 2.4 Link annotations in the PDF writer (URI action, print flag, one per line); scheme check after binding
+
+## 3. Blocks
+
+- [ ] 3.1 Indented containers in the layout engine, split across pages; headings stay with the next block inside them
+- [ ] 3.2 Lists: markers, ordered numbering column, nesting, tight and loose spacing
+- [ ] 3.3 Block quotes with the left rule on every page part
+- [ ] 3.4 Code blocks: kept spaces, background, character breaks
+- [ ] 3.5 Thematic breaks as dividers; setext headings; `![alt](path)` paragraphs as flow images
+
+## 4. Tables
+
+- [ ] 4.1 Pipe tables to the table block: header, alignment, inline cells, static rows
+- [ ] 4.2 `:::table` around a pipe table: `rowsFrom` with one template row, `zebra`, `borders`, `header=false`, `widths`
+
+## 5. Removal and migration
+
+- [ ] 5.1 `:::divider` and the YAML table body fail with migration hints
+- [ ] 5.2 Migrate the examples, the playground samples, and the templates in tests and docs; review rendered PDFs for meaning changes
+
+## 6. Docs and release
+
+- [ ] 6.1 `template-format.md` rewritten (CommonMark plus tables plus directives, rendering choices, migration); library usage, `QUICKSTART.md`, examples
+- [ ] 6.2 A veraPDF sample with lists, code and links; release notes with a migration section
