@@ -7,10 +7,12 @@
   clickable and drawn in the accent colour. Placeholders work inside all of them, and record values are never
   Markdown. Text that printed literally before can now have a meaning (`*`, `_`, `` ` ``, `[`, `<`, `&`, `\`, a line
   starting with `-` or `1.`, a line of `---` under a paragraph line), and `a\\b` now prints `a\b`. HTML, images in
-  text, and links other than http, https and mailto fail validation; code blocks, thematic breaks and pipe tables
-  fail as not supported yet. See [Markdown](templating/template-format.md#markdown).
+  text, and links other than http, https and mailto fail validation; thematic breaks and pipe tables fail as not
+  supported yet. See [Markdown](templating/template-format.md#markdown).
 - Bullet and ordered lists (nested, tight or loose, with a start number) and block quotes, split across pages. See
   [Lists and block quotes](templating/template-format.md#lists-and-block-quotes).
+- Fenced and indented code blocks in the code font, on a grey background, with their spaces kept. See
+  [Code blocks](templating/template-format.md#code-blocks).
 - SVG images, drawn as vectors: paths and basic shapes, transforms, `use`, solid colours, opacity, and linear and
   radial gradients, from files or `data:image/svg+xml` URIs. Unsupported SVG content (text, style sheets, filters,
   clipping, ...) fails validation naming the element and its line. See

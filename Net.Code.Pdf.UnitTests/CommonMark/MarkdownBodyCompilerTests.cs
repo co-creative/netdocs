@@ -182,8 +182,6 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     [Theory]
-    [InlineData("```\ncode\n```", "Code blocks")]
-    [InlineData("    code", "Code blocks")]
     [InlineData("---", "Thematic breaks")]
     [InlineData("| a | b |\n|---|---|\n| 1 | 2 |", "Pipe tables")]
     [InlineData("![Logo](../assets/logo.png)", "Images in their own paragraph")]
@@ -230,6 +228,17 @@ public sealed class MarkdownBodyCompilerTests
         var body = string.Concat(Enumerable.Repeat(marker, 100_000)) + "text";
 
         Assert.Contains("nested more than", CompileFails(body).Message);
+    }
+
+    [Theory]
+    [InlineData("```js\nlet a = {{ x }};\n\n```", "let a = |{{ x }}|;\n")]
+    [InlineData("    indented\n      more", "indented\n  more")]
+    public void CodeBlock_KeepsItsTextAndPlaceholders_WithoutTheFinalLineBreak(string markdown, string expected)
+    {
+        var code = Assert.IsType<MarkdownCodeNode>(Assert.Single(Compile(markdown)));
+
+        Assert.All(code.Spans, span => Assert.Equal(TemplateSpanStyle.Code, span.Style));
+        Assert.Equal(expected, string.Join('|', code.Spans.Select(span => span.Text)));
     }
 
     [Fact]

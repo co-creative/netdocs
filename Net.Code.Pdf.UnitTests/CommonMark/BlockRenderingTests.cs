@@ -23,6 +23,7 @@ public sealed class BlockRenderingTests
     private static readonly double Left = LayoutEngine.DefaultMarginCm * Cm;
     private static readonly double Top = LayoutEngine.DefaultMarginCm * Cm;
     private static readonly double Bottom = (29.7 - LayoutEngine.DefaultMarginCm) * Cm;
+    private static readonly double Right = (21.0 - LayoutEngine.DefaultMarginCm) * Cm;
 
     private static DocumentTemplateSpec Bind(string body, string json = "{}") =>
         new MarkdownTemplateDocumentCompiler($"---\ndocumentTitle: T\n---\n{body}", "t.md")
@@ -247,6 +248,106 @@ public sealed class BlockRenderingTests
         Assert.Equal(
             ["1.", "First", "item", "2.", "Second", "item", "–", "nested", "one", "–", "nested", "two", "quoted", "1", "/", "1"],
             words);
+    }
+
+    [Fact]
+    public void CodeBlock_KeepsSpacesAndLines_OnABackgroundDrawnFirst()
+    {
+        var document = Layout("```\na   b\n\tc\n\nd\n```\n\nafter");
+
+        var items = document.Pages[0].Items;
+        var background = Assert.Single(items.OfType<RectangleItem>());
+        Assert.Equal(LayoutEngine.CodeBackground, background.Fill);
+        var code = Runs(document).Where(run => run.Style.Code).ToArray();
+        Assert.Equal(["a   b", "    c", "d"], code.Select(run => run.Text));
+        Assert.True(items.ToList().IndexOf(background) < items.ToList().IndexOf(code[0]));
+        Assert.All(code, run => Assert.Equal(Left + LayoutEngine.CodePadding, run.X, 6));
+
+        // Four lines (the empty one included) inside the padding.
+        Assert.Equal(Left, background.X, 6);
+        Assert.Equal(Right - Left, background.Width, 6);
+        Assert.Equal((2 * LayoutEngine.CodePadding) + (4 * FontSize), background.Height, 6);
+        Assert.Equal(3 * FontSize, code[2].Baseline - code[0].Baseline, 6);
+        Assert.Equal(background.Top + background.Height + LayoutBlockMapper.ParagraphSpaceAfter + (0.8 * FontSize), Run(document, "after").Baseline, 6);
+    }
+
+    [Fact]
+    public void CodeBlock_LineTooLong_BreaksAtTheCharacterThatNoLongerFits()
+    {
+        var document = Layout("```\n" + new string('x', 200) + "\n```");
+
+        var code = Runs(document).Where(run => run.Style.Code).ToArray();
+        var perLine = (int)Math.Floor((Right - Left - (2 * LayoutEngine.CodePadding)) / Width("x"));
+        Assert.Equal(perLine, code[0].Text.Length);
+        Assert.Equal(200, code.Sum(run => run.Text.Length));
+        Assert.All(code, run => Assert.True(run.X + run.Width <= Right - LayoutEngine.CodePadding + 1e-6));
+    }
+
+    [Fact]
+    public void CodeBlock_BindsPlaceholdersAsLiteralText()
+    {
+        var document = Layout("```\nvalue: {{ v }}\n```", """{ "v": "**x**\nnext" }""");
+
+        Assert.Equal(["value: **x**", "next"], Runs(document).Where(run => run.Style.Code).Select(run => run.Text));
+    }
+
+    [Fact]
+    public void CodeBlockAcrossAPageBreak_EachPartHasItsBackground()
+    {
+        var lines = string.Join('\n', Enumerable.Range(1, 120).Select(i => $"line {i}"));
+        var document = Layout($"```\n{lines}\n```");
+
+        Assert.Equal(2, document.Pages.Count);
+        var total = 0;
+        foreach (var page in document.Pages)
+        {
+            var background = Assert.Single(page.Items.OfType<RectangleItem>());
+            var runs = Runs(page).Where(run => run.Style.Code).ToArray();
+            Assert.Equal((2 * LayoutEngine.CodePadding) + (runs.Length * FontSize), background.Height, 6);
+            Assert.True(background.Top + background.Height <= Bottom + 1e-6);
+            total += runs.Length;
+        }
+
+        Assert.Equal(120, total);
+    }
+
+    [Fact]
+    public void CodeBlockInAListItem_SitsInTheItemsFrame_WithTheMarkerOnItsFirstLine()
+    {
+        var document = Layout("- ```\n  code\n  ```");
+
+        var marker = Run(document, "•");
+        var background = Assert.Single(document.Pages[0].Items.OfType<RectangleItem>());
+        var code = Run(document, "code");
+        Assert.Equal(Left + Width("•") + (0.25 * Cm), background.X, 6);
+        Assert.Equal(code.Baseline, marker.Baseline, 6);
+    }
+
+    [Fact]
+    public void CodeBlock_RendersToPdf_InTheCodeFont_WithItsSpaces()
+    {
+        var bytes = DocumentTemplateRenderer.RenderToBytes(
+            Bind("```\na   b\n```"),
+            new AssetLoader(new InMemoryAssetProvider([])),
+            null,
+            PdfArchiveOptions.None,
+            CancellationToken.None);
+
+        using var pdf = PdfDocument.Open(bytes);
+        var page = pdf.GetPage(1);
+        Assert.StartsWith("a   b", page.Text, StringComparison.Ordinal);
+        Assert.All(page.Letters.Where(letter => letter.Value is "a" or "b"), letter => Assert.EndsWith("Courier", letter.FontName, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void CodeBlock_UsesTheCodeFont_ForArchivingAndCharacterChecks()
+    {
+        var compiler = new MarkdownTemplateDocumentCompiler("---\ndocumentTitle: T\n---\n```\nŁ\n```", "t.md");
+        Assert.True(compiler.UsesCodeFont);
+
+        var spec = compiler.Bind(JsonDocument.Parse("{}").RootElement, new RecordReference(0, null), CultureInfo.InvariantCulture).Spec;
+        var error = Assert.Single(Net.Code.Pdf.Templating.Validation.DocumentTemplateSpecValidator.ValidateRecord(spec));
+        Assert.Contains("theme.codeFontName", error, StringComparison.Ordinal);
     }
 
     private sealed class FixedResources : ILayoutResources

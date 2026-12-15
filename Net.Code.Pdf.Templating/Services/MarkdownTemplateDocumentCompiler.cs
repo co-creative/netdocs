@@ -198,6 +198,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         MarkdownHeadingNode heading => heading.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownDirectiveNode { Spans: { } spans } => spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
+        MarkdownCodeNode => true,
         MarkdownQuoteNode quoteNode => HasCode(quoteNode.Children),
         MarkdownListNode listNode => listNode.Items.Any(item => HasCode(item.Children)),
         _ => false
@@ -222,6 +223,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownIfNode ifNode:
                     ValidateConditionExpression(ifNode.Condition, ifNode.LineNumber);
                     ValidateStaticNodes(ifNode.Children);
+                    break;
+                case MarkdownCodeNode codeNode:
+                    ValidateSpanPlaceholders(codeNode.Spans);
                     break;
                 case MarkdownQuoteNode quoteNode:
                     ValidateStaticNodes(quoteNode.Children);
@@ -465,6 +469,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     }
 
                     break;
+                case MarkdownCodeNode codeNode:
+                {
+                    // An empty code block still shows its (empty) box.
+                    var text = string.Concat(BindSpans(codeNode.Spans, context).Select(span => span.Text));
+                    blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.Code, Text = text, Containers = containers });
+                    blockLines.Add(codeNode.LineNumber);
+                    break;
+                }
                 case MarkdownQuoteNode quoteNode:
                     BindNodes(quoteNode.Children, context, blocks, blockLines, [.. containers ?? [], new DocumentContainerSpec { Kind = DocumentContainerKind.Quote }]);
                     break;

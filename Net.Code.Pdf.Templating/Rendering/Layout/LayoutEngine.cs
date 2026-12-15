@@ -31,6 +31,14 @@ internal static class LayoutEngine
     public const double TableBorderWidth = 0.5;
     public const double FrameBorderWidth = 0.5;
 
+    /// <summary>The space between a code block's background edge and its text.</summary>
+    public const double CodePadding = 0.15 * Cm;
+
+    /// <summary>Tab stops in code blocks, in characters.</summary>
+    public const int CodeTabSize = 4;
+
+    public static RgbColor CodeBackground { get; } = new(242, 242, 242);
+
     /// <summary>The rule along a block quote's left side.</summary>
     public const double QuoteRuleWidth = 1.5;
 
@@ -277,6 +285,9 @@ internal static class LayoutEngine
                 case EmptyItemBlock empty:
                     AddEmptyItem(empty);
                     break;
+                case CodeBlock code:
+                    AddCode(code);
+                    break;
                 default:
                     throw new InvalidOperationException($"blocks[{block.Index}] has an unsupported block type.");
             }
@@ -402,6 +413,94 @@ internal static class LayoutEngine
         // The baseline of a block's first line when it isn't text (an image, a divider, a table row).
         private double MarkerBaseline(double top) => top + (_resources.GetFont(FontStyle.Regular).Ascent * BaseFontSize);
 
+        private static FontStyle CodeStyle => new(Bold: false, Italic: false, Code: true);
+
+        /// <summary>
+        /// A code block: its source lines (tabs expanded) broken at the character that no longer fits, never justified.
+        /// Each page's part gets the background, drawn before its text, and splits between lines.
+        /// </summary>
+        private void AddCode(CodeBlock block)
+        {
+            var font = _resources.GetFont(CodeStyle);
+            var lineHeight = font.LineHeight(block.FontSize);
+            var ascent = font.Ascent * block.FontSize;
+            if ((2 * CodePadding) + lineHeight > ContentHeight + Tolerance)
+            {
+                throw new InvalidOperationException(
+                    $"blocks[{block.Index}] code at {block.FontSize:0.##} pt has lines {lineHeight / Cm:0.##} cm tall; a " +
+                    $"line does not fit on a page ({ContentHeight / Cm:0.##} cm available).");
+            }
+
+            var lines = BreakCodeLines(block.Text, font, block.FontSize, Math.Max(1, _frameWidth - (2 * CodePadding)));
+            var next = 0;
+            while (next < lines.Count)
+            {
+                if (!AtPageTop && _cursor + (2 * CodePadding) + lineHeight > _bottom + Tolerance)
+                {
+                    NewPage();
+                }
+
+                var count = Math.Clamp((int)Math.Floor((_bottom - _cursor - (2 * CodePadding) + Tolerance) / lineHeight), 1, lines.Count - next);
+                var height = (2 * CodePadding) + (count * lineHeight);
+                Placed(block, _cursor, _cursor + height, _cursor + CodePadding + ascent);
+                Items.Add(new RectangleItem(_frameLeft, _cursor, _frameWidth, height, CodeBackground, null, 0));
+                for (var i = 0; i < count; i++)
+                {
+                    var (text, width) = lines[next + i];
+                    if (text.Length != 0)
+                    {
+                        var baseline = _cursor + CodePadding + (i * lineHeight) + ascent;
+                        Items.Add(new TextRun(text, CodeStyle, block.FontSize, _frameLeft + CodePadding, baseline, width, RgbColor.Black));
+                    }
+                }
+
+                next += count;
+                _cursor += height;
+                if (next < lines.Count)
+                {
+                    NewPage();
+                }
+            }
+
+            _cursor += block.SpaceAfter;
+        }
+
+        // The lines of a code block with their widths: one per source line (at least one), each broken where the next
+        // character no longer fits (a line keeps at least one character).
+        private static List<(string Text, double Width)> BreakCodeLines(string text, IFontMetrics font, double fontSize, double width)
+        {
+            var lines = new List<(string, double)>();
+            var line = new System.Text.StringBuilder();
+            foreach (var source in text.Split('\n'))
+            {
+                var lineWidth = 0d;
+                var column = 0;
+                foreach (var rune in source.EnumerateRunes())
+                {
+                    var piece = rune.Value == '\t' ? new string(' ', CodeTabSize - (column % CodeTabSize)) : rune.ToString();
+                    foreach (var character in piece.EnumerateRunes())
+                    {
+                        var advance = font.MeasureWidth(character.ToString(), fontSize);
+                        if (line.Length != 0 && lineWidth + advance > width + Tolerance)
+                        {
+                            lines.Add((line.ToString(), lineWidth));
+                            line.Clear();
+                            lineWidth = 0;
+                        }
+
+                        line.Append(character.ToString());
+                        lineWidth += advance;
+                        column++;
+                    }
+                }
+
+                lines.Add((line.ToString(), lineWidth));
+                line.Clear();
+            }
+
+            return lines;
+        }
+
         private void AddEmptyItem(EmptyItemBlock block)
         {
             var lineHeight = _resources.GetFont(FontStyle.Regular).LineHeight(block.FontSize);
@@ -448,6 +547,8 @@ internal static class LayoutEngine
                         return total + ResolveFlowImageSize(image, FrameOf(image).Width).Height;
                     case EmptyItemBlock empty:
                         return total + _resources.GetFont(FontStyle.Regular).LineHeight(empty.FontSize);
+                    case CodeBlock code:
+                        return total + (2 * CodePadding) + _resources.GetFont(CodeStyle).LineHeight(code.FontSize);
                     case DividerBlock:
                         return total + DividerSpaceBefore + DividerThickness;
                     case SpacerBlock spacer:

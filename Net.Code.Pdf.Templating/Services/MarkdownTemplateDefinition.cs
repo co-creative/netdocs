@@ -65,6 +65,10 @@ internal sealed record MarkdownParagraphNode(int LineNumber, IReadOnlyList<Templ
 internal sealed record MarkdownHeadingNode(int LineNumber, int Level, IReadOnlyList<TemplateSpan> Spans)
     : MarkdownTemplateNode(LineNumber);
 
+/// <summary>A fenced or indented code block: literal text and placeholders, without its final line break.</summary>
+internal sealed record MarkdownCodeNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)
+    : MarkdownTemplateNode(LineNumber);
+
 /// <summary>A block quote and the blocks inside it.</summary>
 internal sealed record MarkdownQuoteNode(int LineNumber, IReadOnlyList<MarkdownTemplateNode> Children)
     : MarkdownTemplateNode(LineNumber);

@@ -52,7 +52,11 @@
 - [x] 3.3 Block quotes with the left rule on every page part
   - The rule runs from the top of the quote's first content to the bottom of its last on each page, not over the
     space after it.
-- [ ] 3.4 Code blocks: kept spaces, background, character breaks
+- [x] 3.4 Code blocks: kept spaces, background, character breaks
+  - At the body size, 0.15 cm padding, background `#F2F2F2`; tabs stop every 4 characters; the info string is
+    ignored. The final line break is dropped; an empty code block still shows its box. Placeholder values print
+    literally and may add lines. Code blocks count as code for PDF/A (`theme.codeFontName` must be declared) and are
+    checked against the code family for standard-font characters.
 - [ ] 3.5 Thematic breaks as dividers; setext headings; `![alt](path)` paragraphs as flow images
 
 ## 4. Tables

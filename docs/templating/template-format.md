@@ -253,6 +253,21 @@ the marker stays with its item's first line, and each page's part of a quote has
 used inside lists or quotes. Lists, quotes and `:::if` blocks nest at most 64 levels deep, and the indentation must
 leave at least 1 cm of the page's width for the text.
 
+### Code blocks
+
+````md
+```
+Reference: {{ reference }}
+    indented   spaces are kept
+```
+````
+
+Fenced (```` ``` ```` or `~~~`) and indented (four spaces) code blocks are set in `theme.codeFontName` (default
+Courier) at the body size, on a light grey background, with every space and line kept and no justification. Tabs
+stop every four characters. A line too long for the width breaks at the character that no longer fits. Placeholders
+work inside, and their values print literally. A fence's info string (` ```js `) is ignored: there's no syntax
+highlighting. For PDF/A, set `theme.codeFontName` to a declared font, as for code spans.
+
 ### Not supported
 
 These fail validation with a message naming the line:
@@ -262,8 +277,8 @@ These fail validation with a message naming the line:
   from the data is checked per record, and a record with another scheme fails naming the record and the line.
 - Images inside text (`Signed ![](sig.png) by us`). An image alone in its paragraph isn't rendered yet either; use
   `:::image`.
-- Code blocks, thematic breaks (`---` between paragraphs; use `:::divider`) and pipe tables: they're recognised and
-  will be rendered in a later version.
+- Thematic breaks (`---` between paragraphs; use `:::divider`) and pipe tables: they're recognised and will be
+  rendered in a later version.
 
 Text that was plain before can now have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting
 with `-`, `+`, `*`, `1.` or `>`, lines indented four spaces, and a line of `---` or `===` under a paragraph line

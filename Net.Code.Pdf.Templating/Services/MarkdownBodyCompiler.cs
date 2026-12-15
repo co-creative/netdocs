@@ -134,7 +134,13 @@ internal static partial class MarkdownBodyCompiler
                 CheckDepth(line, depth, context);
                 return new MarkdownQuoteNode(context.Line(line), CompileBlocks(block, context, depth + 1));
             case MdKind.CodeBlock:
-                throw context.Error(line, "Code blocks aren't supported yet.");
+            {
+                var literal = block.Literal ?? string.Empty;
+                var spans = new List<TemplateSpan>();
+                AddText(literal.EndsWith('\n') ? literal[..^1] : literal, TemplateSpanStyle.Code, null, line, spans, context);
+                return new MarkdownCodeNode(context.Line(line), spans);
+            }
+
             case MdKind.ThematicBreak:
                 throw context.Error(line, "Thematic breaks ('---') aren't supported yet; use :::divider.");
             case MdKind.Table:

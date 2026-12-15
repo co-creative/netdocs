@@ -96,6 +96,9 @@ internal sealed record SpacerBlock(int Index, double Height) : LayoutBlock(Index
 
 internal sealed record PageBreakBlock(int Index) : LayoutBlock(Index);
 
+/// <summary>A code block: its lines in the code font, spaces kept, broken at the character that no longer fits.</summary>
+internal sealed record CodeBlock(int Index, string Text, double FontSize, double SpaceAfter) : LayoutBlock(Index);
+
 /// <summary>A list item without content: one empty line that shows the item's marker.</summary>
 internal sealed record EmptyItemBlock(int Index, double FontSize, double SpaceAfter) : LayoutBlock(Index);
 
@@ -213,6 +216,7 @@ internal static class LayoutBlockMapper
             {
                 (TextBlock text, { } value) => text with { SpaceAfter = value },
                 (EmptyItemBlock empty, { } value) => empty with { SpaceAfter = value },
+                (CodeBlock code, { } value) => code with { SpaceAfter = value },
                 _ => blocks[index]
             };
         }
@@ -299,6 +303,11 @@ internal static class LayoutBlockMapper
         if (Is(block, DocumentBlockTypes.PageBreak))
         {
             return new PageBreakBlock(index);
+        }
+
+        if (Is(block, DocumentBlockTypes.Code))
+        {
+            return new CodeBlock(index, block.Text ?? string.Empty, baseFontSize, ParagraphSpaceAfter);
         }
 
         if (Is(block, DocumentBlockTypes.EmptyItem))

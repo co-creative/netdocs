@@ -129,6 +129,11 @@ internal static partial class DocumentTemplateSpecValidator
                 {
                     CheckStandardFontText(span.Text, $"blocks[{index}].text", code, errors, "theme.codeFontName");
                 }
+
+                if (Is(spec.Blocks[index], DocumentBlockTypes.Code))
+                {
+                    CheckStandardFontText(spec.Blocks[index].Text, $"blocks[{index}].text", code, errors, "theme.codeFontName");
+                }
             }
         }
 
@@ -144,6 +149,11 @@ internal static partial class DocumentTemplateSpecValidator
         for (var index = 0; index < spec.Blocks.Count; index++)
         {
             var block = spec.Blocks[index];
+            if (Is(block, DocumentBlockTypes.Code))
+            {
+                continue;
+            }
+
             var label = $"blocks[{index}]";
             var text = block.Spans is { } spans
                 ? string.Concat(spans.Where(span => !span.Code).Select(span => span.Text))
@@ -285,6 +295,7 @@ internal static partial class DocumentTemplateSpecValidator
             else if (!Is(block, DocumentBlockTypes.Spacer) &&
                 !Is(block, DocumentBlockTypes.Divider) &&
                 !Is(block, DocumentBlockTypes.EmptyItem) &&
+                !Is(block, DocumentBlockTypes.Code) &&
                 !Is(block, DocumentBlockTypes.PageBreak))
             {
                 errors.Add($"{label}.type '{block.Type}' is unsupported.");
