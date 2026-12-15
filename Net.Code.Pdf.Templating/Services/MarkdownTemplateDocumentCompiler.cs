@@ -191,9 +191,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return new DocumentBlockSpec
             {
                 Type = DocumentBlockTypes.Table,
-                Columns = node.TableTemplate!.Columns
-                    .Select(column => new DocumentTableColumnSpec { Align = column.Align, WidthCm = column.WidthCm })
-                    .ToList(),
+                Columns = node.Table is { } table
+                    ? table.Columns
+                        .Select((column, index) => new DocumentTableColumnSpec { Align = column.Align, WidthCm = WidthOf(options, index) })
+                        .ToList()
+                    : node.TableTemplate!.Columns
+                        .Select(column => new DocumentTableColumnSpec { Align = column.Align, WidthCm = column.WidthCm })
+                        .ToList(),
                 Borders = options.Borders
             };
         }
@@ -213,6 +217,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         MarkdownParagraphNode paragraph => paragraph.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownHeadingNode heading => heading.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownDirectiveNode { Spans: { } spans } => spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
+        MarkdownDirectiveNode { Table: { } table } => HasCode([table]),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
         MarkdownCodeNode => true,
         MarkdownTableNode table => table.Columns.Any(column => column.Header.Any(IsCode)) ||
@@ -271,16 +276,35 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private void ValidateTable(MarkdownTableNode node)
     {
-        if (node.Columns.Any(column => column.Header.Count == 0))
+        ValidateTableShape(node, headerRow: true, dataDriven: false);
+        ValidateTablePlaceholders(node);
+    }
+
+    // A header row needs every header cell; a data-driven table has exactly one body row, its template row.
+    private void ValidateTableShape(MarkdownTableNode node, bool headerRow, bool dataDriven)
+    {
+        if (headerRow && node.Columns.Any(column => column.Header.Count == 0))
         {
-            throw CreateBindingException(node.LineNumber, "A pipe table's header cells can't be empty.");
+            throw CreateBindingException(
+                node.LineNumber,
+                "A pipe table's header cells can't be empty (or hide the header row with ':::table header=false').");
+        }
+
+        if (dataDriven && node.Rows.Count != 1)
+        {
+            throw CreateBindingException(
+                node.Rows.Count > 1 ? node.Rows[1].LineNumber : node.LineNumber,
+                $"A data-driven table (rowsFrom) has exactly one body row, the row repeated for each item, not {node.Rows.Count}.");
         }
 
         if (node.Rows.Count == 0)
         {
             throw CreateBindingException(node.LineNumber, "A pipe table needs at least one row below its delimiter row.");
         }
+    }
 
+    private void ValidateTablePlaceholders(MarkdownTableNode node)
+    {
         foreach (var column in node.Columns)
         {
             ValidateSpanPlaceholders(column.Header);
@@ -321,6 +345,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
             ValidatePlaceholders(ParseImageDirectiveOptions(node).Path, node.LineNumber);
+        }
+        else if (node.Table is { } pipeTable)
+        {
+            ValidateTablePlaceholders(pipeTable);
         }
         else if (node.TableTemplate is { } table)
         {
@@ -556,27 +584,64 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    // A static pipe table: its cells keep their plain text (Header, Rows) next to their styled spans.
-    private DocumentBlockSpec BindTable(MarkdownTableNode node, BindingContext context, IReadOnlyList<DocumentContainerSpec>? containers)
+    // A pipe table: its cells keep their plain text (Header, Rows) next to their styled spans. Its rows are static, or,
+    // with rowsFrom on its :::table, its one body row is bound to each item (the item first, then the record).
+    private DocumentBlockSpec BindTable(
+        MarkdownTableNode node,
+        BindingContext context,
+        IReadOnlyList<DocumentContainerSpec>? containers,
+        TableDirectiveOptions? options = null,
+        int directiveLine = 0)
     {
         var columns = node.Columns
-            .Select(column =>
+            .Select((column, index) =>
             {
                 var header = BindSpans(column.Header, context);
-                return new DocumentTableColumnSpec { Header = PlainText(header), HeaderSpans = header, Align = column.Align };
+                return new DocumentTableColumnSpec
+                {
+                    Header = PlainText(header),
+                    HeaderSpans = header,
+                    Align = column.Align,
+                    WidthCm = options is null ? null : WidthOf(options.Value, index)
+                };
             })
             .ToList();
-        var cells = node.Rows
-            .Select(row => row.Cells.Select(cell => BindSpans(cell, context)).ToList())
-            .ToList();
+        var cells = options?.RowsFrom is { } rowsFrom
+            ? ResolveTableRows(rowsFrom, context, directiveLine).EnumerateArray()
+                .Select(item => node.Rows[0].Cells.Select(cell => BindSpans(cell, context with { Local = item })).ToList())
+                .ToList()
+            : node.Rows
+                .Select(row => row.Cells.Select(cell => BindSpans(cell, context)).ToList())
+                .ToList();
         return new DocumentBlockSpec
         {
             Type = DocumentBlockTypes.Table,
             Columns = columns,
             Rows = cells.Select(row => row.Select(PlainText).ToList()).ToList(),
             CellSpans = cells,
+            Zebra = options?.Zebra,
+            HeaderRow = options?.HeaderRow,
+            Borders = options?.Borders,
             Containers = containers
         };
+    }
+
+    private static double? WidthOf(TableDirectiveOptions options, int column) =>
+        options.Widths is { } widths && column < widths.Count ? widths[column] : null;
+
+    private JsonElement ResolveTableRows(string rowsFrom, BindingContext context, int lineNumber)
+    {
+        if (!TryResolvePath(rowsFrom, context, out var rowsSource))
+        {
+            throw CreateBindingException(lineNumber, context.Record, $"Table rows source '{rowsFrom}' could not be resolved.");
+        }
+
+        if (rowsSource.ValueKind != JsonValueKind.Array)
+        {
+            throw CreateBindingException(lineNumber, context.Record, $"Table rows source '{rowsFrom}' must resolve to a JSON array.");
+        }
+
+        return rowsSource;
     }
 
     private static string PlainText(List<DocumentSpanSpec> spans) => string.Concat(spans.Select(span => span.Text));
@@ -750,24 +815,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         if (node.Name.Equals("table", StringComparison.OrdinalIgnoreCase))
         {
             var options = ParseTableDirectiveOptions(node);
+            if (node.Table is { } pipeTable)
+            {
+                return BindTable(pipeTable, context, null, options, node.LineNumber);
+            }
+
             var tableTemplate = node.TableTemplate
                 ?? throw CreateBindingException(node.LineNumber, "Table directive is missing parsed table metadata.");
-
-            if (!TryResolvePath(options.RowsFrom, context, out var rowsSource))
-            {
-                throw CreateBindingException(
-                    node.LineNumber,
-                    context.Record,
-                    $"Table rows source '{options.RowsFrom}' could not be resolved.");
-            }
-
-            if (rowsSource.ValueKind != JsonValueKind.Array)
-            {
-                throw CreateBindingException(
-                    node.LineNumber,
-                    context.Record,
-                    $"Table rows source '{options.RowsFrom}' must resolve to a JSON array.");
-            }
+            var rowsSource = ResolveTableRows(options.RowsFrom!, context, node.LineNumber);
 
             var columns = tableTemplate.Columns.Select(column => new DocumentTableColumnSpec
             {
@@ -869,6 +924,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private TableDirectiveOptions ParseTableDirectiveOptions(MarkdownDirectiveNode node)
     {
+        if (node.Table is { } table)
+        {
+            return ParsePipeTableDirectiveOptions(node, table);
+        }
+
         EnsureOnlyAllowedAttributes(node, ["rowsFrom", "zebra", "header", "borders"]);
 
         if (!TryGetAttribute(node.Attributes, out var rowsFrom, "rowsFrom") || string.IsNullOrWhiteSpace(rowsFrom))
@@ -900,6 +960,42 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             }
         }
 
+        return new TableDirectiveOptions(
+            rowsFrom,
+            ParseNullableBooleanAttribute(node, "zebra"),
+            headerRow,
+            ParseTableBorders(node),
+            null);
+    }
+
+    // A :::table around a pipe table: rowsFrom is optional (without it the rows are static), widths sets the columns.
+    private TableDirectiveOptions ParsePipeTableDirectiveOptions(MarkdownDirectiveNode node, MarkdownTableNode table)
+    {
+        EnsureOnlyAllowedAttributes(node, ["rowsFrom", "zebra", "header", "borders", "widths"]);
+
+        string? rowsFrom = null;
+        if (TryGetAttribute(node.Attributes, out var value, "rowsFrom"))
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw CreateBindingException(node.LineNumber, "Directive 'table' attribute 'rowsFrom' can't be empty.");
+            }
+
+            rowsFrom = value.Trim();
+        }
+
+        var headerRow = ParseNullableBooleanAttribute(node, "header");
+        ValidateTableShape(table, headerRow != false, rowsFrom is not null);
+        return new TableDirectiveOptions(
+            rowsFrom,
+            ParseNullableBooleanAttribute(node, "zebra"),
+            headerRow,
+            ParseTableBorders(node),
+            ParseTableWidths(node, table.Columns.Count));
+    }
+
+    private string? ParseTableBorders(MarkdownDirectiveNode node)
+    {
         var borders = ParseNullableStringAttribute(node, "borders");
         if (borders is not null && !TableBorderValues.Contains(borders, StringComparer.OrdinalIgnoreCase))
         {
@@ -908,11 +1004,44 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 $"Directive 'table' attribute 'borders' must be one of {string.Join(", ", TableBorderValues)}, not '{borders}'.");
         }
 
-        return new TableDirectiveOptions(
-            rowsFrom,
-            ParseNullableBooleanAttribute(node, "zebra"),
-            headerRow,
-            borders?.ToLowerInvariant());
+        return borders?.ToLowerInvariant();
+    }
+
+    // Column widths in cm, separated by spaces; '*' (or a column without an entry) shares the remaining width.
+    private IReadOnlyList<double?>? ParseTableWidths(MarkdownDirectiveNode node, int columnCount)
+    {
+        if (!TryGetAttribute(node.Attributes, out var value, "widths"))
+        {
+            return null;
+        }
+
+        var entries = value.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        if (entries.Length > columnCount)
+        {
+            throw CreateBindingException(
+                node.LineNumber,
+                $"Directive 'table' attribute 'widths' has {entries.Length} entries but the table has {columnCount} columns.");
+        }
+
+        return entries
+            .Select(entry =>
+            {
+                if (entry == "*")
+                {
+                    return (double?)null;
+                }
+
+                if (!double.TryParse(entry, NumberStyles.Float, CultureInfo.InvariantCulture, out var width) ||
+                    !double.IsFinite(width) || width <= 0)
+                {
+                    throw CreateBindingException(
+                        node.LineNumber,
+                        $"Directive 'table' attribute 'widths' takes widths in cm greater than 0 or '*', not '{entry}'.");
+                }
+
+                return width;
+            })
+            .ToList();
     }
 
     private bool EvaluateCondition(string conditionExpression, BindingContext context, int lineNumber)
@@ -1305,7 +1434,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private readonly record struct SpacerDirectiveOptions(double SpacingCm);
 
-    private readonly record struct TableDirectiveOptions(string RowsFrom, bool? Zebra, bool? HeaderRow, string? Borders);
+    private readonly record struct TableDirectiveOptions(
+        string? RowsFrom,
+        bool? Zebra,
+        bool? HeaderRow,
+        string? Borders,
+        IReadOnlyList<double?>? Widths);
 }
 
 /// <summary>A record in error messages: its 1-based position, or the caller's identifier when there is one.</summary>

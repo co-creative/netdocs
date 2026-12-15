@@ -575,6 +575,132 @@ public sealed class BlockRenderingTests
         Assert.Contains(message, exception.Message, StringComparison.Ordinal);
     }
 
+    private static Net.Code.Pdf.Templating.DocumentTemplateException ParseFails(string body) =>
+        Assert.Throws<Net.Code.Pdf.Templating.DocumentTemplateException>(
+            () => Net.Code.Pdf.Templating.DocumentTemplate.Parse(body, new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" }));
+
+    [Fact]
+    public void TableDirective_WithRowsFrom_RepeatsItsBodyRowPerItem_ItemFirstThenRecord()
+    {
+        var document = Layout(
+            ":::table rowsFrom=lines\n| {{ label }} | Amount |\n|---|---:|\n| {{ name }} *{{ unit }}* | **{{ amount | currency:EUR }}** |\n:::",
+            """{ "label": "Item", "unit": "pc", "lines": [ { "name": "a", "amount": 1 }, { "name": "b", "amount": 22, "unit": "kg" } ] }""");
+
+        var runs = Runs(document);
+        Assert.Equal(["Item", "Amount", "a", "pc", "€1.00", "b", "kg", "€22.00"], runs.Select(run => run.Text.Trim()));
+        Assert.Equal(new FontStyle(Bold: false, Italic: true), Run(document, "pc").Style);
+        Assert.Equal(new FontStyle(Bold: true, Italic: false), Run(document, "€22.00").Style);
+        Assert.Equal(Right - LayoutEngine.CellHorizontalPadding, Run(document, "€22.00").X + Run(document, "€22.00").Width, 6);
+    }
+
+    [Fact]
+    public void TableDirective_WithoutRowsFrom_KeepsItsRowsStatic_WithZebraAndBorders()
+    {
+        var document = Layout(":::table zebra=true borders=none\n| a |\n|---|\n| {{ x }} |\n| 2 |\n:::", """{ "x": 1 }""");
+
+        Assert.Equal(["a", "1", "2"], Runs(document).Select(run => run.Text.Trim()));
+        var rectangles = document.Pages[0].Items.OfType<RectangleItem>().ToArray();
+        Assert.DoesNotContain(rectangles, rectangle => rectangle.Stroke is not null);
+        Assert.Contains(rectangles, rectangle => rectangle.Fill == LayoutEngine.ZebraColor);
+    }
+
+    [Fact]
+    public void TableDirective_WithHeaderFalse_HidesTheHeaderRow_WhoseCellsMayBeEmpty()
+    {
+        var document = Layout(":::table header=false\n|  |  |\n|---|---|\n| a | b |\n:::");
+
+        Assert.Equal(["a", "b"], Runs(document).Select(run => run.Text.Trim()));
+        var rectangles = document.Pages[0].Items.OfType<RectangleItem>().ToArray();
+        Assert.DoesNotContain(rectangles, rectangle => rectangle.Fill is not null);
+        Assert.Equal(Top, rectangles.Min(rectangle => rectangle.Top), 6);
+    }
+
+    [Fact]
+    public void TableDirective_Widths_SetColumnsInCm_AndStarsShareTheRest()
+    {
+        var document = Layout(":::table widths=\"2 * 3\"\n| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n:::");
+
+        var widths = document.Pages[0].Items.OfType<RectangleItem>()
+            .Where(rectangle => rectangle.Stroke is not null)
+            .GroupBy(rectangle => rectangle.X)
+            .OrderBy(group => group.Key)
+            .Select(group => group.First().Width)
+            .ToArray();
+        Assert.Equal(3, widths.Length);
+        Assert.Equal(2 * Cm, widths[0], 6);
+        Assert.Equal(Right - Left - (5 * Cm), widths[1], 6);
+        Assert.Equal(3 * Cm, widths[2], 6);
+    }
+
+    [Fact]
+    public void TableDirective_CellsUseTheDocumentsLinkReferences()
+    {
+        var document = Layout("[pay]: https://pay.example\n\n:::table\n| a |\n|---|\n| [Pay][pay] |\n:::");
+
+        Assert.Equal("https://pay.example", Assert.Single(document.Pages[0].Items.OfType<LinkItem>()).Uri);
+    }
+
+    [Fact]
+    public void CodeInATableDirective_UsesTheCodeFont()
+    {
+        var compiler = new MarkdownTemplateDocumentCompiler("---\ndocumentTitle: T\n---\n:::table rowsFrom=lines\n| a |\n|---|\n| `{{ x }}` |\n:::", "t.md");
+
+        Assert.True(compiler.UsesCodeFont);
+    }
+
+    [Fact]
+    public void HeaderCellBindingToNothing_FailsNamingThePipeTableAndHeaderFalse()
+    {
+        var spec = Bind(":::table rowsFrom=lines\n| {{ label }} |\n|---|\n| {{ x }} |\n:::", """{ "label": "", "lines": [ { "x": 1 } ] }""");
+
+        var error = Assert.Single(Net.Code.Pdf.Templating.Validation.DocumentTemplateSpecValidator.ValidateRecord(spec));
+        Assert.Contains("columns[0].header: the pipe table's header cell is empty", error, StringComparison.Ordinal);
+        Assert.Contains("header=false", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(":::table rowsFrom=lines\n| a |\n|---|\n| 1 |\n| 2 |\n:::\n", 5, "exactly one body row")]
+    [InlineData(":::table rowsFrom=lines\n| a |\n|---|\n:::\n", 2, "exactly one body row")]
+    [InlineData(":::table\n| a |  |\n|---|---|\n| 1 | 2 |\n:::\n", 2, "header=false")]
+    [InlineData(":::table widths=\"1 2\"\n| a |\n|---|\n| 1 |\n:::\n", 1, "'widths' has 2 entries but the table has 1 columns")]
+    [InlineData(":::table widths=0\n| a |\n|---|\n| 1 |\n:::\n", 1, "not '0'")]
+    [InlineData(":::table widths=2cm\n| a |\n|---|\n| 1 |\n:::\n", 1, "not '2cm'")]
+    [InlineData(":::table rowsFrom=\"\"\n| a |\n|---|\n| 1 |\n:::\n", 1, "'rowsFrom' can't be empty")]
+    [InlineData(":::table\nJust text\n:::\n", 1, "holds one pipe table")]
+    [InlineData(":::table\n:::\n", 1, "holds one pipe table")]
+    [InlineData(":::table\n| a |\n|---|\n| 1 |\n\n| b |\n|---|\n| 2 |\n:::\n", 1, "holds one pipe table")]
+    public void TableDirective_FailsAtTheLine(string body, int line, string message)
+    {
+        var exception = ParseFails(body);
+
+        Assert.Equal(line, exception.Line);
+        Assert.Contains(message, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TotalsBlock_FromTheDocs_HasNoHeaderAndNoBorders()
+    {
+        var document = Layout(
+            ":::table rowsFrom=totals header=false borders=none widths=\"10.4 4 3\"\n|  |  |  |\n|--|--|-:|\n|  | {{ label }} | {{ amount | currency:EUR }} |\n:::",
+            """{ "totals": [ { "label": "Subtotal", "amount": 118.98 }, { "label": "VAT", "amount": 24.99 } ] }""");
+
+        Assert.Equal(["Subtotal", "€118.98", "VAT", "€24.99"], Runs(document).Select(run => run.Text.Trim()));
+        // 17.4 cm of widths is more than the text width: the columns scale down together.
+        var scale = Math.Min(1, (Right - Left) / (17.4 * Cm));
+        Assert.Equal(Left + (10.4 * Cm * scale) + LayoutEngine.CellHorizontalPadding, Run(document, "Subtotal").X, 6);
+        Assert.Empty(document.Pages[0].Items.OfType<RectangleItem>());
+    }
+
+    [Fact]
+    public void TableDirective_WithAYamlBody_StillRenders()
+    {
+        var document = Layout(
+            ":::table rowsFrom=lines\ncolumns:\n  - header: Item\ncells:\n  - \"{{ name }}\"\n:::",
+            """{ "lines": [ { "name": "a" } ] }""");
+
+        Assert.Equal(["Item", "a"], Runs(document).Select(run => run.Text.Trim()));
+    }
+
     private sealed class FixedResources : ILayoutResources
     {
         public IFontMetrics GetFont(FontStyle style) => new FixedWidthFont();

@@ -15,7 +15,7 @@ internal sealed partial class MdBlockParser
     private const int CodeIndent = 4;
 
     private readonly MdNode _document = new(MdKind.Document, 1);
-    private readonly Dictionary<string, (string Destination, string Title)> _references = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Destination, string Title)> _references;
     private MdNode _tip;
     private MdNode _oldTip;
     private MdNode _lastMatchedContainer;
@@ -31,8 +31,9 @@ internal sealed partial class MdBlockParser
     private bool _partiallyConsumedTab;
     private bool _allClosed;
 
-    private MdBlockParser()
+    private MdBlockParser(Dictionary<string, (string Destination, string Title)>? references = null)
     {
+        _references = references ?? new(StringComparer.Ordinal);
         _tip = _document;
         _oldTip = _document;
         _lastMatchedContainer = _document;
@@ -96,6 +97,45 @@ internal sealed partial class MdBlockParser
         var paragraph = new MdNode(MdKind.Paragraph, directive.StartLine + 1 + first);
         paragraph.Content.Append(string.Join('\n', lines[first..].Select(line => line.TrimStart(' ', '\t'))));
         directive.AppendChild(paragraph);
+    }
+
+    // A :::table body is one pipe table, parsed as blocks with the document's link references. A body starting with
+    // 'columns:' or 'cells:' is the YAML table, which the template parser reads from the literal.
+    private void AddDirectiveTable(MdNode directive)
+    {
+        if (!string.Equals(directive.DirectiveName, "table", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var lines = directive.Literal!.Split('\n');
+        var first = lines.FirstOrDefault(line => !string.IsNullOrWhiteSpace(line))?.TrimStart(' ', '\t');
+        if (first is not null &&
+            (first.StartsWith("columns:", StringComparison.Ordinal) || first.StartsWith("cells:", StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        var parser = new MdBlockParser(_references) { _lineNumber = directive.StartLine };
+        foreach (var line in lines)
+        {
+            parser.IncorporateLine(line);
+        }
+
+        while (parser._tip != parser._document)
+        {
+            parser.Finalize(parser._tip, parser._lineNumber);
+        }
+
+        if (parser._document.Children.ToList() is not [{ Kind: MdKind.Table } table])
+        {
+            throw new MdSyntaxException(
+                directive.StartLine,
+                "A ':::table' holds one pipe table: a header row, a delimiter row such as '|---|---|', then the rows.");
+        }
+
+        table.Unlink();
+        directive.AppendChild(table);
     }
 
     private void IncorporateLine(string line)
@@ -779,6 +819,7 @@ internal sealed partial class MdBlockParser
                 var body = newline < 0 ? string.Empty : content[(newline + 1)..];
                 block.Literal = body.EndsWith('\n') ? body[..^1] : body;
                 AddDirectiveParagraph(block);
+                AddDirectiveTable(block);
                 break;
             }
 

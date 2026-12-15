@@ -14,6 +14,9 @@
   [Code blocks](templating/template-format.md#code-blocks).
 - Pipe tables as static tables: alignment from the delimiter row, inline Markdown and placeholders in the cells. See
   [Pipe tables](templating/template-format.md#pipe-tables).
+- `:::table` wraps a pipe table: `rowsFrom` repeats its one body row for each item, and `zebra`, `borders`,
+  `header=false` and `widths` (cm, `*` for a share of the rest) apply to it. See
+  [Table](templating/template-format.md#table).
 - Thematic breaks (`---`, `***`, `___`) as dividers, and an image alone in its paragraph (`![alt](path)`) as a flow
   image at its natural size. See [Thematic breaks and images](templating/template-format.md#thematic-breaks-and-images).
 - SVG images, drawn as vectors: paths and basic shapes, transforms, `use`, solid colours, opacity, and linear and

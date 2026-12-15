@@ -78,10 +78,15 @@
     stay white (the header is filled with the accent colour).
   - An empty header cell and a table without rows fail at the table's line (the message names no `header=false`
     yet: 4.2 adds it). Columns share the width equally until `widths` (4.2).
-- [ ] 4.2 `:::table` around a pipe table: `rowsFrom` with one template row, `zebra`, `borders`, `header=false`, `widths`
-  - Open from 4.1: a header cell that binds to empty fails with the generic "header is required (or hide the header
-    row with header=false)"; make it name the pipe table once `header=false` applies to it. Mention `header=false` in
-    the empty-header-cell message too.
+- [x] 4.2 `:::table` around a pipe table: `rowsFrom` with one template row, `zebra`, `borders`, `header=false`, `widths`
+  - The block parser parses a `:::table` body as blocks (with the document's link references); it must be exactly one
+    pipe table. A body starting with `columns:` or `cells:` is still the YAML table until 5.1.
+  - Without `rowsFrom` the rows are static. With it, a table with more or fewer than one body row fails at the second
+    row's line (or the table's). Header placeholders bind to the record; row placeholders to the item, then the record.
+  - `widths` (cm, separated by spaces; `*` or a missing entry shares the rest) fails on more entries than columns and
+    on a width that isn't a number greater than 0.
+  - The empty-header-cell message and the message for a header cell that binds to empty name `header=false` (done
+    from 4.1's open item).
 
 ## 5. Removal and migration
 

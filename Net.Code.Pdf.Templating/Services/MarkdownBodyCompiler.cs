@@ -194,6 +194,18 @@ internal static partial class MarkdownBodyCompiler
     private static MarkdownDirectiveNode CompileDirective(MdNode block, Context context)
     {
         var attributes = DirectiveAttributes(block, context);
+
+        // A :::table around a pipe table (the block parser made it the directive's child).
+        if (block.FirstChild is { Kind: MdKind.Table } table)
+        {
+            return new MarkdownDirectiveNode(
+                context.Line(block.StartLine),
+                "table",
+                attributes,
+                string.Empty,
+                Table: CompileTable(table, context));
+        }
+
         var bodyLines = string.IsNullOrEmpty(block.Literal)
             ? []
             : block.Literal.Split('\n')

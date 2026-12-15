@@ -415,7 +415,11 @@ internal static partial class DocumentTemplateSpecValidator
 
             if (block.HeaderRow != false && string.IsNullOrWhiteSpace(column.Header))
             {
-                errors.Add($"{columnLabel}.header is required (or hide the header row with header=false).");
+                // A pipe table's header cells have spans; this one bound to nothing.
+                errors.Add(column.HeaderSpans is null
+                    ? $"{columnLabel}.header is required (or hide the header row with header=false)."
+                    : $"{columnLabel}.header: the pipe table's header cell is empty for this record " +
+                      "(or hide the header row with ':::table header=false').");
             }
         }
 

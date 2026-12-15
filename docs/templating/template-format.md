@@ -299,7 +299,8 @@ its columns sharing the width equally. The delimiter row sets each column's alig
 centred, `---:` right. Cells take inline Markdown and placeholders; a filter's `|` inside `{{ }}` doesn't split a
 cell, and `\|` prints a pipe. The header row is bold on the accent colour, repeats on every page the table continues
 on, and its cells can't be empty. Rows aren't split across pages. A table inside a list item or a quote takes that
-block's width. For rows from the data, use the [`:::table` directive](#table).
+block's width. For rows from the data, zebra rows, borders, column widths or no header row, wrap it in the
+[`:::table` directive](#table).
 
 ### Not supported
 
@@ -443,52 +444,45 @@ Conditions are strict:
 ### Table
 
 ```md
-:::table rowsFrom=transactions zebra=true
-columns:
-  - header: "Amount"
-    align: right
-    widthCm: 3.2
-  - header: "Description"
-    align: left
-    widthCm: 8.0
-cells:
-  - "{{ amount }}"
-  - "{{ remittanceInfo }}"
+:::table rowsFrom=transactions zebra=true widths="3.2 *"
+| Amount | Description |
+|-------:|:------------|
+| {{ amount | currency:EUR }} | {{ remittanceInfo }} |
 :::
 ```
 
-Options on the `:::table` line:
-- `rowsFrom` (required): the array field the rows come from.
+`:::table` wraps one [pipe table](#pipe-tables) and adds what Markdown can't say. Options on the `:::table` line:
+- `rowsFrom`: the array field the rows come from. The pipe table then has exactly one row below its delimiter row,
+  repeated for each item. Without `rowsFrom` the table's rows are static, as outside `:::table`.
 - `zebra=true`: shade every other row.
-- `header=false`: no header row; column `header`s are then optional.
+- `header=false`: no header row; the header row's cells may then be empty (the pipe table still needs one).
 - `borders=grid|rows|none`: `grid` (default) draws every cell, `rows` draws a rule above the table and under every
   row, `none` draws no borders.
+- `widths`: column widths in cm, separated by spaces (`widths="2 * 3"`). A `*`, or a column without an entry, shares
+  the remaining width equally. Widths that exceed the text width are scaled down together.
 
 Rules:
 - `rowsFrom` must resolve to an array.
-- `columns` and `cells` are required; every column needs a `header` unless `header=false`.
-- Number of `cells` must equal number of `columns`.
-- Cell placeholders resolve against the current table row first, then the record. Prefix a path with `record.`
-  to read the record even when the row has a field with the same name.
+- The body of `:::table` is one pipe table, and nothing else.
+- Row placeholders resolve against the current item first, then the record. Prefix a path with `record.` to read the
+  record even when the item has a field with the same name. Header placeholders resolve against the record.
 
 A totals block is a table without header and borders over rows the data supplies (the template formats amounts;
 it doesn't calculate them):
 
 ```md
-:::table rowsFrom=totals header=false borders=none
-columns:
-  - widthCm: 10.4
-  - widthCm: 4.0
-  - align: right
-    widthCm: 3.0
-cells:
-  - ""
-  - "{{ label }}"
-  - "{{ amount | currency:EUR }}"
+:::table rowsFrom=totals header=false borders=none widths="10.4 4 3"
+|  |  |  |
+|--|--|-:|
+|  | {{ label }} | {{ amount | currency:EUR }} |
 :::
 ```
 
 with `"totals": [{ "label": "Subtotaal", "amount": 118.98 }, { "label": "Btw", "amount": 24.99 }, ...]`.
+
+A `:::table` body that starts with `columns:` is the earlier YAML form (`columns:` with `header`, `align` and
+`widthCm`, then `cells:` with one template per column; `rowsFrom` required). It is still read, but will be removed:
+write a pipe table.
 
 ## Full Examples
 
@@ -500,7 +494,7 @@ PDF/A invoice with an XML attachment, and a text in four fonts flowing over page
 
 Template-level rules (front matter: `page`, `theme`, `fonts`, `culture`, `conformance`,
 `defaults.paragraph.alignment`, the syntax of placeholders, filters and directives, and block attributes such as
-`alignment`, `fontSize`, positions, widths, `spacing`, `borders` and column `align`/`widthCm`) are checked once, when
+`alignment`, `fontSize`, positions, widths, `spacing`, `borders`, table `widths` and column `align`/`widthCm`) are checked once, when
 the template is parsed (`template validate` without data checks them too). Their errors name the template and the
 line, never a record, and are reported once however many records a batch has; a block attribute error starts with the
 block kind (`paragraph.alignment must be one of ...`). Record-level rules (block content such as text, image paths

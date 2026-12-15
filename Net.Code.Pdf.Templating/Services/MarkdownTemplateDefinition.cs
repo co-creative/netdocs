@@ -33,14 +33,18 @@ internal sealed class MarkdownTemplateDefinition
 
 internal abstract record MarkdownTemplateNode(int LineNumber);
 
-/// <summary>A directive; <c>Spans</c> is the inline Markdown of a <c>:::paragraph</c> body (null for other directives).</summary>
+/// <summary>
+/// A directive; <c>Spans</c> is the inline Markdown of a <c>:::paragraph</c> body, <c>Table</c> the pipe table of a
+/// <c>:::table</c> (<c>TableTemplate</c> is its YAML body instead). Both are null for other directives.
+/// </summary>
 internal sealed record MarkdownDirectiveNode(
     int LineNumber,
     string Name,
     IReadOnlyDictionary<string, string> Attributes,
     string Body,
     MarkdownTableTemplate? TableTemplate = null,
-    IReadOnlyList<TemplateSpan>? Spans = null) : MarkdownTemplateNode(LineNumber);
+    IReadOnlyList<TemplateSpan>? Spans = null,
+    MarkdownTableNode? Table = null) : MarkdownTemplateNode(LineNumber);
 
 internal sealed record MarkdownIfNode(
     int LineNumber,
