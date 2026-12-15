@@ -58,3 +58,49 @@ internal sealed record MarkdownTableColumnTemplate(
     string? Align,
     double? WidthCm,
     int LineNumber);
+
+/// <summary>A paragraph of inline Markdown, before binding (the CommonMark body; not yet used by templates).</summary>
+internal sealed record MarkdownInlineParagraphNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)
+    : MarkdownTemplateNode(LineNumber);
+
+/// <summary>A heading of inline Markdown, before binding (the CommonMark body; not yet used by templates).</summary>
+internal sealed record MarkdownInlineHeadingNode(int LineNumber, int Level, IReadOnlyList<TemplateSpan> Spans)
+    : MarkdownTemplateNode(LineNumber);
+
+[Flags]
+internal enum TemplateSpanStyle
+{
+    None = 0,
+    Italic = 1,
+    Bold = 2,
+    Code = 4,
+}
+
+internal enum TemplateSpanKind
+{
+    /// <summary>Literal text, printed as is: never a placeholder, never Markdown.</summary>
+    Text,
+
+    /// <summary>A placeholder's source (<c>{{ path | filter }}</c>); its bound value is literal text.</summary>
+    Placeholder,
+
+    /// <summary>A hard line break.</summary>
+    LineBreak,
+}
+
+/// <summary>A run of inline content in one style, before binding.</summary>
+internal sealed record TemplateSpan(TemplateSpanKind Kind, string Text, TemplateSpanStyle Style, TemplateLink? Link, int LineNumber);
+
+/// <summary>
+/// A link's destination, as literal text and placeholders. One instance per link in the template, so the spans of one
+/// link can be told apart from those of an equal link next to it.
+/// </summary>
+internal sealed class TemplateLink(IReadOnlyList<(bool IsPlaceholder, string Text)> destination, int lineNumber)
+{
+    public IReadOnlyList<(bool IsPlaceholder, string Text)> Destination { get; } = destination;
+
+    public int LineNumber { get; } = lineNumber;
+
+    /// <summary>Whether the scheme comes from the data, so it can only be checked after binding.</summary>
+    public bool SchemeFromData { get; init; }
+}

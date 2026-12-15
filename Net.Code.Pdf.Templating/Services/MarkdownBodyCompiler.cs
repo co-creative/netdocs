@@ -1,0 +1,250 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Markdown;
+
+namespace Net.Code.Pdf.Templating.Services;
+
+/// <summary>
+/// Compiles a template body, parsed as CommonMark (<see cref="MdBlockParser"/>) after the placeholder layer
+/// (<see cref="MdPlaceholders"/>), into template nodes with styled spans. Every construct is compiled or rejected
+/// with the template line: raw HTML, images inside text and links other than http, https and mailto are errors.
+/// Not yet used by templates: <see cref="MarkdownTemplateParser"/> still reads the body until inline rendering lands.
+/// </summary>
+internal static partial class MarkdownBodyCompiler
+{
+    private static readonly string[] LinkSchemes = ["http", "https", "mailto"];
+
+    /// <summary>Compiles <paramref name="body"/>, whose first line is line <paramref name="firstLine"/> of the template.</summary>
+    public static List<MarkdownTemplateNode> Compile(string body, int firstLine, string? templateName)
+    {
+        var context = new Context(new MdPlaceholders(), firstLine, templateName);
+        var reserved = MdPlaceholders.IndexOfReserved(body);
+        if (reserved >= 0)
+        {
+            throw context.Error(
+                1 + body.AsSpan(0, reserved).Count('\n'),
+                $"The character U+{(int)body[reserved]:X4} is reserved (U+{(int)MdPlaceholders.First:X4} to U+{(int)MdPlaceholders.Last:X4} are used for placeholders).");
+        }
+
+        MdNode document;
+        try
+        {
+            document = MdBlockParser.Parse(context.Placeholders.Protect(body));
+        }
+        catch (MdSyntaxException ex)
+        {
+            throw context.Error(ex.Line, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw context.Error(1, ex.Message);
+        }
+
+        return CompileBlocks(document, context, depth: 0);
+    }
+
+    private static List<MarkdownTemplateNode> CompileBlocks(MdNode parent, Context context, int depth)
+    {
+        var nodes = new List<MarkdownTemplateNode>();
+        foreach (var block in parent.Children)
+        {
+            nodes.Add(CompileBlock(block, context, depth));
+        }
+
+        return nodes;
+    }
+
+    private static MarkdownTemplateNode CompileBlock(MdNode block, Context context, int depth)
+    {
+        var line = block.StartLine;
+        switch (block.Kind)
+        {
+            case MdKind.Paragraph:
+                if (block.FirstChild is { Kind: MdKind.Image } image && image.Next is null)
+                {
+                    throw context.Error(line, "Images in their own paragraph ('![alt](path)') aren't supported yet; use :::image.");
+                }
+
+                return new MarkdownInlineParagraphNode(context.Line(line), CompileInlines(block, context));
+            case MdKind.Heading:
+                return new MarkdownInlineHeadingNode(context.Line(line), block.Level, CompileInlines(block, context));
+            case MdKind.Directive:
+                return CompileDirective(block, context);
+            case MdKind.DirectiveBlock:
+            {
+                var attributes = DirectiveAttributes(block, context);
+                var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);
+                if (depth >= MarkdownTemplateParser.MaxNestingDepth)
+                {
+                    throw context.Error(line, $"Blocks are nested more than {MarkdownTemplateParser.MaxNestingDepth} levels deep.");
+                }
+
+                return new MarkdownIfNode(context.Line(line), condition, CompileBlocks(block, context, depth + 1));
+            }
+
+            case MdKind.HtmlBlock:
+                throw context.Error(line, $"HTML isn't supported in templates: '{FirstLine(context.Placeholders.Restore(block.Literal))}'.");
+            case MdKind.List:
+                throw context.Error(line, "Lists aren't supported yet.");
+            case MdKind.BlockQuote:
+                throw context.Error(line, "Block quotes aren't supported yet.");
+            case MdKind.CodeBlock:
+                throw context.Error(line, "Code blocks aren't supported yet.");
+            case MdKind.ThematicBreak:
+                throw context.Error(line, "Thematic breaks ('---') aren't supported yet; use :::divider.");
+            case MdKind.Table:
+                throw context.Error(line, "Pipe tables aren't supported yet.");
+            default:
+                throw context.Error(line, $"Unexpected Markdown block '{block.Kind}'.");
+        }
+    }
+
+    private static MarkdownDirectiveNode CompileDirective(MdNode block, Context context)
+    {
+        var attributes = DirectiveAttributes(block, context);
+        var bodyLines = string.IsNullOrEmpty(block.Literal)
+            ? []
+            : block.Literal.Split('\n')
+                .Select((text, index) => new MarkdownTemplateParser.TemplateLine(
+                    context.Placeholders.Restore(text)!,
+                    context.Line(block.StartLine + 1 + index)))
+                .ToList();
+        return MarkdownTemplateParser.CreateDirective(
+            context.Line(block.StartLine),
+            block.DirectiveName!,
+            attributes,
+            bodyLines,
+            context.TemplateName);
+    }
+
+    private static Dictionary<string, string> DirectiveAttributes(MdNode block, Context context) =>
+        MarkdownTemplateParser.ParseDirectiveAttributes(
+            context.Placeholders.Restore(block.Info) ?? string.Empty,
+            context.Line(block.StartLine),
+            context.TemplateName);
+
+    private static List<TemplateSpan> CompileInlines(MdNode block, Context context)
+    {
+        var spans = new List<TemplateSpan>();
+        foreach (var child in block.Children)
+        {
+            CompileInline(child, TemplateSpanStyle.None, null, spans, context);
+        }
+
+        return spans;
+    }
+
+    private static void CompileInline(MdNode node, TemplateSpanStyle style, TemplateLink? link, List<TemplateSpan> spans, Context context)
+    {
+        switch (node.Kind)
+        {
+            case MdKind.Text:
+            case MdKind.Code:
+                AddText(node.Literal ?? string.Empty, node.Kind == MdKind.Code ? style | TemplateSpanStyle.Code : style, link, node.StartLine, spans, context);
+                break;
+            case MdKind.SoftBreak:
+                AddText(" ", style, link, node.StartLine, spans, context);
+                break;
+            case MdKind.LineBreak:
+                spans.Add(new TemplateSpan(TemplateSpanKind.LineBreak, string.Empty, style, link, context.Line(node.StartLine)));
+                break;
+            case MdKind.Emphasis:
+            case MdKind.Strong:
+                var nested = style | (node.Kind == MdKind.Emphasis ? TemplateSpanStyle.Italic : TemplateSpanStyle.Bold);
+                foreach (var child in node.Children)
+                {
+                    CompileInline(child, nested, link, spans, context);
+                }
+
+                break;
+            case MdKind.Link:
+                var target = CompileLink(node, context);
+                foreach (var child in node.Children)
+                {
+                    CompileInline(child, style, target, spans, context);
+                }
+
+                break;
+            case MdKind.Image:
+                throw context.Error(
+                    node.StartLine,
+                    "Images must be alone in their paragraph: write '![alt](path)' on a line of its own, or use :::image.");
+            case MdKind.HtmlInline:
+                throw context.Error(node.StartLine, $"HTML isn't supported in templates: '{context.Placeholders.Restore(node.Literal)}'.");
+            default:
+                throw context.Error(node.StartLine, $"Unexpected Markdown inline '{node.Kind}'.");
+        }
+    }
+
+    // Literal text and placeholders; consecutive literal text in the same style and link becomes one span.
+    private static void AddText(string text, TemplateSpanStyle style, TemplateLink? link, int line, List<TemplateSpan> spans, Context context)
+    {
+        foreach (var (isPlaceholder, part) in context.Placeholders.Split(text))
+        {
+            if (!isPlaceholder && spans is [.., { Kind: TemplateSpanKind.Text } last] && last.Style == style && last.Link == link)
+            {
+                spans[^1] = last with { Text = last.Text + part };
+                continue;
+            }
+
+            spans.Add(new TemplateSpan(
+                isPlaceholder ? TemplateSpanKind.Placeholder : TemplateSpanKind.Text,
+                part,
+                style,
+                link,
+                context.Line(line)));
+        }
+    }
+
+    private static TemplateLink CompileLink(MdNode node, Context context)
+    {
+        var destination = context.Placeholders.Split(node.Destination ?? string.Empty).ToList();
+        var prefix = new StringBuilder();
+        foreach (var (isPlaceholder, text) in destination)
+        {
+            if (isPlaceholder)
+            {
+                break;
+            }
+
+            prefix.Append(text);
+        }
+
+        var hasPlaceholder = destination.Any(part => part.IsPlaceholder);
+        var colon = prefix.ToString().IndexOf(':', StringComparison.Ordinal);
+        if (colon < 0 && hasPlaceholder)
+        {
+            // The scheme comes from the data: checked when the record is bound.
+            return new TemplateLink(destination, context.Line(node.StartLine)) { SchemeFromData = true };
+        }
+
+        var scheme = colon < 0 ? string.Empty : prefix.ToString(0, colon);
+        if (!Scheme().IsMatch(scheme) || !LinkSchemes.Contains(scheme, StringComparer.OrdinalIgnoreCase))
+        {
+            throw context.Error(
+                node.StartLine,
+                $"Link to '{context.Placeholders.Restore(node.Destination)}': only http, https and mailto links are supported.");
+        }
+
+        return new TemplateLink(destination, context.Line(node.StartLine));
+    }
+
+    private static string FirstLine(string? text)
+    {
+        var value = text ?? string.Empty;
+        var newline = value.IndexOf('\n', StringComparison.Ordinal);
+        return newline < 0 ? value : value[..newline];
+    }
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9+.-]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex Scheme();
+
+    private sealed record Context(MdPlaceholders Placeholders, int FirstLine, string? TemplateName)
+    {
+        /// <summary>The template line of a body line.</summary>
+        public int Line(int bodyLine) => FirstLine + bodyLine - 1;
+
+        public DocumentTemplateException Error(int bodyLine, string message) =>
+            MarkdownTemplateParser.CreateParseException(TemplateName, Line(bodyLine), message);
+    }
+}

@@ -13,6 +13,12 @@ internal enum MdKind
     ThematicBreak,
     CodeBlock,
     HtmlBlock,
+
+    /// <summary>A directive whose body is kept as raw lines (<c>:::paragraph</c>, <c>:::table</c>, ...).</summary>
+    Directive,
+
+    /// <summary>A directive whose body is Markdown blocks (<c>:::if</c>).</summary>
+    DirectiveBlock,
     Table,
     TableRow,
     TableCell,
@@ -83,7 +89,10 @@ internal sealed class MdNode(MdKind kind, int startLine)
     /// <summary>Text, code (span or block), HTML or the literal of a text node.</summary>
     public string? Literal { get; set; }
 
-    /// <summary>The info string of a fenced code block.</summary>
+    /// <summary>A directive's name, lowercased.</summary>
+    public string? DirectiveName { get; set; }
+
+    /// <summary>The info string of a fenced code block; a directive's attributes (the text after its name).</summary>
     public string? Info { get; set; }
 
     public bool IsFenced { get; set; }

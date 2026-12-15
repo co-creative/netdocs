@@ -32,7 +32,11 @@ internal sealed class MdPlaceholders
             }
 
             result.Append((char)(First + _sources.Count));
-            _sources.Add(body.Substring(match.Index, match.Length));
+            var source = body.Substring(match.Index, match.Length);
+            _sources.Add(source);
+
+            // A placeholder written over several lines keeps its line breaks after it, so later lines keep their numbers.
+            result.Append('\n', source.AsSpan().Count('\n'));
             position = match.Index + match.Length;
         }
 
@@ -52,6 +56,51 @@ internal sealed class MdPlaceholders
             node.Destination = Restore(node.Destination);
             node.Title = Restore(node.Title);
             node.Info = Restore(node.Info);
+        }
+    }
+
+    /// <summary>
+    /// Splits text of the parsed tree into literal text and placeholders: an escape (<c>\{{</c>, <c>\}}</c>, <c>\\</c>)
+    /// gives its literal character(s), a placeholder its source (<c>{{ path | filter }}</c>). Braces that Markdown
+    /// produced (<c>\{\{</c>, <c>&amp;#123;</c>) stay literal, because only the layer's characters are placeholders.
+    /// </summary>
+    public IEnumerable<(bool IsPlaceholder, string Text)> Split(string text)
+    {
+        var literal = new StringBuilder();
+        foreach (var c in text)
+        {
+            var index = c - First;
+            if (c is < First or > Last || index >= _sources.Count)
+            {
+                literal.Append(c);
+                continue;
+            }
+
+            var source = _sources[index];
+            var match = MarkdownTemplateDocumentCompiler.PlaceholderPattern().Match(source);
+            if (match.Groups["backslash"].Success)
+            {
+                literal.Append('\\');
+            }
+            else if (match.Groups["escape"].Success)
+            {
+                literal.Append(source.AsSpan(1));
+            }
+            else
+            {
+                if (literal.Length > 0)
+                {
+                    yield return (false, literal.ToString());
+                    literal.Clear();
+                }
+
+                yield return (true, source);
+            }
+        }
+
+        if (literal.Length > 0)
+        {
+            yield return (false, literal.ToString());
         }
     }
 

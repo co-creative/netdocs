@@ -9,7 +9,11 @@
 - [x] 1.3 Block parser: containers (block quotes, list items), leaf blocks, directives at the top level and in `:::if`, pipe tables
 - [x] 1.4 Inline parser: delimiter runs for emphasis, code spans, escapes, entities (HTML5 table), links and reference definitions, autolinks, raw HTML, line breaks
 - [x] 1.5 Test-only HTML serializer; the conformance suite passes every example
-- [ ] 1.6 Compiler: syntax tree to blocks; errors for raw HTML, inline images and unsupported link schemes
+- [x] 1.6 Compiler: syntax tree to blocks; errors for raw HTML, inline images and unsupported link schemes
+  - Directives in the block parser (left out of 1.3) landed here: leaf directives keep their raw body, `:::if` holds
+    blocks. `:::table` stays a raw (YAML) body until 4.2; lists, quotes, code, breaks, pipe tables and image
+    paragraphs fail as "not supported yet" until phases 3 and 4. Links with a scheme from the data carry
+    `SchemeFromData` for the check after binding (2.4).
 
 ## 2. Inline rendering
 

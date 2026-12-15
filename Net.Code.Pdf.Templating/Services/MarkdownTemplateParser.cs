@@ -414,21 +414,7 @@ internal static class MarkdownTemplateParser
 
         if (directiveName.Equals("if", StringComparison.Ordinal))
         {
-            EnsureOnlyAllowedDirectiveAttributes(
-                directiveName,
-                attributes,
-                ["condition"],
-                line.LineNumber,
-                templateName);
-
-            if (!attributes.TryGetValue("condition", out var condition) || string.IsNullOrWhiteSpace(condition))
-            {
-                throw CreateParseException(
-                    templateName,
-                    line.LineNumber,
-                    "Directive 'if' requires a non-empty condition attribute.");
-            }
-
+            var condition = ParseIfCondition(attributes, line.LineNumber, templateName);
             if (depth >= MaxNestingDepth)
             {
                 throw CreateParseException(
@@ -438,11 +424,10 @@ internal static class MarkdownTemplateParser
             }
 
             var childNodes = ParseNodes(lines, ref cursor, stopOnDirectiveClose: true, templateName, depth + 1);
-            return new MarkdownIfNode(line.LineNumber, condition.Trim(), childNodes);
+            return new MarkdownIfNode(line.LineNumber, condition, childNodes);
         }
 
         EnsureSupportedDirectiveName(directiveName, line.LineNumber, templateName);
-
         var bodyLines = new List<TemplateLine>();
         var foundClosing = false;
         while (cursor < lines.Count)
@@ -467,15 +452,35 @@ internal static class MarkdownTemplateParser
                 $"Directive '{directiveName}' is missing a closing ':::' token.");
         }
 
-        var body = string.Join("\n", bodyLines.Select(item => item.Text));
-        MarkdownTableTemplate? tableTemplate = null;
+        return CreateDirective(line.LineNumber, directiveName, attributes, bodyLines, templateName);
+    }
 
-        if (directiveName.Equals("table", StringComparison.Ordinal))
+    /// <summary>The condition of a <c>:::if</c>, which is its only attribute.</summary>
+    internal static string ParseIfCondition(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
+    {
+        EnsureOnlyAllowedDirectiveAttributes("if", attributes, ["condition"], lineNumber, templateName);
+        if (!attributes.TryGetValue("condition", out var condition) || string.IsNullOrWhiteSpace(condition))
         {
-            tableTemplate = ParseTableTemplate(bodyLines, line.LineNumber, templateName);
+            throw CreateParseException(templateName, lineNumber, "Directive 'if' requires a non-empty condition attribute.");
         }
 
-        return new MarkdownDirectiveNode(line.LineNumber, directiveName, attributes, body, tableTemplate);
+        return condition.Trim();
+    }
+
+    /// <summary>A directive other than <c>:::if</c>, from its lowercased name, attributes and body lines.</summary>
+    internal static MarkdownDirectiveNode CreateDirective(
+        int lineNumber,
+        string directiveName,
+        IReadOnlyDictionary<string, string> attributes,
+        IReadOnlyList<TemplateLine> bodyLines,
+        string? templateName)
+    {
+        EnsureSupportedDirectiveName(directiveName, lineNumber, templateName);
+        var body = string.Join("\n", bodyLines.Select(item => item.Text));
+        var tableTemplate = directiveName.Equals("table", StringComparison.Ordinal)
+            ? ParseTableTemplate(bodyLines, lineNumber, templateName)
+            : null;
+        return new MarkdownDirectiveNode(lineNumber, directiveName, attributes, body, tableTemplate);
     }
 
     private static MarkdownTableTemplate ParseTableTemplate(
@@ -638,7 +643,7 @@ internal static class MarkdownTemplateParser
             $"Unsupported table column property '{key}'. Supported keys: header, align, widthCm.");
     }
 
-    private static Dictionary<string, string> ParseDirectiveAttributes(
+    internal static Dictionary<string, string> ParseDirectiveAttributes(
         string raw,
         int lineNumber,
         string? templateName)
@@ -1040,7 +1045,7 @@ internal static class MarkdownTemplateParser
         return count;
     }
 
-    private static DocumentTemplateException CreateParseException(string? templateName, int lineNumber, string message)
+    internal static DocumentTemplateException CreateParseException(string? templateName, int lineNumber, string message)
     {
         var location = string.IsNullOrWhiteSpace(templateName)
             ? $"line {lineNumber}"
@@ -1052,7 +1057,7 @@ internal static class MarkdownTemplateParser
             record: null);
     }
 
-    private readonly record struct TemplateLine(string Text, int LineNumber);
+    internal readonly record struct TemplateLine(string Text, int LineNumber);
 
     private sealed record FrontMatter(
         string? DocumentTitleTemplate,

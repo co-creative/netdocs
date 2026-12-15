@@ -53,6 +53,14 @@ internal sealed partial class MdBlockParser
             parser.IncorporateLine(lines[i]);
         }
 
+        for (var open = parser._document.LastChild; open is { Open: true }; open = open.LastChild)
+        {
+            if (open.Kind is MdKind.Directive or MdKind.DirectiveBlock)
+            {
+                throw new MdSyntaxException(open.StartLine, $"Directive '{open.DirectiveName}' is missing a closing ':::' line.");
+            }
+        }
+
         while (parser._tip != parser._document)
         {
             parser.Finalize(parser._tip, count);
@@ -250,6 +258,27 @@ internal sealed partial class MdBlockParser
                 return 1;
             case MdKind.HtmlBlock:
                 return _blank && container.HtmlBlockType is 6 or 7 ? 1 : 0;
+            case MdKind.Directive:
+                if (IsDirectiveClose())
+                {
+                    Finalize(container, _lineNumber);
+                    return 2;
+                }
+
+                return 0;
+            case MdKind.DirectiveBlock:
+                if (!_indented && IsDirectiveClose() && ClosesDirectiveBlock(container))
+                {
+                    while (_tip != container)
+                    {
+                        Finalize(_tip, _lineNumber - 1);
+                    }
+
+                    Finalize(container, _lineNumber);
+                    return 2;
+                }
+
+                return 0;
             case MdKind.Paragraph:
             case MdKind.Table:
                 return _blank ? 1 : 0;
@@ -258,12 +287,28 @@ internal sealed partial class MdBlockParser
         }
     }
 
+    private bool IsDirectiveClose() => _line.AsSpan().Trim(" \t").SequenceEqual(":::");
+
+    // A ':::' line closes the innermost open directive, unless it is the content of an open code or HTML block.
+    private static bool ClosesDirectiveBlock(MdNode container)
+    {
+        for (var open = container.LastChild; open is { Open: true }; open = open.LastChild)
+        {
+            if (open.Kind is MdKind.DirectiveBlock or MdKind.Directive ||(open.Kind == MdKind.CodeBlock && open.IsFenced) || open.Kind == MdKind.HtmlBlock)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool AcceptsLines(MdKind kind) =>
-        kind is MdKind.Paragraph or MdKind.CodeBlock or MdKind.HtmlBlock or MdKind.Table;
+        kind is MdKind.Paragraph or MdKind.CodeBlock or MdKind.HtmlBlock or MdKind.Table or MdKind.Directive;
 
     private static bool CanContain(MdKind parent, MdKind child) => parent switch
     {
-        MdKind.Document or MdKind.BlockQuote or MdKind.Item => child != MdKind.Item,
+        MdKind.Document or MdKind.BlockQuote or MdKind.Item or MdKind.DirectiveBlock => child != MdKind.Item,
         MdKind.List => child == MdKind.Item,
         _ => false,
     };
@@ -272,6 +317,13 @@ internal sealed partial class MdBlockParser
     private int TryBlockStarts(MdNode container)
     {
         var rest = _line.AsSpan(_nextNonspace);
+
+        // Directive: only at the top level and in a :::if; it interrupts a paragraph.
+        if (!_indented && rest.StartsWith(":::"))
+        {
+            StartDirective(container, rest[3..].Trim(" \t").ToString());
+            return 2;
+        }
 
         // Block quote.
         if (!_indented && Peek(_nextNonspace) == '>')
@@ -395,6 +447,33 @@ internal sealed partial class MdBlockParser
         }
 
         return 0;
+    }
+
+    private void StartDirective(MdNode container, string payload)
+    {
+        var host = container;
+        while (host.Kind is MdKind.Paragraph or MdKind.Table or MdKind.List)
+        {
+            host = host.Parent!;
+        }
+
+        if (host.Kind is not (MdKind.Document or MdKind.DirectiveBlock))
+        {
+            throw new MdSyntaxException(_lineNumber, "Directives can't be nested in lists or quotes.");
+        }
+
+        if (payload.Length == 0)
+        {
+            throw new MdSyntaxException(_lineNumber, "Unexpected directive closing line ':::'.");
+        }
+
+        var separator = payload.AsSpan().IndexOfAny(' ', '\t');
+        var name = (separator < 0 ? payload : payload[..separator]).ToLowerInvariant();
+        CloseUnmatchedBlocks();
+        var directive = AddChild(name == "if" ? MdKind.DirectiveBlock : MdKind.Directive);
+        directive.DirectiveName = name;
+        directive.Info = separator < 0 ? string.Empty : payload[(separator + 1)..].Trim(' ', '\t');
+        AdvanceOffset(_line.Length - _offset, columns: false);
     }
 
     private MdListData? ParseListMarker(MdNode container)
@@ -636,6 +715,16 @@ internal sealed partial class MdBlockParser
                 break;
             }
 
+            case MdKind.Directive:
+            {
+                // The first line is what followed the opening line's attributes (nothing); the body is the rest.
+                var content = block.Content.ToString();
+                var newline = content.IndexOf('\n', StringComparison.Ordinal);
+                var body = newline < 0 ? string.Empty : content[(newline + 1)..];
+                block.Literal = body.EndsWith('\n') ? body[..^1] : body;
+                break;
+            }
+
             case MdKind.Item:
                 // An item ends with its last child (trailing blank lines don't count); an empty item on its marker line.
                 block.EndLine = block.LastChild?.EndLine ?? block.StartLine;
@@ -816,7 +905,7 @@ internal sealed partial class MdBlockParser
     private char Peek(int index) => index < _line.Length ? _line[index] : '\0';
 
     private static bool MaybeSpecial(string line, int index) =>
-        index < line.Length && line[index] is '#' or '`' or '~' or '*' or '+' or '_' or '=' or '<' or '>' or '-' or (>= '0' and <= '9');
+        index < line.Length && line[index] is ':' or '#' or '`' or '~' or '*' or '+' or '_' or '=' or '<' or '>' or '-' or (>= '0' and <= '9');
 
     private static Regex HtmlBlockOpen(int type) => type switch
     {

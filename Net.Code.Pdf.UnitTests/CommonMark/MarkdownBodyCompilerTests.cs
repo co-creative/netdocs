@@ -1,0 +1,344 @@
+using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Markdown;
+using Net.Code.Pdf.Templating.Services;
+
+namespace Net.Code.Pdf.UnitTests.CommonMark;
+
+/// <summary>
+/// The compiler from the CommonMark tree to template nodes (specs/markdown-templates/spec.md): styled spans,
+/// placeholders kept apart from literal text, directives where Markdown has none, and errors with the template line.
+/// </summary>
+public sealed class MarkdownBodyCompilerTests
+{
+    // The body starts at template line 10 (after a front matter), so every line in an error is offset by 9.
+    private const int FirstLine = 10;
+
+    [Fact]
+    public void Emphasis_GivesStyledSpans()
+    {
+        var spans = Paragraph("Pay *before* the **due date**");
+
+        Assert.Equal(
+            [("Pay ", TemplateSpanStyle.None), ("before", TemplateSpanStyle.Italic), (" the ", TemplateSpanStyle.None), ("due date", TemplateSpanStyle.Bold)],
+            spans.Select(span => (span.Text, span.Style)));
+        Assert.All(spans, span => Assert.Equal(TemplateSpanKind.Text, span.Kind));
+    }
+
+    [Theory]
+    [InlineData("5 \\* 3", "5 * 3")]
+    [InlineData("a * b", "a * b")]
+    public void LiteralAsterisk_StaysRegularText(string markdown, string text)
+    {
+        var span = Assert.Single(Paragraph(markdown));
+
+        Assert.Equal(text, span.Text);
+        Assert.Equal(TemplateSpanStyle.None, span.Style);
+    }
+
+    [Fact]
+    public void NestedEmphasisAndCode_CombineStyles()
+    {
+        var spans = Paragraph("***both*** and `code`");
+
+        Assert.Equal(TemplateSpanStyle.Bold | TemplateSpanStyle.Italic, spans[0].Style);
+        Assert.Equal(("code", TemplateSpanStyle.Code), (spans[^1].Text, spans[^1].Style));
+    }
+
+    [Fact]
+    public void BoldPlaceholder_IsAPlaceholderSpan()
+    {
+        var span = Assert.Single(Paragraph("**{{ name }}**"));
+
+        Assert.Equal((TemplateSpanKind.Placeholder, "{{ name }}", TemplateSpanStyle.Bold), (span.Kind, span.Text, span.Style));
+    }
+
+    [Fact]
+    public void PlaceholderInsideAWord_IsBold()
+    {
+        var spans = Paragraph("a**{{ x }}**b");
+
+        Assert.Equal(
+            [(TemplateSpanKind.Text, "a", TemplateSpanStyle.None), (TemplateSpanKind.Placeholder, "{{ x }}", TemplateSpanStyle.Bold), (TemplateSpanKind.Text, "b", TemplateSpanStyle.None)],
+            spans.Select(span => (span.Kind, span.Text, span.Style)));
+    }
+
+    [Theory]
+    [InlineData("\\{\\{ x \\}\\}")]
+    [InlineData("&#123;&#123; x }}")]
+    [InlineData("\\{{ x \\}}")]
+    public void BracesFromMarkdownOrEscapes_AreLiteralText(string markdown)
+    {
+        var span = Assert.Single(Paragraph(markdown));
+
+        Assert.Equal((TemplateSpanKind.Text, "{{ x }}"), (span.Kind, span.Text));
+    }
+
+    [Fact]
+    public void PlaceholderInACodeSpan_IsAPlaceholderInTheCodeStyle()
+    {
+        var span = Assert.Single(Paragraph("`{{ code }}`"));
+
+        Assert.Equal((TemplateSpanKind.Placeholder, TemplateSpanStyle.Code), (span.Kind, span.Style));
+    }
+
+    [Fact]
+    public void HardAndSoftBreaks()
+    {
+        var spans = Paragraph("one\\\ntwo\nthree");
+
+        Assert.Equal(
+            [(TemplateSpanKind.Text, "one"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "two three")],
+            spans.Select(span => (span.Kind, span.Text)));
+        Assert.Equal(FirstLine + 1, spans[^1].LineNumber);
+    }
+
+    [Fact]
+    public void Heading_GivesSpansAndLevel()
+    {
+        var nodes = Compile("text\n\n## Total *due*");
+        var heading = Assert.IsType<MarkdownInlineHeadingNode>(nodes[1]);
+
+        Assert.Equal((2, FirstLine + 2), (heading.Level, heading.LineNumber));
+        Assert.Equal(TemplateSpanStyle.Italic, heading.Spans[^1].Style);
+    }
+
+    [Fact]
+    public void PlaceholderAsLinkDestination_IsCheckedAfterBinding()
+    {
+        var span = Assert.Single(Paragraph("[Pay online]({{ paymentUrl }})"));
+
+        Assert.NotNull(span.Link);
+        Assert.True(span.Link.SchemeFromData);
+        Assert.Equal([(true, "{{ paymentUrl }}")], span.Link.Destination);
+    }
+
+    [Theory]
+    [InlineData("[site](https://example.com)")]
+    [InlineData("[site](HTTP://example.com/{{ id }})")]
+    [InlineData("<https://example.com>")]
+    [InlineData("<info@example.com>")]
+    [InlineData("[mail](mailto:info@example.com)")]
+    [InlineData("[site][ref]\n\n[ref]: https://example.com")]
+    public void SupportedLinks_Compile(string markdown)
+    {
+        var span = Paragraph(markdown).First(span => span.Link is not null);
+
+        Assert.False(span.Link!.SchemeFromData);
+    }
+
+    [Theory]
+    [InlineData("[see totals](#totals)")]
+    [InlineData("[run](javascript:alert(1))")]
+    [InlineData("[doc](../terms.pdf)")]
+    [InlineData("[ftp](ftp://example.com)")]
+    [InlineData("[empty]()")]
+    [InlineData("[see][ref]\n\n[ref]: #totals")]
+    public void UnsupportedLinks_FailWithTheLine(string markdown)
+    {
+        var exception = CompileFails("intro\n\n" + markdown);
+
+        Assert.Contains("only http, https and mailto links are supported", exception.Message);
+        Assert.Equal(FirstLine + 2, exception.Line);
+    }
+
+    [Theory]
+    [InlineData("<div class=\"note\">\nHello\n</div>", FirstLine)]
+    [InlineData("Line<br>break", FirstLine)]
+    [InlineData("first\nLine<br>break", FirstLine + 1)]
+    public void Html_FailsWithTheLine(string markdown, int line)
+    {
+        var exception = CompileFails(markdown);
+
+        Assert.Contains("HTML isn't supported", exception.Message);
+        Assert.Equal(line, exception.Line);
+    }
+
+    [Fact]
+    public void MarkdownCharactersInAPlaceholder_AreNotMarkdown()
+    {
+        var spans = Paragraph("Note: {{ note | default:\"*urgent* <b>\" }}");
+
+        Assert.Equal(TemplateSpanKind.Placeholder, spans[^1].Kind);
+    }
+
+    [Theory]
+    [InlineData("Signed ![](sig.png) by us")]
+    [InlineData("**![logo](logo.png)**")]
+    [InlineData("[![logo](logo.png)](https://example.com)")]
+    [InlineData("# ![logo](logo.png)")]
+    public void ImageInsideText_Fails(string markdown)
+    {
+        Assert.Contains("Images must be alone in their paragraph", CompileFails(markdown).Message);
+    }
+
+    [Theory]
+    [InlineData("- item", "Lists")]
+    [InlineData("1. item", "Lists")]
+    [InlineData("> quote", "Block quotes")]
+    [InlineData("```\ncode\n```", "Code blocks")]
+    [InlineData("    code", "Code blocks")]
+    [InlineData("---", "Thematic breaks")]
+    [InlineData("| a | b |\n|---|---|\n| 1 | 2 |", "Pipe tables")]
+    [InlineData("![Logo](../assets/logo.png)", "Images in their own paragraph")]
+    public void BlocksNotRenderedYet_FailInsteadOfBeingDropped(string markdown, string construct)
+    {
+        var message = CompileFails(markdown).Message;
+
+        Assert.Contains(construct, message);
+        Assert.Contains("aren't supported yet", message);
+    }
+
+    [Fact]
+    public void SetextHeading_IsAHeading()
+    {
+        var heading = Assert.IsType<MarkdownInlineHeadingNode>(Assert.Single(Compile("Title\n---")));
+
+        Assert.Equal(2, heading.Level);
+    }
+
+    [Fact]
+    public void EveryBlockKind_IsCompiledOrRejected()
+    {
+        var samples = new Dictionary<MdKind, string>
+        {
+            [MdKind.Paragraph] = "text",
+            [MdKind.Heading] = "# title",
+            [MdKind.Directive] = ":::spacer height=1\n:::",
+            [MdKind.DirectiveBlock] = ":::if condition=x\ntext\n:::",
+            [MdKind.BlockQuote] = "> quote",
+            [MdKind.List] = "- item",
+            [MdKind.ThematicBreak] = "***",
+            [MdKind.CodeBlock] = "~~~\ncode\n~~~",
+            [MdKind.HtmlBlock] = "<!-- comment -->",
+            [MdKind.Table] = "| a |\n|---|",
+        };
+
+        var blockKinds = Enum.GetValues<MdKind>()
+            .Where(kind => new MdNode(kind, 1).IsBlock && kind is not (MdKind.Document or MdKind.Item or MdKind.TableRow or MdKind.TableCell));
+        foreach (var kind in blockKinds)
+        {
+            Assert.True(samples.TryGetValue(kind, out var markdown), $"No sample for {kind}.");
+            Assert.Equal(kind, MdBlockParser.Parse(markdown).FirstChild!.Kind);
+            try
+            {
+                Assert.NotEmpty(MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md"));
+            }
+            catch (DocumentTemplateException ex)
+            {
+                Assert.Equal(FirstLine, ex.Line);
+            }
+        }
+    }
+
+    [Fact]
+    public void DirectiveInterruptsAParagraph()
+    {
+        var nodes = Compile("Some text\n:::spacer height=1\n:::\nmore");
+
+        Assert.Equal(
+            [typeof(MarkdownInlineParagraphNode), typeof(MarkdownDirectiveNode), typeof(MarkdownInlineParagraphNode)],
+            nodes.Select(node => node.GetType()));
+        var spacer = (MarkdownDirectiveNode)nodes[1];
+        Assert.Equal(("spacer", "1", FirstLine + 1), (spacer.Name, spacer.Attributes["height"], spacer.LineNumber));
+    }
+
+    [Fact]
+    public void DirectiveBody_IsKeptAsRawLines()
+    {
+        var directive = Assert.IsType<MarkdownDirectiveNode>(
+            Assert.Single(Compile(":::paragraph align=right\n  **{{ name }}** \\{{ x \\}}\n- not a list\n:::")));
+
+        Assert.Equal("  **{{ name }}** \\{{ x \\}}\n- not a list", directive.Body);
+        Assert.Equal("right", directive.Attributes["align"]);
+    }
+
+    [Fact]
+    public void DirectiveAttributes_KeepPlaceholders()
+    {
+        var directive = Assert.IsType<MarkdownDirectiveNode>(Assert.Single(Compile(":::image path=\"{{ logo }}\" width=3\n:::")));
+
+        Assert.Equal("{{ logo }}", directive.Attributes["path"]);
+    }
+
+    [Fact]
+    public void IfBlock_HoldsMarkdownAndNestedIfs()
+    {
+        var node = Assert.IsType<MarkdownIfNode>(Assert.Single(Compile(
+            ":::if condition=a\n# Title\n:::if condition=!b\ntext\n:::\nafter\n:::\n")));
+
+        Assert.Equal("a", node.Condition);
+        Assert.Equal(
+            [typeof(MarkdownInlineHeadingNode), typeof(MarkdownIfNode), typeof(MarkdownInlineParagraphNode)],
+            node.Children.Select(child => child.GetType()));
+        Assert.Equal(FirstLine + 5, node.Children[2].LineNumber);
+    }
+
+    [Fact]
+    public void ClosingLineInACodeFence_IsCode()
+    {
+        var document = MdBlockParser.Parse(":::if condition=a\n```\n:::\n```\n:::\n");
+
+        var block = document.FirstChild!;
+        Assert.Equal((MdKind.DirectiveBlock, false), (block.Kind, block.Open));
+        Assert.Equal(":::\n", Assert.Single(block.Children).Literal);
+    }
+
+    [Theory]
+    [InlineData("- item\n  :::paragraph\n  text\n  :::", FirstLine + 1)]
+    [InlineData("> :::spacer height=1", FirstLine)]
+    [InlineData("> quote\n> :::pageBreak", FirstLine + 1)]
+    public void DirectiveInAListOrQuote_Fails(string markdown, int line)
+    {
+        var exception = CompileFails(markdown);
+
+        Assert.Contains("Directives can't be nested in lists or quotes", exception.Message);
+        Assert.Equal(line, exception.Line);
+    }
+
+    [Fact]
+    public void DirectiveAfterALazyQuoteLine_IsAtTheTopLevel()
+    {
+        Assert.Equal(MdKind.Directive, MdBlockParser.Parse("> quote\n:::spacer height=1\n:::").LastChild!.Kind);
+    }
+
+    [Theory]
+    [InlineData("text\n:::", FirstLine + 1, "Unexpected directive closing line")]
+    [InlineData("intro\n:::paragraph\ntext", FirstLine + 1, "Directive 'paragraph' is missing a closing ':::' line")]
+    [InlineData(":::if condition=a\ntext", FirstLine, "Directive 'if' is missing a closing ':::' line")]
+    [InlineData(":::if\ntext\n:::", FirstLine, "requires a non-empty condition")]
+    [InlineData(":::unknown\n:::", FirstLine, "Unsupported directive 'unknown'")]
+    public void MalformedDirectives_FailWithTheLine(string markdown, int line, string message)
+    {
+        var exception = CompileFails(markdown);
+
+        Assert.Contains(message, exception.Message);
+        Assert.Equal(line, exception.Line);
+    }
+
+    [Fact]
+    public void PlaceholderOverTwoLines_KeepsLaterLineNumbers()
+    {
+        var nodes = Compile("a {{\n x }} b\n\n# Next");
+
+        Assert.Equal(FirstLine + 3, nodes[1].LineNumber);
+        Assert.Equal(TemplateSpanKind.Placeholder, ((MarkdownInlineParagraphNode)nodes[0]).Spans[1].Kind);
+    }
+
+    [Fact]
+    public void ReservedCharacter_Fails()
+    {
+        var exception = CompileFails("ok\n\uE000");
+
+        Assert.Contains("is reserved", exception.Message);
+        Assert.Equal(FirstLine + 1, exception.Line);
+    }
+
+    private static List<TemplateSpan> Paragraph(string markdown) =>
+        Compile(markdown).OfType<MarkdownInlineParagraphNode>().First().Spans.ToList();
+
+    private static List<MarkdownTemplateNode> Compile(string markdown) =>
+        MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md");
+
+    private static DocumentTemplateException CompileFails(string markdown) =>
+        Assert.Throws<DocumentTemplateException>(() => MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md"));
+}
