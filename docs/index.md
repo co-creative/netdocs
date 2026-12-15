@@ -15,8 +15,9 @@ from JSON files, and also splits and merges PDFs.
 
 ## What it does
 
-- **Templates:** Markdown headings and paragraphs, plus `:::` directives for positioned text, images, tables (with
-  repeating header rows), conditionals, spacers, dividers and page breaks. Headings stay with the block after them.
+- **Templates:** CommonMark Markdown with pipe tables: headings, bold, italic, code, clickable links, lists, block
+  quotes, code blocks, dividers and images. `:::` directives add positioned text, sized images, tables with rows
+  from the data, conditionals, spacers and page breaks. Headings stay with the block after them.
 - **Formatting:** `{{ value | number:2 }}`, `currency:EUR`, `percent`, `date:d MMMM yyyy`, `default:"-"` in the
   template's culture.
 - **Fonts:** TrueType fonts declared in the template are embedded as subsets, so the output is the same on Windows,

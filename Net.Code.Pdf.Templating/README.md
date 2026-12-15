@@ -54,8 +54,10 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 
 ## Features
 
-- Templates: CommonMark headings and paragraphs with bold, italic, code and clickable links, `:::` directives for positioned text, images, tables (with repeating
-  header rows, zebra rows, `header=false`, `borders=grid|rows|none`), conditionals, spacers, dividers and page breaks.
+- Templates: CommonMark 0.31.2 with GitHub pipe tables: headings, paragraphs with bold, italic, code and clickable
+  links, lists, block quotes, code blocks, thematic breaks, images and tables (with repeating header rows). `:::`
+  directives add what Markdown can't say: positioned text, sized images, tables with rows from the data (zebra rows,
+  `header=false`, `borders=grid|rows|none`, column widths), conditionals, spacers and page breaks.
 - Formatting: `{{ value | number:2 }}`, `currency:EUR`, `percent`, `date:d MMMM yyyy`, `default:"-"` in the
   template's `culture` (or one set per render).
 - Records: a `JsonElement` or any object (System.Text.Json, camelCase); lookup is case-insensitive.

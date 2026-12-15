@@ -19,15 +19,19 @@ theme:
 
 Date: {{ date | date:d MMMM yyyy }}
 
+Thank you for your request. **Prices exclude VAT.**
+
 :::table rowsFrom=lines
 | Description | Amount |
-|---|---:|
+|-------------|-------:|
 | {{ description }} | {{ amount | currency:EUR }} |
 :::
+
+Valid for 30 days. Questions? Write to <sales@example.com>.
 ```
 
-The front matter sets the document; Markdown gives the headings and paragraphs; `:::table` repeats a row for every
-item in `lines`. Placeholders (`{{ ... }}`) look up fields of the record, case-insensitively. [Try this template in
+The front matter sets the document. The body is Markdown: a heading, paragraphs with bold text and a link, and a pipe
+table; `:::table rowsFrom=lines` repeats its row for every item in `lines`. Placeholders (`{{ ... }}`) look up fields of the record, case-insensitively. [Try this template in
 the playground](https://jhgbrt.github.io/netpdf/playground/?sample=quote): change it and watch the PDF follow.
 
 ## 2. Render it

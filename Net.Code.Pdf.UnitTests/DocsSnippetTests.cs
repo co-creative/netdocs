@@ -1,0 +1,112 @@
+using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
+
+namespace Net.Code.Pdf.UnitTests;
+
+/// <summary>
+/// Every <c>md</c> code block in the user documentation is a template, or part of one, that parses: a snippet can't
+/// keep syntax the library no longer reads. A snippet with only front matter gets a body line; fonts are left out,
+/// because their files aren't next to the docs.
+/// </summary>
+public sealed partial class DocsSnippetTests
+{
+    private static readonly string[] Documents =
+    [
+        "docs/templating/template-format.md",
+        "docs/templating/library-usage.md",
+        "docs/templating/cli-examples.md",
+        "docs/QUICKSTART.md",
+        "docs/index.md",
+        "README.md",
+        "Net.Code.Pdf.Templating/README.md",
+    ];
+
+    public static TheoryData<string, int> Snippets()
+    {
+        var data = new TheoryData<string, int>();
+        foreach (var document in Documents)
+        {
+            var path = Path.Combine(RepositoryRoot(), document);
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            for (var index = 0; index < Extract(File.ReadAllText(path)).Count; index++)
+            {
+                data.Add(document, index);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Snippets))]
+    public void MarkdownSnippet_Parses(string document, int index)
+    {
+        var snippet = Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), document)))[index];
+
+        var exception = Record.Exception(() => DocumentTemplate.Parse(
+            Complete(snippet),
+            new TemplateOptions { Name = $"{document} #{index}", Assets = new InMemoryAssetProvider([]) }));
+
+        Assert.True(exception is null, $"{document}, md snippet {index}:\n{snippet}\n{exception?.Message}");
+    }
+
+    [Fact]
+    public void Documents_HaveSnippets()
+    {
+        Assert.True(Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), "docs/templating/template-format.md"))).Count > 10);
+    }
+
+    // The md fences, with their own length of backticks (a ````md fence holds ``` lines).
+    private static List<string> Extract(string markdown)
+    {
+        var snippets = new List<string>();
+        var text = markdown.Replace("\r\n", "\n", StringComparison.Ordinal);
+        foreach (Match match in Fence().Matches(text))
+        {
+            snippets.Add(match.Groups["body"].Value);
+        }
+
+        return snippets;
+    }
+
+    // Front matter only: add a body. Declared fonts: drop them (and the theme font that names them).
+    private static string Complete(string snippet)
+    {
+        var text = FontsBlock().Replace(snippet, string.Empty);
+        if (FontsBlock().IsMatch(snippet))
+        {
+            text = FontName().Replace(text, string.Empty);
+        }
+
+        var body = text.StartsWith("---\n", StringComparison.Ordinal) && text.IndexOf("\n---", 3, StringComparison.Ordinal) is var end and > 0
+            ? text[(end + 4)..]
+            : text;
+        return string.IsNullOrWhiteSpace(body) ? text + "\nBody\n" : text;
+    }
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Net.Code.Pdf.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("Repository root (Net.Code.Pdf.slnx) not found.");
+    }
+
+    [GeneratedRegex(@"^(?<fence>`{3,})md\n(?<body>.*?)^\k<fence>\n", RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex Fence();
+
+    [GeneratedRegex(@"^fonts:\n(?:[ \t]+.*\n)*", RegexOptions.Multiline)]
+    private static partial Regex FontsBlock();
+
+    [GeneratedRegex(@"^[ \t]+(?:fontName|codeFontName):.*\n", RegexOptions.Multiline)]
+    private static partial Regex FontName();
+}

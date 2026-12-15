@@ -61,7 +61,7 @@ The Markdown sources of the [site](https://jhgbrt.github.io/netpdf/) are in [doc
 locally with `tools/build-site.sh` (Git Bash on Windows), which writes `_site/`, including the Blazor WebAssembly
 playground (`Net.Code.Pdf.Playground`).
 
-- [Template format](docs/templating/template-format.md): front matter, directives, tables, fonts, formatting filters
+- [Template format](docs/templating/template-format.md): front matter, Markdown, directives, tables, fonts, formatting filters
 - [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors
 - [CLI reference](docs/CLI.md) and [CLI examples](docs/templating/cli-examples.md)
 - [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers),

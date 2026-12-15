@@ -10,8 +10,12 @@ theme:
 
 Date: {{ date | date:d MMMM yyyy }}
 
+Thank you for your request. **Prices exclude VAT.**
+
 :::table rowsFrom=lines
 | Description | Amount |
 |-------------|-------:|
 | {{ description }} | {{ amount | currency:EUR }} |
 :::
+
+Valid for 30 days. Questions? Write to <sales@example.com>.

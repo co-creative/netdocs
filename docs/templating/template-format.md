@@ -1,11 +1,37 @@
 # Template Format
 
-A template is a Markdown file (`.md` or `.markdown`), used by the library and the `netpdf` CLI alike:
+A template is a Markdown file (`.md` or `.markdown`), used by the library and the `netpdf` CLI alike. It has three
+parts:
 
-- YAML front matter for the document, page and theme settings.
-- A body in [CommonMark](https://spec.commonmark.org/0.31.2/): headings, paragraphs and inline formatting (emphasis,
-  code, links, line breaks), see [Markdown](#markdown).
-- `:::` directives for positioned blocks, images, tables, conditionals and page flow.
+- YAML [front matter](#front-matter) for the document, page and theme settings.
+- A body in [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) with GitHub pipe tables: headings, paragraphs,
+  emphasis, code, links, lists, block quotes, code blocks, thematic breaks, images and tables (see
+  [Markdown](#markdown)).
+- `:::` [directives](#directives) for what Markdown can't say: positioned blocks, sized images, data-driven tables,
+  conditionals, spacing and page breaks.
+
+`{{ placeholders }}` take values from the record anywhere in the body (see [Data contract](#data-contract)).
+
+```md
+---
+documentTitle: "Quote {{ number }}"
+culture: en-GB
+---
+
+# Quote {{ number }}
+
+Dear {{ customer.name }}, thank you for your request. **Prices** exclude VAT.
+
+:::table rowsFrom=lines zebra=true widths="* 3"
+| Description | Amount |
+|-------------|-------:|
+| {{ description }} | {{ amount | currency:EUR }} |
+:::
+
+:::if condition="discount"
+A discount of {{ discount | percent }} applies.
+:::
+```
 
 ## Data Contract
 
@@ -25,8 +51,8 @@ A template is a Markdown file (`.md` or `.markdown`), used by the library and th
   the braces keep their meaning, so `C:\out\\{{ file }}` prints `C:\out\` followed by the value, and `\\\{{` prints
   `\{{`. Elsewhere a backslash follows Markdown: before punctuation it escapes it (`5 \* 3` prints `5 * 3`,
   `a\\b` prints `a\b`), before anything else it prints as is (`C:\out`). Inside a quoted value (a directive
-  attribute such as `path="..."`, a quoted front matter value or table cell) `\\` is already read as one backslash,
-  so write `\\\\{{` there: `path="img\\\\{{ logo }}"` reads `img\` and the value.
+  attribute such as `path="..."` or a quoted front matter value) `\\` is already read as one backslash, so write
+  `\\\\{{` there: `path="img\\\\{{ logo }}"` reads `img\` and the value.
 - A placeholder may end in one filter that formats the value: `{{ total | currency:EUR }}` (see
   [Formatting values](#formatting-values)).
 
@@ -76,131 +102,33 @@ Supported keys:
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
 - `defaults.paragraph.alignment`
 
-## Formatting Values
-
-Without a filter a placeholder prints the value as it is in the data (`19.00`, `2026-02-10`). A filter after `|`
-formats it in the template's culture:
-
-| Filter | Example | nl-BE | fr-BE | en-GB |
-| --- | --- | --- | --- | --- |
-| `number[:decimals]` | `{{ quantity \| number:2 }}` for 1234.5 | `1.234,50` | `1 234,50` | `1,234.50` |
-| `currency:<ISO code>` | `{{ total \| currency:EUR }}` for 1234.5 | `€ 1.234,50` | `1 234,50 €` | `€1,234.50` |
-| `percent[:decimals]` | `{{ vatRate \| percent }}` for 0.21 | `21%` | `21 %` | `21%` |
-| `date[:<.NET format>]` | `{{ issueDate \| date:d MMMM yyyy }}` for "2026-02-10" | `10 februari 2026` | `10 février 2026` | `10 February 2026` |
-| `default:"<text>"` | `{{ reference \| default:"-" }}` for null, `""` or a missing field | `-` | `-` | `-` |
-
-- `number` without decimals keeps the value's own decimals (`3` stays `3`, `19.50` stays `19.50`) and adds digit
-  grouping. Numbers are read as decimals, so amounts are never rounded through binary floating point; rounding is
-  half away from zero. A number written as a JSON string (`"19.5"`) is accepted too.
-- `currency` takes an ISO 4217 code and prints that currency's symbol in the culture's currency pattern, with the
-  currency's own number of decimals.
-- `percent` multiplies by 100: the data holds `0.21` for 21 %.
-- `date` reads ISO-8601 dates (`2026-02-10`) and date-times (`2026-02-10T14:30:00`, with an optional offset or `Z`,
-  printed as written and never converted to another time zone). Without a format it uses the culture's short date
-  (`d`); the format is any [.NET date format](https://learn.microsoft.com/dotnet/standard/base-types/custom-date-and-time-format-strings).
-  A format with an offset specifier (`z`, `zz`, `zzz` or `K`, outside quotes) needs a value with an offset or `Z`
-  (`2026-02-10T14:30:00+01:00`); a value without one fails for that record, so the output never depends on the
-  machine's time zone. The standard format `U` (universal time) is rejected for the same reason.
-- `default` prints its text when the field is missing, `null` or an empty string (`""`); any other value, including
-  a string of only spaces, `0` and `false`, prints as is.
-- One filter per placeholder. Filters work in paragraphs, headings, table cells and `documentTitle`.
-- An unknown filter (`{{ total | money }}`) or an invalid argument (`currency:EURO`, `number:x`) is a template error
-  naming the line. A value of the wrong type (`number` on a text, `date` on a number) fails for that record, naming
-  the filter, the field and the line; a missing field (without `default`) fails naming the field and the line.
-- Culture: the front matter `culture` applies to every record; an application can override it per render
-  (`RenderSettings.Culture`). Without either, the invariant culture applies (`1,234.50`, `21 %`, `02/10/2026`).
-  Exact glyphs come from the operating system's ICU data, which can differ slightly between versions (for example
-  the space before `%`). Don't run with `InvariantGlobalization` enabled (common in container images) when a template uses a culture: the culture is then
-  unknown and parsing fails.
-- Formatted values may contain non-ASCII characters (`€`, `£`, `é` in month names) and no-break spaces. A standard
-  font writes the WinAnsi characters (see [Fonts](#fonts)), which cover most Western European formats; other
-  characters (for example `₹` or `zł`) need a declared TrueType font. With a standard font, no-break spaces are
-  written as plain spaces.
-
-## Fonts
-
-A template declares the font families it uses, with TrueType files relative to the template (see [asset
-paths](#asset-paths) for files outside the template's folder). Declared fonts are embedded in the PDF, so the output
-is the same on Windows, Linux, macOS and in containers; fonts installed on the machine are never used.
-
-```md
----
-fonts:
-  Brand Sans:
-    regular: fonts/BrandSans-Regular.ttf
-    bold: fonts/BrandSans-Bold.ttf
-    italic: fonts/BrandSans-Italic.ttf
-    boldItalic: fonts/BrandSans-BoldItalic.ttf
-theme:
-  fontName: "Brand Sans"
----
-```
-
-- `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
-- Code spans use `theme.codeFontName` (default `Courier`), a declared family or a standard font, in the bold or
-  italic face of the text around them. Its characters are checked against that family.
-- Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
-  font's licence allows embedding. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
-  "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
-  a font marked "no subsetting" is embedded whole.
-- There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
-  example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only the
-  glyphs the document uses (or whole, when the font forbids subsetting).
-- Symbol fonts with only a Windows Symbol `cmap` (such as Wingdings) work: their characters are U+F020-U+F0FF,
-  and as in other applications the plain codes U+0020-U+00FF select the same glyphs (`A` gives the font's
-  U+F041 glyph).
-- `theme.fontName` names a declared family (case-insensitive) or a PDF standard font: `Helvetica` (alias `Arial`),
-  `Times` (alias `Times New Roman`) or `Courier` (alias `Courier New`). Without `theme.fontName` the document uses
-  Helvetica. Any other name is a validation error.
-- Standard fonts are not embedded and write the WinAnsi characters (printable ASCII, Latin-1 letters such as `é`,
-  `ë`, `ç`, and `€`, `–`, `—`, curly quotes, `…`, `•`, `™`). Other characters (`Ł`, `₹`, Greek, Cyrillic, emoji)
-  need a declared font, and validation names the field and character otherwise.
-- PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) requires every font to be embedded, so a standard font fails
-  validation with a conformance level; declare a TrueType font.
-
-The typography example declares Lato in four styles (SIL Open Font License, `example/fonts` in the repository).
-
-### Asset paths
-
-Font and image paths are relative to the template file. With the CLI, a path written in the template may leave the
-template's folder (`../assets/logo.png`, `../fonts/Lato-Regular.ttf`); only paths that come from the data must stay
-inside the asset root (`--assets`, by default the template's folder). With the library, every path must stay inside the
-root of the asset provider: `DocumentTemplate.Load` uses the template's folder as root, so for templates that refer to
-`../assets` pass a `DirectoryAssetProvider` rooted at the parent folder (see [library
-usage](library-usage.md#assets)).
-
-## Rendering
-
-- Text wraps at spaces (a word longer than the line breaks at the character that no longer fits) and is aligned
-  left, center, right or justify; the last line of a justified paragraph, and a line that ends in a hard line break,
-  is left-aligned. A line may mix styles (regular, bold, italic, code, links); each piece is measured in its own face,
-  and a word stays whole across a change of style (`**net**work`).
-- Links are drawn in `theme.accentColor` and are clickable: each line a link covers gets a link annotation.
-- A soft hyphen (U+00AD, `&shy;` in HTML) marks where a word may be hyphenated: it is invisible inside a line, and
-  when the line breaks there it prints as `-`. A word that doesn't fit breaks at its last soft hyphen that fits
-  with the hyphen, before it would move to the next line or break at a character. The font needs a glyph for `-`,
-  not for the soft hyphen; without a `-` glyph soft hyphens stay invisible and never break.
-- Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
-  page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
-  rendering error naming the block.
-- A heading stays with the block after it: when the first line of the next flow block (a paragraph or list item
-  line, the first line of a code block, a table's header and first row, an image, a divider) doesn't fit below the
-  heading, the heading moves to the next page too. This holds inside lists and quotes too.
-  Consecutive headings move together. Positioned blocks are skipped; a page break or the end of the document leaves
-  the heading where it is, and so does a heading that couldn't fit with that first line even on an empty page.
-- Tables repeat their header row on every page they continue on.
-- Every page shows `theme.headerText` at the top and `theme.footerText` plus the page number line
-  (`theme.pageNumberText`, by default "page / pages", e.g. `2 / 3`) at the bottom.
-- Output is byte-deterministic: rendering the same template, data and assets twice gives identical files (fixed
-  creation date, document ID derived from the content), on any operating system with Microsoft's .NET builds (see
-  the compression note in [library usage](library-usage.md#output)).
-
 ## Markdown
 
 The body after the front matter is parsed as [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/), with
 directives for what Markdown can't say. Placeholders are read first, so they work anywhere (in emphasis, link text
 and destinations, code spans), and a value from the record is never Markdown: `**{{ name }}**` is bold, but a `*` in
 the name prints as `*`.
+
+### How Markdown renders
+
+| Markdown | Rendering |
+|---|---|
+| `#`, `##`, `###` and setext headings | Bold, at 18, 14 and 12 pt; kept with the block after them |
+| `*em*`, `**strong**` | The italic, bold or bold-italic face of the paragraph's font family (a declared family without that face uses its regular face) |
+| `` `code` `` | `theme.codeFontName` (default Courier), at the paragraph's size |
+| Link | Accent colour, clickable: one link annotation per line the link covers. Only `http:`, `https:` and `mailto:` |
+| Hard line break | A forced line break; in justified text the line before it isn't stretched |
+| Bullet list | `•` at the first level, `–` at the second, then alternating; the text indented by the marker's width plus 0.25 cm, continuation lines hanging under it |
+| Ordered list | The source's start number and delimiter (`1.` or `1)`), numbers right-aligned in one column |
+| Tight and loose lists | Tight: no space between items. Loose: the paragraph gap |
+| Block quote | Indented 0.6 cm, with a 1.5 pt rule in the accent colour along its left side on every page it covers |
+| Code block | Code font at the body size, spaces and lines kept, a light grey background, no justification |
+| Thematic break | A 1 pt divider in the accent colour across the text width (or the list item's or quote's width) |
+| Image alone in a paragraph | A flow image at its natural size, left-aligned |
+| Pipe table | A table with a bold header row on the accent colour, columns aligned by the delimiter row |
+
+The bullet `•` and the en dash `–` are WinAnsi characters, so the standard fonts can show them; a declared font
+without them fails validation, as any missing glyph does.
 
 ### Headings and paragraphs
 
@@ -311,11 +239,28 @@ These fail validation with a message naming the line:
   from the data is checked per record, and a record with another scheme fails naming the record and the line.
 - Images inside text (`Signed ![](sig.png) by us`): put the image in a paragraph of its own.
 
-Text that was plain before can now have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting
-with `-`, `+`, `*`, `1.` or `>`, lines indented four spaces, and a line of `---` or `===` under a paragraph line
-(which makes it a heading). Escape such a character with a backslash (`\*`) to print it.
+Some characters have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting with `-`, `+`, `*`,
+`1.` or `>`, lines indented four spaces, and a line of `---` or `===` under a paragraph line (which makes it a
+heading). Escape such a character with a backslash (`\*`) to print it. Values from the record are never Markdown, so
+they need no escaping.
 
 ## Directives
+
+A directive starts with a `:::name` line, may have `key=value` attributes on that line (quote a value with spaces:
+`widths="2 * 3"`), and ends with a `:::` line:
+
+| Directive | For |
+|---|---|
+| [`:::paragraph`](#paragraph) | A paragraph with its own size, style or alignment, or at a fixed position on the page |
+| [`:::image`](#image) | An image with a size, an alignment or a fixed position |
+| [`:::table`](#table) | A pipe table with rows from the data, zebra rows, borders, column widths or no header row |
+| [`:::if`](#conditional) | Blocks shown only when a field is true |
+| [`:::spacer`](#spacer) | Vertical space |
+| [`:::pageBreak`](#page-break) | A new page |
+
+Directives are allowed at the top level of the body and inside `:::if`; a `:::` line inside a list item or a block
+quote fails parsing. A directive line interrupts a paragraph. Write a divider as a thematic break (`---`):
+`:::divider` doesn't exist.
 
 ### Paragraph
 
@@ -473,6 +418,126 @@ it doesn't calculate them):
 
 with `"totals": [{ "label": "Subtotaal", "amount": 118.98 }, { "label": "Btw", "amount": 24.99 }, ...]`.
 
+## Formatting Values
+
+Without a filter a placeholder prints the value as it is in the data (`19.00`, `2026-02-10`). A filter after `|`
+formats it in the template's culture:
+
+| Filter | Example | nl-BE | fr-BE | en-GB |
+| --- | --- | --- | --- | --- |
+| `number[:decimals]` | `{{ quantity \| number:2 }}` for 1234.5 | `1.234,50` | `1 234,50` | `1,234.50` |
+| `currency:<ISO code>` | `{{ total \| currency:EUR }}` for 1234.5 | `€ 1.234,50` | `1 234,50 €` | `€1,234.50` |
+| `percent[:decimals]` | `{{ vatRate \| percent }}` for 0.21 | `21%` | `21 %` | `21%` |
+| `date[:<.NET format>]` | `{{ issueDate \| date:d MMMM yyyy }}` for "2026-02-10" | `10 februari 2026` | `10 février 2026` | `10 February 2026` |
+| `default:"<text>"` | `{{ reference \| default:"-" }}` for null, `""` or a missing field | `-` | `-` | `-` |
+
+- `number` without decimals keeps the value's own decimals (`3` stays `3`, `19.50` stays `19.50`) and adds digit
+  grouping. Numbers are read as decimals, so amounts are never rounded through binary floating point; rounding is
+  half away from zero. A number written as a JSON string (`"19.5"`) is accepted too.
+- `currency` takes an ISO 4217 code and prints that currency's symbol in the culture's currency pattern, with the
+  currency's own number of decimals.
+- `percent` multiplies by 100: the data holds `0.21` for 21 %.
+- `date` reads ISO-8601 dates (`2026-02-10`) and date-times (`2026-02-10T14:30:00`, with an optional offset or `Z`,
+  printed as written and never converted to another time zone). Without a format it uses the culture's short date
+  (`d`); the format is any [.NET date format](https://learn.microsoft.com/dotnet/standard/base-types/custom-date-and-time-format-strings).
+  A format with an offset specifier (`z`, `zz`, `zzz` or `K`, outside quotes) needs a value with an offset or `Z`
+  (`2026-02-10T14:30:00+01:00`); a value without one fails for that record, so the output never depends on the
+  machine's time zone. The standard format `U` (universal time) is rejected for the same reason.
+- `default` prints its text when the field is missing, `null` or an empty string (`""`); any other value, including
+  a string of only spaces, `0` and `false`, prints as is.
+- One filter per placeholder. Filters work wherever placeholders do: text, headings, list items, table cells, code,
+  link destinations and `documentTitle`.
+- An unknown filter (`{{ total | money }}`) or an invalid argument (`currency:EURO`, `number:x`) is a template error
+  naming the line. A value of the wrong type (`number` on a text, `date` on a number) fails for that record, naming
+  the filter, the field and the line; a missing field (without `default`) fails naming the field and the line.
+- Culture: the front matter `culture` applies to every record; an application can override it per render
+  (`RenderSettings.Culture`). Without either, the invariant culture applies (`1,234.50`, `21 %`, `02/10/2026`).
+  Exact glyphs come from the operating system's ICU data, which can differ slightly between versions (for example
+  the space before `%`). Don't run with `InvariantGlobalization` enabled (common in container images) when a template uses a culture: the culture is then
+  unknown and parsing fails.
+- Formatted values may contain non-ASCII characters (`€`, `£`, `é` in month names) and no-break spaces. A standard
+  font writes the WinAnsi characters (see [Fonts](#fonts)), which cover most Western European formats; other
+  characters (for example `₹` or `zł`) need a declared TrueType font. With a standard font, no-break spaces are
+  written as plain spaces.
+
+## Fonts
+
+A template declares the font families it uses, with TrueType files relative to the template (see [asset
+paths](#asset-paths) for files outside the template's folder). Declared fonts are embedded in the PDF, so the output
+is the same on Windows, Linux, macOS and in containers; fonts installed on the machine are never used.
+
+```md
+---
+fonts:
+  Brand Sans:
+    regular: fonts/BrandSans-Regular.ttf
+    bold: fonts/BrandSans-Bold.ttf
+    italic: fonts/BrandSans-Italic.ttf
+    boldItalic: fonts/BrandSans-BoldItalic.ttf
+theme:
+  fontName: "Brand Sans"
+---
+```
+
+- `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
+- Code spans use `theme.codeFontName` (default `Courier`), a declared family or a standard font, in the bold or
+  italic face of the text around them. Its characters are checked against that family.
+- Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
+  font's licence allows embedding. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
+  "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
+  a font marked "no subsetting" is embedded whole.
+- There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
+  example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only the
+  glyphs the document uses (or whole, when the font forbids subsetting).
+- Symbol fonts with only a Windows Symbol `cmap` (such as Wingdings) work: their characters are U+F020-U+F0FF,
+  and as in other applications the plain codes U+0020-U+00FF select the same glyphs (`A` gives the font's
+  U+F041 glyph).
+- `theme.fontName` names a declared family (case-insensitive) or a PDF standard font: `Helvetica` (alias `Arial`),
+  `Times` (alias `Times New Roman`) or `Courier` (alias `Courier New`). Without `theme.fontName` the document uses
+  Helvetica. Any other name is a validation error.
+- Standard fonts are not embedded and write the WinAnsi characters (printable ASCII, Latin-1 letters such as `é`,
+  `ë`, `ç`, and `€`, `–`, `—`, curly quotes, `…`, `•`, `™`). Other characters (`Ł`, `₹`, Greek, Cyrillic, emoji)
+  need a declared font, and validation names the field and character otherwise.
+- PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) requires every font to be embedded, so a standard font fails
+  validation with a conformance level; declare a TrueType font.
+
+The typography example declares Lato in four styles (SIL Open Font License, `example/fonts` in the repository).
+
+### Asset paths
+
+Font and image paths are relative to the template file. With the CLI, a path written in the template may leave the
+template's folder (`../assets/logo.png`, `../fonts/Lato-Regular.ttf`); only paths that come from the data must stay
+inside the asset root (`--assets`, by default the template's folder). With the library, every path must stay inside the
+root of the asset provider: `DocumentTemplate.Load` uses the template's folder as root, so for templates that refer to
+`../assets` pass a `DirectoryAssetProvider` rooted at the parent folder (see [library
+usage](library-usage.md#assets)).
+
+## Rendering
+
+- Text wraps at spaces (a word longer than the line breaks at the character that no longer fits) and is aligned
+  left, center, right or justify; the last line of a justified paragraph, and a line that ends in a hard line break,
+  is left-aligned. A line may mix styles (regular, bold, italic, code, links); each piece is measured in its own face,
+  and a word stays whole across a change of style (`**net**work`).
+- Links are drawn in `theme.accentColor` and are clickable: each line a link covers gets a link annotation.
+- A soft hyphen (U+00AD, `&shy;` in HTML) marks where a word may be hyphenated: it is invisible inside a line, and
+  when the line breaks there it prints as `-`. A word that doesn't fit breaks at its last soft hyphen that fits
+  with the hyphen, before it would move to the next line or break at a character. The font needs a glyph for `-`,
+  not for the soft hyphen; without a `-` glyph soft hyphens stay invisible and never break.
+- Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
+  page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
+  rendering error naming the block.
+- A heading stays with the block after it: when the first line of the next flow block (a paragraph or list item
+  line, the first line of a code block, a table's header and first row, an image, a thematic break) doesn't fit below the
+  heading, the heading moves to the next page too. This holds inside lists and quotes too.
+  Consecutive headings move together. Positioned blocks are skipped; a page break or the end of the document leaves
+  the heading where it is, and so does a heading that couldn't fit with that first line even on an empty page.
+- Tables repeat their header row on every page they continue on.
+- Every page shows `theme.headerText` at the top and `theme.footerText` plus the page number line
+  (`theme.pageNumberText`, by default "page / pages", e.g. `2 / 3`) at the bottom.
+- Output is byte-deterministic: rendering the same template, data and assets twice gives identical files (fixed
+  creation date, document ID derived from the content), on any operating system with Microsoft's .NET builds (see
+  the compression note in [library usage](library-usage.md#output)).
+
 ## Full Examples
 
 The [examples](../EXAMPLES.md) show complete templates and the PDFs they render: an invoice (culture, formatting
@@ -483,8 +548,8 @@ PDF/A invoice with an XML attachment, and a text in four fonts flowing over page
 
 Template-level rules (front matter: `page`, `theme`, `fonts`, `culture`, `conformance`,
 `defaults.paragraph.alignment`, the syntax of placeholders, filters and directives, and block attributes such as
-`alignment`, `fontSize`, positions, widths, `spacing`, `borders`, table `widths` and column `align`/`widthCm`) are checked once, when
-the template is parsed (`template validate` without data checks them too). Their errors name the template and the
+`alignment`, `fontSize`, positions, widths, `spacing`, `borders` and table `widths`) are checked once, when the
+template is parsed (`template validate` without data checks them too). Their errors name the template and the
 line, never a record, and are reported once however many records a batch has; a block attribute error starts with the
 block kind (`paragraph.alignment must be one of ...`). Record-level rules (block content such as text, image paths
 and table rows, images, characters the standard fonts can show) are checked for every record after binding:
@@ -495,10 +560,15 @@ and table rows, images, characters the standard fonts can show) are checked for 
 - `theme.accentColor` must be `#RRGGBB`.
 - `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be
   TrueType (`.ttf`); text set in a standard font must use WinAnsi characters only.
-- Images must be PNG or JPEG (files or `data:` URIs) of at most 50 megapixels, and their headers must pass the
-  checks rendering makes (PNG colour type and bit depth; JPEG coding process, precision and component count), so a
+- Images must be PNG, JPEG or SVG (files or `data:` URIs); PNG and JPEG of at most 50 megapixels, and their headers
+  must pass the checks rendering makes (PNG colour type and bit depth; JPEG coding process, precision and component count), so a
   valid batch doesn't stop halfway on an image.
 - `culture` must be a known culture; filters must be known and have valid arguments.
 - `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
   (embedded) font and JPEG images must not be CMYK (4 colour components).
 - Table `borders` must be `grid`, `rows` or `none`.
+- Headings are levels 1 to 3. HTML, images inside text and links other than `http:`, `https:` and `mailto:` fail
+  (a link destination from the data is checked per record).
+- Lists, quotes and `:::if` blocks nest at most 64 levels deep, and leave at least 1 cm of width for the text.
+- A pipe table has at least one row and no empty header cell (unless `:::table header=false`); with `rowsFrom` it
+  has exactly one row. The body of `:::table` is one pipe table.
