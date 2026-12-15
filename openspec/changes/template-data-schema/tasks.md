@@ -1,7 +1,7 @@
 ## 1. Declaration
 
-- [ ] 1.1 Parse the `data:` section (fields, objects, arrays of objects and of values, `?`, line numbers); errors for unknown types, malformed lines, duplicates
-- [ ] 1.2 `DataShape` model on the parsed template
+- [x] 1.1 Parse the `data:` section (fields, objects, arrays of objects and of values, `?`, line numbers); errors for unknown types, malformed lines, duplicates
+- [x] 1.2 `DataShape` model on the parsed template
 
 ## 2. Checks
 

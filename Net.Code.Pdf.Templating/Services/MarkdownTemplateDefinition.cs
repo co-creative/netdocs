@@ -28,6 +28,9 @@ internal sealed class MarkdownTemplateDefinition
     /// <summary>The front matter <c>markdown</c> section: how newlines and blank lines render.</summary>
     public MarkdownSettings Markdown { get; init; } = MarkdownSettings.Default;
 
+    /// <summary>The front matter <c>data</c> section: the declared shape of a record, or <see langword="null"/>.</summary>
+    public DataShape? Data { get; init; }
+
     /// <summary>The line of every front matter key and section, by dotted path (case-insensitive).</summary>
     public IReadOnlyDictionary<string, int> FrontMatterLines { get; init; } = new Dictionary<string, int>();
 

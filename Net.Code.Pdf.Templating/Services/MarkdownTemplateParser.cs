@@ -15,7 +15,7 @@ internal static class MarkdownTemplateParser
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     private static readonly Dictionary<string, string[]> FrontMatterKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        [""] = ["documentTitle", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults"],
+        [""] = ["documentTitle", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults", "data"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
@@ -81,6 +81,7 @@ internal static class MarkdownTemplateParser
             Conformance = frontMatter.Conformance,
             DefaultParagraphAlignment = frontMatter.DefaultParagraphAlignment,
             Markdown = frontMatter.Markdown,
+            Data = frontMatter.Data,
             FrontMatterLines = frontMatter.Lines,
             Nodes = nodes,
             Warnings = diagnostics.Warnings(),
@@ -92,7 +93,7 @@ internal static class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, new Dictionary<string, int>(), 0);
+            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, null, new Dictionary<string, int>(), 0);
         }
 
         var closingIndex = -1;
@@ -121,6 +122,7 @@ internal static class MarkdownTemplateParser
         CultureInfo? culture = null;
         PdfConformance? conformance = null;
         var markdown = MarkdownSettings.Default;
+        DataShape? data = null;
 
         // Line of every key and section (lower-case dotted path), so validation errors can point at their line.
         var keyLines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -152,6 +154,40 @@ internal static class MarkdownTemplateParser
             while (sectionStack.Count != 0 && sectionStack[^1].Indent >= indent)
             {
                 sectionStack.RemoveAt(sectionStack.Count - 1);
+            }
+
+            if (indent == 0 && IsDataSection(trimmed))
+            {
+                if (data is not null)
+                {
+                    throw CreateParseException(templateName, line.LineNumber, "The front matter has more than one data section.");
+                }
+
+                if (!trimmed.EndsWith(':'))
+                {
+                    throw CreateParseException(
+                        templateName,
+                        line.LineNumber,
+                        "The data section takes indented fields ('name: type' lines), not a value after 'data:'.");
+                }
+
+                // Every following line that is indented (or blank) belongs to the declaration.
+                var dataLines = new List<TemplateLine>();
+                while (i + 1 < closingIndex &&
+                    (string.IsNullOrWhiteSpace(lines[i + 1].Text) || lines[i + 1].Text[0] is ' ' or '\t'))
+                {
+                    i++;
+                    if (lines[i].Text.Contains('\t'))
+                    {
+                        throw CreateParseException(templateName, lines[i].LineNumber, "Tabs are not supported in front matter.");
+                    }
+
+                    dataLines.Add(lines[i]);
+                }
+
+                keyLines.TryAdd("data", line.LineNumber);
+                data = DataDeclarationParser.Parse(dataLines, line.LineNumber, templateName);
+                continue;
             }
 
             if (trimmed.EndsWith(':'))
@@ -240,6 +276,7 @@ internal static class MarkdownTemplateParser
             conformance,
             defaultParagraphAlignment,
             markdown,
+            data,
             keyLines,
             closingIndex + 1);
     }
@@ -320,6 +357,13 @@ internal static class MarkdownTemplateParser
             templateName,
             lineNumber,
             $"conformance '{name}' is not a known conformance level; use one of {PdfConformanceNames.AcceptedNames}.");
+    }
+
+    // "data:" (or "data: value", which fails), ignoring case as the other keys do.
+    private static bool IsDataSection(string trimmed)
+    {
+        var separator = trimmed.IndexOf(':');
+        return separator > 0 && trimmed[..separator].Trim().Equals("data", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsFontsSection(IReadOnlyList<(int Indent, string Name)> sectionStack)
@@ -820,6 +864,7 @@ internal static class MarkdownTemplateParser
         PdfConformance? Conformance,
         string? DefaultParagraphAlignment,
         MarkdownSettings Markdown,
+        DataShape? Data,
         IReadOnlyDictionary<string, int> Lines,
         int BodyStartIndex);
 
