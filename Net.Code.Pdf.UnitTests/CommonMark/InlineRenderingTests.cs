@@ -135,4 +135,53 @@ public sealed class InlineRenderingTests
         Assert.Equal(fails, errors.Count == 1);
         Assert.All(errors, error => Assert.Contains("theme.codeFontName", error, StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void LinkAcrossALineBreak_OneAnnotationPerLine_SameUri_InTheAccentColour()
+    {
+        var words = string.Join(' ', Enumerable.Repeat("terms", 20));
+        var bytes = Render(Bind(string.Empty, $"Read [the {words}](https://example.com/terms?a=1&b=2) now."));
+
+        using var pdf = PdfDocument.Open(bytes);
+        var page = pdf.GetPage(1);
+        var links = page.GetHyperlinks();
+        Assert.Equal(2, links.Count);
+        Assert.All(links, link => Assert.Equal("https://example.com/terms?a=1&b=2", link.Uri));
+        Assert.True(links[0].Bounds.Bottom > links[1].Bounds.Top - 0.01, "The second link part is below the first.");
+        Assert.All(links, link => Assert.Equal(4, (int)link.Annotation.Flags));
+        Assert.StartsWith("the terms", links[0].Text, StringComparison.Ordinal);
+
+        var read = page.GetWords().First(word => word.Text == "Read").Letters[0].Color.ToRGBValues();
+        var the = page.GetWords().First(word => word.Text == "the").Letters[0].Color.ToRGBValues();
+        Assert.Equal((0d, 0d, 0d), (read.r, read.g, read.b));
+        Assert.Equal((17 / 255d, 85 / 255d, 143 / 255d), (Math.Round(the.r, 3), Math.Round(the.g, 3), Math.Round(the.b, 3)), new RoundedTupleComparer());
+    }
+
+    [Fact]
+    public void LinkWithNonAsciiCharacters_IsWrittenAsAPercentEncodedAsciiUri()
+    {
+        var bytes = Render(Bind(string.Empty, "[café]({{ url }})", """{ "url": "https://example.com/café menu" }"""));
+
+        using var pdf = PdfDocument.Open(bytes);
+        Assert.Equal("https://example.com/caf%C3%A9%20menu", Assert.Single(pdf.GetPage(1).GetHyperlinks()).Uri);
+    }
+
+    [Fact]
+    public void LinkLongerThanTheLimit_FailsNamingTheRecord()
+    {
+        var url = "https://example.com/" + new string('a', MarkdownTemplateDocumentCompiler.MaxLinkLength);
+
+        var error = Assert.Throws<DocumentTemplateException>(() => Bind(string.Empty, "[x]({{ url }})", JsonSerializer.Serialize(new { url })));
+
+        Assert.Contains("at most", error.Message, StringComparison.Ordinal);
+        Assert.Equal("1", error.Record);
+    }
+
+    private sealed class RoundedTupleComparer : IEqualityComparer<(double, double, double)>
+    {
+        public bool Equals((double, double, double) x, (double, double, double) y) =>
+            Math.Abs(x.Item1 - y.Item1) < 0.005 && Math.Abs(x.Item2 - y.Item2) < 0.005 && Math.Abs(x.Item3 - y.Item3) < 0.005;
+
+        public int GetHashCode((double, double, double) obj) => 0;
+    }
 }

@@ -15,6 +15,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 {
     private static readonly string[] TableBorderValues = ["grid", "rows", "none"];
 
+    /// <summary>The longest link destination, so its percent-encoded form fits in a PDF string.</summary>
+    internal const int MaxLinkLength = 8000;
+
     private readonly MarkdownTemplateDefinition _definition;
     private readonly string? _templateName;
     private readonly bool _asciiSpaces;
@@ -543,6 +546,15 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 link.LineNumber,
                 context.Record,
                 $"Link to '{destination}' has {found}: only http, https and mailto links are supported.");
+        }
+
+        // PDF (and PDF/A) strings hold at most 32767 bytes; percent-encoding can triple a character.
+        if (destination.Length > MaxLinkLength)
+        {
+            throw CreateBindingException(
+                link.LineNumber,
+                context.Record,
+                $"Link to '{destination[..40]}...' is {destination.Length} characters long; a link may have at most {MaxLinkLength}.");
         }
 
         return destination;

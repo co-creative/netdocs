@@ -402,7 +402,7 @@ internal static class LayoutEngine
                     NewPage();
                 }
 
-                PlaceLine(Items, line, metrics.Ascent, block.Style.Face, block.Style.FontSize, _left, _cursor, RgbColor.Black);
+                PlaceLine(Items, line, metrics, block.Style.Face, block.Style.FontSize, _left, _cursor, RgbColor.Black, _accent);
                 _cursor += lineHeight;
             }
 
@@ -434,12 +434,13 @@ internal static class LayoutEngine
                 PlaceLine(
                     Items,
                     lines[i],
-                    metrics.Ascent,
+                    metrics,
                     block.Style.Face,
                     block.Style.FontSize,
                     position.Left + position.Padding,
                     position.Top + position.Padding + (i * metrics.LineHeight),
-                    RgbColor.Black);
+                    RgbColor.Black,
+                    _accent);
             }
         }
 
@@ -672,24 +673,50 @@ internal static class LayoutEngine
             var lineHeight = font.LineHeight(fontSize);
             for (var i = 0; i < lines.Count; i++)
             {
-                PlaceLine(items, lines[i], font.Ascent * fontSize, style, fontSize, left, top + (i * lineHeight), color);
+                PlaceLine(items, lines[i], new LineMetrics(lineHeight, font.Ascent * fontSize), style, fontSize, left, top + (i * lineHeight), color, color);
             }
         }
 
         private static void PlaceLine(
             List<LaidOutItem> items,
             TextLine line,
-            double ascent,
+            LineMetrics metrics,
             FontStyle style,
             double fontSize,
             double left,
             double top,
-            RgbColor color)
+            RgbColor color,
+            RgbColor linkColor)
         {
-            var baseline = top + ascent;
+            var baseline = top + metrics.Ascent;
             foreach (var segment in line.Segments)
             {
-                items.Add(new TextRun(segment.Text, segment.Style ?? style, fontSize, left + segment.Offset, baseline, segment.Width, color));
+                items.Add(new TextRun(
+                    segment.Text,
+                    segment.Style ?? style,
+                    fontSize,
+                    left + segment.Offset,
+                    baseline,
+                    segment.Width,
+                    segment.Link is null ? color : linkColor));
+            }
+
+            // One clickable area per run of neighbouring segments with the same link, over the line's height.
+            for (var i = 0; i < line.Segments.Count; i++)
+            {
+                if (line.Segments[i].Link is not { } link)
+                {
+                    continue;
+                }
+
+                var first = line.Segments[i];
+                while (i + 1 < line.Segments.Count && line.Segments[i + 1].Link == link)
+                {
+                    i++;
+                }
+
+                var last = line.Segments[i];
+                items.Add(new LinkItem(link, left + first.Offset, top, last.Offset + last.Width - first.Offset, metrics.LineHeight));
             }
         }
 

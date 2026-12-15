@@ -27,6 +27,12 @@ internal sealed record TextRun(
     double Width,
     RgbColor Color) : LaidOutItem;
 
+/// <summary>
+/// A clickable area over the part of a link on one line (top-left corner, width and height in points), linking to
+/// <see cref="Uri"/>. It draws nothing: the link's text is a <see cref="TextRun"/> of its own.
+/// </summary>
+internal sealed record LinkItem(string Uri, double X, double Top, double Width, double Height) : LaidOutItem;
+
 /// <summary>An image scaled into the box with top-left corner (<see cref="X"/>, <see cref="Top"/>).</summary>
 internal sealed record ImageItem(string ImagePath, double X, double Top, double Width, double Height) : LaidOutItem;
 

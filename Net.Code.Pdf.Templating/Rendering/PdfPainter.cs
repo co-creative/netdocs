@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
@@ -13,7 +15,8 @@ namespace Net.Code.Pdf.Templating.Rendering;
 /// (<see cref="PdfType0Font"/>), standard fonts are referenced with WinAnsiEncoding (<see cref="PdfStandardFont"/>),
 /// and each distinct image (by content) is embedded once. Fonts, images and objects are numbered in first-use order,
 /// so the output is byte-deterministic; the writer derives <c>/ID</c> from the content. With a conformance level the
-/// catalog gets the sRGB output intent and the XMP packet; attachments are written in the same pass.
+/// catalog gets the sRGB output intent and the XMP packet; attachments are written in the same pass. Links become
+/// link annotations with a URI action (printable, no border), which PDF/A-2 and 3 allow.
 /// </summary>
 internal static class PdfPainter
 {
@@ -88,6 +91,7 @@ internal static class PdfPainter
             var content = new PdfContentBuilder();
             var pageFonts = new SortedDictionary<string, PdfReference>(StringComparer.Ordinal);
             var pageImages = new SortedDictionary<string, PdfReference>(StringComparer.Ordinal);
+            var annotations = new PdfArray();
 
             foreach (var item in page.Items)
             {
@@ -107,6 +111,9 @@ internal static class PdfPainter
                     case RectangleItem rectangle:
                         PaintRectangle(content, rectangle, pageHeight);
                         break;
+                    case LinkItem link:
+                        annotations.Add(writer.Add(LinkAnnotation(link, pageHeight)));
+                        break;
                     default:
                         throw new InvalidOperationException($"Unsupported laid-out item {item.GetType().Name}.");
                 }
@@ -124,14 +131,65 @@ internal static class PdfPainter
             }
 
             var contents = writer.Add(new PdfStream(new PdfDictionary(), content.ToArray()));
-            return writer.Add(new PdfDictionary
+            var pageDictionary = new PdfDictionary
             {
                 ["Type"] = PdfName.Of("Page"),
                 ["Parent"] = parent,
                 ["MediaBox"] = PdfArray.Of(0, 0, pageWidth, pageHeight),
                 ["Resources"] = pageResources,
                 ["Contents"] = contents,
-            });
+            };
+            if (annotations.Count > 0)
+            {
+                pageDictionary["Annots"] = annotations;
+            }
+
+            return writer.Add(pageDictionary);
+        }
+
+        // A link annotation: printable (/F 4, as PDF/A requires), no border, a URI action with a 7-bit ASCII URI.
+        private static PdfDictionary LinkAnnotation(LinkItem link, double pageHeight)
+        {
+            var bottom = pageHeight - link.Top - link.Height;
+            return new PdfDictionary
+            {
+                ["Type"] = PdfName.Of("Annot"),
+                ["Subtype"] = PdfName.Of("Link"),
+                ["Rect"] = PdfArray.Of(link.X, bottom, link.X + link.Width, bottom + link.Height),
+                ["Border"] = PdfArray.Of(0, 0, 0),
+                ["F"] = 4,
+                ["A"] = new PdfDictionary
+                {
+                    ["S"] = PdfName.Of("URI"),
+                    ["URI"] = new PdfString(Encoding.ASCII.GetBytes(ToAsciiUri(link.Uri))),
+                },
+            };
+        }
+
+        /// <summary>
+        /// A URI in 7-bit ASCII, as the PDF URI action requires: characters outside printable ASCII (spaces, controls,
+        /// non-ASCII letters) are percent-encoded as UTF-8; everything else is kept as written.
+        /// </summary>
+        internal static string ToAsciiUri(string uri)
+        {
+            var result = new StringBuilder(uri.Length);
+            Span<byte> bytes = stackalloc byte[4];
+            foreach (var rune in uri.EnumerateRunes())
+            {
+                if (rune.Value is > 0x20 and < 0x7F)
+                {
+                    result.Append((char)rune.Value);
+                    continue;
+                }
+
+                var length = rune.EncodeToUtf8(bytes);
+                foreach (var b in bytes[..length])
+                {
+                    result.Append('%').Append(b.ToString("X2", CultureInfo.InvariantCulture));
+                }
+            }
+
+            return result.ToString();
         }
 
         /// <summary>Writes every font used, in first-use order, after the last page.</summary>

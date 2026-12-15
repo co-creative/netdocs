@@ -25,6 +25,9 @@
 - [x] 2.2 `TextLayouter` over styled spans: words across spans, per-face measurement, hard breaks, justification over runs
 - [x] 2.3 Code font (`theme.codeFontName`, default Courier)
 - [ ] 2.4 Link annotations in the PDF writer (URI action, print flag, one per line); scheme check after binding; a linked PDF/A sample in the veraPDF job
+  - Annotations, the accent colour and the scheme check (in 2.1) are done; URIs are percent-encoded to 7-bit ASCII and
+    a bound destination is limited to 8,000 characters. Open: the linked PDF/A sample, which needs templates to write
+    links (2.5), so it lands with the wiring.
 - [ ] 2.5 Wire the parser into templates (phase 1 is internal until here); docs for inline Markdown in the same push
 
 ## 3. Blocks
