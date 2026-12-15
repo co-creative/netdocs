@@ -29,4 +29,11 @@
                       LogicalName="Net.Code.Pdf.UnitTests.Resources.fonts.Lato-Regular.ttf" />
   </ItemGroup>
 
+  <!-- The CommonMark and GitHub table examples for the Markdown conformance suite (CC BY-SA 4.0 test data, see
+       CommonMark/LICENSE.md). -->
+  <ItemGroup>
+    <EmbeddedResource Include="CommonMark\spec-0.31.2.txt" LogicalName="CommonMark.spec.txt" />
+    <EmbeddedResource Include="CommonMark\gfm-tables-0.29.txt" LogicalName="CommonMark.gfm-tables.txt" />
+  </ItemGroup>
+
 </Project>

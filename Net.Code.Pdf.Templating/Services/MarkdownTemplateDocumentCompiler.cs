@@ -1032,7 +1032,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     [GeneratedRegex(
         @"(?<backslash>\\\\(?=\\*(?:\{\{|\}\})))|(?<escape>\\\{\{|\\\}\})|\{\{\s*(?<path>[A-Za-z0-9_.-]+)\s*(?:\|(?<filter>(?:[^}""']|""[^""]*""|'[^']*')*))?\}\}",
         RegexOptions.CultureInvariant)]
-    private static partial Regex PlaceholderPattern();
+    internal static partial Regex PlaceholderPattern();
 
     private readonly record struct BindingContext(
         JsonElement Root,

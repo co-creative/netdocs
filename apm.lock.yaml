@@ -162,7 +162,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:31028630f462a4bf130214ee4ab5258f6a322028496404fd37ab9343fb958d5b
+  content_hash: sha256:c5d8dfd6f6f64768c08c75b257e2cbbbf264322384089a7116bffab5d9450075
 - kind: project-relative
   target: claude
   value: .claude/skills/co-creative-coding
@@ -459,7 +459,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:791ce4e80561079bea0a13cc28bc40039a6a3b08cffd7cae7bcdbf0e5076f033
+  content_hash: sha256:9bb5980dc82190dbf5d37296f7d469d46d5fbdbf0524842f65e0424be6f9aaf0
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -517,5 +517,5 @@ local_deployed_files:
 - .claude/rules/netpdf.md
 - .github/instructions/netpdf.instructions.md
 local_deployed_file_hashes:
-  .claude/rules/netpdf.md: sha256:31028630f462a4bf130214ee4ab5258f6a322028496404fd37ab9343fb958d5b
-  .github/instructions/netpdf.instructions.md: sha256:791ce4e80561079bea0a13cc28bc40039a6a3b08cffd7cae7bcdbf0e5076f033
+  .claude/rules/netpdf.md: sha256:c5d8dfd6f6f64768c08c75b257e2cbbbf264322384089a7116bffab5d9450075
+  .github/instructions/netpdf.instructions.md: sha256:9bb5980dc82190dbf5d37296f7d469d46d5fbdbf0524842f65e0424be6f9aaf0

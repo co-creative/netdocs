@@ -17,7 +17,9 @@ co-creative rules so that onboarding later is a small step.
     commands and calls `PdfCommands`/`TemplateCommands`), `Services/` (split, merge), `Parsing/`, `Validation/`,
     `IO/`, `Models/`.
   - `Net.Code.Pdf.Templating/`: the templating library: Markdown template, then `DocumentTemplateSpec`
-    (`Services/`, `Models/`), then validation (`Validation/`), then rendering (`Rendering/`): `Layout/` (our own
+    (`Services/`, `Models/`; `Markdown/`: an own CommonMark 0.31.2 parser with GitHub pipe tables and the
+    placeholder layer, checked by the spec's examples in `Net.Code.Pdf.UnitTests/CommonMark/`, not yet used by
+    templates), then validation (`Validation/`), then rendering (`Rendering/`): `Layout/` (our own
     layout engine: typed layout blocks to laid-out pages, tested without writing a PDF), `Fonts/` (declared
     TrueType fonts, own reader and subsetter in `Fonts/TrueType/`, and standard fonts, never OS fonts), `Images/`
     (PNG and JPEG as image XObjects; `Images/Svg/`: SVG parsed with `System.Xml` and converted to a form XObject,
@@ -66,7 +68,9 @@ co-creative rules so that onboarding later is a small step.
   upgrading. `Net.Code.Pdf.Templating` must not depend on any PDF library (a test and a CI step on the packed
   `.nuspec` check it). PdfPig, pinned to 0.1.16, is only used by the CLI (split, merge) and the tests (reader):
   don't bring back PDFsharp-MigraDoc (6.5.0 and later are AGPL-3.0) or other PDF engines. Bundled data keeps its
-  licence file next to it (`ADOBE-CORE14-NOTICE.txt`, `sRGB2014-LICENSE.txt`, packed into the NuGet package).
+  licence file next to it (`ADOBE-CORE14-NOTICE.txt`, `sRGB2014-LICENSE.txt`, `ENTITIES-NOTICE.txt`, packed into the NuGet package). The
+  CommonMark conformance data is CC BY-SA 4.0 test data with its licence in `Net.Code.Pdf.UnitTests/CommonMark/`; it is
+  never packed.
 - Fonts are declared in the template (`fonts:` front matter, TrueType `.ttf` only) and embedded; never read fonts
   from the operating system. Undeclared names fall back to the PDF standard fonts (Helvetica/Arial, Times,
   Courier), written with WinAnsiEncoding; validation rejects characters outside WinAnsi. TrueType faces are

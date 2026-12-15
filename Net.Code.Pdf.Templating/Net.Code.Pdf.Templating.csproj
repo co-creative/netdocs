@@ -24,6 +24,8 @@
     <!-- The ICC's sRGB profile, the PDF/A output intent's destination profile, with its licence. -->
     <EmbeddedResource Include="Rendering\Archiving\sRGB2014.icc" LogicalName="Net.Code.Pdf.Templating.sRGB2014.icc" />
     <None Include="Rendering\Archiving\sRGB2014-LICENSE.txt" Pack="true" PackagePath="\" />
+    <EmbeddedResource Include="Markdown\entities.json" LogicalName="Net.Code.Pdf.Templating.entities.json" />
+    <None Include="Markdown\ENTITIES-NOTICE.txt" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>
