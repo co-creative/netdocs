@@ -39,11 +39,13 @@ internal static class MarkdownTemplateParser
         var frontMatter = ParseFrontMatter(lines, templateName);
 
         var bodyLines = lines.Skip(frontMatter.BodyStartIndex).ToArray();
+        var diagnostics = new BodyDiagnostics();
         var nodes = MarkdownBodyCompiler.Compile(
             string.Join('\n', bodyLines.Select(line => line.Text)),
             frontMatter.BodyStartIndex + 1,
             templateName,
-            frontMatter.Markdown);
+            frontMatter.Markdown,
+            diagnostics);
 
         return new MarkdownTemplateDefinition
         {
@@ -57,7 +59,9 @@ internal static class MarkdownTemplateParser
             DefaultParagraphAlignment = frontMatter.DefaultParagraphAlignment,
             Markdown = frontMatter.Markdown,
             FrontMatterLines = frontMatter.Lines,
-            Nodes = nodes
+            Nodes = nodes,
+            Warnings = diagnostics.Warnings(),
+            Outline = diagnostics.Outline()
         };
     }
 

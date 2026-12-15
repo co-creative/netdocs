@@ -100,6 +100,15 @@ internal sealed class MdNode(MdKind kind, int startLine)
     /// <summary>The heading level, 1 to 6.</summary>
     public int Level { get; set; }
 
+    /// <summary>
+    /// The 1-based line of a setext heading's underline (<c>===</c> or <c>---</c>); 0 for an ATX heading. Diagnostics
+    /// only: the CommonMark output doesn't depend on it.
+    /// </summary>
+    public int SetextLine { get; set; }
+
+    /// <summary>Whether a heading was made by a setext underline.</summary>
+    public bool IsSetext => SetextLine > 0;
+
     public MdListData? ListData { get; set; }
 
     /// <summary>A link's or image's destination, unescaped but not URL-encoded.</summary>

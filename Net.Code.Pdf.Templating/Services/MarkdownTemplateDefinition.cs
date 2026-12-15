@@ -32,6 +32,12 @@ internal sealed class MarkdownTemplateDefinition
     public IReadOnlyDictionary<string, int> FrontMatterLines { get; init; } = new Dictionary<string, int>();
 
     public List<MarkdownTemplateNode> Nodes { get; init; } = [];
+
+    /// <summary>The template's warnings, by line.</summary>
+    public IReadOnlyList<TemplateWarning> Warnings { get; init; } = [];
+
+    /// <summary>How the body was read, one entry per block in document order.</summary>
+    public IReadOnlyList<TemplateOutlineEntry> Outline { get; init; } = [];
 }
 
 internal abstract record MarkdownTemplateNode(int LineNumber)

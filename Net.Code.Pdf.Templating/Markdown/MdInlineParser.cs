@@ -24,21 +24,35 @@ internal sealed partial class MdInlineParser
     private const string Cdata = "<!\\[CDATA\\[[\\s\\S]*?\\]\\]>";
 
     private readonly Dictionary<string, (string Destination, string Title)> _references;
+    private readonly List<MdUnresolvedReference>? _unresolved;
+
+    // Openers ('[' positions) of a label already reported as part of a full reference ([text][label]).
+    private readonly HashSet<int> _reportedLabels = [];
     private string _subject = string.Empty;
     private int _position;
     private int _line;
     private Delimiter? _delimiters;
     private Bracket? _brackets;
 
-    private MdInlineParser(Dictionary<string, (string Destination, string Title)> references)
+    private MdInlineParser(
+        Dictionary<string, (string Destination, string Title)> references,
+        List<MdUnresolvedReference>? unresolved = null)
     {
         _references = references;
+        _unresolved = unresolved;
     }
 
-    /// <summary>Parses the inline content of every paragraph, heading and table cell of the document.</summary>
-    public static void ParseAll(MdNode document, Dictionary<string, (string Destination, string Title)> references)
+    /// <summary>
+    /// Parses the inline content of every paragraph, heading and table cell of the document. With
+    /// <paramref name="unresolved"/>, collects the brackets that looked like a link reference (<c>[text]</c>,
+    /// <c>[text][label]</c>, <c>[text][]</c>) but have no definition, so they print as text.
+    /// </summary>
+    public static void ParseAll(
+        MdNode document,
+        Dictionary<string, (string Destination, string Title)> references,
+        List<MdUnresolvedReference>? unresolved = null)
     {
-        var parser = new MdInlineParser(references);
+        var parser = new MdInlineParser(references, unresolved);
         foreach (var block in document.Descendants().Where(node => node.Kind is MdKind.Paragraph or MdKind.Heading or MdKind.TableCell).ToList())
         {
             parser.Parse(block);
@@ -57,6 +71,7 @@ internal sealed partial class MdInlineParser
 
     private void Parse(MdNode block)
     {
+        _reportedLabels.Clear();
         _subject = block.Content.ToString().Trim(' ', '\t', '\n', '\r');
         _position = 0;
         _line = block.StartLine;
@@ -594,6 +609,10 @@ internal sealed partial class MdInlineParser
                 title = reference.Title;
                 matched = true;
             }
+            else if (label is not null)
+            {
+                ReportUnresolved(opener, label, length > 2 ? beforeLabel : -1, length > 0 ? beforeLabel + length : start);
+            }
         }
 
         if (!matched)
@@ -635,6 +654,24 @@ internal sealed partial class MdInlineParser
         }
 
         return true;
+    }
+
+    // A bracket pair that looked like a reference but has no definition. A full reference's own label ([label] of
+    // [text][label]) is parsed again as a shortcut once this one fails; it is reported once, with the whole text.
+    private void ReportUnresolved(Bracket opener, string label, int labelStart, int end)
+    {
+        if (_unresolved is null || MdText.NormalizeLabel(label).Length == 0 || _reportedLabels.Contains(opener.Index))
+        {
+            return;
+        }
+
+        if (labelStart >= 0)
+        {
+            _reportedLabels.Add(labelStart);
+        }
+
+        var textStart = opener.Image ? opener.Index - 1 : opener.Index;
+        _unresolved.Add(new MdUnresolvedReference(opener.Node.StartLine, _subject[textStart..end], opener.Image));
     }
 
     private void SkipSpacesAndNewline() => Match(SpacesAndNewline());
@@ -812,3 +849,9 @@ internal sealed partial class MdInlineParser
     [GeneratedRegex(@"\G[ \t]*(?:\n|$)")]
     private static partial Regex SpaceAtEndOfLine();
 }
+
+/// <summary>
+/// Bracketed text that looked like a link reference (<c>[note]</c>, <c>[text][label]</c>, <c>[text][]</c>) without a
+/// definition; CommonMark prints it as text. <see cref="Line"/> is the body line of its opening bracket.
+/// </summary>
+internal sealed record MdUnresolvedReference(int Line, string Text, bool Image);

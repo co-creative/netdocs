@@ -18,9 +18,13 @@ internal static partial class MarkdownBodyCompiler
         string body,
         int firstLine,
         string? templateName,
-        MarkdownSettings? settings = null)
+        MarkdownSettings? settings = null,
+        BodyDiagnostics? diagnostics = null)
     {
-        var context = new Context(new MdPlaceholders(), firstLine, templateName, settings ?? MarkdownSettings.Default);
+        var context = new Context(new MdPlaceholders(), firstLine, templateName, settings ?? MarkdownSettings.Default)
+        {
+            Diagnostics = diagnostics ?? new BodyDiagnostics(),
+        };
         var reserved = MdPlaceholders.IndexOfReserved(body);
         if (reserved >= 0)
         {
@@ -34,9 +38,10 @@ internal static partial class MarkdownBodyCompiler
         context.BodyLines = protectedBody.Split('\n');
 
         MdNode document;
+        var unresolved = new List<MdUnresolvedReference>();
         try
         {
-            document = MdBlockParser.Parse(protectedBody);
+            document = MdBlockParser.Parse(protectedBody, unresolved);
         }
         catch (MdSyntaxException ex)
         {
@@ -47,7 +52,30 @@ internal static partial class MarkdownBodyCompiler
             throw context.Error(1, ex.Message);
         }
 
-        return CompileBlocks(document, context, depth: 0);
+        var nodes = CompileBlocks(document, context, depth: 0);
+        WarnUnresolvedReferences(unresolved, context);
+        return nodes;
+    }
+
+    // Brackets that print as text because no definition matches; not when a placeholder is inside ([{{ n }}]).
+    private static void WarnUnresolvedReferences(List<MdUnresolvedReference> unresolved, Context context)
+    {
+        foreach (var reference in unresolved)
+        {
+            if (context.Placeholders.Split(reference.Text).Any(part => part.IsPlaceholder))
+            {
+                continue;
+            }
+
+            var text = context.Placeholders.Restore(reference.Text)!.ReplaceLineEndings(" ");
+            var what = reference.Image ? "an image" : "a link";
+            context.Diagnostics.Warn(
+                null,
+                TemplateWarningCodes.UndefinedReference,
+                context.Line(reference.Line),
+                $"'{text}' prints as text: it reads as {what} reference, but the template defines no link " +
+                $"'[label]: url' for it. Escape the bracket ('\\{text}') to print it without this warning, or add the definition.");
+        }
     }
 
     /// <summary>
@@ -85,8 +113,9 @@ internal static partial class MarkdownBodyCompiler
         var nodes = new List<MarkdownTemplateNode>();
         foreach (var block in parent.Children)
         {
-            var node = CompileBlock(block, context, depth);
-            var extra = ExtraLinesBefore(block, context);
+            var entry = AddOutline(block, context);
+            var node = CompileBlock(block, entry, context, depth);
+            var extra = ExtraLinesBefore(block, entry, context);
             nodes.Add(extra == 0 ? node : node with { ExtraLinesBefore = extra });
         }
 
@@ -95,22 +124,42 @@ internal static partial class MarkdownBodyCompiler
 
     // The longest run of blank lines between a block and its previous sibling, minus one (with blankLines: space).
     // Only empty lines count (inside a quote, a line of only '>' markers): a link reference definition between two
-    // blank lines splits the run, so it adds nothing.
-    private static int ExtraLinesBefore(MdNode block, Context context)
+    // blank lines splits the run, so it adds nothing. With blankLines: collapse the extra lines have no effect, which
+    // is a warning.
+    private static int ExtraLinesBefore(MdNode block, BodyDiagnostics.Entry entry, Context context)
     {
-        if (!context.Settings.BlankLines || block.Previous is not { } previous)
+        if (block.Previous is not { } previous)
         {
             return 0;
         }
 
-        int longest = 0, run = 0;
+        int longest = 0, run = 0, longestStart = 0;
         for (var line = previous.EndLine + 1; line < block.StartLine && line <= context.BodyLines.Length; line++)
         {
             run = IsBlankLine(context.BodyLines[line - 1]) ? run + 1 : 0;
-            longest = Math.Max(longest, run);
+            if (run > longest)
+            {
+                longest = run;
+                longestStart = line - run + 1;
+            }
         }
 
-        return Math.Max(0, longest - 1);
+        if (context.Settings.BlankLines)
+        {
+            return Math.Max(0, longest - 1);
+        }
+
+        if (longest > 1)
+        {
+            context.Diagnostics.Warn(
+                entry,
+                TemplateWarningCodes.CollapsedBlankLines,
+                context.Line(longestStart + 1),
+                $"{longest} blank lines in a row count as one with 'markdown.blankLines: collapse'. Remove the extra " +
+                "lines, or set 'blankLines: space' to make each extra blank line add a line of space.");
+        }
+
+        return 0;
     }
 
     private static bool IsBlankLine(string line)
@@ -126,9 +175,10 @@ internal static partial class MarkdownBodyCompiler
         return true;
     }
 
-    private static MarkdownTemplateNode CompileBlock(MdNode block, Context context, int depth)
+    private static MarkdownTemplateNode CompileBlock(MdNode block, BodyDiagnostics.Entry entry, Context context, int depth)
     {
         var line = block.StartLine;
+        Warn(block, entry, context);
         switch (block.Kind)
         {
             case MdKind.Paragraph:
@@ -158,9 +208,13 @@ internal static partial class MarkdownBodyCompiler
                 CheckDepth(line, depth, context);
                 var data = block.ListData!;
                 var items = block.Children
-                    .Select(item => new MarkdownListItemNode(context.Line(item.StartLine), CompileBlocks(item, context, depth + 1))
+                    .Select(item =>
                     {
-                        ExtraLinesBefore = ExtraLinesBefore(item, context)
+                        var itemEntry = AddOutline(item, context);
+                        return new MarkdownListItemNode(context.Line(item.StartLine), CompileBlocks(item, context, depth + 1))
+                        {
+                            ExtraLinesBefore = ExtraLinesBefore(item, itemEntry, context)
+                        };
                     })
                     .ToList();
                 return new MarkdownListNode(
@@ -191,6 +245,143 @@ internal static partial class MarkdownBodyCompiler
             default:
                 throw context.Error(line, $"Unexpected Markdown block '{block.Kind}'.");
         }
+    }
+
+    // The warnings a block gives by itself: what CommonMark read differs from what the text looks like.
+    private static void Warn(MdNode block, BodyDiagnostics.Entry entry, Context context)
+    {
+        switch (block.Kind)
+        {
+            case MdKind.Heading when block.IsSetext:
+            {
+                var text = PlainText(block, context);
+                var underline = block.Level == 1 ? "===" : "---";
+                var instead = block.Level == 1
+                    ? $"put a blank line before '{underline}' to print it as text after a paragraph"
+                    : $"put a blank line before '{underline}' to get a divider (a thematic break) after a paragraph";
+                context.Diagnostics.Warn(
+                    entry,
+                    TemplateWarningCodes.SetextHeading,
+                    context.Line(block.SetextLine),
+                    $"The '{underline}' line directly under '{text}' makes it a level-{block.Level} heading; {instead}, " +
+                    $"or write '{new string('#', block.Level)} {text}' if a heading is meant.");
+                break;
+            }
+
+            case MdKind.List when block.ListData is { Ordered: true, Start: not 1 } data && block.FirstChild == block.LastChild:
+            {
+                var marker = $"{data.Start}{data.Delimiter}";
+                context.Diagnostics.Warn(
+                    entry,
+                    TemplateWarningCodes.OrderedListStart,
+                    context.Line(block.StartLine),
+                    $"'{marker}' at the start of the line starts an ordered list numbered from {data.Start}. Write " +
+                    $"'{data.Start}\\{data.Delimiter}' to print the text as written.");
+                break;
+            }
+
+            case MdKind.CodeBlock when !block.IsFenced:
+                context.Diagnostics.Warn(
+                    entry,
+                    TemplateWarningCodes.IndentedCode,
+                    context.Line(block.StartLine),
+                    "Text indented by four spaces or more is a code block (printed in the code font as typed). Remove " +
+                    "the indentation to make it a paragraph, or fence it with ``` lines if a code block is meant.");
+                break;
+        }
+    }
+
+    // The block's line in the outline, indented by its nesting.
+    private static BodyDiagnostics.Entry AddOutline(MdNode block, Context context)
+    {
+        var depth = 0;
+        for (var parent = block.Parent; parent is not null && parent.Kind != MdKind.Document; parent = parent.Parent)
+        {
+            depth++;
+        }
+
+        var (kind, detail) = Describe(block, context);
+        return context.Diagnostics.Add(context.Line(block.StartLine), depth, kind, detail);
+    }
+
+    private static (string Kind, string Detail) Describe(MdNode block, Context context)
+    {
+        switch (block.Kind)
+        {
+            case MdKind.Heading:
+                return ($"heading {block.Level}", PlainText(block, context));
+            case MdKind.Paragraph when block.FirstChild is { Kind: MdKind.Image } image && image.Next is null:
+                return ("image", context.Placeholders.Restore(image.Destination) ?? string.Empty);
+            case MdKind.Paragraph:
+                return ("paragraph", string.Empty);
+            case MdKind.List:
+            {
+                var data = block.ListData!;
+                var count = block.Children.Count();
+                var type = data.Ordered ? $"ordered from {data.Start}" : "bullet";
+                return ("list", $"{type}, {count} item{(count == 1 ? string.Empty : "s")}, {(data.Tight ? "tight" : "loose")}");
+            }
+
+            case MdKind.Item:
+                return ("item", string.Empty);
+            case MdKind.BlockQuote:
+                return ("quote", string.Empty);
+            case MdKind.CodeBlock:
+                return ("code block", block.IsFenced ? Join("fenced", block.Info) : "indented");
+            case MdKind.ThematicBreak:
+                return ("thematic break", string.Empty);
+            case MdKind.Table:
+                return ("table", TableDetail(block));
+            case MdKind.HtmlBlock:
+                return ("html", string.Empty);
+            case MdKind.Directive or MdKind.DirectiveBlock:
+            {
+                var name = DirectiveDisplayName(block.DirectiveName!);
+                var attributes = context.Placeholders.Restore(block.Info)?.Trim() ?? string.Empty;
+                return block.FirstChild is { Kind: MdKind.Table } table
+                    ? ($":::{name}", Join(attributes, TableDetail(table)))
+                    : ($":::{name}", attributes);
+            }
+
+            default:
+                return (block.Kind.ToString().ToLowerInvariant(), string.Empty);
+        }
+    }
+
+    private static string TableDetail(MdNode table)
+    {
+        var columns = table.Alignments?.Length ?? 0;
+        var rows = Math.Max(0, table.Children.Count() - 1);
+        return $"{columns} column{(columns == 1 ? string.Empty : "s")}, {rows} row{(rows == 1 ? string.Empty : "s")}";
+    }
+
+    private static string Join(string first, string? second) =>
+        string.IsNullOrWhiteSpace(second) ? first : string.IsNullOrWhiteSpace(first) ? second.Trim() : $"{first}, {second.Trim()}";
+
+    private static string DirectiveDisplayName(string name) => name switch
+    {
+        "pagebreak" => "pageBreak",
+        _ => name,
+    };
+
+    // The text of a block's inlines (placeholders as written), on one line.
+    private static string PlainText(MdNode block, Context context)
+    {
+        var text = new StringBuilder();
+        foreach (var node in block.Descendants())
+        {
+            switch (node.Kind)
+            {
+                case MdKind.Text or MdKind.Code or MdKind.HtmlInline:
+                    text.Append(node.Literal);
+                    break;
+                case MdKind.SoftBreak or MdKind.LineBreak:
+                    text.Append(' ');
+                    break;
+            }
+        }
+
+        return context.Placeholders.Restore(text.ToString())!.Trim();
     }
 
     // The first row is the header row; the delimiter row set the alignments.
@@ -395,6 +586,9 @@ internal static partial class MarkdownBodyCompiler
 
     private sealed record Context(MdPlaceholders Placeholders, int FirstLine, string? TemplateName, MarkdownSettings Settings)
     {
+        /// <summary>Where warnings and the outline go.</summary>
+        public required BodyDiagnostics Diagnostics { get; init; }
+
         /// <summary>The body's lines after the placeholder layer (same line count as the body).</summary>
         public string[] BodyLines { get; set; } = [];
 

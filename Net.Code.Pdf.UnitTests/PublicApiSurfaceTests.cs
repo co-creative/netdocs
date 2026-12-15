@@ -15,6 +15,7 @@ public sealed class PublicApiSurfaceTests
         "Net.Code.Pdf.Templating.Abstractions.PdfConformance",
         "Net.Code.Pdf.Templating.Abstractions.RenderSettings",
         "Net.Code.Pdf.Templating.Abstractions.TemplateOptions",
+        "Net.Code.Pdf.Templating.Abstractions.TemplateWarning",
         "Net.Code.Pdf.Templating.Abstractions.ValidationResult",
         "Net.Code.Pdf.Templating.Assets.DirectoryAssetProvider",
         "Net.Code.Pdf.Templating.Assets.EmbeddedResourceAssetProvider",

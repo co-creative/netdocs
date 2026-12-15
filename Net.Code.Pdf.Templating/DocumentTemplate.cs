@@ -57,6 +57,16 @@ public sealed partial class DocumentTemplate
     public IAssetProvider Assets => _assets.Provider;
 
     /// <summary>
+    /// Text in the template that parses but probably doesn't mean what it looks like (a <c>---</c> line under text
+    /// makes a heading, <c>2026.</c> at the start of a line starts a list, ...), by line. Warnings never fail parsing
+    /// or rendering; an empty list means none.
+    /// </summary>
+    public IReadOnlyList<TemplateWarning> Warnings => _compiler.Definition.Warnings;
+
+    /// <summary>How the body was read, one entry per block (<c>template explain</c>).</summary>
+    internal IReadOnlyList<TemplateOutlineEntry> Outline => _compiler.Definition.Outline;
+
+    /// <summary>
     /// Parses and validates a template from its Markdown text. Without <see cref="TemplateOptions.Assets"/> the
     /// template has no assets (only <c>data:</c> URI images work).
     /// </summary>

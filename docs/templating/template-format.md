@@ -145,15 +145,16 @@ without them fails validation, as any missing glyph does.
 ```md
 # Quote {{ number }}
 
-Section heading
----------------
+## Section heading
 
 Thank you for your request.
 Each line of a paragraph starts a new line.
 ```
 
-ATX (`#`, `##`, `###`) and setext headings (underlined with `===` for level 1 or `---` for level 2) become
-headings; levels 4 to 6 fail validation. Paragraphs are separated by blank lines.
+`#`, `##` and `###` make headings of levels 1 to 3; levels 4 to 6 fail validation. Paragraphs are separated by blank
+lines. A line of `===` or `---` directly under text also makes it a heading (a setext heading, level 1 or 2), which
+is easy to do by accident when a divider is meant, so it gives a [warning](#warnings): write `##`, or put a blank line
+before `---` for a divider.
 
 ### Line breaks and blank lines
 
@@ -237,7 +238,8 @@ Reference: {{ reference }}
 ```
 ````
 
-Fenced (```` ``` ```` or `~~~`) and indented (four spaces) code blocks are set in `theme.codeFontName` (default
+Fenced (```` ``` ```` or `~~~`) and indented (four spaces; an `INDENTED_CODE` [warning](#warnings), because the
+indentation is easy to add by accident) code blocks are set in `theme.codeFontName` (default
 Courier) at the body size, on a light grey background, with every space and line kept and no justification. Tabs
 stop every four characters. A line too long for the width breaks at the character that no longer fits. Placeholders
 work inside, and their values print literally. A fence's info string (` ```js `) is ignored: there's no syntax
@@ -618,3 +620,27 @@ and table rows, images, characters the standard fonts can show) are checked for 
 - Lists, quotes and `:::if` blocks nest at most 64 levels deep, and leave at least 1 cm of width for the text.
 - A pipe table has at least one row and no empty header cell (unless `:::table header=false`); with `rowsFrom` it
   has exactly one row. The body of `:::table` is one pipe table.
+
+### Warnings
+
+Some text parses but probably doesn't mean what it looks like. Such text is a warning, not an error: the template
+parses and renders as written, and `template validate` reports the warning with its line after its result
+(`--warnings-as-errors` makes it fail), `template render` prints it on stderr, and the library lists it in
+`DocumentTemplate.Warnings`. Each warning has a stable code:
+
+| Code | When | What to write instead |
+|---|---|---|
+| `SETEXT_HEADING` | A `---` or `===` line directly under text: it makes the text a level-2 or level-1 heading. | `## Heading` for a heading; a blank line before `---` for a divider. |
+| `ORDERED_LIST_START` | A block that starts with a number, a `.` or `)` and a space other than `1.` (`2026. A good year`), and has one item: it is an ordered list numbered from that number. | Escape the delimiter: `2026\. A good year`. |
+| `INDENTED_CODE` | Text indented by four spaces or more after a blank line: it is a code block. | Remove the indentation, or fence the code block with ```` ``` ````. |
+| `UNDEFINED_REFERENCE` | `[text]`, `[text][label]` or `[text][]` with no definition `[label]: url`: it reads as a link reference and prints as text. Not reported when a placeholder is inside (`[{{ n }}]`). | Escape the bracket (`\[note]`), or add the definition. |
+| `COLLAPSED_BLANK_LINES` | With `markdown.blankLines: collapse`, more than one blank line between blocks: the extra lines have no effect. | Remove the extra lines, or use `blankLines: space`. |
+
+For example, this body gives a `SETEXT_HEADING` warning at its second line, and renders "Total due" as a heading:
+
+```text
+Total due
+---
+```
+
+`template explain --template <file>` shows how the body was read, one line per block, with the warnings.

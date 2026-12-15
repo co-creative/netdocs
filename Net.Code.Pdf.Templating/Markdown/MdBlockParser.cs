@@ -42,7 +42,11 @@ internal sealed partial class MdBlockParser
         _lastMatchedContainer = _document;
     }
 
-    public static MdNode Parse(string markdown)
+    /// <summary>
+    /// Parses <paramref name="markdown"/>; with <paramref name="unresolvedReferences"/>, collects the bracketed text
+    /// that looked like a link reference but has no definition.
+    /// </summary>
+    public static MdNode Parse(string markdown, List<MdUnresolvedReference>? unresolvedReferences = null)
     {
         var parser = new MdBlockParser();
         var text = markdown.Replace('\0', '�');
@@ -72,7 +76,7 @@ internal sealed partial class MdBlockParser
         }
 
         parser.Finalize(parser._document, count);
-        MdInlineParser.ParseAll(parser._document, parser._references);
+        MdInlineParser.ParseAll(parser._document, parser._references, unresolvedReferences);
         return parser._document;
     }
 
@@ -472,7 +476,11 @@ internal sealed partial class MdBlockParser
             var content = RemoveReferenceDefinitions(container.Content.ToString());
             if (content.Length > 0)
             {
-                var heading = new MdNode(MdKind.Heading, container.StartLine) { Level = rest[0] == '=' ? 1 : 2 };
+                var heading = new MdNode(MdKind.Heading, container.StartLine)
+                {
+                    Level = rest[0] == '=' ? 1 : 2,
+                    SetextLine = _lineNumber,
+                };
                 heading.Content.Append(content);
                 container.InsertAfter(heading);
                 container.Unlink();

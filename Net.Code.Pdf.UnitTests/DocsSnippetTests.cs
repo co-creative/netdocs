@@ -8,7 +8,7 @@ namespace Net.Code.Pdf.UnitTests;
 /// <summary>
 /// Every <c>md</c> code block in the user documentation is a template, or part of one, that parses: a snippet can't
 /// keep syntax the library no longer reads. A snippet with only front matter gets a body line; fonts are left out,
-/// because their files aren't next to the docs.
+/// because their files aren't next to the docs. A snippet also has no template warnings.
 /// </summary>
 public sealed partial class DocsSnippetTests
 {
@@ -54,6 +54,21 @@ public sealed partial class DocsSnippetTests
             new TemplateOptions { Name = $"{document} #{index}", Assets = new InMemoryAssetProvider([]) }));
 
         Assert.True(exception is null, $"{document}, md snippet {index}:\n{snippet}\n{exception?.Message}");
+    }
+
+    // A snippet shows what to write, so it reads as it looks: no template warnings. Snippets that show a warning on
+    // purpose are fenced as text.
+    [Theory]
+    [MemberData(nameof(Snippets))]
+    public void MarkdownSnippet_HasNoWarnings(string document, int index)
+    {
+        var snippet = Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), document)))[index];
+
+        var template = DocumentTemplate.Parse(
+            Complete(snippet),
+            new TemplateOptions { Name = $"{document} #{index}", Assets = new InMemoryAssetProvider([]) });
+
+        Assert.True(template.Warnings.Count == 0, $"{document}, md snippet {index}:\n{snippet}\n{string.Join("\n", template.Warnings)}");
     }
 
     [Fact]
