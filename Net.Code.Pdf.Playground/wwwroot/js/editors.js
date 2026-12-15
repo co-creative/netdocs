@@ -5,7 +5,7 @@ import {
   EditorState, EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars,
   drawSelection, Decoration, ViewPlugin, defaultKeymap, history, historyKeymap, searchKeymap, highlightSelectionMatches,
   autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap, snippet, startCompletion, linter, lintKeymap,
-  lintGutter, forceLinting, syntaxHighlighting, indentOnInput, bracketMatching, classHighlighter, markdown,
+  lintGutter, setDiagnostics, syntaxHighlighting, indentOnInput, bracketMatching, classHighlighter, markdown,
   markdownLanguage, json,
 } from "../lib/codemirror/editor.js";
 
@@ -124,6 +124,10 @@ function applyAndContinue(text) {
 
 // ---- diagnostics: one Diagnose for both editors, shown as markers and in the list under the editors ----
 
+function diagnosisKey() {
+  return template.state.doc.toString() + "\u0000" + data.state.doc.toString();
+}
+
 function diagnose() {
   const templateText = template.state.doc.toString();
   const dataText = data.state.doc.toString();
@@ -145,12 +149,16 @@ function toMarkers(view, diagnostics) {
 function lintSource(target) {
   return async view => {
     if (!bridge || !template || !data) return [];
+    const key = diagnosisKey();
     const all = await diagnose();
     const own = all.filter(item => item.target === target);
     shown[target] = own;
+    // The data is checked against the template's data declaration: a template change updates the data's markers too.
+    if (target === "template" && key === diagnosisKey()) {
+      shown.data = all.filter(item => item.target === "data");
+      data.dispatch(setDiagnostics(data.state, toMarkers(data, shown.data)));
+    }
     showList();
-    // The data is checked against the template's data declaration: lint it again when the template changes.
-    if (target === "template") setTimeout(() => forceLinting(data));
     return toMarkers(view, own);
   };
 }

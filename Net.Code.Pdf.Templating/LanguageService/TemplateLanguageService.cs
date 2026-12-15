@@ -302,11 +302,6 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         foreach (var key in keys)
         {
             var isSection = key is "fonts" or "data" || MarkdownTemplateParser.FrontMatterKeys.ContainsKey(path.Length == 0 ? key : $"{path}.{key}");
-            if (key == "data")
-            {
-                continue; // offered as the data declaration snippet
-            }
-
             add(key, CompletionKind.Key, isSection ? "section" : null, isSection ? key + ":" : key + ": ");
         }
     }

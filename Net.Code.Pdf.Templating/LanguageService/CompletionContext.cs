@@ -100,6 +100,12 @@ internal static class CompletionContextFinder
 
         if (before.StartsWith(":::", StringComparison.Ordinal))
         {
+            // A bare ':::' under an open directive closes it: no names, so Enter ends the line.
+            if (before.Length == 3 && HasOpenDirective(lines, line, frontMatterEnd))
+            {
+                return CompletionContext.None(offset) with { Line = line };
+            }
+
             return Directive(before[3..], offset) with { Line = line };
         }
 
@@ -109,6 +115,35 @@ internal static class CompletionContextFinder
         }
 
         return CompletionContext.None(offset);
+    }
+
+    // Whether a directive opened above the line is still open: closing ':::' lines and openings are paired upwards.
+    private static bool HasOpenDirective(IReadOnlyList<string> lines, int line, int frontMatterEnd)
+    {
+        var closings = 0;
+        for (var i = Math.Min(line, lines.Count) - 1; i > frontMatterEnd; i--)
+        {
+            var text = lines[i].TrimEnd();
+            if (!text.StartsWith(":::", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (text.Length == 3)
+            {
+                closings++;
+            }
+            else if (closings == 0)
+            {
+                return true;
+            }
+            else
+            {
+                closings--;
+            }
+        }
+
+        return false;
     }
 
     private static CompletionContext? Placeholder(string before, int offset)

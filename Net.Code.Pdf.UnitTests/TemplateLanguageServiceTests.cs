@@ -160,6 +160,10 @@ public sealed class TemplateLanguageServiceTests
     [InlineData("---\nculture: nl-BE\n---|^|\n", nameof(CompletionContextKind.None), "")]
     [InlineData("# Hi\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
     [InlineData("# Hi\n\n:::ta|^|\n", nameof(CompletionContextKind.DirectiveName), "ta")]
+    [InlineData(":::spacer spacingCm=1\n:::\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
+    [InlineData(":::table\n| a |\n|---|\n| b |\n:::|^|", nameof(CompletionContextKind.None), "")]
+    [InlineData(":::if condition=x\n:::spacer spacingCm=1\n:::\nText\n:::|^|", nameof(CompletionContextKind.None), "")]
+    [InlineData(":::if condition=x\nText\n:::ta|^|", nameof(CompletionContextKind.DirectiveName), "ta")]
     [InlineData(":::table zeb|^|", nameof(CompletionContextKind.DirectiveAttribute), "zeb")]
     [InlineData(":::table zebra=true bor|^|", nameof(CompletionContextKind.DirectiveAttribute), "bor")]
     [InlineData(":::table borders=r|^|", nameof(CompletionContextKind.DirectiveAttributeValue), "r")]
@@ -317,6 +321,7 @@ public sealed class TemplateLanguageServiceTests
         var top = Complete("---\n|^|\n---\n# Hi\n");
         Assert.Contains(top, completion => completion is { Label: "culture", Insert: "culture: " });
         Assert.Contains(top, completion => completion is { Label: "theme", Insert: "theme:" });
+        Assert.Contains(top, completion => completion is { Label: "data", Kind: CompletionKind.Key, Insert: "data:" });
         Assert.Contains(top, completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
         Assert.Equal(["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
