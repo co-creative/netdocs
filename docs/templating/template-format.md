@@ -398,13 +398,6 @@ references and references to other files fail. SVG images are allowed in PDF/A f
 :::
 ```
 
-### Divider
-
-```md
-:::divider
-:::
-```
-
 ### Page Break
 
 ```md
@@ -479,10 +472,6 @@ it doesn't calculate them):
 ```
 
 with `"totals": [{ "label": "Subtotaal", "amount": 118.98 }, { "label": "Btw", "amount": 24.99 }, ...]`.
-
-A `:::table` body that starts with `columns:` is the earlier YAML form (`columns:` with `header`, `align` and
-`widthCm`, then `cells:` with one template per column; `rowsFrom` required). It is still read, but will be removed:
-write a pipe table.
 
 ## Full Examples
 

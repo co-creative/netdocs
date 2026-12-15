@@ -91,7 +91,10 @@
 
 ## 5. Removal and migration
 
-- [ ] 5.1 `:::divider` and the YAML table body fail, naming what to write instead (no migration guide)
+- [x] 5.1 `:::divider` and the YAML table body fail, naming what to write instead (no migration guide)
+  - Both fail in the block parser at their line: `:::divider` names `---` (after a blank line, since `---` under a
+    paragraph line is a setext heading); a YAML body names the pipe table and `widths`. The YAML table parser, its
+    model (`MarkdownTableTemplate`) and the compiler's YAML and divider branches are removed.
 - [x] 5.2 Migrate the examples, the playground samples, and the templates in tests and docs; review rendered PDFs for meaning changes
   - Done before 5.1, so every push stays green. Tables became pipe tables in `:::table` (`widths` for `widthCm`),
     `:::divider` became `---`. A test that needed an invalid column `align` (a pipe table can't hold one) now uses an

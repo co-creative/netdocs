@@ -330,170 +330,7 @@ internal static class MarkdownTemplateParser
     {
         EnsureSupportedDirectiveName(directiveName, lineNumber, templateName);
         var body = string.Join("\n", bodyLines.Select(item => item.Text));
-        var tableTemplate = directiveName.Equals("table", StringComparison.Ordinal)
-            ? ParseTableTemplate(bodyLines, lineNumber, templateName)
-            : null;
-        return new MarkdownDirectiveNode(lineNumber, directiveName, attributes, body, tableTemplate);
-    }
-
-    private static MarkdownTableTemplate ParseTableTemplate(
-        IReadOnlyList<TemplateLine> bodyLines,
-        int directiveLineNumber,
-        string? templateName)
-    {
-        var columns = new List<TableColumnDraft>();
-        var cells = new List<string>();
-        TableSection section = TableSection.None;
-        TableColumnDraft? currentColumn = null;
-
-        foreach (var line in bodyLines)
-        {
-            var trimmed = line.Text.Trim();
-            if (trimmed.Length == 0)
-            {
-                continue;
-            }
-
-            if (trimmed.Equals("columns:", StringComparison.OrdinalIgnoreCase))
-            {
-                section = TableSection.Columns;
-                currentColumn = null;
-                continue;
-            }
-
-            if (trimmed.Equals("cells:", StringComparison.OrdinalIgnoreCase))
-            {
-                section = TableSection.Cells;
-                currentColumn = null;
-                continue;
-            }
-
-            if (section == TableSection.None)
-            {
-                throw CreateParseException(
-                    templateName,
-                    line.LineNumber,
-                    "Table body must start with 'columns:' and 'cells:' sections.");
-            }
-
-            if (section == TableSection.Columns)
-            {
-                if (trimmed.StartsWith("- ", StringComparison.Ordinal))
-                {
-                    currentColumn = new TableColumnDraft(line.LineNumber);
-                    columns.Add(currentColumn);
-
-                    var remainder = trimmed[2..].Trim();
-                    if (remainder.Length != 0)
-                    {
-                        ApplyTableColumnProperty(currentColumn, remainder, line.LineNumber, templateName);
-                    }
-
-                    continue;
-                }
-
-                if (currentColumn is null)
-                {
-                    throw CreateParseException(
-                        templateName,
-                        line.LineNumber,
-                        "Table column properties must follow a '- ' column entry.");
-                }
-
-                ApplyTableColumnProperty(currentColumn, trimmed, line.LineNumber, templateName);
-                continue;
-            }
-
-            if (!trimmed.StartsWith("- ", StringComparison.Ordinal))
-            {
-                throw CreateParseException(templateName, line.LineNumber, "Table cells must be declared as list items.");
-            }
-
-            var rawCell = trimmed[2..].Trim();
-            if (rawCell.Length == 0)
-            {
-                throw CreateParseException(templateName, line.LineNumber, "Table cell template cannot be empty.");
-            }
-
-            cells.Add(ParseYamlScalar(rawCell));
-        }
-
-        if (columns.Count == 0)
-        {
-            throw CreateParseException(
-                templateName,
-                directiveLineNumber,
-                "Table directive must declare at least one column in the 'columns:' section.");
-        }
-
-        if (cells.Count == 0)
-        {
-            throw CreateParseException(
-                templateName,
-                directiveLineNumber,
-                "Table directive must declare at least one cell template in the 'cells:' section.");
-        }
-
-        // Headers are optional here: a table with header=false doesn't need them, which the compiler checks.
-        var finalizedColumns = columns
-            .Select(column => new MarkdownTableColumnTemplate(
-                column.Header,
-                column.Align,
-                column.WidthCm,
-                column.LineNumber))
-            .ToArray();
-
-        return new MarkdownTableTemplate(finalizedColumns, cells);
-    }
-
-    private static void ApplyTableColumnProperty(
-        TableColumnDraft column,
-        string expression,
-        int lineNumber,
-        string? templateName)
-    {
-        var separatorIndex = expression.IndexOf(':');
-        if (separatorIndex <= 0)
-        {
-            throw CreateParseException(templateName, lineNumber, "Table column entries must use 'key: value' syntax.");
-        }
-
-        var key = expression[..separatorIndex].Trim();
-        var rawValue = expression[(separatorIndex + 1)..].Trim();
-        if (key.Length == 0)
-        {
-            throw CreateParseException(templateName, lineNumber, "Table column key is empty.");
-        }
-
-        var value = ParseYamlScalar(rawValue);
-
-        if (key.Equals("header", StringComparison.OrdinalIgnoreCase))
-        {
-            column.Header = value;
-            return;
-        }
-
-        if (key.Equals("align", StringComparison.OrdinalIgnoreCase))
-        {
-            column.Align = value;
-            return;
-        }
-
-        if (key.Equals("widthCm", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var width))
-            {
-                throw CreateParseException(templateName, lineNumber, "Table column widthCm must be a number.");
-            }
-
-            column.WidthCm = width;
-            return;
-        }
-
-        throw CreateParseException(
-            templateName,
-            lineNumber,
-            $"Unsupported table column property '{key}'. Supported keys: header, align, widthCm.");
+        return new MarkdownDirectiveNode(lineNumber, directiveName, attributes, body);
     }
 
     internal static Dictionary<string, string> ParseDirectiveAttributes(
@@ -615,7 +452,6 @@ internal static class MarkdownTemplateParser
         if (name.Equals("paragraph", StringComparison.Ordinal) ||
             name.Equals("image", StringComparison.Ordinal) ||
             name.Equals("spacer", StringComparison.Ordinal) ||
-            name.Equals("divider", StringComparison.Ordinal) ||
             name.Equals("pagebreak", StringComparison.Ordinal) ||
             name.Equals("table", StringComparison.Ordinal))
         {
@@ -625,7 +461,7 @@ internal static class MarkdownTemplateParser
         throw CreateParseException(
             templateName,
             lineNumber,
-            $"Unsupported directive '{name}'. Supported directives: paragraph, image, spacer, divider, pageBreak, table, if.");
+            $"Unsupported directive '{name}'. Supported directives: paragraph, image, spacer, pageBreak, table, if.");
     }
 
     private static void EnsureOnlyAllowedDirectiveAttributes(
@@ -892,24 +728,6 @@ internal static class MarkdownTemplateParser
         string? DefaultParagraphAlignment,
         IReadOnlyDictionary<string, int> Lines,
         int BodyStartIndex);
-
-    private sealed class TableColumnDraft(int lineNumber)
-    {
-        public int LineNumber { get; } = lineNumber;
-
-        public string? Header { get; set; }
-
-        public string? Align { get; set; }
-
-        public double? WidthCm { get; set; }
-    }
-
-    private enum TableSection
-    {
-        None,
-        Columns,
-        Cells
-    }
 
     private sealed class PageDraft
     {

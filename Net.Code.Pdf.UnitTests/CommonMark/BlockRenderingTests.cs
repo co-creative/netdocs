@@ -715,14 +715,17 @@ public sealed class BlockRenderingTests
         Assert.Equal(["Item", "Qty", "Coffee", "3", "Tea", "2"], words.Take(6));
     }
 
-    [Fact]
-    public void TableDirective_WithAYamlBody_StillRenders()
+    [Theory]
+    [InlineData("Intro\n\n:::table rowsFrom=lines\ncolumns:\n  - header: Item\ncells:\n  - \"{{ name }}\"\n:::\n", 4, "is a pipe table, not 'columns:' and 'cells:'")]
+    [InlineData("Intro\n\n:::table\n\ncells:\n  - a\n:::\n", 5, "is a pipe table")]
+    [InlineData("Intro\n\n:::divider\n:::\n", 3, "write a thematic break ('---', after a blank line)")]
+    [InlineData("- item\n\n:::if condition=x\n:::divider\n:::\n:::\n", 4, "thematic break")]
+    public void RemovedSyntax_FailsNamingWhatToWriteInstead(string body, int line, string message)
     {
-        var document = Layout(
-            ":::table rowsFrom=lines\ncolumns:\n  - header: Item\ncells:\n  - \"{{ name }}\"\n:::",
-            """{ "lines": [ { "name": "a" } ] }""");
+        var exception = ParseFails(body);
 
-        Assert.Equal(["Item", "a"], Runs(document).Select(run => run.Text.Trim()));
+        Assert.Equal(line, exception.Line);
+        Assert.Contains(message, exception.Message, StringComparison.Ordinal);
     }
 
     private sealed class FixedResources : ILayoutResources

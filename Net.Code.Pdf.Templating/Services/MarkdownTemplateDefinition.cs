@@ -35,14 +35,13 @@ internal abstract record MarkdownTemplateNode(int LineNumber);
 
 /// <summary>
 /// A directive; <c>Spans</c> is the inline Markdown of a <c>:::paragraph</c> body, <c>Table</c> the pipe table of a
-/// <c>:::table</c> (<c>TableTemplate</c> is its YAML body instead). Both are null for other directives.
+/// <c>:::table</c>. Both are null for other directives.
 /// </summary>
 internal sealed record MarkdownDirectiveNode(
     int LineNumber,
     string Name,
     IReadOnlyDictionary<string, string> Attributes,
     string Body,
-    MarkdownTableTemplate? TableTemplate = null,
     IReadOnlyList<TemplateSpan>? Spans = null,
     MarkdownTableNode? Table = null) : MarkdownTemplateNode(LineNumber);
 
@@ -50,16 +49,6 @@ internal sealed record MarkdownIfNode(
     int LineNumber,
     string Condition,
     IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownTemplateNode(LineNumber);
-
-internal sealed record MarkdownTableTemplate(
-    IReadOnlyList<MarkdownTableColumnTemplate> Columns,
-    IReadOnlyList<string> Cells);
-
-internal sealed record MarkdownTableColumnTemplate(
-    string? Header,
-    string? Align,
-    double? WidthCm,
-    int LineNumber);
 
 /// <summary>A paragraph of inline Markdown, before binding.</summary>
 internal sealed record MarkdownParagraphNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)

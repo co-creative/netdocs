@@ -14,6 +14,8 @@
   [Code blocks](templating/template-format.md#code-blocks).
 - Pipe tables as static tables: alignment from the delimiter row, inline Markdown and placeholders in the cells. See
   [Pipe tables](templating/template-format.md#pipe-tables).
+- **Breaking:** `:::divider` and the YAML table body (`columns:`, `cells:`) are gone. They fail parsing, naming
+  what to write instead: a thematic break (`---`), or a pipe table in `:::table` with `widths`.
 - `:::table` wraps a pipe table: `rowsFrom` repeats its one body row for each item, and `zebra`, `borders`,
   `header=false` and `widths` (cm, `*` for a share of the rest) apply to it. See
   [Table](templating/template-format.md#table).

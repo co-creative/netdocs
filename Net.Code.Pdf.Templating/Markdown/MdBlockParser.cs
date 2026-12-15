@@ -102,8 +102,8 @@ internal sealed partial class MdBlockParser
         directive.AppendChild(paragraph);
     }
 
-    // A :::table body is one pipe table, parsed as blocks with the document's link references. A body starting with
-    // 'columns:' or 'cells:' is the YAML table, which the template parser reads from the literal.
+    // A :::table body is one pipe table, parsed as blocks with the document's link references. A YAML body (the
+    // earlier table syntax, 'columns:' and 'cells:') fails naming what to write instead.
     private void AddDirectiveTable(MdNode directive)
     {
         if (!string.Equals(directive.DirectiveName, "table", StringComparison.OrdinalIgnoreCase))
@@ -116,7 +116,10 @@ internal sealed partial class MdBlockParser
         if (first is not null &&
             (first.StartsWith("columns:", StringComparison.Ordinal) || first.StartsWith("cells:", StringComparison.Ordinal)))
         {
-            return;
+            throw new MdSyntaxException(
+                directive.StartLine + 1 + Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line)),
+                "A ':::table' body is a pipe table, not 'columns:' and 'cells:': write a header row, a delimiter row such " +
+                "as '|---|---:|' (its colons set the alignment), then the row, and set the widths with widths=\"...\".");
         }
 
         // No directive inside: each would be parsed again in its own nested parser (a stack overflow when deep).
@@ -561,6 +564,10 @@ internal sealed partial class MdBlockParser
 
         var separator = payload.AsSpan().IndexOfAny(' ', '\t');
         var name = (separator < 0 ? payload : payload[..separator]).ToLowerInvariant();
+        if (name == "divider")
+        {
+            throw new MdSyntaxException(_lineNumber, "Directive ':::divider' doesn't exist: write a thematic break ('---', after a blank line) instead.");
+        }
 
         // Fail at the first block too deep, before opening thousands of them (each line walks the open blocks).
         if (name == "if")

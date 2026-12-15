@@ -108,7 +108,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         BuildTemplateBlock(directiveNode),
                         directiveNode.Name.ToLowerInvariant(),
                         directiveNode.LineNumber,
-                        directiveNode.TableTemplate?.Columns.Select(column => column.LineNumber).ToArray() ?? []));
+                        []));
                     break;
                 case MarkdownIfNode ifNode:
                     CollectTemplateBlocks(ifNode.Children, blocks);
@@ -191,23 +191,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return new DocumentBlockSpec
             {
                 Type = DocumentBlockTypes.Table,
-                Columns = node.Table is { } table
-                    ? table.Columns
-                        .Select((column, index) => new DocumentTableColumnSpec { Align = column.Align, WidthCm = WidthOf(options, index) })
-                        .ToList()
-                    : node.TableTemplate!.Columns
-                        .Select(column => new DocumentTableColumnSpec { Align = column.Align, WidthCm = column.WidthCm })
-                        .ToList(),
+                Columns = node.Table!.Columns
+                    .Select((column, index) => new DocumentTableColumnSpec { Align = column.Align, WidthCm = WidthOf(options, index) })
+                    .ToList(),
                 Borders = options.Borders
             };
         }
 
-        return new DocumentBlockSpec
-        {
-            Type = node.Name.Equals("divider", StringComparison.OrdinalIgnoreCase)
-                ? DocumentBlockTypes.Divider
-                : DocumentBlockTypes.PageBreak
-        };
+        return new DocumentBlockSpec { Type = DocumentBlockTypes.PageBreak };
     }
 
     private static bool IsCode(TemplateSpan span) => span.Style.HasFlag(TemplateSpanStyle.Code);
@@ -346,21 +337,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             ValidatePlaceholders(ParseImageDirectiveOptions(node).Path, node.LineNumber);
         }
-        else if (node.Table is { } pipeTable)
+        else if (node.Table is { } table)
         {
-            ValidateTablePlaceholders(pipeTable);
-        }
-        else if (node.TableTemplate is { } table)
-        {
-            foreach (var column in table.Columns)
-            {
-                ValidatePlaceholders(column.Header ?? string.Empty, column.LineNumber);
-            }
-
-            foreach (var cell in table.Cells)
-            {
-                ValidatePlaceholders(cell, node.LineNumber);
-            }
+            ValidateTablePlaceholders(table);
         }
     }
 
@@ -450,17 +429,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         if (node.Name.Equals("spacer", StringComparison.OrdinalIgnoreCase))
         {
             ParseSpacerDirectiveOptions(node);
-            return;
-        }
-
-        if (node.Name.Equals("divider", StringComparison.OrdinalIgnoreCase))
-        {
-            EnsureOnlyAllowedAttributes(node, []);
-            if (!string.IsNullOrWhiteSpace(node.Body))
-            {
-                throw CreateBindingException(node.LineNumber, "Directive 'divider' does not accept body content.");
-            }
-
             return;
         }
 
@@ -796,14 +764,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             };
         }
 
-        if (node.Name.Equals("divider", StringComparison.OrdinalIgnoreCase))
-        {
-            return new DocumentBlockSpec
-            {
-                Type = DocumentBlockTypes.Divider
-            };
-        }
-
         if (node.Name.Equals("pagebreak", StringComparison.OrdinalIgnoreCase))
         {
             return new DocumentBlockSpec
@@ -814,46 +774,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         if (node.Name.Equals("table", StringComparison.OrdinalIgnoreCase))
         {
-            var options = ParseTableDirectiveOptions(node);
-            if (node.Table is { } pipeTable)
-            {
-                return BindTable(pipeTable, context, null, options, node.LineNumber);
-            }
-
-            var tableTemplate = node.TableTemplate
-                ?? throw CreateBindingException(node.LineNumber, "Table directive is missing parsed table metadata.");
-            var rowsSource = ResolveTableRows(options.RowsFrom!, context, node.LineNumber);
-
-            var columns = tableTemplate.Columns.Select(column => new DocumentTableColumnSpec
-            {
-                Header = column.Header is null ? null : Interpolate(column.Header, context, column.LineNumber),
-                Align = column.Align,
-                WidthCm = column.WidthCm
-            }).ToList();
-
-            var rows = new List<List<string>>();
-            foreach (var rowRecord in rowsSource.EnumerateArray())
-            {
-                var rowContext = context with { Local = rowRecord };
-                var row = new List<string>(tableTemplate.Cells.Count);
-
-                foreach (var cellTemplate in tableTemplate.Cells)
-                {
-                    row.Add(Interpolate(cellTemplate, rowContext, node.LineNumber));
-                }
-
-                rows.Add(row);
-            }
-
-            return new DocumentBlockSpec
-            {
-                Type = DocumentBlockTypes.Table,
-                Columns = columns,
-                Rows = rows,
-                Zebra = options.Zebra,
-                HeaderRow = options.HeaderRow,
-                Borders = options.Borders
-            };
+            return BindTable(node.Table!, context, null, ParseTableDirectiveOptions(node), node.LineNumber);
         }
 
         throw CreateBindingException(node.LineNumber, $"Unsupported directive '{node.Name}'.");
@@ -922,51 +843,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return new SpacerDirectiveOptions(spacing.Value);
     }
 
-    private TableDirectiveOptions ParseTableDirectiveOptions(MarkdownDirectiveNode node)
-    {
-        if (node.Table is { } table)
-        {
-            return ParsePipeTableDirectiveOptions(node, table);
-        }
-
-        EnsureOnlyAllowedAttributes(node, ["rowsFrom", "zebra", "header", "borders"]);
-
-        if (!TryGetAttribute(node.Attributes, out var rowsFrom, "rowsFrom") || string.IsNullOrWhiteSpace(rowsFrom))
-        {
-            throw CreateBindingException(node.LineNumber, "Directive 'table' requires rowsFrom.");
-        }
-
-        if (node.TableTemplate is null)
-        {
-            throw CreateBindingException(node.LineNumber, "Directive 'table' body is invalid.");
-        }
-
-        if (node.TableTemplate.Cells.Count != node.TableTemplate.Columns.Count)
-        {
-            throw CreateBindingException(
-                node.LineNumber,
-                $"Table directive defines {node.TableTemplate.Columns.Count} columns but {node.TableTemplate.Cells.Count} cell templates.");
-        }
-
-        var headerRow = ParseNullableBooleanAttribute(node, "header");
-        if (headerRow != false)
-        {
-            var missing = node.TableTemplate.Columns.FirstOrDefault(column => string.IsNullOrWhiteSpace(column.Header));
-            if (missing is not null)
-            {
-                throw CreateBindingException(
-                    missing.LineNumber,
-                    "Each table column must define a non-empty header (or set header=false on the table).");
-            }
-        }
-
-        return new TableDirectiveOptions(
-            rowsFrom,
-            ParseNullableBooleanAttribute(node, "zebra"),
-            headerRow,
-            ParseTableBorders(node),
-            null);
-    }
+    private TableDirectiveOptions ParseTableDirectiveOptions(MarkdownDirectiveNode node) =>
+        ParsePipeTableDirectiveOptions(node, node.Table!);
 
     // A :::table around a pipe table: rowsFrom is optional (without it the rows are static), widths sets the columns.
     private TableDirectiveOptions ParsePipeTableDirectiveOptions(MarkdownDirectiveNode node, MarkdownTableNode table)
