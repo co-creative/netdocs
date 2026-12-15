@@ -9,8 +9,11 @@ internal static class MarkdownTemplateParser
     /// <summary>The deepest nesting of blocks (<c>:::if</c>) a template may have; deeper would risk the stack.</summary>
     public const int MaxNestingDepth = 64;
 
-    // commonMarkBody: read the body as CommonMark (MarkdownBodyCompiler); a switch until inline rendering is complete.
-    public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName, bool commonMarkBody = false)
+    /// <summary>
+    /// Parses a template: the front matter, then the body as CommonMark with pipe tables and directives
+    /// (<see cref="MarkdownBodyCompiler"/>).
+    /// </summary>
+    public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName)
     {
         ArgumentNullException.ThrowIfNull(templateContent);
 
@@ -36,25 +39,10 @@ internal static class MarkdownTemplateParser
         var frontMatter = ParseFrontMatter(lines, templateName);
 
         var bodyLines = lines.Skip(frontMatter.BodyStartIndex).ToArray();
-        List<MarkdownTemplateNode> nodes;
-        if (commonMarkBody)
-        {
-            nodes = MarkdownBodyCompiler.Compile(
-                string.Join('\n', bodyLines.Select(line => line.Text)),
-                frontMatter.BodyStartIndex + 1,
-                templateName);
-        }
-        else
-        {
-            var cursor = 0;
-            nodes = ParseNodes(bodyLines, ref cursor, stopOnDirectiveClose: false, templateName, depth: 0);
-
-            if (cursor != bodyLines.Length)
-            {
-                var line = bodyLines[cursor].LineNumber;
-                throw CreateParseException(templateName, line, "Unexpected trailing content.");
-            }
-        }
+        var nodes = MarkdownBodyCompiler.Compile(
+            string.Join('\n', bodyLines.Select(line => line.Text)),
+            frontMatter.BodyStartIndex + 1,
+            templateName);
 
         return new MarkdownTemplateDefinition
         {
@@ -318,153 +306,6 @@ internal static class MarkdownTemplateParser
                     $"Unsupported font style '{key}' for font family '{family.Name}'. " +
                     "Allowed: regular, bold, italic, boldItalic.");
         }
-    }
-
-    private static List<MarkdownTemplateNode> ParseNodes(
-        IReadOnlyList<TemplateLine> lines,
-        ref int cursor,
-        bool stopOnDirectiveClose,
-        string? templateName,
-        int depth)
-    {
-        var nodes = new List<MarkdownTemplateNode>();
-        var paragraphLines = new List<TemplateLine>();
-
-        void FlushParagraph()
-        {
-            if (paragraphLines.Count == 0)
-            {
-                return;
-            }
-
-            var lineNumber = paragraphLines[0].LineNumber;
-            var text = CollapseMarkdownParagraph(paragraphLines.Select(line => line.Text));
-            if (!string.IsNullOrWhiteSpace(text))
-            {
-                nodes.Add(new MarkdownParagraphNode(lineNumber, text));
-            }
-
-            paragraphLines.Clear();
-        }
-
-        while (cursor < lines.Count)
-        {
-            var line = lines[cursor];
-            var trimmed = line.Text.Trim();
-
-            if (trimmed.Equals(":::", StringComparison.Ordinal))
-            {
-                FlushParagraph();
-
-                if (!stopOnDirectiveClose)
-                {
-                    throw CreateParseException(templateName, line.LineNumber, "Unexpected directive closing token.");
-                }
-
-                cursor++;
-                return nodes;
-            }
-
-            if (trimmed.StartsWith(":::", StringComparison.Ordinal))
-            {
-                FlushParagraph();
-                var directive = ParseDirective(lines, ref cursor, templateName, depth);
-                nodes.Add(directive);
-                continue;
-            }
-
-            if (TryParseHeading(line.Text, out var level, out var headingText))
-            {
-                FlushParagraph();
-                nodes.Add(new MarkdownHeadingNode(line.LineNumber, level, headingText));
-                cursor++;
-                continue;
-            }
-
-            if (trimmed.Length == 0)
-            {
-                FlushParagraph();
-                cursor++;
-                continue;
-            }
-
-            paragraphLines.Add(line);
-            cursor++;
-        }
-
-        FlushParagraph();
-
-        if (stopOnDirectiveClose)
-        {
-            var lineNumber = lines.Count == 0 ? 1 : lines[^1].LineNumber;
-            throw CreateParseException(templateName, lineNumber, "Missing closing ':::' for directive block.");
-        }
-
-        return nodes;
-    }
-
-    private static MarkdownTemplateNode ParseDirective(
-        IReadOnlyList<TemplateLine> lines,
-        ref int cursor,
-        string? templateName,
-        int depth)
-    {
-        var line = lines[cursor];
-        var payload = line.Text.Trim()[3..].Trim();
-        if (payload.Length == 0)
-        {
-            throw CreateParseException(templateName, line.LineNumber, "Directive name is missing.");
-        }
-
-        var separatorIndex = payload.IndexOfAny([' ', '\t']);
-        var name = separatorIndex < 0 ? payload : payload[..separatorIndex];
-        var attributesRaw = separatorIndex < 0 ? string.Empty : payload[(separatorIndex + 1)..];
-        var directiveName = name.ToLowerInvariant();
-
-        var attributes = ParseDirectiveAttributes(attributesRaw, line.LineNumber, templateName);
-        cursor++;
-
-        if (directiveName.Equals("if", StringComparison.Ordinal))
-        {
-            var condition = ParseIfCondition(attributes, line.LineNumber, templateName);
-            if (depth >= MaxNestingDepth)
-            {
-                throw CreateParseException(
-                    templateName,
-                    line.LineNumber,
-                    $"Blocks are nested more than {MaxNestingDepth} levels deep.");
-            }
-
-            var childNodes = ParseNodes(lines, ref cursor, stopOnDirectiveClose: true, templateName, depth + 1);
-            return new MarkdownIfNode(line.LineNumber, condition, childNodes);
-        }
-
-        EnsureSupportedDirectiveName(directiveName, line.LineNumber, templateName);
-        var bodyLines = new List<TemplateLine>();
-        var foundClosing = false;
-        while (cursor < lines.Count)
-        {
-            var current = lines[cursor];
-            if (current.Text.Trim().Equals(":::", StringComparison.Ordinal))
-            {
-                foundClosing = true;
-                cursor++;
-                break;
-            }
-
-            bodyLines.Add(current);
-            cursor++;
-        }
-
-        if (!foundClosing)
-        {
-            throw CreateParseException(
-                templateName,
-                line.LineNumber,
-                $"Directive '{directiveName}' is missing a closing ':::' token.");
-        }
-
-        return CreateDirective(line.LineNumber, directiveName, attributes, bodyLines, templateName);
     }
 
     /// <summary>The condition of a <c>:::if</c>, which is its only attribute.</summary>
@@ -933,33 +774,6 @@ internal static class MarkdownTemplateParser
         }
     }
 
-    private static bool TryParseHeading(string line, out int level, out string text)
-    {
-        level = 0;
-        text = string.Empty;
-
-        var trimmed = line.TrimStart();
-        if (!trimmed.StartsWith('#'))
-        {
-            return false;
-        }
-
-        var hashCount = 0;
-        while (hashCount < trimmed.Length && trimmed[hashCount] == '#')
-        {
-            hashCount++;
-        }
-
-        if (hashCount == 0 || hashCount >= trimmed.Length || trimmed[hashCount] != ' ')
-        {
-            return false;
-        }
-
-        level = hashCount;
-        text = trimmed[(hashCount + 1)..].Trim();
-        return true;
-    }
-
     private static double[] ParseYamlNumberArray(
         string rawValue,
         int lineNumber,
@@ -1041,14 +855,6 @@ internal static class MarkdownTemplateParser
         }
 
         return trimmed;
-    }
-
-    private static string CollapseMarkdownParagraph(IEnumerable<string> lines)
-    {
-        var parts = lines
-            .Select(line => line.Trim())
-            .Where(part => part.Length != 0);
-        return string.Join(" ", parts);
     }
 
     private static int CountLeadingSpaces(string value)

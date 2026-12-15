@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.Markdown;
 
@@ -69,6 +70,32 @@ internal sealed partial class MdBlockParser
         parser.Finalize(parser._document, count);
         MdInlineParser.ParseAll(parser._document, parser._references);
         return parser._document;
+    }
+
+    // A :::paragraph body is inline Markdown: one paragraph of its lines (whatever they look like), parsed with the
+    // other paragraphs, so link references apply. Leading blank lines and indentation don't count, as in a paragraph.
+    private static void AddDirectiveParagraph(MdNode directive)
+    {
+        if (!string.Equals(directive.DirectiveName, "paragraph", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var lines = directive.Literal!.Split('\n');
+        var first = 0;
+        while (first < lines.Length && string.IsNullOrWhiteSpace(lines[first]))
+        {
+            first++;
+        }
+
+        if (first == lines.Length)
+        {
+            return;
+        }
+
+        var paragraph = new MdNode(MdKind.Paragraph, directive.StartLine + 1 + first);
+        paragraph.Content.Append(string.Join('\n', lines[first..].Select(line => line.TrimStart(' ', '\t'))));
+        directive.AppendChild(paragraph);
     }
 
     private void IncorporateLine(string line)
@@ -469,6 +496,20 @@ internal sealed partial class MdBlockParser
 
         var separator = payload.AsSpan().IndexOfAny(' ', '\t');
         var name = (separator < 0 ? payload : payload[..separator]).ToLowerInvariant();
+
+        // Fail at the first block too deep, before opening thousands of them (each line walks the open blocks).
+        if (name == "if")
+        {
+            var depth = 0;
+            for (var open = host; open.Kind == MdKind.DirectiveBlock; open = open.Parent!)
+            {
+                if (++depth >= MarkdownTemplateParser.MaxNestingDepth)
+                {
+                    throw new MdSyntaxException(_lineNumber, $"Blocks are nested more than {MarkdownTemplateParser.MaxNestingDepth} levels deep.");
+                }
+            }
+        }
+
         CloseUnmatchedBlocks();
         var directive = AddChild(name == "if" ? MdKind.DirectiveBlock : MdKind.Directive);
         directive.DirectiveName = name;
@@ -722,6 +763,7 @@ internal sealed partial class MdBlockParser
                 var newline = content.IndexOf('\n', StringComparison.Ordinal);
                 var body = newline < 0 ? string.Empty : content[(newline + 1)..];
                 block.Literal = body.EndsWith('\n') ? body[..^1] : body;
+                AddDirectiveParagraph(block);
                 break;
             }
 

@@ -214,8 +214,8 @@ public sealed class TemplateStrictnessTests
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "file": "x.pdf" }""")));
 
-        // \\{{ file }} -> \ + value; \\\{{ -> \ + literal {{; \\ elsewhere stays two backslashes.
-        Assert.Contains(@"Path C:\out\x.pdf and \{{ literal }} and a\\b end", text, StringComparison.Ordinal);
+        // \\{{ file }} -> \ + value; \\\{{ -> \ + literal {{; \\ elsewhere is CommonMark's escaped backslash.
+        Assert.Contains(@"Path C:\out\x.pdf and \{{ literal }} and a\b end", text, StringComparison.Ordinal);
     }
 
     [Fact]

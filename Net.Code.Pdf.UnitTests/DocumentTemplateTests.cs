@@ -204,7 +204,7 @@ public sealed class DocumentTemplateTests
     [InlineData("Intro\n\nTotal: {{ total | number:2 }", 3, "{{ total | number:2 }")]
     [InlineData("Intro\n\n# Ratio {{ a/b }}", 3, "{{ a/b }}")]
     [InlineData("Intro\n\nTotal: total }} EUR", 3, "total }}")]
-    [InlineData("Intro\n\n:::table rowsFrom=rows\ncolumns:\n  - header: \"A\"\ncells:\n  - \"{{ a b }}\"\n:::\n", 3, "{{ a b }}")]
+    [InlineData("Intro\n\n:::table rowsFrom=rows\ncolumns:\n  - header: \"A\"\ncells:\n  - \"{{ a b }}\"\n:::\n", 7, "{{ a b }}")]
     [InlineData("---\ndocumentTitle: \"Quote {{ number\"\n---\n\nHello", 2, "{{ number")]
     public void Parse_MalformedPlaceholder_FailsNamingLineAndFragment(string markdown, int line, string fragment)
     {

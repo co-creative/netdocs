@@ -8,7 +8,6 @@ namespace Net.Code.Pdf.Templating.Services;
 /// Compiles a template body, parsed as CommonMark (<see cref="MdBlockParser"/>) after the placeholder layer
 /// (<see cref="MdPlaceholders"/>), into template nodes with styled spans. Every construct is compiled or rejected
 /// with the template line: raw HTML, images inside text and links other than http, https and mailto are errors.
-/// Not yet used by templates: <see cref="MarkdownTemplateParser"/> still reads the body until inline rendering lands.
 /// </summary>
 internal static partial class MarkdownBodyCompiler
 {
@@ -98,9 +97,9 @@ internal static partial class MarkdownBodyCompiler
                     throw context.Error(line, "Images in their own paragraph ('![alt](path)') aren't supported yet; use :::image.");
                 }
 
-                return new MarkdownInlineParagraphNode(context.Line(line), CompileInlines(block, context));
+                return new MarkdownParagraphNode(context.Line(line), CompileInlines(block, context));
             case MdKind.Heading:
-                return new MarkdownInlineHeadingNode(context.Line(line), block.Level, CompileInlines(block, context));
+                return new MarkdownHeadingNode(context.Line(line), block.Level, CompileInlines(block, context));
             case MdKind.Directive:
                 return CompileDirective(block, context);
             case MdKind.DirectiveBlock:
@@ -142,12 +141,17 @@ internal static partial class MarkdownBodyCompiler
                     context.Placeholders.Restore(text)!,
                     context.Line(block.StartLine + 1 + index)))
                 .ToList();
-        return MarkdownTemplateParser.CreateDirective(
+        var directive = MarkdownTemplateParser.CreateDirective(
             context.Line(block.StartLine),
             block.DirectiveName!,
             attributes,
             bodyLines,
             context.TemplateName);
+
+        // A :::paragraph body is inline Markdown (the block parser made it a paragraph child).
+        return directive.Name == "paragraph"
+            ? directive with { Spans = block.FirstChild is { } paragraph ? CompileInlines(paragraph, context) : [] }
+            : directive;
     }
 
     private static Dictionary<string, string> DirectiveAttributes(MdNode block, Context context) =>

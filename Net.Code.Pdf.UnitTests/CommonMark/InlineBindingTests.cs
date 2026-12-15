@@ -15,7 +15,7 @@ namespace Net.Code.Pdf.UnitTests.CommonMark;
 public sealed class InlineBindingTests
 {
     private static MarkdownTemplateDocumentCompiler Compiler(string body) =>
-        new($"---\ndocumentTitle: T\n---\n{body}", "t.md", commonMarkBody: true);
+        new($"---\ndocumentTitle: T\n---\n{body}", "t.md");
 
     private static List<DocumentBlockSpec> Bind(string body, string json = "{}") =>
         Compiler(body).Bind(JsonDocument.Parse(json).RootElement, new RecordReference(0, null), CultureInfo.InvariantCulture).Spec.Blocks;

@@ -33,16 +33,14 @@ internal sealed class MarkdownTemplateDefinition
 
 internal abstract record MarkdownTemplateNode(int LineNumber);
 
-internal sealed record MarkdownParagraphNode(int LineNumber, string Text) : MarkdownTemplateNode(LineNumber);
-
-internal sealed record MarkdownHeadingNode(int LineNumber, int Level, string Text) : MarkdownTemplateNode(LineNumber);
-
+/// <summary>A directive; <c>Spans</c> is the inline Markdown of a <c>:::paragraph</c> body (null for other directives).</summary>
 internal sealed record MarkdownDirectiveNode(
     int LineNumber,
     string Name,
     IReadOnlyDictionary<string, string> Attributes,
     string Body,
-    MarkdownTableTemplate? TableTemplate = null) : MarkdownTemplateNode(LineNumber);
+    MarkdownTableTemplate? TableTemplate = null,
+    IReadOnlyList<TemplateSpan>? Spans = null) : MarkdownTemplateNode(LineNumber);
 
 internal sealed record MarkdownIfNode(
     int LineNumber,
@@ -59,12 +57,12 @@ internal sealed record MarkdownTableColumnTemplate(
     double? WidthCm,
     int LineNumber);
 
-/// <summary>A paragraph of inline Markdown, before binding (the CommonMark body; not yet used by templates).</summary>
-internal sealed record MarkdownInlineParagraphNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)
+/// <summary>A paragraph of inline Markdown, before binding.</summary>
+internal sealed record MarkdownParagraphNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)
     : MarkdownTemplateNode(LineNumber);
 
-/// <summary>A heading of inline Markdown, before binding (the CommonMark body; not yet used by templates).</summary>
-internal sealed record MarkdownInlineHeadingNode(int LineNumber, int Level, IReadOnlyList<TemplateSpan> Spans)
+/// <summary>A heading of inline Markdown, before binding.</summary>
+internal sealed record MarkdownHeadingNode(int LineNumber, int Level, IReadOnlyList<TemplateSpan> Spans)
     : MarkdownTemplateNode(LineNumber);
 
 [Flags]

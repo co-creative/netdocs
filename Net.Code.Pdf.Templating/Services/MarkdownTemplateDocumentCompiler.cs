@@ -25,10 +25,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     // Filled in the constructor and only read afterwards.
     private readonly Dictionary<string, PlaceholderFilter> _filters = new(StringComparer.Ordinal);
 
-    // commonMarkBody: read the body as CommonMark; a switch until inline rendering is complete.
-    public MarkdownTemplateDocumentCompiler(string templateContent, string? templateName, bool commonMarkBody = false)
+    public MarkdownTemplateDocumentCompiler(string templateContent, string? templateName)
     {
-        _definition = MarkdownTemplateParser.Parse(templateContent, templateName, commonMarkBody);
+        _definition = MarkdownTemplateParser.Parse(templateContent, templateName);
         _templateName = templateName;
 
         // Formatted values use plain spaces with the standard fonts, as they always have (no-break spaces would
@@ -98,13 +97,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             switch (node)
             {
                 case MarkdownHeadingNode headingNode:
-                    blocks.Add(new TemplateBlock(
-                        new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Level = headingNode.Level },
-                        "heading",
-                        headingNode.LineNumber,
-                        []));
-                    break;
-                case MarkdownInlineHeadingNode headingNode:
                     blocks.Add(new TemplateBlock(
                         new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Level = headingNode.Level },
                         "heading",
@@ -192,8 +184,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private static bool HasCode(IReadOnlyList<MarkdownTemplateNode> nodes) => nodes.Any(node => node switch
     {
-        MarkdownInlineParagraphNode paragraph => paragraph.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
-        MarkdownInlineHeadingNode heading => heading.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
+        MarkdownParagraphNode paragraph => paragraph.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
+        MarkdownHeadingNode heading => heading.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
+        MarkdownDirectiveNode { Spans: { } spans } => spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
         _ => false
     });
@@ -205,15 +198,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             switch (node)
             {
                 case MarkdownParagraphNode paragraphNode:
-                    ValidatePlaceholders(paragraphNode.Text, paragraphNode.LineNumber);
-                    break;
-                case MarkdownHeadingNode headingNode:
-                    ValidatePlaceholders(headingNode.Text, headingNode.LineNumber);
-                    break;
-                case MarkdownInlineParagraphNode paragraphNode:
                     ValidateSpanPlaceholders(paragraphNode.Spans);
                     break;
-                case MarkdownInlineHeadingNode headingNode:
+                case MarkdownHeadingNode headingNode:
                     ValidateSpanPlaceholders(headingNode.Spans);
                     break;
                 case MarkdownDirectiveNode directiveNode:
@@ -250,9 +237,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private void ValidateDirectivePlaceholders(MarkdownDirectiveNode node)
     {
-        if (node.Name.Equals("paragraph", StringComparison.OrdinalIgnoreCase))
+        if (node.Spans is { } spans)
         {
-            ValidatePlaceholders(node.Body, node.LineNumber);
+            ValidateSpanPlaceholders(spans);
         }
         else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
@@ -404,40 +391,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             {
                 case MarkdownParagraphNode paragraphNode:
                 {
-                    var text = Interpolate(paragraphNode.Text, context, paragraphNode.LineNumber);
-                    if (string.IsNullOrWhiteSpace(text))
-                    {
-                        continue;
-                    }
-
-                    blocks.Add(new DocumentBlockSpec
-                    {
-                        Type = DocumentBlockTypes.Paragraph,
-                        Text = text,
-                        Alignment = _definition.DefaultParagraphAlignment
-                    });
-                    blockLines.Add(paragraphNode.LineNumber);
-                    break;
-                }
-                case MarkdownHeadingNode headingNode:
-                {
-                    var text = Interpolate(headingNode.Text, context, headingNode.LineNumber);
-                    if (string.IsNullOrWhiteSpace(text))
-                    {
-                        continue;
-                    }
-
-                    blocks.Add(new DocumentBlockSpec
-                    {
-                        Type = DocumentBlockTypes.Heading,
-                        Text = text,
-                        Level = headingNode.Level
-                    });
-                    blockLines.Add(headingNode.LineNumber);
-                    break;
-                }
-                case MarkdownInlineParagraphNode paragraphNode:
-                {
                     var spans = BindSpans(paragraphNode.Spans, context);
                     var text = string.Concat(spans.Select(span => span.Text));
                     if (string.IsNullOrWhiteSpace(text))
@@ -455,7 +408,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     blockLines.Add(paragraphNode.LineNumber);
                     break;
                 }
-                case MarkdownInlineHeadingNode headingNode:
+                case MarkdownHeadingNode headingNode:
                 {
                     var spans = BindSpans(headingNode.Spans, context);
                     var text = string.Concat(spans.Select(span => span.Text));
@@ -565,12 +518,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         if (node.Name.Equals("paragraph", StringComparison.OrdinalIgnoreCase))
         {
             var options = ParseParagraphDirectiveOptions(node);
-            var text = Interpolate(NormalizeDirectiveBody(node.Body), context, node.LineNumber);
+            var spans = BindSpans(node.Spans ?? [], context);
 
             return new DocumentBlockSpec
             {
                 Type = DocumentBlockTypes.Paragraph,
-                Text = text,
+                Text = string.Concat(spans.Select(span => span.Text)),
+                Spans = spans,
                 LeftCm = options.LeftCm,
                 TopCm = options.TopCm,
                 WidthCm = options.WidthCm,
@@ -1074,40 +1028,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     $"Directive '{node.Name}' does not support attribute '{key}'. Allowed: {allowed}.");
             }
         }
-    }
-
-    private static string NormalizeDirectiveBody(string body)
-    {
-        var lines = body
-            .Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Replace('\r', '\n')
-            .Split('\n')
-            .ToList();
-
-        while (lines.Count != 0 && string.IsNullOrWhiteSpace(lines[0]))
-        {
-            lines.RemoveAt(0);
-        }
-
-        while (lines.Count != 0 && string.IsNullOrWhiteSpace(lines[^1]))
-        {
-            lines.RemoveAt(lines.Count - 1);
-        }
-
-        if (lines.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var minIndent = lines
-            .Where(line => !string.IsNullOrWhiteSpace(line))
-            .Select(line => line.Length - line.TrimStart(' ').Length)
-            .DefaultIfEmpty(0)
-            .Min();
-
-        var normalized = lines.Select(line =>
-            line.Length >= minIndent ? line[minIndent..].TrimEnd() : line.TrimEnd());
-        return string.Join("\n", normalized);
     }
 
     private double? ParseNullableDoubleAttribute(MarkdownDirectiveNode node, params string[] names)

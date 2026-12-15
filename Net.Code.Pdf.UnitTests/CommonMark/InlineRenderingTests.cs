@@ -20,7 +20,7 @@ namespace Net.Code.Pdf.UnitTests.CommonMark;
 public sealed class InlineRenderingTests
 {
     private static DocumentTemplateSpec Bind(string frontMatter, string body, string json = "{}") =>
-        new MarkdownTemplateDocumentCompiler($"---\ndocumentTitle: T\n{frontMatter}---\n{body}", "t.md", commonMarkBody: true)
+        new MarkdownTemplateDocumentCompiler($"---\ndocumentTitle: T\n{frontMatter}---\n{body}", "t.md")
             .Bind(JsonDocument.Parse(json).RootElement, new RecordReference(0, null), CultureInfo.InvariantCulture)
             .Spec;
 
