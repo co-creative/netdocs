@@ -25,7 +25,11 @@ theme:
 {{ date | date:d MMMM yyyy }}
 :::
 
-**{{ recipient.name }}**, {{ recipient.company }}, {{ recipient.address }}
+:::paragraph bold=true
+{{ recipient.name }}
+:::
+
+{{ recipient.company }}, {{ recipient.address }}
 
 ## {{ subject }}
 
@@ -35,4 +39,6 @@ Dear {{ recipient.name }},
 
 Kind regards,
 
-**{{ sender.name }}**
+:::paragraph bold=true
+{{ sender.name }}
+:::
