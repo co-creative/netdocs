@@ -55,6 +55,10 @@ filter names, front-matter keys at that level, and for fields the property names
 through in the current record (case-insensitive lookup already, so only real typos are left). The message ends with
 ` Did you mean 'rowsFrom'?`.
 
+Directive attribute names are matched case-sensitively (directive names, filters, front-matter keys and fields stay
+case-insensitive): otherwise `rowsfrom` would be accepted and the "Misspelt attribute" scenario could not fail. This
+breaks templates that wrote an attribute in another case; the release notes say so.
+
 ### `template explain`
 
 The library keeps an internal outline (`TemplateOutline`: kind, line, depth, detail) built by the same walk that

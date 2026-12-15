@@ -26,8 +26,9 @@ how the body was read and what probably went wrong.
     line (heading level, paragraph, list with its items, quote, code block, table with its columns, directives), and
     the warnings.
 
-**CLI surface:** one new command and one new option; nothing removed. **Template format:** unchanged (not
-breaking): warnings don't change what renders.
+**CLI surface:** one new command and one new option; nothing removed. **Template format:** warnings don't change what
+renders. One breaking change: directive attribute names become case-sensitive, so `:::table rowsfrom=lines` fails
+with a suggestion (the "Misspelt attribute" scenario) instead of being accepted.
 
 **Non-goals:** fixing templates automatically; warnings for the data (that is `template-data-schema`); a
 configurable list of warnings or suppression comments; editor integration (that is `playground-editor`).
