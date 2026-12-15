@@ -520,6 +520,28 @@ public sealed class BlockRenderingTests
     }
 
     [Fact]
+    public void PipeTable_ThroughThePublicApi_AlignsLeftCentreAndRight()
+    {
+        var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
+            "| Left | Centre | Right |\n|:---|:---:|---:|\n| a | b | {{ amount | currency:EUR }} |\n",
+            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" });
+
+        using var pdf = PdfDocument.Open(template.Render(new { amount = 1234.5 }));
+        var page = pdf.GetPage(1);
+        var words = page.GetWords().ToArray();
+        Assert.Equal(["Left", "Centre", "Right", "a", "b"], words.Take(5).Select(word => word.Text));
+
+        // Three equal columns: "a" starts near the left edge, "b" is centred, the amount ends near the right edge.
+        var left = Left;
+        var third = (Right - Left) / 3;
+        var b = words[4].BoundingBox;
+        Assert.InRange(words[3].BoundingBox.Left - left, 0, 0.2 * Cm);
+        Assert.Equal(left + (1.5 * third), (b.Left + b.Right) / 2, 0);
+        var amountRight = words.Where(word => word.Text.Contains("234", StringComparison.Ordinal)).Max(word => word.BoundingBox.Right);
+        Assert.InRange(Right - amountRight, 0, 0.2 * Cm);
+    }
+
+    [Fact]
     public void CodeInAPipeTableCell_UsesTheCodeFont_ForArchivingAndCharacterChecks()
     {
         var compiler = new MarkdownTemplateDocumentCompiler("---\ndocumentTitle: T\n---\n| a |\n|---|\n| `Ł` |", "t.md");
