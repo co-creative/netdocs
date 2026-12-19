@@ -23,7 +23,7 @@ const shown = { template: [], data: [] };
 
 const theme = EditorView.theme({
   "&": {
-    color: "var(--text)", backgroundColor: "var(--code-bg)", border: "1px solid var(--line)", borderRadius: "8px",
+    color: "var(--text)", backgroundColor: "var(--panel)", border: "1px solid var(--line)", borderRadius: "8px",
     fontSize: ".84rem", height: "100%",
   },
   "&.cm-focused": { outline: "none", borderColor: "var(--accent)" },
