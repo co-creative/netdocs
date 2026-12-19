@@ -43,6 +43,13 @@ internal interface ITemplateRenderService
     /// report per record, in order. An invalid template, payload or record throws a <see cref="DocumentTemplateException"/>.
     /// </summary>
     IReadOnlyList<CheckReport> Check(CheckOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Renders every record's pages as SVG and compares them with the approved pages in
+    /// <see cref="SnapshotOptions.ApprovedDirectory"/> (<see cref="SnapshotFolder"/>): writes the received pages and
+    /// the review page, or with <see cref="SnapshotOptions.Approve"/> replaces the approved pages. All or nothing.
+    /// </summary>
+    SnapshotResult Snapshot(SnapshotOptions options, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -257,6 +264,33 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         }
 
         return reports;
+    }
+
+    public SnapshotResult Snapshot(SnapshotOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        EnsureMarkdownTemplateName(options.TemplateName);
+        var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
+        var records = ResolveRecords(options.Records, options.TemplateName!);
+        var names = OutputPathPlanner.PlanNames(records, options.NamePattern, Path.GetFileNameWithoutExtension(options.TemplateName!));
+        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
+        var settings = new RenderSettings { Conformance = options.Conformance };
+        var archive = template.ResolveArchiving(settings, recordLabel: null);
+
+        // Every record is rendered before anything is compared or written.
+        var rendered = new SnapshotRecord[records.Count];
+        for (var i = 0; i < records.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var record = new RecordReference(i, null);
+            var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
+            var (pages, report) = template.RenderSvgBound(bound, settings, archive.Conformance, record, cancellationToken);
+            rendered[i] = new SnapshotRecord(names[i], pages, report);
+        }
+
+        return SnapshotFolder.Apply(_fileSystem, options.ApprovedDirectory, rendered, options.Approve, cancellationToken);
     }
 
     /// <summary>A failed check as one line: <c>record 17, check "fits one page": 2 pages, max 1 (page 2, line 34)</c>.</summary>

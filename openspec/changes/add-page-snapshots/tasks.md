@@ -7,9 +7,9 @@
 
 ## 2. Snapshot command
 
-- [ ] 2.1 `template snapshot`: naming, comparison states, `.received.svg`, exit codes
-- [ ] 2.2 `review.html`: side by side, overlay, added/removed, folded unchanged, layout events; offline
-- [ ] 2.3 `--approve`; tests with a `TempDirectory`
+- [x] 2.1 `template snapshot`: naming, comparison states, `.received.svg`, exit codes
+- [x] 2.2 `review.html`: side by side, overlay, added/removed, folded unchanged, layout events; offline
+- [x] 2.3 `--approve`; tests with a `TempDirectory`
 
 ## 3. Examples, CI, docs
 

@@ -74,6 +74,47 @@ internal static partial class OutputPathPlanner
             .ToArray();
     }
 
+    /// <summary>
+    /// The name of every record's document without extension, as <see cref="Plan"/> names the PDFs of a batch: from
+    /// <paramref name="namePattern"/> (a trailing <c>.pdf</c> dropped), or <paramref name="defaultName"/> for a single
+    /// record without a pattern. Several records need a pattern; names must be unique.
+    /// </summary>
+    public static IReadOnlyList<string> PlanNames(IReadOnlyList<JsonElement> records, string? namePattern, string defaultName)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        if (records.Count == 0)
+        {
+            throw new ArgumentException("At least one record is required.", nameof(records));
+        }
+
+        if (string.IsNullOrWhiteSpace(namePattern))
+        {
+            if (records.Count > 1)
+            {
+                throw new ArgumentException("Name pattern (--name) is required when the data has several records.", nameof(namePattern));
+            }
+
+            var name = FileNameSanitizer.Sanitize(defaultName);
+            return [string.IsNullOrWhiteSpace(name) ? "document" : name];
+        }
+
+        var names = new List<string>(records.Count);
+        var unique = new HashSet<string>(PathComparer);
+        for (var i = 0; i < records.Count; i++)
+        {
+            var fileName = ResolveFileName(namePattern, records[i], i);
+            var name = fileName[..^".pdf".Length];
+            if (!unique.Add(name))
+            {
+                throw new InvalidOperationException($"Duplicate name generated: '{name}' (record {i + 1}).");
+            }
+
+            names.Add(name);
+        }
+
+        return names;
+    }
+
     private static string ResolveSingleOutputPath(string outputPath, ITemplateFileSystem fileSystem)
     {
         var fullOutputPath = fileSystem.GetFullPath(outputPath);

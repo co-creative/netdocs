@@ -25,6 +25,7 @@ internal sealed class StagedOutputFiles : IDisposable
     private readonly bool _force;
     private readonly List<(string TemporaryPath, string OutputPath)> _staged = [];
     private readonly List<string> _createdDirectories = [];
+    private readonly List<string> _deletions = [];
     private bool _committed;
     private bool _succeeded;
 
@@ -57,7 +58,18 @@ internal sealed class StagedOutputFiles : IDisposable
     }
 
     /// <summary>
-    /// Moves every staged file into place. Existing outputs are replaced only with <c>force</c>; otherwise an
+    /// Deletes <paramref name="path"/> in <see cref="Commit"/>, together with the moves: when the commit fails the
+    /// file is restored. A file that doesn't exist at the commit is skipped.
+    /// </summary>
+    public void Delete(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ObjectDisposedException.ThrowIf(_committed, this);
+        _deletions.Add(_fileSystem.GetFullPath(path));
+    }
+
+    /// <summary>
+    /// Moves every staged file into place, after moving the files to delete aside. Existing outputs are replaced only with <c>force</c>; otherwise an
     /// existing output fails the commit with an <see cref="IOException"/>. On any failure the outputs are restored
     /// to what they were before the commit.
     /// </summary>
@@ -70,6 +82,16 @@ internal sealed class StagedOutputFiles : IDisposable
         var placed = new List<string>();
         try
         {
+            foreach (var path in _deletions)
+            {
+                if (_fileSystem.FileExists(path))
+                {
+                    var backupPath = SiblingPath(path, "bak");
+                    _fileSystem.MoveFile(path, backupPath, overwrite: false);
+                    replaced.Add((path, backupPath));
+                }
+            }
+
             foreach (var (temporaryPath, outputPath) in _staged)
             {
                 if (_fileSystem.FileExists(outputPath))
@@ -124,6 +146,7 @@ internal sealed class StagedOutputFiles : IDisposable
 
         _staged.Clear();
         _createdDirectories.Clear();
+        _deletions.Clear();
         _committed = true;
     }
 

@@ -179,6 +179,7 @@ public static class NetPdfCommandLine
             CreateSchemaCommand(stdin),
             CreateLayoutCommand(stdin),
             CreateCheckCommand(stdin),
+            CreateSnapshotCommand(stdin),
         };
     }
 
@@ -330,6 +331,61 @@ public static class NetPdfCommandLine
             parseResult.GetRequiredValue(template),
             parseResult.GetRequiredValue(data),
             parseResult.GetValue(format),
+            parseResult.GetValue(conformance),
+            parseResult.GetValue(assets),
+            cancellationToken)));
+
+        return command;
+    }
+
+    private static Command CreateSnapshotCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+        var data = new Option<string>("--data")
+        {
+            Description = "Data JSON array file path or '-' for STDIN.",
+            Required = true,
+        };
+        var approved = new Option<string>("--approved")
+        {
+            Description = "Folder of the approved pages ('<name>.page-<n>.svg'); the received pages and review.html are written there too.",
+            Required = true,
+        };
+        var name = new Option<string?>("--name")
+        {
+            Description = "Name pattern of each record's pages, as for render, e.g. '{invoiceNo}' (default for one record: the template's file name).",
+        };
+        var approve = new Option<bool>("--approve")
+        {
+            Description = "Replace the approved pages with the received ones, delete removed pages, the received pages and review.html.",
+        };
+        var conformance = new Option<string?>("--conformance")
+        {
+            Description = "PDF/A conformance level to render for: pdfa-2b, pdfa-3b or none (overrides the template's conformance).",
+        };
+        var assets = CreateAssetsOption();
+
+        var command = new Command("snapshot", "Render every record's pages as SVG and compare them with the approved pages; exit code 1 when a page changed, was added or removed.")
+        {
+            template,
+            data,
+            approved,
+            name,
+            approve,
+            conformance,
+            assets,
+        };
+
+        command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Snapshot(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetRequiredValue(data),
+            parseResult.GetRequiredValue(approved),
+            parseResult.GetValue(name),
+            parseResult.GetValue(approve),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
             cancellationToken)));

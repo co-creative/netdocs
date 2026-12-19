@@ -71,6 +71,43 @@ public sealed class StagedOutputFilesTests
     }
 
     [Fact]
+    public void Commit_WithDeletions_DeletesTheFilesAndSkipsMissingOnes()
+    {
+        var memory = new InMemoryTemplateFileSystem(Root);
+        memory.SeedFile(V("out", "old.svg"), "old"u8.ToArray());
+
+        using (var staging = new StagedOutputFiles(memory, force: true))
+        {
+            Stage(staging, [V("out", "new.svg")]);
+            staging.Delete(V("out", "old.svg"));
+            staging.Delete(V("out", "missing.svg"));
+            staging.Commit();
+        }
+
+        Assert.Equal([V("out", "new.svg")], memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void Commit_MoveFailsAfterADeletion_RestoresTheDeletedFile()
+    {
+        var memory = new InMemoryTemplateFileSystem(Root);
+        string[] outputs = [V("out", "a.svg"), V("out", "b.svg")];
+        memory.SeedFile(V("out", "old.svg"), "old"u8.ToArray());
+        var fileSystem = new FailingMoveFileSystem(memory, outputs[1]);
+
+        using (var staging = new StagedOutputFiles(fileSystem, force: true))
+        {
+            Stage(staging, outputs);
+            staging.Delete(V("out", "old.svg"));
+
+            Assert.Throws<IOException>(staging.Commit);
+        }
+
+        Assert.Equal("old"u8.ToArray(), memory.ReadFile(V("out", "old.svg")));
+        Assert.Equal([V("out", "old.svg")], memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
     public void Commit_MoveFails_RemovesTheDirectoriesItCreated()
     {
         var memory = new InMemoryTemplateFileSystem(Root);

@@ -10,7 +10,7 @@ namespace Net.Code.Pdf.Commands;
 
 /// <summary>
 /// The <c>template render</c>, <c>template validate</c>, <c>template explain</c>, <c>template schema</c>,
-/// <c>template layout</c> and <c>template check</c> commands. <see cref="NetPdfCommandLine"/> maps the
+/// <c>template layout</c>, <c>template check</c> and <c>template snapshot</c> commands. <see cref="NetPdfCommandLine"/> maps the
 /// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
 /// (the console by default).
 /// </summary>
@@ -360,6 +360,86 @@ public sealed class TemplateCommands
             return 1;
         }
     }
+
+    /// <summary>
+    /// Renders every record's pages as SVG and compares them with the approved pages in <paramref name="approved"/>:
+    /// prints one line per page that is not unchanged and a summary, writes the received pages and review.html, and
+    /// returns 1 when anything changed. With <paramref name="approve"/> the received pages become the approved ones
+    /// and the command returns 0.
+    /// </summary>
+    public int Snapshot(
+        string template,
+        string data,
+        string approved,
+        string? name = null,
+        bool approve = false,
+        string? conformance = null,
+        string? assets = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var level = ParseConformance(conformance);
+            var templatePath = NormalizeExistingPath(template, nameof(template));
+            var assetRoot = NormalizeAssetRoot(assets);
+            if (string.IsNullOrWhiteSpace(approved))
+            {
+                throw new ArgumentException("The approved folder (--approved) is empty.", nameof(approved));
+            }
+
+            var result = _templateService.Snapshot(
+                new SnapshotOptions(
+                    TemplateContent: File.ReadAllText(templatePath),
+                    TemplateName: templatePath,
+                    Records: LoadJsonPayload(data),
+                    ApprovedDirectory: approved,
+                    NamePattern: name,
+                    Approve: approve,
+                    Conformance: level,
+                    AssetRoot: assetRoot),
+                cancellationToken);
+
+            foreach (var page in result.Pages.Where(page => page.State != SnapshotState.Unchanged))
+            {
+                Output.WriteLine($"{StateName(page.State),-9} {page.FileName}");
+            }
+
+            int Count(SnapshotState state) => result.Pages.Count(page => page.State == state);
+            Output.WriteLine(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{result.Pages.Count} page(s): {Count(SnapshotState.Unchanged)} unchanged, {Count(SnapshotState.Changed)} changed, {Count(SnapshotState.Added)} added, {Count(SnapshotState.Removed)} removed."));
+            if (result.Approved)
+            {
+                Output.WriteLine(result.HasChanges ? $"Approved in {result.ApprovedDirectory}." : "Nothing to approve.");
+                return 0;
+            }
+
+            if (result.ReviewPath is not null)
+            {
+                Output.WriteLine($"Review: {result.ReviewPath}");
+            }
+
+            return result.HasChanges ? 1 : 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Error.WriteLine("Cancelled.");
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    private static string StateName(SnapshotState state) => state switch
+    {
+        SnapshotState.Changed => "changed",
+        SnapshotState.Added => "added",
+        SnapshotState.Removed => "removed",
+        _ => "unchanged",
+    };
 
     private static void WriteWarnings(TextWriter writer, IReadOnlyList<TemplateWarning> warnings)
     {
