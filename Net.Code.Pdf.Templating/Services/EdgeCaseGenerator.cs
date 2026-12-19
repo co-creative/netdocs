@@ -179,7 +179,7 @@ internal static class EdgeCaseGenerator
             return kind;
         }
 
-        return filters switch
+        return (filters & (FilterUse.Number | FilterUse.Date)) switch
         {
             FilterUse.Number | FilterUse.Date => null,
             FilterUse.Number => DataFieldKind.Number,
@@ -188,7 +188,7 @@ internal static class EdgeCaseGenerator
         };
     }
 
-    // The formatting filters each field (or its items) is used under.
+    // How each field (or its items) is used: the formatting filters, and whether it is printed as text.
     private static Dictionary<(DataField Field, bool Item), FilterUse> Filters(DataShape shape, IReadOnlyList<DataUse> uses)
     {
         var filters = new Dictionary<(DataField, bool), FilterUse>();
@@ -200,7 +200,8 @@ internal static class EdgeCaseGenerator
                 PlaceholderFilterKind.Date => FilterUse.Date,
                 _ => FilterUse.None
             };
-            if (kind == FilterUse.None || CheckShape.ResolveField(shape.Fields, use) is not { } resolved)
+            kind |= use is { Kind: DataUseKind.Placeholder, ImagePath: false } ? FilterUse.Text : FilterUse.Other;
+            if (use.Kind == DataUseKind.RowsFrom || CheckShape.ResolveField(shape.Fields, use) is not { } resolved)
             {
                 continue;
             }
@@ -252,6 +253,12 @@ internal static class EdgeCaseGenerator
         None = 0,
         Number = 1,
         Date = 2,
+
+        /// <summary>Printed as text by a placeholder.</summary>
+        Text = 4,
+
+        /// <summary>Used otherwise: a <c>:::if</c> condition or an image path.</summary>
+        Other = 8,
     }
 
     /// <summary>A step of a field's path: a field of an object, or every item of an array.</summary>
@@ -316,12 +323,18 @@ internal static class EdgeCaseGenerator
 
         private void Values(DataFieldKind kind, FilterUse filterUse, string path, List<Step> steps)
         {
+            // A field only used as a condition or an image path prints no text: its text has no layout to break.
+            if ((filterUse & (FilterUse.Text | FilterUse.Other)) == FilterUse.Other)
+            {
+                return;
+            }
+
             switch (EffectiveKind(kind, filterUse))
             {
                 case DataFieldKind.String:
                     Add($"long {path}", steps, _ => JsonValue.Create(LongText));
                     Add($"unbroken {path}", steps, _ => JsonValue.Create(UnbrokenText));
-                    if (filterUse == FilterUse.None)
+                    if ((filterUse & (FilterUse.Number | FilterUse.Date)) == FilterUse.None)
                     {
                         Add($"empty {path}", steps, _ => JsonValue.Create(string.Empty));
                     }

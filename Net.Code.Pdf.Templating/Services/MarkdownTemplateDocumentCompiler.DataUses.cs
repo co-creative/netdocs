@@ -19,6 +19,7 @@ internal enum DataUseKind
 /// One use of a data path in the template, at <paramref name="Line"/>. <paramref name="Rows"/> is the
 /// <c>rowsFrom</c> use whose item the path resolves against first (it is in the table's repeated row), or
 /// <see langword="null"/> for the record. <paramref name="Conditional"/>: the use is inside a <c>:::if</c>.
+/// <paramref name="ImagePath"/>: a placeholder in an image's path, not in text.
 /// </summary>
 internal sealed record DataUse(
     string Path,
@@ -27,7 +28,8 @@ internal sealed record DataUse(
     string? FilterName,
     int Line,
     bool Conditional,
-    DataUse? Rows);
+    DataUse? Rows,
+    bool ImagePath = false);
 
 internal sealed partial class MarkdownTemplateDocumentCompiler
 {
@@ -74,7 +76,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 }
                 case MarkdownImageNode imageNode:
-                    CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: null, uses);
+                    CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: null, uses, imagePath: true);
                     break;
                 case MarkdownTableNode tableNode:
                     CollectTableUses(tableNode, conditional, rowsFrom: null, uses);
@@ -101,7 +103,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
         else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
-            CollectPlaceholderUses(ParseImageDirectiveOptions(node).Path, node.LineNumber, conditional, rows: null, uses);
+            CollectPlaceholderUses(ParseImageDirectiveOptions(node).Path, node.LineNumber, conditional, rows: null, uses, imagePath: true);
         }
         else if (node.Table is { } table)
         {
@@ -154,7 +156,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    private static void CollectPlaceholderUses(string text, int line, bool conditional, DataUse? rows, List<DataUse> uses)
+    private static void CollectPlaceholderUses(string text, int line, bool conditional, DataUse? rows, List<DataUse> uses, bool imagePath = false)
     {
         foreach (Match match in PlaceholderPattern().Matches(text))
         {
@@ -171,7 +173,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 filter?.Name,
                 line,
                 conditional,
-                rows));
+                rows,
+                imagePath));
         }
     }
 }

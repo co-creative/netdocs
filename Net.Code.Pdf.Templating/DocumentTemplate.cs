@@ -641,7 +641,7 @@ public sealed partial class DocumentTemplate
     }
 
     // The template in a layout report: its file name, so a report doesn't depend on where the template lies.
-    private string ReportName => Path.GetFileName(Name);
+    internal string ReportName => Path.GetFileName(Name);
 
     // Runs layout (and painting); layout and asset errors name the template, line and record.
     private T Located<T>(BoundDocument bound, RecordReference recordReference, Func<T> render)

@@ -279,6 +279,33 @@ public sealed class EdgeCaseGeneratorTests
     }
 
     [Fact]
+    public void Cases_FieldOnlyUsedAsConditionOrImagePath_GetsNoTextCases()
+    {
+        const string template = """
+            # Report
+
+            :::if condition="flag"
+            Shown
+            :::
+
+            ![logo]({{ logo }})
+
+            {{ name }} {{ both }}
+
+            :::if condition="both"
+            Both
+            :::
+            """;
+
+        var names = Names(Cases(template));
+
+        Assert.DoesNotContain(names, name => name.EndsWith(" flag", StringComparison.Ordinal));
+        Assert.DoesNotContain(names, name => name.EndsWith(" logo", StringComparison.Ordinal));
+        Assert.Contains("long name", names);
+        Assert.Contains("empty both", names);
+    }
+
+    [Fact]
     public void Cases_DeclaredAnyFieldUnderANumberFilter_GetsNumberCases()
     {
         const string template = """

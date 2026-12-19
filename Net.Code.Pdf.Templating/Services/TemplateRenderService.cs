@@ -287,7 +287,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             catch (DocumentTemplateException ex) when (caseNames is not null)
             {
                 // specs/edge-case-records: a case that doesn't bind is a finding of that case; the run goes on.
-                reports.Add(new CheckReport(template.Name, caseNames[i], 0, []) { Error = CaseError(ex) });
+                reports.Add(new CheckReport(template.ReportName, caseNames[i], 0, []) { Error = CaseError(ex) });
             }
         }
 
