@@ -6,6 +6,7 @@ using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Rendering.Pdf;
+using Net.Code.Pdf.Templating.Rendering.Pdf.Structure;
 
 namespace Net.Code.Pdf.Templating.Rendering;
 
@@ -16,7 +17,10 @@ namespace Net.Code.Pdf.Templating.Rendering;
 /// and each distinct image (by content) is embedded once. Fonts, images and objects are numbered in first-use order,
 /// so the output is byte-deterministic; the writer derives <c>/ID</c> from the content. With a conformance level the
 /// catalog gets the sRGB output intent and the XMP packet; attachments are written in the same pass. Links become
-/// link annotations with a URI action (printable, no border), which PDF/A-2 and 3 allow.
+/// link annotations with a URI action (printable, no border), which PDF/A-2 and 3 allow. With tagging, the content of
+/// every structure element is marked content with an <c>MCID</c>, everything else an artifact, and the catalog gets the
+/// structure tree (<see cref="PdfStructureTree"/>), <c>/MarkInfo</c>, <c>/Lang</c> and <c>DisplayDocTitle</c>; without
+/// it none of this is written, so untagged output is unchanged.
 /// </summary>
 internal static class PdfPainter
 {
@@ -41,7 +45,8 @@ internal static class PdfPainter
         var catalogReference = writer.Allocate();
         var pagesReference = writer.Allocate();
 
-        var painter = new DocumentPainter(writer, resources);
+        var structure = archive.Tagged ? new PdfStructureTree(writer, document.Structure, document.Pages.Count) : null;
+        var painter = new DocumentPainter(writer, resources, structure);
         var kids = new PdfArray();
         foreach (var page in document.Pages)
         {
@@ -50,6 +55,7 @@ internal static class PdfPainter
         }
 
         painter.WriteFonts();
+        var structureRoot = structure?.Write();
 
         writer.Write(pagesReference, new PdfDictionary
         {
@@ -59,12 +65,23 @@ internal static class PdfPainter
         });
 
         var catalog = new PdfDictionary { ["Type"] = PdfName.Of("Catalog"), ["Pages"] = pagesReference };
-        if (archive.Conformance != PdfConformance.None)
+        if (archive.Conformance != PdfConformance.None || archive.Accessibility != PdfAccessibility.None)
         {
             var packet = XmpMetadataWriter.BuildPacket(
-                title, creationDate, archive.Conformance, PdfArchiveObjects.Producer, archive.XmpMetadata);
+                title, creationDate, archive.Conformance, PdfArchiveObjects.Producer, archive.XmpMetadata, archive.Accessibility);
             catalog["Metadata"] = PdfArchiveObjects.WriteMetadata(writer, packet);
-            catalog["OutputIntents"] = PdfArchiveObjects.WriteOutputIntents(writer);
+            if (archive.Conformance != PdfConformance.None)
+            {
+                catalog["OutputIntents"] = PdfArchiveObjects.WriteOutputIntents(writer);
+            }
+        }
+
+        if (structureRoot is not null)
+        {
+            catalog["MarkInfo"] = new PdfDictionary { ["Marked"] = true };
+            catalog["StructTreeRoot"] = structureRoot;
+            catalog["Lang"] = PdfString.FromText(archive.Language);
+            catalog["ViewerPreferences"] = new PdfDictionary { ["DisplayDocTitle"] = true };
         }
 
         if (archive.Attachments.Count > 0)
@@ -80,7 +97,7 @@ internal static class PdfPainter
         return output.ToArray();
     }
 
-    private sealed class DocumentPainter(PdfWriter writer, DocumentResources resources)
+    private sealed class DocumentPainter(PdfWriter writer, DocumentResources resources, PdfStructureTree? structure)
     {
         private readonly Dictionary<IFontMetrics, PaintedFont> _fonts = new(ReferenceEqualityComparer.Instance);
         private readonly List<PaintedFont> _fontOrder = [];
@@ -93,8 +110,18 @@ internal static class PdfPainter
             var pageImages = new SortedDictionary<string, PdfReference>(StringComparer.Ordinal);
             var annotations = new PdfArray();
 
+            // Tagged: the page is allocated first, as the marked-content and annotation references name it.
+            var pageReference = structure is null ? null : writer.Allocate();
+            var structParents = structure?.BeginPage();
+            var marking = new Marking(structure, pageReference);
+
             foreach (var item in page.Items)
             {
+                if (item is not LinkItem && !(item is TextRun { Text.Length: 0 }))
+                {
+                    marking.Next(content, item);
+                }
+
                 switch (item)
                 {
                     case TextRun text:
@@ -112,7 +139,7 @@ internal static class PdfPainter
                         PaintRectangle(content, rectangle, pageHeight);
                         break;
                     case LinkItem link:
-                        annotations.Add(writer.Add(LinkAnnotation(link, pageHeight)));
+                        annotations.Add(AddLinkAnnotation(link, pageHeight, pageReference));
                         break;
                     default:
                         throw new InvalidOperationException($"Unsupported laid-out item {item.GetType().Name}.");
@@ -130,6 +157,7 @@ internal static class PdfPainter
                 pageResources["XObject"] = ToDictionary(pageImages);
             }
 
+            marking.End(content);
             var contents = writer.Add(new PdfStream(new PdfDictionary(), content.ToArray()));
             var pageDictionary = new PdfDictionary
             {
@@ -144,7 +172,89 @@ internal static class PdfPainter
                 pageDictionary["Annots"] = annotations;
             }
 
-            return writer.Add(pageDictionary);
+            if (pageReference is null)
+            {
+                return writer.Add(pageDictionary);
+            }
+
+            // Tagged: the page's key in the parent tree; with annotations, the tab order follows the structure.
+            pageDictionary["StructParents"] = structParents!.Value;
+            if (annotations.Count > 0)
+            {
+                pageDictionary["Tabs"] = PdfName.Of("S");
+            }
+
+            writer.Write(pageReference, pageDictionary);
+            return pageReference;
+        }
+
+        private PdfReference AddLinkAnnotation(LinkItem link, double pageHeight, PdfReference? page)
+        {
+            var annotation = LinkAnnotation(link, pageHeight);
+            if (structure is null || page is null || structure.AnnotationKey(link) is not { } key)
+            {
+                return writer.Add(annotation);
+            }
+
+            // Tagged: the annotation belongs to its Link element and describes itself with the link's text.
+            annotation["StructParent"] = key;
+            annotation["Contents"] = PdfString.FromText(PdfString.TruncateText(structure.DescriptionOf(link)!));
+            var reference = writer.Add(annotation);
+            structure.AddAnnotation(link, page, reference);
+            return reference;
+        }
+
+        /// <summary>
+        /// The marked content of a tagged page: consecutive items of the same structure element are one sequence
+        /// with an MCID; consecutive page furniture is one artifact. Sequences never nest. Does nothing untagged.
+        /// </summary>
+        private sealed class Marking(PdfStructureTree? structure, PdfReference? page)
+        {
+            private bool _open;
+            private StructureNode? _node;
+            private LaidOutItem? _first;
+
+            public void Next(PdfContentBuilder content, LaidOutItem item)
+            {
+                if (structure is null || page is null)
+                {
+                    return;
+                }
+
+                var node = structure.NodeOf(item);
+                if (_open && ReferenceEquals(node, _node))
+                {
+                    if (node is not null)
+                    {
+                        structure.Continue(item, _first!);
+                    }
+
+                    return;
+                }
+
+                End(content);
+                if (node is null)
+                {
+                    content.BeginArtifact();
+                }
+                else
+                {
+                    content.BeginMarkedContent(node.Role.ToString(), structure.Mark(node, item, page));
+                }
+
+                _open = true;
+                _node = node;
+                _first = item;
+            }
+
+            public void End(PdfContentBuilder content)
+            {
+                if (_open)
+                {
+                    content.EndMarkedContent();
+                    _open = false;
+                }
+            }
         }
 
         // A link annotation: printable (/F 4, as PDF/A requires), no border, a URI action with a 7-bit ASCII URI.

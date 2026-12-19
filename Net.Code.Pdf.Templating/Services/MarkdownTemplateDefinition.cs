@@ -23,6 +23,12 @@ internal sealed class MarkdownTemplateDefinition
     /// <summary>The front matter <c>conformance</c>; <see langword="null"/> means none.</summary>
     public PdfConformance? Conformance { get; init; }
 
+    /// <summary>The front matter <c>tagged</c>; <see langword="null"/> means untagged (unless <see cref="Accessibility"/> is set).</summary>
+    public bool? Tagged { get; init; }
+
+    /// <summary>The front matter <c>accessibility</c>; <see langword="null"/> means none.</summary>
+    public PdfAccessibility? Accessibility { get; init; }
+
     public string? DefaultParagraphAlignment { get; init; }
 
     /// <summary>The front matter <c>markdown</c> section: how newlines and blank lines render.</summary>
@@ -50,6 +56,9 @@ internal sealed class MarkdownTemplateDefinition
 
     /// <summary>The template's warnings, by line.</summary>
     public IReadOnlyList<TemplateWarning> Warnings { get; init; } = [];
+
+    /// <summary>The images without alternative text, as <c>DECORATIVE_IMAGE</c> warnings; reported under PDF/UA only.</summary>
+    public IReadOnlyList<TemplateWarning> DecorativeImages { get; init; } = [];
 
     /// <summary>How the body was read, one entry per block in document order.</summary>
     public IReadOnlyList<TemplateOutlineEntry> Outline { get; init; } = [];
@@ -121,9 +130,10 @@ internal sealed record MarkdownThematicBreakNode(int LineNumber) : MarkdownTempl
 
 /// <summary>
 /// An image alone in its paragraph (<c>![alt](path)</c>): a flow image at its natural size. <c>Path</c> is the
-/// destination with its placeholders, bound like a <c>:::image</c> path.
+/// destination with its placeholders, bound like a <c>:::image</c> path; <c>Alt</c> the alternative text with its
+/// placeholders (empty: a decorative image).
 /// </summary>
-internal sealed record MarkdownImageNode(int LineNumber, string Path) : MarkdownTemplateNode(LineNumber);
+internal sealed record MarkdownImageNode(int LineNumber, string Path, string Alt = "") : MarkdownTemplateNode(LineNumber);
 
 /// <summary>A block quote and the blocks inside it.</summary>
 internal sealed record MarkdownQuoteNode(int LineNumber, IReadOnlyList<MarkdownTemplateNode> Children)

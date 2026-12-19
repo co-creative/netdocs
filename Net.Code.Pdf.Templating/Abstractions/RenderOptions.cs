@@ -11,4 +11,6 @@ internal sealed record RenderOptions(
     PdfConformance? Conformance = null,
     string? AssetRoot = null,
     string? ReportPath = null,
-    bool Check = false);
+    bool Check = false,
+    bool? Tagged = null,
+    PdfAccessibility? Accessibility = null);

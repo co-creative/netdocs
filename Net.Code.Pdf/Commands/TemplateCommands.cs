@@ -53,11 +53,14 @@ public sealed class TemplateCommands
         string? assets = null,
         CancellationToken cancellationToken = default,
         string? report = null,
-        bool check = false)
+        bool check = false,
+        bool? tagged = null,
+        string? accessibility = null)
     {
         try
         {
             var level = ParseConformance(conformance);
+            var standard = ParseAccessibility(accessibility);
             var templatePath = NormalizeExistingPath(template, nameof(template));
             var assetRoot = NormalizeAssetRoot(assets);
             var templateContent = File.ReadAllText(templatePath);
@@ -78,7 +81,9 @@ public sealed class TemplateCommands
                     Conformance: level,
                     AssetRoot: assetRoot,
                     ReportPath: report,
-                    Check: check),
+                    Check: check,
+                    Tagged: tagged,
+                    Accessibility: standard),
                 cancellationToken);
 
             // Warnings are about the template, so they are written once, whatever the number of records.
@@ -113,12 +118,14 @@ public sealed class TemplateCommands
         string? conformance = null,
         string? assets = null,
         bool warningsAsErrors = false,
-        string? format = null)
+        string? format = null,
+        string? accessibility = null)
     {
         try
         {
             var json = ParseFormat(format);
             var level = ParseConformance(conformance);
+            var standard = ParseAccessibility(accessibility);
             var templatePath = NormalizeExistingPath(template, nameof(template));
             var assetRoot = NormalizeAssetRoot(assets);
             var templateContent = File.ReadAllText(templatePath);
@@ -130,7 +137,8 @@ public sealed class TemplateCommands
                     TemplateName: templatePath,
                     Records: payload,
                     Conformance: level,
-                    AssetRoot: assetRoot));
+                    AssetRoot: assetRoot,
+                    Accessibility: standard));
 
             var success = result.IsValid && (result.Warnings.Count == 0 || !warningsAsErrors);
             if (json)
@@ -632,6 +640,11 @@ public sealed class TemplateCommands
         {
             writer.WriteLine($"- {warning}");
         }
+    }
+
+    private static PdfAccessibility? ParseAccessibility(string? accessibility)
+    {
+        return accessibility is null ? null : PdfAccessibilityNames.Parse(accessibility);
     }
 
     private static PdfConformance? ParseConformance(string? conformance)

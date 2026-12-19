@@ -55,7 +55,7 @@ internal sealed class NetPdfTools
         [
             new("validate",
                 "Validate a template (and optionally data against it): errors and warnings with their exact ranges and fixes, as 'template validate --format json' prints them.",
-                Schema(Template, Data, Conformance, Assets),
+                Schema(Template, Data, Conformance, Accessibility, Assets),
                 ReadOnly: true,
                 Validate),
             new("explain",
@@ -115,6 +115,8 @@ internal sealed class NetPdfTools
                     ("force", """{"type":"boolean","description":"Overwrite existing files."}"""),
                     ("check", """{"type":"boolean","description":"Render only when every record passes the template's checks."}"""),
                     Conformance,
+                    ("tagged", """{"type":"boolean","description":"Tag the PDFs (structure tree, artifacts); overrides the template's 'tagged:'."}"""),
+                    Accessibility,
                     Assets),
                 ReadOnly: false,
                 Render),
@@ -182,7 +184,8 @@ internal sealed class NetPdfTools
             template.Name,
             LoadData(arguments, "data", "dataPath", required: false),
             ParseConformance(arguments),
-            AssetRoot(arguments)));
+            AssetRoot(arguments),
+            ParseAccessibility(arguments)));
         return TemplateDiagnosticsJson.Write(Path.GetFileName(template.Name), report.IsValid, report.Diagnostics);
     }
 
@@ -338,7 +341,9 @@ internal sealed class NetPdfTools
                 ParseConformance(arguments),
                 AssetRoot(arguments),
                 ReportPath: null,
-                arguments.Bool("check")),
+                arguments.Bool("check"),
+                arguments.Raw("tagged") is null ? null : arguments.Bool("tagged"),
+                ParseAccessibility(arguments)),
             cancellationToken);
         return Write(new JsonObject
         {
@@ -570,6 +575,9 @@ internal sealed class NetPdfTools
             : throw new DirectoryNotFoundException($"The asset root '{assets}' (assets) is not an existing directory.");
     }
 
+    private static PdfAccessibility? ParseAccessibility(ToolArguments arguments) =>
+        arguments.String("accessibility") is { } accessibility ? PdfAccessibilityNames.Parse(accessibility) : null;
+
     private static PdfConformance? ParseConformance(ToolArguments arguments) =>
         arguments.String("conformance") is { } conformance ? PdfConformanceNames.Parse(conformance) : null;
 
@@ -654,6 +662,9 @@ internal sealed class NetPdfTools
 
     private static readonly (string Name, string Schema) Conformance =
         ("conformance", """{"type":"string","enum":["none","pdfa-2b","pdfa-3b"],"description":"PDF/A conformance; overrides the template's 'conformance:'."}""");
+
+    private static readonly (string Name, string Schema) Accessibility =
+        ("accessibility", """{"type":"string","enum":["none","pdfua-1"],"description":"Accessibility standard (PDF/UA-1 tags the PDF and adds its rules); overrides the template's 'accessibility:'."}""");
 
     private static readonly (string Name, string Schema) Assets =
         ("assets", """{"type":"string","description":"The folder images and fonts are read from, relative to the root (default: the template's folder)."}""");

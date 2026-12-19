@@ -379,6 +379,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
                 name.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)),
             "culture" => Cultures,
             "conformance" => PdfConformanceNames.AcceptedNames.Split(", "),
+            "accessibility" => PdfAccessibilityNames.AcceptedNames.Split(", "),
+            "tagged" => Booleans,
             "page.size" => PageSizes,
             "markdown.breaks" => Booleans,
             "markdown.blanklines" => BlankLines,

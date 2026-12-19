@@ -26,6 +26,7 @@ public sealed class PublicApiSurfaceTests
         "Net.Code.Pdf.Templating.Abstractions.LayoutReportPage",
         "Net.Code.Pdf.Templating.Abstractions.LayoutTextRun",
         "Net.Code.Pdf.Templating.Abstractions.PageBreakCause",
+        "Net.Code.Pdf.Templating.Abstractions.PdfAccessibility",
         "Net.Code.Pdf.Templating.Abstractions.PdfAttachment",
         "Net.Code.Pdf.Templating.Abstractions.PdfConformance",
         "Net.Code.Pdf.Templating.Abstractions.RenderedDocument",

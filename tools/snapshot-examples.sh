@@ -16,6 +16,7 @@ examples=(
   "example/invoices/templates/invoice.md|example/invoices/data/invoices.single.json|example/invoices/snapshots/single|"
   "example/letterhead/templates/letterhead.md|example/letterhead/data/letter.json|example/letterhead/snapshots|"
   "example/markdown/templates/release-note.md|example/markdown/data/release.json|example/markdown/snapshots|"
+  "example/accessible/templates/notice.md|example/accessible/data/notice.json|example/accessible/snapshots|"
   "example/typography/templates/typography-lato.md|example/typography/data/sample.json|example/typography/snapshots/lato|"
   "example/typography/templates/typography-helvetica.md|example/typography/data/sample.json|example/typography/snapshots/helvetica|"
   "example/typography/templates/typography-times.md|example/typography/data/sample.json|example/typography/snapshots/times|"

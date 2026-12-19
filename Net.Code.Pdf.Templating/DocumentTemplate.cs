@@ -46,6 +46,7 @@ public sealed partial class DocumentTemplate
         _assets = assets;
         Name = name;
         DataSchema = DataSchemaWriter.Write(compiler.DataShape, array: false);
+        Warnings = WarningsFor(Accessibility);
     }
 
     /// <summary>The name used in error messages.</summary>
@@ -57,15 +58,33 @@ public sealed partial class DocumentTemplate
     /// <summary>The template's <c>conformance</c> front matter, or <see cref="PdfConformance.None"/> when it has none.</summary>
     public PdfConformance Conformance => _compiler.Definition.Conformance ?? PdfConformance.None;
 
+    /// <summary>
+    /// Whether the template's PDFs are tagged: its <c>tagged</c> front matter, or an <c>accessibility</c> standard.
+    /// </summary>
+    public bool Tagged => _compiler.Definition.Tagged == true || Accessibility != PdfAccessibility.None;
+
+    /// <summary>The template's <c>accessibility</c> front matter, or <see cref="PdfAccessibility.None"/> when it has none.</summary>
+    public PdfAccessibility Accessibility => _compiler.Definition.Accessibility ?? PdfAccessibility.None;
+
     /// <summary>Where the template's images and fonts come from.</summary>
     public IAssetProvider Assets => _assets.Provider;
 
     /// <summary>
     /// Text in the template that parses but probably doesn't mean what it looks like (a <c>---</c> line under text
     /// makes a heading, <c>2026.</c> at the start of a line starts a list, ...), by line. Warnings never fail parsing
-    /// or rendering; an empty list means none.
+    /// or rendering; an empty list means none. Under PDF/UA (<c>accessibility: pdfua-1</c>) every image without
+    /// alternative text is a <c>DECORATIVE_IMAGE</c> warning.
     /// </summary>
-    public IReadOnlyList<TemplateWarning> Warnings => _compiler.Definition.Warnings;
+    public IReadOnlyList<TemplateWarning> Warnings { get; }
+
+    /// <summary>The warnings with <paramref name="accessibility"/> in effect (a render setting may turn PDF/UA on).</summary>
+    internal IReadOnlyList<TemplateWarning> WarningsFor(PdfAccessibility accessibility)
+    {
+        var definition = _compiler.Definition;
+        return accessibility == PdfAccessibility.None || definition.DecorativeImages.Count == 0
+            ? definition.Warnings
+            : Array.AsReadOnly(definition.Warnings.Concat(definition.DecorativeImages).OrderBy(warning => warning.Line).ToArray());
+    }
 
     /// <summary>
     /// The JSON Schema (draft 2020-12) of one record, as JSON text: from the template's <c>data:</c> section, or, without
@@ -455,20 +474,25 @@ public sealed partial class DocumentTemplate
         // Template-level checks run once here; Bind only checks what depends on the record. Font files are only
         // checked and read when the font declarations are valid; theme and page errors don't hold that back.
         var fontErrors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
-        if (fontErrors.Count == 0 && definition.Conformance is { } conformance)
+        var accessibility = definition.Accessibility ?? PdfAccessibility.None;
+        if (fontErrors.Count == 0 && (definition.Conformance is not (null or PdfConformance.None) || accessibility != PdfAccessibility.None))
         {
-            fontErrors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts, compiler.UsesCodeFont));
+            fontErrors.AddRange(ArchivingValidator.ValidateFonts(
+                definition.Conformance ?? PdfConformance.None, definition.Theme, definition.Fonts, compiler.UsesCodeFont, accessibility));
         }
 
         var errors = DocumentTemplateSpecValidator
             .ValidateTemplate(definition.Theme, definition.Page, definition.Fonts, definition.DefaultParagraphAlignment)
             .Union(fontErrors, StringComparer.Ordinal)
+            .Union(AccessibilityValidator.ValidateTitle(accessibility, definition.DocumentTitleTemplate), StringComparer.Ordinal)
             .ToList();
 
-        // Block attributes are written in the template, so they are checked here once, at the block's line.
+        // Block attributes are written in the template, so they are checked here once, at the block's line; so are
+        // the heading levels under PDF/UA.
         var blockErrors = compiler.TemplateBlocks()
             .SelectMany(block => DocumentTemplateSpecValidator.ValidateBlockAttributes(block.Block, block.Label)
                 .Select(error => (Message: error, Line: block.LineOf(error))))
+            .Concat(AccessibilityValidator.ValidateHeadings(accessibility, definition.Nodes))
             .ToList();
         var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         if (fontErrors.Count == 0)
@@ -579,37 +603,61 @@ public sealed partial class DocumentTemplate
         ArgumentNullException.ThrowIfNull(settings);
 
         var conformance = settings.Conformance ?? Conformance;
+        var accessibility = settings.Accessibility ?? Accessibility;
         var attachments = settings.Attachments?.ToArray() ?? [];
         var xmpMetadata = settings.XmpMetadataSnapshot;
 
         var errors = new List<string>();
+        var headingErrors = new List<(string Message, int Line)>();
         if (!Enum.IsDefined(conformance))
         {
             errors.Add($"Conformance level {(int)conformance} is not a known conformance level.");
         }
+        else if (!Enum.IsDefined(accessibility))
+        {
+            errors.Add($"Accessibility standard {(int)accessibility} is not a known accessibility standard.");
+        }
         else
         {
-            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, _compiler.Definition.Theme, _compiler.Definition.Fonts, _compiler.UsesCodeFont));
+            var definition = _compiler.Definition;
+            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts, _compiler.UsesCodeFont, accessibility));
             errors.AddRange(ArchivingValidator.ValidateAttachments(conformance, attachments));
             errors.AddRange(ArchivingValidator.ValidateXmpMetadata(conformance, xmpMetadata));
+            errors.AddRange(AccessibilityValidator.ValidateTitle(accessibility, definition.DocumentTitleTemplate));
+            headingErrors.AddRange(AccessibilityValidator.ValidateHeadings(accessibility, definition.Nodes));
         }
 
-        if (errors.Count != 0)
+        if (errors.Count != 0 || headingErrors.Count != 0)
         {
-            var located = errors.Select(error => Locate(error, null, recordLabel)).ToArray();
+            var record = recordLabel is null ? string.Empty : $" for record {recordLabel}";
+            var located = errors.Select(error => Locate(error, null, recordLabel))
+                .Concat(headingErrors.Select(error => $"{error.Message} (in '{Name}' at line {error.Line}{record})"))
+                .ToArray();
             var target = recordLabel is null ? $"'{Name}'" : $"'{Name}' for record {recordLabel}";
             throw new DocumentTemplateException(
                 $"Render settings are invalid for {target}:{Environment.NewLine}{string.Join(Environment.NewLine, located)}",
                 Name,
-                LineOf(errors[0], null),
+                errors.Count != 0 ? LineOf(errors[0], null) : headingErrors[0].Line,
                 recordLabel,
                 located);
         }
 
-        return conformance == PdfConformance.None && attachments.Length == 0
-            ? PdfArchiveOptions.None
-            : new PdfArchiveOptions(conformance, attachments, xmpMetadata);
+        var tagged = accessibility != PdfAccessibility.None || (settings.Tagged ?? Tagged);
+        if (conformance == PdfConformance.None && attachments.Length == 0 && !tagged)
+        {
+            return PdfArchiveOptions.None;
+        }
+
+        return new PdfArchiveOptions(conformance, attachments, xmpMetadata)
+        {
+            Tagged = tagged,
+            Accessibility = accessibility,
+            Language = LanguageOf(settings.Culture ?? Culture),
+        };
     }
+
+    // The document language (/Lang) of a culture: its BCP 47 name, English for the invariant culture.
+    private static string LanguageOf(CultureInfo culture) => string.IsNullOrEmpty(culture.Name) ? "en" : culture.Name;
 
     /// <summary>Lays out and writes a bound record; layout and asset errors name the template, line and record.</summary>
     internal byte[] RenderBound(

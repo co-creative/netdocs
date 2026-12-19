@@ -19,6 +19,10 @@ internal static class XmpMetadataWriter
     private static readonly XNamespace XmpBasic = "http://ns.adobe.com/xap/1.0/";
     private static readonly XNamespace AdobePdf = "http://ns.adobe.com/pdf/1.3/";
     private static readonly XNamespace PdfAIdentification = "http://www.aiim.org/pdfa/ns/id/";
+    private static readonly XNamespace PdfUAIdentification = "http://www.aiim.org/pdfua/ns/id/";
+    private static readonly XNamespace PdfAExtension = "http://www.aiim.org/pdfa/ns/extension/";
+    private static readonly XNamespace PdfASchema = "http://www.aiim.org/pdfa/ns/schema#";
+    private static readonly XNamespace PdfAProperty = "http://www.aiim.org/pdfa/ns/property#";
 
     /// <summary>Properties the library writes; a caller's value for them is dropped.</summary>
     private static readonly HashSet<XName> LibraryProperties =
@@ -82,25 +86,28 @@ internal static class XmpMetadataWriter
     }
 
     /// <summary>
-    /// The complete XMP packet of a PDF/A document, as UTF-8 bytes: the library's description (<see cref="Build"/>'s
-    /// entries plus <c>dc:format</c>, <c>pdf:Producer</c> and <c>pdf:PDFVersion</c>), the PDF/A identification
-    /// (<c>pdfaid:part</c>, <c>pdfaid:conformance</c>) in a description of its own, then the caller's descriptions;
-    /// wrapped in an <c>xpacket</c> header and trailer, with <c>\n</c> line ends on every OS.
+    /// The complete XMP packet of a PDF/A or PDF/UA document, as UTF-8 bytes: the library's description
+    /// (<see cref="Build"/>'s entries plus <c>dc:format</c>, <c>pdf:Producer</c> and <c>pdf:PDFVersion</c>), the PDF/A
+    /// identification (<c>pdfaid:part</c>, <c>pdfaid:conformance</c>) in a description of its own, the PDF/UA
+    /// identification (<c>pdfuaid:part</c>) in another (declared in a PDF/A extension schema when both apply), then the
+    /// caller's descriptions; wrapped in an <c>xpacket</c> header and trailer, with <c>\n</c> line ends on every OS.
     /// </summary>
     public static byte[] BuildPacket(
         string title,
         DateTimeOffset creationDate,
         PdfConformance conformance,
         string producer,
-        XDocument? callerMetadata)
+        XDocument? callerMetadata,
+        PdfAccessibility accessibility = PdfAccessibility.None)
     {
         ArgumentNullException.ThrowIfNull(producer);
 
-        var part = conformance switch
+        int? part = conformance switch
         {
             PdfConformance.PdfA2B => 2,
             PdfConformance.PdfA3B => 3,
-            _ => throw new ArgumentOutOfRangeException(nameof(conformance), conformance, "An XMP packet needs a PDF/A level.")
+            PdfConformance.None when accessibility != PdfAccessibility.None => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(conformance), conformance, "An XMP packet needs a PDF/A level or PDF/UA.")
         };
 
         var document = Build(title, creationDate, callerMetadata);
@@ -111,12 +118,33 @@ internal static class XmpMetadataWriter
         library.Add(
             new XElement(AdobePdf + "Producer", producer),
             new XElement(AdobePdf + "PDFVersion", "1.7"));
-        library.AddAfterSelf(new XElement(
-            Rdf + "Description",
-            new XAttribute(Rdf + "about", string.Empty),
-            new XAttribute(XNamespace.Xmlns + "pdfaid", PdfAIdentification),
-            new XElement(PdfAIdentification + "part", part),
-            new XElement(PdfAIdentification + "conformance", "B")));
+        var last = library;
+        if (part is not null)
+        {
+            last.AddAfterSelf(new XElement(
+                Rdf + "Description",
+                new XAttribute(Rdf + "about", string.Empty),
+                new XAttribute(XNamespace.Xmlns + "pdfaid", PdfAIdentification),
+                new XElement(PdfAIdentification + "part", part),
+                new XElement(PdfAIdentification + "conformance", "B")));
+            last = (XElement)last.NextNode!;
+        }
+
+        if (accessibility == PdfAccessibility.PdfUA1)
+        {
+            last.AddAfterSelf(new XElement(
+                Rdf + "Description",
+                new XAttribute(Rdf + "about", string.Empty),
+                new XAttribute(XNamespace.Xmlns + "pdfuaid", PdfUAIdentification),
+                new XElement(PdfUAIdentification + "part", 1)));
+            last = (XElement)last.NextNode!;
+
+            // PDF/A allows only its predefined schemas unless a PDF/A extension schema declares the others.
+            if (part is not null)
+            {
+                DeclarePdfUAIdentification(rdf, last);
+            }
+        }
 
         var xml = document.ToString(SaveOptions.None).Replace("\r\n", "\n", StringComparison.Ordinal);
         return Encoding.UTF8.GetBytes(
@@ -149,7 +177,54 @@ internal static class XmpMetadataWriter
 
     private static bool IsLibraryProperty(XName name)
     {
-        return LibraryProperties.Contains(name) || name.Namespace == PdfAIdentification;
+        return LibraryProperties.Contains(name) || name.Namespace == PdfAIdentification || name.Namespace == PdfUAIdentification;
+    }
+
+    /// <summary>
+    /// Declares the PDF/UA identification schema (<c>pdfuaid:part</c>) as a PDF/A extension schema: in the caller's
+    /// <c>pdfaExtension:schemas</c> bag when it has one (a packet has one such property), else in a description of its
+    /// own after <paramref name="after"/>.
+    /// </summary>
+    private static void DeclarePdfUAIdentification(XElement rdf, XElement after)
+    {
+        var schema = new XElement(
+            Rdf + "li",
+            new XAttribute(Rdf + "parseType", "Resource"),
+            new XElement(PdfASchema + "schema", "PDF/UA Universal Accessibility Schema"),
+            new XElement(PdfASchema + "namespaceURI", PdfUAIdentification.NamespaceName),
+            new XElement(PdfASchema + "prefix", "pdfuaid"),
+            new XElement(
+                PdfASchema + "property",
+                new XElement(
+                    Rdf + "Seq",
+                    new XElement(
+                        Rdf + "li",
+                        new XAttribute(Rdf + "parseType", "Resource"),
+                        new XElement(PdfAProperty + "name", "part"),
+                        new XElement(PdfAProperty + "valueType", "Integer"),
+                        new XElement(PdfAProperty + "category", "internal"),
+                        new XElement(PdfAProperty + "description", "Indicates, which part of ISO 14289 standard is followed")))));
+
+        var bag = rdf.Elements(Rdf + "Description")
+            .Elements(PdfAExtension + "schemas")
+            .Elements(Rdf + "Bag")
+            .FirstOrDefault();
+        if (bag is not null)
+        {
+            schema.Add(
+                new XAttribute(XNamespace.Xmlns + "pdfaSchema", PdfASchema),
+                new XAttribute(XNamespace.Xmlns + "pdfaProperty", PdfAProperty));
+            bag.Add(schema);
+            return;
+        }
+
+        after.AddAfterSelf(new XElement(
+            Rdf + "Description",
+            new XAttribute(Rdf + "about", string.Empty),
+            new XAttribute(XNamespace.Xmlns + "pdfaExtension", PdfAExtension),
+            new XAttribute(XNamespace.Xmlns + "pdfaSchema", PdfASchema),
+            new XAttribute(XNamespace.Xmlns + "pdfaProperty", PdfAProperty),
+            new XElement(PdfAExtension + "schemas", new XElement(Rdf + "Bag", schema))));
     }
 
     /// <summary>

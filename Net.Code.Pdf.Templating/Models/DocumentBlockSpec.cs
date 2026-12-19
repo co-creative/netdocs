@@ -31,6 +31,9 @@ internal sealed class DocumentBlockSpec
     /// <summary>Whether <see cref="ImagePath"/> was bound from record data (a placeholder in the template's path).</summary>
     public bool ImagePathFromData { get; init; }
 
+    /// <summary>An image's alternative text (bound); empty or <see langword="null"/> for a decorative image.</summary>
+    public string? AltText { get; init; }
+
     public double? WidthCm { get; init; }
 
     public double? HeightCm { get; init; }

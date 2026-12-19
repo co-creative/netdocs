@@ -242,6 +242,14 @@ public static class NetPdfCommandLine
         {
             Description = "PDF/A conformance level of every output file: pdfa-2b, pdfa-3b or none (overrides the template's conformance).",
         };
+        var tagged = new Option<bool>("--tagged")
+        {
+            Description = "Tag every output file: a structure tree from the template (headings, lists, tables, figures, links), header and footer as artifacts (as the template's tagged: true).",
+        };
+        var accessibility = new Option<string?>("--accessibility")
+        {
+            Description = "Accessibility standard of every output file: pdfua-1 or none (overrides the template's accessibility; pdfua-1 tags the PDF).",
+        };
         var assets = CreateAssetsOption();
         var report = new Option<string?>("--report")
         {
@@ -261,6 +269,8 @@ public static class NetPdfCommandLine
             name,
             force,
             conformance,
+            tagged,
+            accessibility,
             assets,
             report,
             check,
@@ -276,7 +286,9 @@ public static class NetPdfCommandLine
             parseResult.GetValue(assets),
             cancellationToken,
             parseResult.GetValue(report),
-            parseResult.GetValue(check))));
+            parseResult.GetValue(check),
+            parseResult.GetValue(tagged) ? true : null,
+            parseResult.GetValue(accessibility))));
 
         return command;
     }
@@ -531,11 +543,17 @@ public static class NetPdfCommandLine
         };
         format.AcceptOnlyFromAmong("text", "json");
 
+        var accessibility = new Option<string?>("--accessibility")
+        {
+            Description = "Accessibility standard to validate for: pdfua-1 or none (overrides the template's accessibility).",
+        };
+
         var command = new Command("validate", "Validate a template, optionally against sample JSON array data.")
         {
             template,
             data,
             conformance,
+            accessibility,
             assets,
             warningsAsErrors,
             format,
@@ -547,7 +565,8 @@ public static class NetPdfCommandLine
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
             parseResult.GetValue(warningsAsErrors),
-            parseResult.GetValue(format)));
+            parseResult.GetValue(format),
+            parseResult.GetValue(accessibility)));
 
         return command;
     }

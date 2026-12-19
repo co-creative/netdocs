@@ -37,6 +37,21 @@ public sealed record RenderSettings
     public PdfConformance? Conformance { get; init; }
 
     /// <summary>
+    /// Whether the PDF is tagged: a structure tree from the template's blocks (headings, paragraphs, lists, tables,
+    /// figures, links), with the header, footer and decoration marked as artifacts, and the document language.
+    /// Overrides the template's <c>tagged</c>; <see langword="null"/> keeps it (untagged when it has none). An
+    /// <see cref="Accessibility"/> standard always tags.
+    /// </summary>
+    public bool? Tagged { get; init; }
+
+    /// <summary>
+    /// The accessibility standard (PDF/UA-1); overrides the template's <c>accessibility</c>. <see langword="null"/>
+    /// keeps the template's (none when it has none). PDF/UA tags the PDF and needs every font declared and embedded, a
+    /// <c>documentTitle</c> and headings that don't skip levels. Combines with <see cref="Conformance"/>.
+    /// </summary>
+    public PdfAccessibility? Accessibility { get; init; }
+
+    /// <summary>
     /// Files embedded in the PDF and associated with the document, in this order. Attachments need PDF/A-3b or no
     /// conformance level; file names must be unique.
     /// </summary>

@@ -17,7 +17,7 @@ internal static partial class MarkdownTemplateParser
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
-        [""] = ["documentTitle", "brand", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
+        [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
@@ -31,7 +31,7 @@ internal static partial class MarkdownTemplateParser
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment"],
-        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment"],
+        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt"],
         ["spacer"] = ["spacingCm", "spacing"],
         ["pagebreak"] = [],
         ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths"],
@@ -96,6 +96,8 @@ internal static partial class MarkdownTemplateParser
             Fonts = look.FrontMatter.Fonts,
             Culture = look.FrontMatter.Culture,
             Conformance = frontMatter.Conformance,
+            Tagged = frontMatter.Tagged,
+            Accessibility = frontMatter.Accessibility,
             DefaultParagraphAlignment = look.FrontMatter.DefaultParagraphAlignment,
             Markdown = frontMatter.Markdown,
             Data = frontMatter.Data,
@@ -105,6 +107,7 @@ internal static partial class MarkdownTemplateParser
             Look = look.Values,
             Nodes = nodes,
             Warnings = [.. look.Warnings, .. diagnostics.Warnings()],
+            DecorativeImages = diagnostics.DecorativeImages(),
             Outline = diagnostics.Outline()
         };
     }
@@ -113,7 +116,7 @@ internal static partial class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
+            return new FrontMatter(null, null, null, [], null, null, null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
         }
 
         var closingIndex = -1;
@@ -158,6 +161,8 @@ internal static partial class MarkdownTemplateParser
         string? defaultParagraphAlignment = null;
         CultureInfo? culture = null;
         PdfConformance? conformance = null;
+        bool? tagged = null;
+        PdfAccessibility? accessibility = null;
         var markdown = MarkdownSettings.Default;
         DataShape? data = null;
         IReadOnlyList<TemplateCheck>? checks = null;
@@ -357,6 +362,29 @@ internal static partial class MarkdownTemplateParser
                 continue;
             }
 
+            if (fullPath.Length == 1 && key.Equals("tagged", StringComparison.OrdinalIgnoreCase))
+            {
+                tagged = ParseYamlScalar(rawValue).ToLowerInvariant() switch
+                {
+                    "true" => true,
+                    "false" => false,
+                    var other => throw CreateParseException(templateName, line.LineNumber, $"tagged takes 'true' or 'false', not '{other}'."),
+                };
+                continue;
+            }
+
+            if (fullPath.Length == 1 && key.Equals("accessibility", StringComparison.OrdinalIgnoreCase))
+            {
+                var name = ParseYamlScalar(rawValue);
+                accessibility = PdfAccessibilityNames.TryParse(name, out var standard)
+                    ? standard
+                    : throw CreateParseException(
+                        templateName,
+                        line.LineNumber,
+                        $"accessibility '{name}' is not a known accessibility standard; use one of {PdfAccessibilityNames.AcceptedNames}.");
+                continue;
+            }
+
             ApplyFrontMatterValue(
                 fullPath,
                 rawValue,
@@ -379,6 +407,8 @@ internal static partial class MarkdownTemplateParser
             fontSpecs,
             culture,
             conformance,
+            tagged,
+            accessibility,
             defaultParagraphAlignment,
             markdown,
             data,
@@ -973,6 +1003,8 @@ internal static partial class MarkdownTemplateParser
         IReadOnlyList<DocumentFontFamilySpec> Fonts,
         CultureInfo? Culture,
         PdfConformance? Conformance,
+        bool? Tagged,
+        PdfAccessibility? Accessibility,
         string? DefaultParagraphAlignment,
         MarkdownSettings Markdown,
         DataShape? Data,

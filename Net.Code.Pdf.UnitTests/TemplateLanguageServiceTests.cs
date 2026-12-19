@@ -355,6 +355,10 @@ public sealed class TemplateLanguageServiceTests
         Assert.Equal(["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
         Assert.Equal(["alignment"], Labels("---\ndefaults:\n  paragraph:\n    |^|"));
         Assert.Equal(["none", "pdfa-2b", "pdfa-3b"], Labels("---\nconformance: |^|"));
+        Assert.Equal(["none", "pdfua-1"], Labels("---\naccessibility: |^|"));
+        Assert.Equal(["true", "false"], Labels("---\ntagged: |^|"));
+        Assert.Contains(top, completion => completion is { Label: "tagged", Insert: "tagged: " });
+        Assert.Contains(top, completion => completion is { Label: "accessibility", Insert: "accessibility: " });
         Assert.Equal(["A4", "Letter"], Labels("---\npage:\n  size: |^|"));
         Assert.Equal(["space", "collapse"], Labels("---\nmarkdown:\n  blankLines: |^|"));
         Assert.Contains("nl-BE", Labels("---\nculture: |^|"));

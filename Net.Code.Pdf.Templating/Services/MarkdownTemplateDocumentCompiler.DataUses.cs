@@ -77,6 +77,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 }
                 case MarkdownImageNode imageNode:
                     CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: null, uses, imagePath: true);
+                    CollectPlaceholderUses(imageNode.Alt, imageNode.LineNumber, conditional, rows: null, uses);
                     break;
                 case MarkdownTableNode tableNode:
                     CollectTableUses(tableNode, conditional, rowsFrom: null, uses);
@@ -103,7 +104,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
         else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
-            CollectPlaceholderUses(ParseImageDirectiveOptions(node).Path, node.LineNumber, conditional, rows: null, uses, imagePath: true);
+            var image = ParseImageDirectiveOptions(node);
+            CollectPlaceholderUses(image.Path, node.LineNumber, conditional, rows: null, uses, imagePath: true);
+            if (image.Alt is { } alt)
+            {
+                CollectPlaceholderUses(alt, node.LineNumber, conditional, rows: null, uses);
+            }
         }
         else if (node.Table is { } table)
         {

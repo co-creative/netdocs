@@ -16,11 +16,11 @@ public sealed class CommandLineParserTests
     [Theory]
     [InlineData("merge", "--output,--force")]
     [InlineData("split", "--ranges,--output,--suffixes,--force")]
-    [InlineData("template render", "--template,--data,--output,--name,--force,--conformance,--assets,--report,--check")]
+    [InlineData("template render", "--template,--data,--output,--name,--force,--conformance,--tagged,--accessibility,--assets,--report,--check")]
     [InlineData("template layout", "--template,--data,--index,--conformance,--assets")]
     [InlineData("template check", "--template,--data,--cases,--format,--conformance,--assets")]
     [InlineData("template cases", "--template,--sample,--output,--many,--force")]
-    [InlineData("template validate", "--template,--data,--conformance,--assets,--warnings-as-errors,--format")]
+    [InlineData("template validate", "--template,--data,--conformance,--accessibility,--assets,--warnings-as-errors,--format")]
     [InlineData("template explain", "--template,--effective")]
     [InlineData("template fix", "--template,--unsafe,--dry-run")]
     public void Command_HasExactlyTheDocumentedOptions(string path, string options)

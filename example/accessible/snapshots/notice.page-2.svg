@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="595.28" height="841.89" viewBox="0 0 595.28 841.89" xml:space="preserve">
+<style>
+@font-face{font-family:"f1";src:url(data:font/ttf;base64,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) format("truetype")}
+@font-face{font-family:"f2";src:url(data:font/ttf;base64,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) format("truetype")}
+text{white-space:pre}
+</style>
+<rect width="595.28" height="841.89" fill="#ffffff"/>
+<rect x="51.02" y="51.02" width="493.23" height="19.4" fill="#11558f"/>
+<text x="54.43" y="64.79" font-family="f1" font-size="10.5" textLength="22.83" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Date</text>
+<rect x="51.02" y="51.02" width="141.73" height="19.4" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="64.79" font-family="f1" font-size="10.5" textLength="20.12" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Bins</text>
+<rect x="192.76" y="51.02" width="351.5" height="19.4" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="70.43" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="83.62" font-family="f2" font-size="10.5" textLength="88.04" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 7 April</text>
+<rect x="51.02" y="70.43" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="83.62" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="70.43" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="101.89" font-family="f2" font-size="10.5" textLength="94.13" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 14 April</text>
+<rect x="51.02" y="88.7" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="101.89" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="88.7" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="106.97" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="120.16" font-family="f2" font-size="10.5" textLength="94.13" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 21 April</text>
+<rect x="51.02" y="106.97" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="120.16" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="106.97" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="138.43" font-family="f2" font-size="10.5" textLength="94.13" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 28 April</text>
+<rect x="51.02" y="125.23" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="138.43" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="125.23" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="143.5" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="156.7" font-family="f2" font-size="10.5" textLength="86.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 5 May</text>
+<rect x="51.02" y="143.5" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="156.7" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="143.5" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="174.97" font-family="f2" font-size="10.5" textLength="92.69" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 12 May</text>
+<rect x="51.02" y="161.77" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="174.97" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="161.77" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="180.04" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="193.24" font-family="f2" font-size="10.5" textLength="92.69" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 19 May</text>
+<rect x="51.02" y="180.04" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="193.24" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="180.04" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="211.51" font-family="f2" font-size="10.5" textLength="92.69" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 26 May</text>
+<rect x="51.02" y="198.31" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="211.51" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="198.31" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="216.58" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="229.78" font-family="f2" font-size="10.5" textLength="87.92" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 2 June</text>
+<rect x="51.02" y="216.58" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="229.78" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="216.58" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="248.05" font-family="f2" font-size="10.5" textLength="87.92" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 9 June</text>
+<rect x="51.02" y="234.85" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="248.05" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="234.85" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="253.12" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="266.32" font-family="f2" font-size="10.5" textLength="94.01" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 16 June</text>
+<rect x="51.02" y="253.12" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="266.32" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="253.12" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="284.59" font-family="f2" font-size="10.5" textLength="94.01" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 23 June</text>
+<rect x="51.02" y="271.39" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="284.59" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="271.39" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="289.66" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="302.86" font-family="f2" font-size="10.5" textLength="94.01" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 30 June</text>
+<rect x="51.02" y="289.66" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="302.86" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="289.66" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="321.13" font-family="f2" font-size="10.5" textLength="84.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 7 July</text>
+<rect x="51.02" y="307.93" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="321.13" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="307.93" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="326.2" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="339.39" font-family="f2" font-size="10.5" textLength="90.49" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 14 July</text>
+<rect x="51.02" y="326.2" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="339.39" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="326.2" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="357.66" font-family="f2" font-size="10.5" textLength="90.49" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 21 July</text>
+<rect x="51.02" y="344.47" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="357.66" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="344.47" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="362.74" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="375.93" font-family="f2" font-size="10.5" textLength="90.49" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 28 July</text>
+<rect x="51.02" y="362.74" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="375.93" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="362.74" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="394.2" font-family="f2" font-size="10.5" textLength="98.81" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 4 August</text>
+<rect x="51.02" y="381" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="394.2" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="381" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="399.27" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="412.47" font-family="f2" font-size="10.5" textLength="104.9" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 11 August</text>
+<rect x="51.02" y="399.27" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="412.47" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="399.27" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="430.74" font-family="f2" font-size="10.5" textLength="104.9" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 18 August</text>
+<rect x="51.02" y="417.54" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="430.74" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="417.54" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="435.81" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="449.01" font-family="f2" font-size="10.5" textLength="104.9" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 25 August</text>
+<rect x="51.02" y="435.81" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="449.01" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="435.81" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="467.28" font-family="f2" font-size="10.5" textLength="116.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 1 September</text>
+<rect x="51.02" y="454.08" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="467.28" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="454.08" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="472.35" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="485.55" font-family="f2" font-size="10.5" textLength="116.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 8 September</text>
+<rect x="51.02" y="472.35" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="485.55" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="472.35" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="503.82" font-family="f2" font-size="10.5" textLength="122.63" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 15 September</text>
+<rect x="51.02" y="490.62" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="503.82" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="490.62" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="508.89" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="522.09" font-family="f2" font-size="10.5" textLength="122.63" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 22 September</text>
+<rect x="51.02" y="508.89" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="522.09" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="508.89" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="540.36" font-family="f2" font-size="10.5" textLength="122.63" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 29 September</text>
+<rect x="51.02" y="527.16" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="540.36" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="527.16" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="545.43" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="558.63" font-family="f2" font-size="10.5" textLength="104.61" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 6 October</text>
+<rect x="51.02" y="545.43" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="558.63" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="545.43" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="576.9" font-family="f2" font-size="10.5" textLength="110.7" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 13 October</text>
+<rect x="51.02" y="563.7" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="576.9" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="563.7" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="581.97" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="595.17" font-family="f2" font-size="10.5" textLength="110.7" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 20 October</text>
+<rect x="51.02" y="581.97" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="595.17" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="581.97" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="613.43" font-family="f2" font-size="10.5" textLength="110.7" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 27 October</text>
+<rect x="51.02" y="600.24" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="613.43" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="600.24" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="618.51" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="631.7" font-family="f2" font-size="10.5" textLength="115.04" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 3 November</text>
+<rect x="51.02" y="618.51" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="631.7" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="618.51" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="649.97" font-family="f2" font-size="10.5" textLength="121.13" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 10 November</text>
+<rect x="51.02" y="636.77" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="649.97" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="636.77" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="655.04" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="668.24" font-family="f2" font-size="10.5" textLength="121.13" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 17 November</text>
+<rect x="51.02" y="655.04" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="668.24" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="655.04" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="686.51" font-family="f2" font-size="10.5" textLength="121.13" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 24 November</text>
+<rect x="51.02" y="673.31" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="686.51" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="673.31" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="691.58" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="704.78" font-family="f2" font-size="10.5" textLength="114.19" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 1 December</text>
+<rect x="51.02" y="691.58" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="704.78" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="691.58" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="723.05" font-family="f2" font-size="10.5" textLength="114.19" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 8 December</text>
+<rect x="51.02" y="709.85" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="723.05" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="709.85" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="728.12" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="741.32" font-family="f2" font-size="10.5" textLength="120.28" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 15 December</text>
+<rect x="51.02" y="728.12" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="741.32" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="728.12" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="54.43" y="759.59" font-family="f2" font-size="10.5" textLength="120.28" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 22 December</text>
+<rect x="51.02" y="746.39" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="759.59" font-family="f2" font-size="10.5" textLength="109.95" lengthAdjust="spacingAndGlyphs" fill="#000000">General waste and food</text>
+<rect x="192.76" y="746.39" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<rect x="51.02" y="764.66" width="493.23" height="18.27" fill="#f8f8f8"/>
+<text x="54.43" y="777.86" font-family="f2" font-size="10.5" textLength="120.28" lengthAdjust="spacingAndGlyphs" fill="#000000">Wednesday 29 December</text>
+<rect x="51.02" y="764.66" width="141.73" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="196.16" y="777.86" font-family="f2" font-size="10.5" textLength="154.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Recycling, garden waste and food</text>
+<rect x="192.76" y="764.66" width="351.5" height="18.27" fill="none" stroke="#000000" stroke-width="0.5"/>
+<text x="242.06" y="34.39" font-family="f2" font-size="9" textLength="111.15" lengthAdjust="spacingAndGlyphs" fill="#808080">Northwind Borough Council</text>
+<text x="183.36" y="803.66" font-family="f2" font-size="9" textLength="228.56" lengthAdjust="spacingAndGlyphs" fill="#808080">Northwind Borough Council, 1 Market Square, Northwind</text>
+<text x="275.18" y="814.46" font-family="f2" font-size="9" textLength="44.92" lengthAdjust="spacingAndGlyphs" fill="#808080">Page 2 of 2</text>
+</svg>

@@ -12,6 +12,9 @@ internal sealed record LaidOutDocument(double PageWidth, double PageHeight, IRea
 {
     /// <summary>What layout met on the way (overflow, page breaks, ...), in order; the painter ignores them.</summary>
     public IReadOnlyList<LayoutEvent> Events { get; init; } = [];
+
+    /// <summary>The logical structure: an element per block and the element of every content item.</summary>
+    public DocumentStructure Structure { get; init; } = new();
 }
 
 internal sealed record LaidOutPage(int Number, IReadOnlyList<LaidOutItem> Items)

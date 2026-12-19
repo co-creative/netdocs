@@ -51,6 +51,9 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
 {
     public DocumentContainerKind Kind { get; } = kind;
 
+    /// <summary>The list a list item belongs to (shared by its items, compared by reference); null for a block quote.</summary>
+    public object? List { get; init; }
+
     public double Indent { get; } = indent;
 
     public string? Marker { get; } = marker;
@@ -71,7 +74,11 @@ internal sealed record TextBlock(
     TextAlignment Alignment,
     double SpaceAfter,
     bool KeepTogether,
-    FramePosition? Position) : LayoutBlock(Index);
+    FramePosition? Position) : LayoutBlock(Index)
+{
+    /// <summary>The heading level (1 to 6), or 0 for a paragraph.</summary>
+    public int HeadingLevel { get; init; }
+}
 
 /// <summary>A table column; the header cell's spans already carry the header row's bold face.</summary>
 internal sealed record TableColumn(IReadOnlyList<StyledText> Header, double? Width, TextAlignment Alignment);
@@ -103,6 +110,9 @@ internal sealed record ImageBlock(
 {
     /// <summary>The data paths the image path was bound from.</summary>
     public IReadOnlyList<string> DataPaths { get; init; } = [];
+
+    /// <summary>The alternative text; empty or <see langword="null"/> for a decorative image.</summary>
+    public string? Alt { get; init; }
 }
 
 internal sealed record DividerBlock(int Index) : LayoutBlock(Index);
@@ -197,7 +207,7 @@ internal static class LayoutBlockMapper
                 columns[list] = column;
             }
 
-            mapped = new LayoutContainer(DocumentContainerKind.ListItem, column + MarkerGap, container.Marker, column);
+            mapped = new LayoutContainer(DocumentContainerKind.ListItem, column + MarkerGap, container.Marker, column) { List = list };
         }
 
         containers[container] = mapped;
@@ -264,7 +274,10 @@ internal static class LayoutBlockMapper
                 ParseAlignment(block.Alignment),
                 HeadingSpaceAfter,
                 KeepTogether: true,
-                MapPosition(block));
+                MapPosition(block))
+            {
+                HeadingLevel = Math.Clamp(block.Level ?? 1, 1, 6)
+            };
         }
 
         if (Is(block, DocumentBlockTypes.Paragraph))
@@ -318,7 +331,8 @@ internal static class LayoutBlockMapper
                 ParseAlignment(block.Alignment),
                 MapPosition(block))
             {
-                DataPaths = block.DataPaths
+                DataPaths = block.DataPaths,
+                Alt = block.AltText
             };
         }
 

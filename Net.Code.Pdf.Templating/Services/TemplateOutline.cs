@@ -18,6 +18,7 @@ internal sealed class BodyDiagnostics
 {
     private readonly List<Entry> _entries = [];
     private readonly List<(TemplateWarning Warning, Entry? Entry)> _warnings = [];
+    private readonly List<TemplateWarning> _decorativeImages = [];
 
     /// <summary>
     /// The warnings, by line (in reading order within a line), read-only: a parsed template is shared between
@@ -42,6 +43,14 @@ internal sealed class BodyDiagnostics
         _entries.Add(entry);
         return entry;
     }
+
+    /// <summary>
+    /// The images without alternative text, each as a <see cref="TemplateWarningCodes.DecorativeImage"/> warning with
+    /// its range; reported only under PDF/UA, so kept apart from <see cref="Warnings"/>.
+    /// </summary>
+    public IReadOnlyList<TemplateWarning> DecorativeImages() => Array.AsReadOnly(_decorativeImages.ToArray());
+
+    internal void AddDecorativeImage(TemplateWarning warning) => _decorativeImages.Add(warning);
 
     /// <summary>Adds a warning about <paramref name="entry"/>'s block; without it, about the last block at or before its line.</summary>
     internal void Warn(Entry? entry, string code, int line, string message, WarningLocation? location = null)
@@ -72,4 +81,5 @@ internal static class TemplateWarningCodes
     public const string UndefinedReference = "UNDEFINED_REFERENCE";
     public const string CollapsedBlankLines = "COLLAPSED_BLANK_LINES";
     public const string BrandOverride = "BRAND_OVERRIDE";
+    public const string DecorativeImage = "DECORATIVE_IMAGE";
 }

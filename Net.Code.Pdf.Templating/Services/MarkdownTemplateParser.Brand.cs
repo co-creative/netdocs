@@ -30,7 +30,7 @@ internal static partial class MarkdownTemplateParser
             brandName,
             lineNumber,
             $"A brand file can't set '{key}'; it takes {string.Join(", ", BrandKeys)}. Content keys (documentTitle, " +
-            "conformance, markdown, data, checks) stay in the template, and a brand file can't name another brand." +
+            "conformance, tagged, accessibility, markdown, data, checks) stay in the template, and a brand file can't name another brand." +
             NameSuggestion.DidYouMean(key, BrandKeys));
     }
 

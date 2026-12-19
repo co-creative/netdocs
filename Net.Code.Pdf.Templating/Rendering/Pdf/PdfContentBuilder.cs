@@ -13,14 +13,15 @@ internal sealed class PdfContentBuilder
     private readonly ArrayBufferWriter<byte> _buffer = new();
     private int _stateDepth;
     private bool _inText;
+    private int _markedDepth;
 
     public ReadOnlySpan<byte> WrittenSpan => _buffer.WrittenSpan;
 
     public byte[] ToArray()
     {
-        if (_stateDepth != 0 || _inText)
+        if (_stateDepth != 0 || _inText || _markedDepth != 0)
         {
-            throw new InvalidOperationException("The content stream has an unbalanced q/Q or BT/ET.");
+            throw new InvalidOperationException("The content stream has an unbalanced q/Q, BT/ET or BDC/EMC.");
         }
 
         return _buffer.WrittenSpan.ToArray();
@@ -197,6 +198,36 @@ internal sealed class PdfContentBuilder
         Name("Pattern").Operator("cs").Name(resourceName).Operator("scn");
 
     /// <summary>Strokes with a pattern resource: <c>/Pattern CS /name SCN</c>.</summary>
+    /// <summary>Starts content of a structure element: <c>/Tag &lt;&lt;/MCID n&gt;&gt; BDC</c>.</summary>
+    public PdfContentBuilder BeginMarkedContent(string tag, int markedContentId)
+    {
+        _markedDepth++;
+        Name(tag);
+        Ascii("<</MCID ");
+        Ascii(PdfNumber.Format(markedContentId));
+        Ascii(">> ");
+        return Operator("BDC");
+    }
+
+    /// <summary>Starts page furniture, which isn't part of the structure: <c>/Artifact BMC</c>.</summary>
+    public PdfContentBuilder BeginArtifact()
+    {
+        _markedDepth++;
+        return Name("Artifact").Operator("BMC");
+    }
+
+    /// <summary>Ends the innermost marked content (<c>EMC</c>).</summary>
+    public PdfContentBuilder EndMarkedContent()
+    {
+        if (_markedDepth == 0)
+        {
+            throw new InvalidOperationException("EMC without a matching BDC or BMC.");
+        }
+
+        _markedDepth--;
+        return Operator("EMC");
+    }
+
     public PdfContentBuilder SetStrokePattern(string resourceName) =>
         Name("Pattern").Operator("CS").Name(resourceName).Operator("SCN");
 

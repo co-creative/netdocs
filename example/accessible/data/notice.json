@@ -1,0 +1,234 @@
+[
+  {
+    "year": 2027,
+    "name": "Ms A. Example",
+    "address": "12 Orchard Lane, Northwind",
+    "reference": "WC-2027-04817",
+    "due": "2027-03-31",
+    "total": 312.4,
+    "charges": [
+      {
+        "service": "General waste collection",
+        "amount": 168.0
+      },
+      {
+        "service": "Recycling collection",
+        "amount": 96.0
+      },
+      {
+        "service": "Garden waste collection",
+        "amount": 48.4
+      }
+    ],
+    "collections": [
+      {
+        "date": "2027-01-06",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-01-13",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-01-20",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-01-27",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-02-03",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-02-10",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-02-17",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-02-24",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-03-03",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-03-10",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-03-17",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-03-24",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-03-31",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-04-07",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-04-14",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-04-21",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-04-28",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-05-05",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-05-12",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-05-19",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-05-26",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-06-02",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-06-09",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-06-16",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-06-23",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-06-30",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-07-07",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-07-14",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-07-21",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-07-28",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-08-04",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-08-11",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-08-18",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-08-25",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-09-01",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-09-08",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-09-15",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-09-22",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-09-29",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-10-06",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-10-13",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-10-20",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-10-27",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-11-03",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-11-10",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-11-17",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-11-24",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-12-01",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-12-08",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-12-15",
+        "bins": "Recycling, garden waste and food"
+      },
+      {
+        "date": "2027-12-22",
+        "bins": "General waste and food"
+      },
+      {
+        "date": "2027-12-29",
+        "bins": "Recycling, garden waste and food"
+      }
+    ]
+  }
+]

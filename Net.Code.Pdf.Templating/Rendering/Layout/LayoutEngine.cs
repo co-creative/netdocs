@@ -198,6 +198,16 @@ internal static class LayoutEngine
         private PartBuilder? _part;
         private int? _bandPage;
 
+        // The logical structure (tagged PDF): the element content items go to (null: page furniture), the elements of
+        // block quotes and list items, the list element of each list, the body of each list item, and the link the
+        // last placed line ended in (a link that wraps stays one element).
+        private readonly DocumentStructure _structure = new();
+        private StructureNode? _node;
+        private readonly Dictionary<LayoutContainer, StructureNode> _containerNodes = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, StructureNode> _listNodes = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<StructureNode, StructureNode> _itemBodies = new(ReferenceEqualityComparer.Instance);
+        private (StructureNode Node, string Uri)? _openLink;
+
         public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
         {
             _resources = resources;
@@ -265,6 +275,8 @@ internal static class LayoutEngine
         public void Add(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
         {
             Begin(new Origin(KindOf(block), block.Line > 0 ? block.Line : null, block is ImageBlock imageBlock ? imageBlock.DataPaths : [], null));
+            _node = StructureOf(block);
+            _openLink = null;
             (_frameLeft, _frameWidth) = FrameOf(block);
             CloseQuoteRules(block);
             AddSpaceBefore(block);
@@ -339,6 +351,8 @@ internal static class LayoutEngine
 
             _quoteRules.Clear();
 
+            // The bands are page furniture.
+            _node = null;
             var bandFont = _resources.GetFont(FontStyle.Regular);
             var bandLineHeight = bandFont.LineHeight(BandFontSize);
             var pageCount = _pages.Count;
@@ -373,7 +387,7 @@ internal static class LayoutEngine
             }
 
             _bandPage = null;
-            return new LaidOutDocument(_pageWidth, _pageHeight, pages) { Events = _events.ToArray() };
+            return new LaidOutDocument(_pageWidth, _pageHeight, pages) { Events = _events.ToArray(), Structure = _structure };
         }
 
         // The first page, without an event.
@@ -440,6 +454,95 @@ internal static class LayoutEngine
             item = item with { Line = _origin.Line };
             _pages[CurrentPage].Add(item);
             Part()?.Items.Add(item);
+
+            // Lines and rectangles (borders, fills, rules, dividers) are always page furniture.
+            if (_node is not null && item is TextRun or ImageItem or LinkItem)
+            {
+                _structure.Add(item, _node);
+            }
+        }
+
+        /// <summary>
+        /// The structure element of a block's content: a heading by level, a paragraph, code, a table (its rows and
+        /// cells are added as they are placed) or a figure with alternative text, inside the elements of its block
+        /// quotes and list items. Null for what has no content (a divider, a spacer) and for a decorative image.
+        /// </summary>
+        private StructureNode? StructureOf(LayoutBlock block)
+        {
+            var role = block switch
+            {
+                TextBlock { KeepTogether: true } heading => StructureNode.Heading(heading.HeadingLevel),
+                TextBlock => StructureRole.P,
+                CodeBlock => StructureRole.Code,
+                TableBlock => StructureRole.Table,
+                ImageBlock image when !string.IsNullOrWhiteSpace(image.Alt) => StructureRole.Figure,
+                _ => (StructureRole?)null
+            };
+
+            if (role is not { } known)
+            {
+                return null;
+            }
+
+            return new StructureNode(known, ContainerParent(block.Containers, block.Containers.Count))
+            {
+                Alt = block is ImageBlock { Alt: { } alt } ? alt.Trim() : null
+            };
+        }
+
+        /// <summary>
+        /// The element inside the first <paramref name="count"/> containers: the document, a block quote, or the body
+        /// of a list item; the elements are created when first needed.
+        /// </summary>
+        private StructureNode ContainerParent(IReadOnlyList<LayoutContainer> containers, int count)
+        {
+            var parent = _structure.Root;
+            for (var index = 0; index < count; index++)
+            {
+                var node = ContainerNode(containers[index], parent);
+                if (containers[index].Kind == DocumentContainerKind.ListItem)
+                {
+                    if (!_itemBodies.TryGetValue(node, out var body))
+                    {
+                        body = new StructureNode(StructureRole.LBody, node);
+                        _itemBodies[node] = body;
+                    }
+
+                    node = body;
+                }
+
+                parent = node;
+            }
+
+            return parent;
+        }
+
+        // A block quote's element, or a list item's (in its list's element, created with the first item).
+        private StructureNode ContainerNode(LayoutContainer container, StructureNode parent)
+        {
+            if (_containerNodes.TryGetValue(container, out var node))
+            {
+                return node;
+            }
+
+            if (container.Kind == DocumentContainerKind.Quote)
+            {
+                node = new StructureNode(StructureRole.BlockQuote, parent);
+            }
+            else
+            {
+                var key = container.List ?? container;
+                if (!_listNodes.TryGetValue(key, out var list))
+                {
+                    list = new StructureNode(StructureRole.L, parent);
+                    _listNodes[key] = list;
+                }
+
+                node = new StructureNode(StructureRole.LI, list);
+            }
+
+            _containerNodes[container] = node;
+            return node;
         }
 
         // Extends the box of the current part.
@@ -489,13 +592,19 @@ internal static class LayoutEngine
         private void Placed(LayoutBlock block, double top, double bottom, double baseline)
         {
             var left = _left;
-            foreach (var container in block.Containers)
+            for (var level = 0; level < block.Containers.Count; level++)
             {
+                var container = block.Containers[level];
                 if (container.Kind == DocumentContainerKind.ListItem && container.Marker is { } marker && _placedMarkers.Add(container))
                 {
                     var font = _resources.GetFont(FontStyle.Regular);
                     var width = font.MeasureWidth(marker, BaseFontSize);
+
+                    // The marker is the item's label, before its body whatever was placed first.
+                    var content = _node;
+                    _node = ContainerNode(container, ContainerParent(block.Containers, level)).AddFirst(StructureRole.Lbl);
                     Emit(new TextRun(marker, FontStyle.Regular, BaseFontSize, left + container.MarkerColumn - width, baseline, width, RgbColor.Black));
+                    _node = content;
                 }
                 else if (container.Kind == DocumentContainerKind.Quote)
                 {
@@ -1007,13 +1116,17 @@ internal static class LayoutEngine
                 NewPage(PageBreakCause.Content);
             }
 
-            // The report lists the table's part on each page, then its rows.
+            // The report lists the table's part on each page, then its rows. In the structure the header row is the
+            // table's head; repeated on a later page it is page furniture.
             var tableOrigin = _origin;
+            var tableNode = _node;
+            StructureNode? body = null;
             var tablePart = Part();
             var partStart = true;
             if (header is not null)
             {
-                PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null);
+                var head = tableNode is null ? null : new StructureNode(StructureRole.THead, tableNode);
+                PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, head);
                 partStart = false;
             }
 
@@ -1034,17 +1147,23 @@ internal static class LayoutEngine
                             tableOrigin.Line,
                             DataPath: null,
                             "The table's header row is repeated at the top of the page."));
-                        PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null);
+                        PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
                         partStart = false;
                     }
                 }
 
                 RgbColor? fill = table.Zebra && rowIndex % 2 == 1 ? ZebraColor : null;
-                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, RgbColor.Black, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex);
+                if (tableNode is not null)
+                {
+                    body ??= new StructureNode(StructureRole.TBody, tableNode);
+                }
+
+                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, RgbColor.Black, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex, body);
                 partStart = false;
             }
 
             Begin(tableOrigin);
+            _node = tableNode;
             _cursor += TableSpaceAfter;
         }
 
@@ -1084,8 +1203,13 @@ internal static class LayoutEngine
             TableBorders borders,
             bool firstOnPage,
             PartBuilder? tablePart,
-            int? rowIndex)
+            int? rowIndex,
+            StructureNode? group)
         {
+            // The row's element in its group (head or body), a cell element per column; none for a repeated header.
+            var tableNode = _node;
+            var structureRow = group is null ? null : new StructureNode(StructureRole.TR, group);
+            _node = null;
             var tableWidth = widths.Sum();
             var left = _frameLeft;
             var tableLine = _origin.Line;
@@ -1112,6 +1236,8 @@ internal static class LayoutEngine
             var x = left;
             for (var column = 0; column < widths.Count; column++)
             {
+                _node = structureRow is null ? null : new StructureNode(rowIndex is null ? StructureRole.TH : StructureRole.TD, structureRow);
+                _openLink = null;
                 var lines = row.Cells[column];
                 for (var i = 0; i < lines.Count; i++)
                 {
@@ -1134,6 +1260,7 @@ internal static class LayoutEngine
                 x += widths[column];
             }
 
+            _node = tableNode;
             Placed(table, _cursor, _cursor + row.Height, MarkerBaseline(_cursor + verticalPadding));
             _cursor += row.Height;
         }
@@ -1167,8 +1294,22 @@ internal static class LayoutEngine
             RgbColor linkColor)
         {
             var baseline = top + metrics.Ascent;
-            foreach (var segment in line.Segments)
+
+            // In the structure, each link is a Link element in the block's element: neighbouring segments with the
+            // same link share it, and so does a link continued from the end of the previous line.
+            var content = _node;
+            var links = new StructureNode?[line.Segments.Count];
+            for (var index = 0; index < line.Segments.Count; index++)
             {
+                var segment = line.Segments[index];
+                if (content is not null && segment.Link is { } uri)
+                {
+                    links[index] = index > 0 && line.Segments[index - 1].Link == uri ? links[index - 1]
+                        : index == 0 && _openLink is { } open && open.Uri == uri && open.Node.Parent == content ? open.Node
+                        : new StructureNode(StructureRole.Link, content);
+                }
+
+                _node = links[index] ?? content;
                 Emit(new TextRun(
                     segment.Text,
                     segment.Style ?? style,
@@ -1184,6 +1325,10 @@ internal static class LayoutEngine
                 });
             }
 
+            _openLink = line.Segments.Count != 0 && line.Segments[^1].Link is { } last && links[^1] is { } lastNode
+                ? (lastNode, last)
+                : null;
+
             // One clickable area per run of neighbouring segments with the same link, over the line's height.
             for (var i = 0; i < line.Segments.Count; i++)
             {
@@ -1193,14 +1338,17 @@ internal static class LayoutEngine
                 }
 
                 var first = line.Segments[i];
+                _node = links[i] ?? content;
                 while (i + 1 < line.Segments.Count && line.Segments[i + 1].Link == link)
                 {
                     i++;
                 }
 
-                var last = line.Segments[i];
-                Emit(new LinkItem(link, left + first.Offset, top, last.Offset + last.Width - first.Offset, metrics.LineHeight));
+                var end = line.Segments[i];
+                Emit(new LinkItem(link, left + first.Offset, top, end.Offset + end.Width - first.Offset, metrics.LineHeight));
             }
+
+            _node = content;
         }
 
         /// <summary>

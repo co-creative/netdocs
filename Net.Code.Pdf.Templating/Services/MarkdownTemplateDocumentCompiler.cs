@@ -305,6 +305,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 case MarkdownImageNode imageNode:
                     ValidatePlaceholders(imageNode.Path, imageNode.LineNumber);
+                    ValidatePlaceholders(imageNode.Alt, imageNode.LineNumber);
                     break;
                 case MarkdownThematicBreakNode:
                     break;
@@ -397,7 +398,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
         else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
-            ValidatePlaceholders(ParseImageDirectiveOptions(node).Path, node.LineNumber);
+            var image = ParseImageDirectiveOptions(node);
+            ValidatePlaceholders(image.Path, node.LineNumber);
+            ValidatePlaceholders(image.Alt ?? string.Empty, node.LineNumber);
         }
         else if (node.Table is { } table)
         {
@@ -608,6 +611,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     Type = DocumentBlockTypes.Image,
                     ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber, dataPaths),
                     ImagePathFromData = ContainsPlaceholder(imageNode.Path),
+                    AltText = Interpolate(imageNode.Alt, context, imageNode.LineNumber),
                     DataPaths = dataPaths,
                     Containers = containers
                 });
@@ -955,6 +959,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 Type = DocumentBlockTypes.Image,
                 ImagePath = Interpolate(options.Path, context, node.LineNumber, dataPaths),
                 ImagePathFromData = ContainsPlaceholder(options.Path),
+                AltText = options.Alt is null ? null : Interpolate(options.Alt, context, node.LineNumber),
                 DataPaths = dataPaths,
                 LeftCm = options.LeftCm,
                 TopCm = options.TopCm,
@@ -1029,7 +1034,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableDoubleAttribute(node, "width", "widthCm"),
             ParseNullableDoubleAttribute(node, "height", "heightCm"),
             ParseNullableBooleanAttribute(node, "keepAspectRatio"),
-            ParseNullableStringAttribute(node, "alignment"));
+            ParseNullableStringAttribute(node, "alignment"),
+            ParseNullableStringAttribute(node, "alt"));
     }
 
     private SpacerDirectiveOptions ParseSpacerDirectiveOptions(MarkdownDirectiveNode node)
@@ -1753,7 +1759,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         double? WidthCm,
         double? HeightCm,
         bool? KeepAspectRatio,
-        string? Alignment);
+        string? Alignment,
+        string? Alt);
 
     private readonly record struct SpacerDirectiveOptions(double SpacingCm);
 

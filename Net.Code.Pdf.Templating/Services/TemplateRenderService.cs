@@ -107,7 +107,13 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var records = ResolveRecords(options.Records, options.TemplateName!);
         var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
-        var settings = new RenderSettings { Conformance = options.Conformance, IncludeLayoutReport = options.ReportPath is not null };
+        var settings = new RenderSettings
+        {
+            Conformance = options.Conformance,
+            Tagged = options.Tagged,
+            Accessibility = options.Accessibility,
+            IncludeLayoutReport = options.ReportPath is not null
+        };
         var archive = template.ResolveArchiving(settings, recordLabel: null);
         var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
         var reportPaths = options.ReportPath is { } reportPath
@@ -163,7 +169,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         cancellationToken.ThrowIfCancellationRequested();
         staging.Commit();
 
-        return new RenderResult([.. outputPaths, .. reportPaths ?? []]) { Warnings = template.Warnings };
+        return new RenderResult([.. outputPaths, .. reportPaths ?? []]) { Warnings = template.WarningsFor(archive.Accessibility) };
     }
 
     /// <summary>The code of a diagnostic about a record of the data (it names the record in its message).</summary>
@@ -191,15 +197,18 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         DocumentTemplate template;
         IReadOnlyList<JsonElement> records;
         PdfConformance conformance;
+        IReadOnlyList<TemplateWarning> warnings;
         try
         {
             template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
-            conformance = template
-                .ResolveArchiving(new RenderSettings { Conformance = options.Conformance }, recordLabel: null)
-                .Conformance;
+            var archive = template.ResolveArchiving(
+                new RenderSettings { Conformance = options.Conformance, Accessibility = options.Accessibility },
+                recordLabel: null);
+            conformance = archive.Conformance;
+            warnings = template.WarningsFor(archive.Accessibility);
             if (options.Records is null)
             {
-                return TemplateValidationReport.From(ValidationResult.Success(), template.Warnings) with { Brand = template.Brand?.Path };
+                return TemplateValidationReport.From(ValidationResult.Success(), warnings) with { Brand = template.Brand?.Path };
             }
 
             records = ResolveRecords(options.Records.Value, options.TemplateName!);
@@ -243,7 +252,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
 
         return new TemplateValidationReport(errors.Count == 0, errors)
         {
-            Warnings = template.Warnings,
+            Warnings = warnings,
             ErrorDiagnostics = recordDiagnostics,
             Brand = template.Brand?.Path,
         };

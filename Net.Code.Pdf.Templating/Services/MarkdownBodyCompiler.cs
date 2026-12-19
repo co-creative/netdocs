@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Markdown;
 
@@ -189,7 +190,14 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.Paragraph:
                 if (block.FirstChild is { Kind: MdKind.Image } image && image.Next is null)
                 {
-                    return new MarkdownImageNode(context.Line(line), context.Placeholders.Restore(image.Destination) ?? string.Empty);
+                    var path = context.Placeholders.Restore(image.Destination) ?? string.Empty;
+                    var alt = PlainText(image, context);
+                    if (alt.Length == 0)
+                    {
+                        AddDecorativeImage(line, "![", path, $"Write a description in the brackets ('![a description]({path})')", context);
+                    }
+
+                    return new MarkdownImageNode(context.Line(line), path, alt);
                 }
 
                 return new MarkdownParagraphNode(context.Line(line), CompileInlines(block, context));
@@ -250,6 +258,26 @@ internal static partial class MarkdownBodyCompiler
             default:
                 throw context.Error(line, $"Unexpected Markdown block '{block.Kind}'.");
         }
+    }
+
+    /// <summary>
+    /// Records an image without alternative text: decorative, so a tagged PDF writes it as an artifact. Its range runs
+    /// from <paramref name="start"/> (<c>![</c> or <c>:::</c>) to the end of the line.
+    /// </summary>
+    private static void AddDecorativeImage(int bodyLine, string start, string path, string instead, Context context)
+    {
+        var column = Math.Max(0, context.Source.Text(bodyLine).IndexOf(start, StringComparison.Ordinal));
+        var range = context.Source.Rest(bodyLine, column);
+        context.Diagnostics.AddDecorativeImage(new TemplateWarning(
+            TemplateWarningCodes.DecorativeImage,
+            range.Line,
+            $"The image '{path}' has no alternative text, so it is decorative: PDF/UA writes it as an artifact that " +
+            $"assistive technology skips. {instead} if the image carries meaning.")
+        {
+            Column = range.Column,
+            EndLine = range.EndLine,
+            EndColumn = range.EndColumn,
+        });
     }
 
     // The warnings a block gives by itself: what CommonMark read differs from what the text looks like.
@@ -461,6 +489,11 @@ internal static partial class MarkdownBodyCompiler
             attributes,
             bodyLines,
             context.TemplateName);
+        if (directive.Name == "image" && (!attributes.TryGetValue("alt", out var alt) || string.IsNullOrWhiteSpace(alt)))
+        {
+            var path = attributes.GetValueOrDefault("path") ?? attributes.GetValueOrDefault("imagePath") ?? string.Empty;
+            AddDecorativeImage(block.StartLine, ":::", path, "Add a description with alt=\"...\"", context);
+        }
 
         // A :::paragraph body is inline Markdown (the block parser made it a paragraph child).
         return directive.Name == "paragraph"

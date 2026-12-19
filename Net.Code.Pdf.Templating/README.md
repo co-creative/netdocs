@@ -71,6 +71,9 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 - Archiving: PDF/A-2b and PDF/A-3b (`RenderSettings.Conformance` or `conformance: pdfa-3b`), file attachments with
   their relationship (`PdfAttachment`, for example the UBL or CII XML of an invoice) and custom XMP metadata. The
   library knows no invoice formats: what is attached is the application's business.
+- Accessibility: tagged PDF with a structure tree read from the template (`tagged: true` or
+  `RenderSettings.Tagged`), and PDF/UA-1 (`accessibility: pdfua-1` or `RenderSettings.Accessibility`), alone or with
+  PDF/A, its rules checked at validation.
 - Verifiable: `LayoutAsync` returns a layout report (pages, blocks, the template line and data path of every text,
   and events such as overflow), `CheckAsync` evaluates the `checks:` declared in the template (page count, fields on
   a page, no overflow, every field used), `GenerateEdgeCases` makes records that each vary one field (long and

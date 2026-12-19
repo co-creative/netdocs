@@ -15,23 +15,36 @@ namespace Net.Code.Pdf.Templating.Validation;
 internal static partial class ArchivingValidator
 {
     /// <summary>
-    /// A conformant PDF embeds every font: the document's font family must be a declared TrueType font, and so must
-    /// the code family when the template has code (<paramref name="usesCodeFont"/>).
+    /// A conformant PDF (PDF/A, and PDF/UA) embeds every font: the document's font family must be a declared TrueType
+    /// font, and so must the code family when the template has code (<paramref name="usesCodeFont"/>). With both a
+    /// conformance level and an accessibility standard, one error names both.
     /// </summary>
     public static IReadOnlyList<string> ValidateFonts(
         PdfConformance conformance,
         DocumentThemeSpec? theme,
         IReadOnlyList<DocumentFontFamilySpec> fonts,
-        bool usesCodeFont = false)
+        bool usesCodeFont = false,
+        PdfAccessibility accessibility = PdfAccessibility.None)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
-        if (conformance == PdfConformance.None)
+        var levels = new List<string>();
+        if (conformance != PdfConformance.None)
+        {
+            levels.Add(PdfConformanceNames.ToDisplayName(conformance));
+        }
+
+        if (accessibility != PdfAccessibility.None)
+        {
+            levels.Add(PdfAccessibilityNames.ToDisplayName(accessibility));
+        }
+
+        if (levels.Count == 0)
         {
             return [];
         }
 
-        var level = PdfConformanceNames.ToDisplayName(conformance);
+        var level = levels.Count == 1 ? $"{levels[0]} requires" : $"{string.Join(" and ", levels)} require";
         var errors = new List<string>();
         if (FontRegistry.TryResolve(theme?.FontName, fonts, out var family) && family.IsStandard)
         {
@@ -39,7 +52,7 @@ internal static partial class ArchivingValidator
                 ? $"theme.fontName is not set, so the standard font {family.Name} is used"
                 : $"theme.fontName '{theme.FontName.Trim()}' is the standard font {family.Name}";
             errors.Add(
-                $"{source}, which is not embedded; {level} requires every font to be embedded: declare a TrueType font " +
+                $"{source}, which is not embedded; {level} every font to be embedded: declare a TrueType font " +
                 "in the fonts section and use it as theme.fontName.");
         }
 
@@ -49,7 +62,7 @@ internal static partial class ArchivingValidator
                 ? $"the template has code and theme.codeFontName is not set, so the standard font {code.Name} is used"
                 : $"the template has code and theme.codeFontName '{theme.CodeFontName.Trim()}' is the standard font {code.Name}";
             errors.Add(
-                $"{source}, which is not embedded; {level} requires every font to be embedded: declare a TrueType font " +
+                $"{source}, which is not embedded; {level} every font to be embedded: declare a TrueType font " +
                 "in the fonts section and use it as theme.codeFontName.");
         }
 
