@@ -43,8 +43,7 @@ the same layout that is painted, so its pages and boxes match the PDF.
 The report SHALL list layout events with their page, box, template line and data path: `OVERFLOW` (content wider or
 taller than its box, or a word broken because it didn't fit the line), `PAGE_BREAK` (with the cause: content, an
 explicit break, or keeping a heading with its next block), `HEADER_REPEATED`, `WIDOW` and `ORPHAN` (a single line of
-a paragraph alone at the top or bottom of a page), and `FONT_FALLBACK` (a font name that is neither declared nor a standard font name or alias,
-reported once per name; standard fonts named on purpose give no event).
+a paragraph alone at the top or bottom of a page).
 
 #### Scenario: Long name in a narrow column
 - **WHEN** a table column 60 points wide gets a word 90 points wide from `customer.name`

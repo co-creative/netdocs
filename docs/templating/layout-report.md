@@ -147,7 +147,5 @@ Types:
 - `HEADER_REPEATED`: a table's header row is repeated at the top of a page; `box` is the repeated row.
 - `ORPHAN`: the first line of a paragraph of several lines is alone at the bottom of a page; `box` is that line.
 - `WIDOW`: the last line of a paragraph of several lines is alone at the top of a page; `box` is that line.
-- `FONT_FALLBACK`: reserved for a font name that is neither declared nor a standard font. Such a name fails
-  validation today, so no report has this event yet.
 
 Events describe what layout did; they don't change it, and they don't fail a render. The examples have no `OVERFLOW`.

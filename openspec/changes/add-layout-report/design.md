@@ -56,9 +56,8 @@ them twice); `LayoutEngine` turns the marks into `OVERFLOW` events where it plac
 cell's box, and reports page breaks with their cause, repeated headers, keep-with-next, widows and orphans when it
 places blocks. Events are collected while placing, never by re-analysing the output.
 
-`FONT_FALLBACK` (a font name neither declared nor standard) can't happen today: such a name is a validation error
-(`DocumentTemplateSpecValidator`, `DocumentResources`) before layout. The event type exists so the JSON vocabulary is
-stable; it is never emitted until a font fallback exists.
+There is no font fallback event: a font name that is neither declared nor standard is a validation error
+(`DocumentTemplateSpecValidator`, `DocumentResources`) before layout, so layout never meets one.
 
 ### Blocks in the layout
 

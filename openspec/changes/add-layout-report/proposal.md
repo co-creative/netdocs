@@ -2,7 +2,7 @@
 
 To check a rendered PDF today, an agent or a person has to look at it. An agent can't do that reliably, and a person
 misses details: a name that overflows its column on page 3 of record 17, a heading left alone at the bottom of a
-page, a font fallback. The layout engine already knows every one of these facts, but it throws them away after
+page. The layout engine already knows every one of these facts, but it throws them away after
 painting. It also doesn't keep where content came from: layout blocks don't carry the template line or the data path
 they were built from, so no message can point back to the source.
 
@@ -18,8 +18,8 @@ pages that agents read instead of pixels, and that later changes build on (`add-
 - **Layout report:** a JSON document per rendered record with the page size, and per page the blocks with their kind,
   box (x, y, width, height in points), template line, data paths and text. It also lists **layout events**: overflow
   (text or an image wider than its box, a word broken because it didn't fit), page breaks with their cause, a table
-  header repeated, a heading kept with its next block, a widow or orphan line, and a font name that is neither
-  declared nor a standard font (reported once per name).
+  header repeated, a heading kept with its next block, and a widow or orphan line. (A font name that is neither
+  declared nor a standard font is a validation error before layout, so it is no event.)
 - **Library:** `DocumentTemplate.LayoutAsync(record, ...)` returns a `LayoutReport` without writing a PDF;
   `RenderSettings.IncludeLayoutReport` returns it next to the PDF bytes. The report's JSON form is stable and
   versioned (`"reportVersion": 1`).

@@ -14,10 +14,7 @@
 - [x] 2.1 `OVERFLOW` and broken words in `TextLayouter`; image wider than its box (a positioned image past the page
   edge: a flow image is scaled to its box)
 - [x] 2.2 `PAGE_BREAK` with cause, `HEADER_REPEATED`, keep-with-next in `LayoutEngine`
-- [ ] 2.3 `WIDOW`, `ORPHAN`, `FONT_FALLBACK`; tests per event. `WIDOW` and `ORPHAN` are done and tested.
-  `FONT_FALLBACK` is open: a font name that is neither declared nor standard is a validation error before layout,
-  so the event can't occur. The type is in the model and the JSON vocabulary; the spec's definition needs a
-  decision (drop it, or define a fallback that exists).
+- [x] 2.3 `WIDOW`, `ORPHAN`; tests per event
 
 ## 3. Report
 

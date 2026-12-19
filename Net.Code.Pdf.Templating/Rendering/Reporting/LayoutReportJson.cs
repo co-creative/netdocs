@@ -206,7 +206,6 @@ internal static class LayoutReportJson
         LayoutEventType.HeaderRepeated => "HEADER_REPEATED",
         LayoutEventType.Widow => "WIDOW",
         LayoutEventType.Orphan => "ORPHAN",
-        LayoutEventType.FontFallback => "FONT_FALLBACK",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
     };
 

@@ -177,13 +177,7 @@ public enum LayoutEventType
     Widow,
 
     /// <summary>The first line of a paragraph alone at the bottom of a page.</summary>
-    Orphan,
-
-    /// <summary>
-    /// A font name that is neither declared nor a standard font name or alias, reported once per name. Such a name
-    /// fails validation today, so layout never meets one; the type keeps the JSON vocabulary stable.
-    /// </summary>
-    FontFallback
+    Orphan
 }
 
 /// <summary>Why a page ended.</summary>

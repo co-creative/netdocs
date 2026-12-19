@@ -16,7 +16,7 @@ loop. A person then reviews a short list of checks instead of a template.
   - `pages: { max: n }` / `pages: { exactly: n }`: the record renders to at most / exactly n pages;
   - `onPage: { field: <path>, page: first|last|n }`: the field's value is printed on that page;
   - `shown: [<path>, ...]`: each field's value appears in the document;
-  - `noEvents: [OVERFLOW, WIDOW, ORPHAN, FONT_FALLBACK, ...]`: the layout report has none of these events
+  - `noEvents: [OVERFLOW, WIDOW, ORPHAN, ...]`: the layout report has none of these events
     (`noEvents: all` for every event except `PAGE_BREAK` and `HEADER_REPEATED`);
   - `allFieldsShown: true`: every field of the data shape (declared, or inferred when there is no `data:` section)
     is referenced in the template by a placeholder, condition or `rowsFrom` (a template-level check, the same for
