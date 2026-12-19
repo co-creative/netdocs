@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Edge-case records: the engine generates the records that break documents, from the template's data shape
+  (declared, or inferred), each varying one field of a sample or of the minimal record and named in a `$case` field:
+  long, unbroken, empty and non-ASCII strings; empty, single and many-item arrays; missing and `null` optional
+  fields; zero, negative, large and many-decimal numbers; the start and end of a year and a leap day. The list is
+  deterministic. Library: `DocumentTemplate.GenerateEdgeCases(sample, EdgeCaseOptions)` returns them as a JSON
+  array; `CheckReport.Error` says why a case couldn't be checked. CLI: the new `template cases --template <t>
+  [--sample <json>] --output <file> [--many n] [--force]` writes them, and `--cases` on `template check` and
+  `template snapshot` generates and runs them in memory (with `--data` as the sample), naming each case in the
+  results (`case "unbroken customer.name", check "no layout problems": OVERFLOW ...`); a case that fails data or
+  font validation is reported as a failure of that case and the run goes on. With `--cases`, `--data` is optional,
+  and snapshot pages are named after the case (`invoice.many-items.page-2.svg`). `check --format json` gains
+  `error` per record and `errors` in the summary (`checkVersion` stays 1). Name patterns (`--name`) accept
+  `{$case}`. CI checks the examples' edge cases against the known limits recorded next to each template
+  (`invoice.known-cases.txt`). See [Template cases](CLI.md#template-cases).
 - Page snapshots: review what a template change does to the documents, page by page. Library:
   `DocumentTemplate.RenderSvgPagesAsync` returns each page of a record as a self-contained, byte-deterministic SVG
   from the same layout as the PDF (text at its positions with its measured width, declared fonts embedded as subsets,

@@ -7,7 +7,7 @@ commands, see the [CLI examples](templating/cli-examples.md).
 The CLI isn't published as a package yet: run it from a clone of the repository with
 `dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
-## Template render, validate, explain, schema, layout, check and snapshot
+## Template render, validate, explain, schema, cases, layout, check and snapshot
 
 `netpdf template render` renders one PDF per record:
 
@@ -16,7 +16,7 @@ The CLI isn't published as a package yet: run it from a clone of the repository 
 | `--template <file>` | The template (`.md` or `.markdown`). Required. |
 | `--data <file>` | A JSON array of records, or `-` to read it from standard input. Required. |
 | `--output <path>` | The PDF file for one record, or the output directory for several. Required. |
-| `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"`. Required with several records. |
+| `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"`, or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records. |
 | `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
 | `--force` | Replace output files that already exist. |
@@ -97,6 +97,42 @@ another root, such as the parent of `templates/`. A data path that escapes it (`
 letter, a UNC path, a symbolic link pointing outside) fails validation naming the record and the path, so the data
 can't read arbitrary files. `data:` URIs are unaffected.
 
+### Template cases
+
+`netpdf template cases` writes edge-case records for a template: records generated from its data shape (its
+[`data:` section](templating/template-format.md#data-declaration), or the shape inferred from the template) that each vary one
+field of a base record, so the template can be checked, rendered and reviewed on the records nobody thought to write.
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template. Required. |
+| `--sample <file>` | A JSON array of records, or `-` for standard input: its first record is the base of every case. Default: the minimal record (the shortest valid value of every required field, one item in every array, no optional fields). |
+| `--output <file>` | The JSON file to write: the cases as a JSON array, the input of `render`, `check` and `snapshot`. Required; an existing file is replaced only with `--force`. |
+| `--many <n>` | The number of items of the `many` cases. Default: 200. |
+| `--force` | Replace the output file when it already exists. |
+
+```text
+netpdf template cases --template invoice.md --sample one-invoice.json --output cases.json
+Created /home/me/invoices/cases.json with 70 case(s).
+```
+
+Each record carries its case name in a `$case` field (undeclared fields are allowed, so the records stay valid
+input). Per field of the shape, in shape order:
+
+| Field | Cases |
+| --- | --- |
+| string | `long <field>` (250 characters of words and spaces), `unbroken <field>` (120 characters without a space), `empty <field>` (not for a field formatted with `number`, `currency`, `percent` or `date`), `non-ASCII <field>` (Latin letters inside WinAnsi such as `é` and `ß`, outside it such as `Ł` and `ő`, Greek, Cyrillic and one CJK character) |
+| number | `zero`, `negative` (-1234.56), `large` (1234567890.12), `decimals` (3.14159265358979) |
+| integer | `zero`, `large` (1234567890) |
+| date, datetime | `year start` (2024-01-01), `year end` (2024-12-31), `leap day` (2024-02-29) |
+| array | `empty`, `single` (one item), `many` (`--many` items, repeating the base's items) |
+| optional field | `missing`, `null` |
+| `any` | as a number when the template formats it with `number`, `currency` or `percent`, as a date with `date`, not at all with both, else as a string |
+
+A field of an array's items is named with `[]` and varied in every item: `negative items[].amount`. A case that would
+equal the base is left out (`missing reference` when the base has no `reference`, `single items` when it has one
+item). The same template and sample always give the same file.
+
 ### Template layout
 
 `netpdf template layout` prints the [layout report](templating/layout-report.md) of one record to standard output,
@@ -125,7 +161,8 @@ matter) on every record of the data, on the record's layout, without writing a P
 | Option | Meaning |
 | --- | --- |
 | `--template <file>` | The template. Required. |
-| `--data <file>` | A JSON array of records, or `-` for standard input. Required. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Required, except with `--cases`. |
+| `--cases` | Check the template's [edge cases](#template-cases) instead of the records of `--data`; with `--data`, its first record is their base. |
 | `--format <format>` | `text` (the default): one line per failed check, then a summary; `json`: the results as JSON. |
 | `--assets <dir>` | As for `render`. |
 | `--conformance <level>` | As for `render`: lays out for that level. |
@@ -174,11 +211,27 @@ properties may be added without one):
 ```
 
 Each record has its `index` in the data (from 0, as `template layout --index` takes it), its `record` identifier
-(`null` from the CLI), its number of `pages`, whether it `passed`, and one result per check in template order:
+(`null` from the CLI, the case name with `--cases`), its number of `pages`, whether it `passed`, its `error` (`null`,
+or with `--cases` why the case couldn't be checked) and one result per check in template order:
 `name` (its `name:` or its kind), `kind` (`pages`, `onPage`, `shown`, `noEvents`, `allFieldsShown`), the check's
 `line`, `outcome` (`passed`, `failed` or `skipped`), `message` (for a failed check the first failure with where it
 is, for a skipped one why; `null` when passed) and `failures`, each with `page`, `line` and `dataPath` (`null` where
-they don't apply) and `message`. The summary counts records and the checks over all of them.
+they don't apply) and `message`. The summary counts records, the checks over all of them and the `errors` (records
+that couldn't be checked).
+
+With `--cases`, the command generates the edge cases in memory (as `template cases` writes them) and checks each
+one. Lines name the case instead of the record. A case that fails data or font validation (a character outside
+WinAnsi with a standard font, a glyph a declared font lacks, a value the data declaration or a block rejects) is a
+failure of that case, with the problem, and the next case still runs; it has `pages` 0, no results and its `error`
+in JSON. The command returns 1 when a check fails or a case is invalid:
+
+```text
+netpdf template check --template invoice.md --data one-invoice.json --cases
+case "unbroken customer.name", check "no layout problems": OVERFLOW: A word is broken because it doesn't fit the line (page 1, line 59, customer.name)
+case "non-ASCII customer.name": invalid: Font Lato (Lato-Regular.ttf) has no glyph for '漢' (U+6F22). (in 'invoice.md' for record 'non-ASCII customer.name')
+case "many totals", check "fits one page": 6 pages, max 1 (page 2, line 69)
+70 case(s): 284 check(s) passed, 20 failed, 1 skipped, 9 case(s) invalid.
+```
 
 `template render` doesn't run the checks, so rendering stays as fast as it was; `render --check` runs them first.
 
@@ -191,7 +244,8 @@ pages in a folder (see [Reviewing changes](templating/reviewing.md)). Each page 
 | Option | Meaning |
 | --- | --- |
 | `--template <file>` | The template. Required. |
-| `--data <file>` | A JSON array of records, or `-` for standard input. Required. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Required, except with `--cases`. |
+| `--cases` | Snapshot the template's [edge cases](#template-cases) instead of the records of `--data`; with `--data`, its first record is their base. |
 | `--approved <dir>` | The folder of the approved pages. The received pages and `review.html` are written there too. Required. |
 | `--name <pattern>` | The name pattern, with fields of the record: `"{invoiceNo}"`. Required with several records; for one record the default is the template's file name (`invoice.md` gives `invoice.page-1.svg`). |
 | `--approve` | Make the current pages the approved ones (see below). |
@@ -222,6 +276,12 @@ what the template renders now.
 
 `snapshot` only touches files of the names it renders, so one folder can hold the pages of several runs, but each
 run then writes the same `review.html`: give each template and data file its own folder.
+
+With `--cases`, the pages of each case are named after it unless `--name` is given: `<template>.<case>`, with the
+case name in lower case, `[]` dropped and anything other than letters, digits and dots made a `-`
+(`invoice.negative-items.amount.page-1.svg`; a name already taken gets `-2`). A case that doesn't render (as for
+`check --cases`) is printed as `case "<name>": invalid: <problem>`, has no pages, leaves its approved pages alone and
+makes the command return 1, also with `--approve` (which still approves the other cases).
 
 ## Outputs
 

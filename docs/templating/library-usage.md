@@ -149,6 +149,31 @@ Check errors in the template (an unknown kind, a field the data declaration does
 like other template errors. A record that doesn't bind throws the same `DocumentTemplateException` as rendering.
 For checks the fixed vocabulary can't express, evaluate the public `LayoutReport` yourself.
 
+### Edge cases
+
+```csharp
+string cases = template.GenerateEdgeCases(sampleRecord, new EdgeCaseOptions { ManyItems = 200 });
+foreach (var record in JsonDocument.Parse(cases).RootElement.EnumerateArray())
+{
+    var name = record.GetProperty("$case").GetString();   // "long customer.name", "many items", ...
+    try
+    {
+        var report = await template.CheckAsync(record, new RenderSettings { RecordId = name }, cancellationToken);
+        // report.Failures name the page, line and data path
+    }
+    catch (DocumentTemplateException ex)
+    {
+        // the case can't be rendered: a character the font can't write, a value a block rejects
+    }
+}
+```
+
+`GenerateEdgeCases` returns records generated from the template's data shape (declared, or inferred) as a JSON array,
+each varying one field of the sample (or, with `null`, of the minimal record) and named in a `$case` field; the
+variations are listed under [Template cases](../CLI.md#template-cases). The same template and sample give the same
+text. `EdgeCaseOptions.ManyItems` (default 200, at least 2) is the item count of the `many` cases. `CheckAsync`
+throws for a case that doesn't bind; `template check --cases` reports it in `CheckReport.Error` instead.
+
 ## SVG Pages
 
 ```csharp
@@ -346,7 +371,7 @@ The package's public types are the ones above: `DocumentTemplate` and `DocumentT
 `PdfAttachment`, `AttachmentRelationship`, `RenderedDocument` and the layout report types (`LayoutReport`,
 `LayoutReportPage`, `LayoutReportBlock`, `LayoutTextRun`, `SourceSegment`, `LayoutBox`, `LayoutBlockKind`,
 `LayoutEvent`, `LayoutEventType`, `PageBreakCause`) and the check types (`CheckReport`, `CheckResult`,
-`CheckFailure`, `CheckKind`, `CheckOutcome`) (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
+`CheckFailure`, `CheckKind`, `CheckOutcome`) and `EdgeCaseOptions` (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
 `DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`
 (`Net.Code.Pdf.Templating.Assets`). Everything else is internal and may change between versions.
 

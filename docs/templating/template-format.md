@@ -773,6 +773,14 @@ data declaration.
 field path the data declaration doesn't have fail parsing, naming the line and suggesting the closest name
 (`Unknown check 'onpage' ... Did you mean 'onPage'?`).
 
+**Edge cases:** checks hold for the records you check. `netpdf template check --cases` (and
+`DocumentTemplate.GenerateEdgeCases`) generates records from the data shape that each vary one field of a sample (a
+long or unbroken name, an empty array, 200 items, a missing optional field, a large amount, a leap day, non-ASCII
+text) and checks each one, naming the case in every failure: `case "unbroken customer.name", check "no layout
+problems": OVERFLOW ...`. A case that can't be rendered at all (a character the font can't write) is reported as a
+failure of that case. See [Template cases](../CLI.md#template-cases). A failure that reflects what the template is for
+(an invoice's few total lines don't fit one page when there are 200) is better stated with `when:` than ignored.
+
 ## Full Examples
 
 The [examples](../EXAMPLES.md) show complete templates and the PDFs they render: an invoice (culture, formatting

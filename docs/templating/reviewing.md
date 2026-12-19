@@ -58,7 +58,15 @@ approves. This repository does that for its own [examples](../EXAMPLES.md) (`too
 ## Good to know
 
 - **Use the data that matters.** The snapshots show the records you give them: include the edge cases (a long name,
-  an empty list, a document that takes two pages).
+  an empty list, a document that takes two pages). `--cases` generates them from the template's data shape, one
+  variation of your sample per record, each page named after its case (`invoice.many-items.page-2.svg`):
+
+  ```text
+  netpdf template snapshot --template invoice.md --data one-invoice.json --cases --approved snapshots/cases
+  ```
+
+  Give the cases their own folder. `template check --cases` finds the same records' layout problems without looking
+  at a page; see [Template cases](../CLI.md#template-cases).
 - **One folder per template and data file.** `snapshot` only touches the files of the names it renders, but each run
   writes `review.html` in its folder.
 - **Line endings.** The comparison is byte for byte. Make Git check the pages out unchanged on every OS, for example
