@@ -60,7 +60,7 @@ byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 ## Documentation
 
 The Markdown sources of the [site](https://jhgbrt.github.io/netpdf/) are in [docs/](docs/README.md); build it
-locally with `tools/build-site.sh` (Git Bash on Windows), which writes `_site/`, including the Blazor WebAssembly
+locally with `tools/build-site.sh` (or `./tools/build-site.ps1` in PowerShell on Windows), which writes `_site/`, including the Blazor WebAssembly
 playground (`Net.Code.Pdf.Playground`).
 
 - [Template format](docs/templating/template-format.md): front matter, Markdown, directives, tables, fonts, formatting filters
