@@ -7,7 +7,7 @@ commands, see the [CLI examples](templating/cli-examples.md).
 The CLI isn't published as a package yet: run it from a clone of the repository with
 `dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
-## Template render, validate, explain, schema, layout and check
+## Template render, validate, explain, schema, layout, check and snapshot
 
 `netpdf template render` renders one PDF per record:
 
@@ -182,14 +182,58 @@ they don't apply) and `message`. The summary counts records and the checks over 
 
 `template render` doesn't run the checks, so rendering stays as fast as it was; `render --check` runs them first.
 
+### Template snapshot
+
+`netpdf template snapshot` renders every record's pages as SVG and compares them, byte for byte, with the approved
+pages in a folder (see [Reviewing changes](templating/reviewing.md)). Each page is a file
+`<name>.page-<n>.svg`, with the record's name from `--name` as `render` names its PDFs (without `.pdf`).
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template. Required. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Required. |
+| `--approved <dir>` | The folder of the approved pages. The received pages and `review.html` are written there too. Required. |
+| `--name <pattern>` | The name pattern, with fields of the record: `"{invoiceNo}"`. Required with several records; for one record the default is the template's file name (`invoice.md` gives `invoice.page-1.svg`). |
+| `--approve` | Make the current pages the approved ones (see below). |
+| `--assets <dir>` | As for `render`. |
+| `--conformance <level>` | As for `render`: renders for that level. |
+
+Each page is `unchanged` (the same bytes as its approved page), `changed`, `added` (no approved page of that name)
+or `removed` (an approved page of the record past its last page). The command prints one line per page that is not
+unchanged, then a summary, on stdout:
+
+```text
+netpdf template snapshot --template invoice.md --data invoices.json --approved snapshots --name "{invoiceNo}"
+changed   INV-2026-001.page-1.svg
+added     INV-2026-001.page-2.svg
+3 page(s): 1 unchanged, 1 changed, 1 added, 0 removed.
+Review: /home/me/invoices/snapshots/review.html
+```
+
+It returns 0 when every page is unchanged and 1 otherwise. For each changed or added page it writes
+`<name>.page-<n>.received.svg` next to the approved one, and it writes `review.html`: approved and received pages
+side by side, an overlay that shows the differences, the layout events of each changed page, added and removed
+pages, and the unchanged pages folded. When nothing changed it writes nothing. Errors that stop it (a file it can't
+read, a template or record that doesn't render, several records without `--name`) go to stderr and return 1.
+
+With `--approve` the command writes the changed and added pages as the approved ones, deletes the removed ones,
+deletes the received pages and `review.html`, and returns 0. It renders the pages again for that, so it approves
+what the template renders now.
+
+`snapshot` only touches files of the names it renders, so one folder can hold the pages of several runs, but each
+run then writes the same `review.html`: give each template and data file its own folder.
+
 ## Outputs
 
-`merge`, `split` and `template render` write their outputs all or nothing:
+`merge`, `split`, `template render` and `template snapshot` write their outputs all or nothing:
 
 - Every output is first written to a temporary file next to it. The files are moved into place only when all of
   them are complete.
 - An existing file is replaced only with `--force`. This also holds for a file that appears while the command runs:
-  the command then fails (exit code 1) and leaves that file as it is.
+  the command then fails (exit code 1) and leaves that file as it is. Two exceptions, without `--force`:
+  `template snapshot` replaces its own working files (`*.received.svg` and `review.html`) on every run, and
+  `template snapshot --approve` replaces and deletes approved pages, because that is what it is for. Without
+  `--approve`, `snapshot` never changes an approved page.
 - If a move fails halfway, the outputs already moved are removed and the files they replaced are restored. With
   `--force` an existing output is first moved aside to a backup next to it, which is deleted after a successful commit.
 - On failure, the temporary files and the directories the command created are removed. A directory that is not

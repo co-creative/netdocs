@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Page snapshots: review what a template change does to the documents, page by page. Library:
+  `DocumentTemplate.RenderSvgPagesAsync` returns each page of a record as a self-contained, byte-deterministic SVG
+  from the same layout as the PDF (text at its positions with its measured width, declared fonts embedded as subsets,
+  images inline; the standard fonts as generic families, so their glyph shapes are approximate). CLI: the new
+  `template snapshot --template <t> --data <d> --approved <dir> [--name <pattern>]` compares every page with the
+  approved `<name>.page-<n>.svg` files, prints one line per changed, added or removed page and a summary (exit code 1
+  when anything differs), and writes the received pages (`*.received.svg`) and `review.html` (side by side, a
+  difference overlay, the layout events per changed page; no network needed). `--approve` makes the current pages the
+  approved ones. These working files and approval are the only exceptions to "no overwrite without `--force`". The
+  examples have approved snapshots, and CI compares them. See [Reviewing changes](templating/reviewing.md).
 - Template checks: a `checks:` section in the front matter states what must be true of every rendered document,
   from a fixed vocabulary: `pages: { max: n }` or `{ exactly: n }`, `onPage: { field: total, page: last }`,
   `shown: [customer.name, "lines[].amount"]`, `noEvents: [OVERFLOW, WIDOW, ORPHAN]` (or `all`) and

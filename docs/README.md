@@ -13,6 +13,8 @@
 - [Library usage](templating/library-usage.md): the in-process API, assets, settings, archiving and errors.
 - [Layout report](templating/layout-report.md): the laid-out pages, their source lines and data paths, and the layout
   events, as JSON.
+- [Reviewing changes](templating/reviewing.md): pages as SVG snapshots, compared with approved ones, a review page
+  and approval.
 - [CLI reference](CLI.md): every command and option.
 - [CLI examples](templating/cli-examples.md): worked commands.
 

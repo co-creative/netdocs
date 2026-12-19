@@ -149,6 +149,23 @@ Check errors in the template (an unknown kind, a field the data declaration does
 like other template errors. A record that doesn't bind throws the same `DocumentTemplateException` as rendering.
 For checks the fixed vocabulary can't express, evaluate the public `LayoutReport` yourself.
 
+## SVG Pages
+
+```csharp
+IReadOnlyList<string> pages = await template.RenderSvgPagesAsync(record, settings, cancellationToken);   // no PDF
+File.WriteAllText("invoice.page-1.svg", pages[0]);
+```
+
+`RenderSvgPagesAsync` lays out one record as `Render` would with the same settings and returns each page as a
+self-contained SVG document, for review: a browser shows it without a PDF viewer, and a text diff of two versions is
+meaningful. The page is its size in points; every text run is a `<text>` at its position with its measured width
+(`textLength`); declared fonts are embedded as `@font-face` data of the characters each page uses; images are
+embedded as data URIs; lines and rectangles are shapes and links `<a>` elements. The PDF standard fonts are named by
+a generic family (`sans-serif`, `serif`, `monospace`), so their glyphs differ from a PDF viewer's while positions and
+widths stay exact. The output is byte-deterministic: the same record gives the same strings on every platform. It is
+a review format; the PDF stays the product. [Reviewing changes](reviewing.md) shows how `template snapshot` compares
+these pages with approved ones. Errors are the same `DocumentTemplateException`s as for rendering.
+
 ## Assets
 
 Images and fonts are read through an `IAssetProvider`, chosen when the template is parsed:
