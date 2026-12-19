@@ -1,0 +1,50 @@
+# Known limits of letter.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/letter.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must be
+# fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken lawyer.name | no layout problems
+unbroken lawyer.title | no layout problems
+unbroken lawyer.email | no layout problems
+unbroken recipient.name | no layout problems
+unbroken recipient.company | no layout problems
+unbroken recipient.street | no layout problems
+unbroken recipient.city | no layout problems
+unbroken yourReference | no layout problems
+unbroken ourReference | no layout problems
+unbroken subject | no layout problems
+unbroken salutation | no layout problems
+unbroken opening | no layout problems
+unbroken body | no layout problems
+unbroken closing | no layout problems
+unbroken enclosures[].name | no layout problems
+
+# A letter has a few enclosures, listed after the signature: 200 of them run over several pages, and the signature is
+# then no longer on the last page.
+many enclosures | at most two pages
+many enclosures | signed on the last page
+
+# A letter needs a signatory, an addressee, a reference and a subject: an empty one is bad data, and the checks say so.
+empty lawyer.name | signed on the last page
+empty recipient.name | addressed and referenced
+empty recipient.street | addressed and referenced
+empty ourReference | addressed and referenced
+empty subject | addressed and referenced
+
+# Times is a PDF standard font: it writes the WinAnsi characters only, so the case's 'Ł', Greek and CJK characters
+# can't be written. The firm's brand keeps to standard fonts; a declared TrueType font would lift this.
+non-ASCII lawyer.name | invalid
+non-ASCII lawyer.title | invalid
+non-ASCII lawyer.email | invalid
+non-ASCII recipient.name | invalid
+non-ASCII recipient.company | invalid
+non-ASCII recipient.street | invalid
+non-ASCII recipient.city | invalid
+non-ASCII yourReference | invalid
+non-ASCII ourReference | invalid
+non-ASCII subject | invalid
+non-ASCII salutation | invalid
+non-ASCII opening | invalid
+non-ASCII body | invalid
+non-ASCII closing | invalid
+non-ASCII enclosures[].name | invalid

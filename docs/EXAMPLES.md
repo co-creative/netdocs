@@ -104,6 +104,19 @@ guest, from two records.
   [data](https://github.com/jhgbrt/netpdf/tree/master/example/maison-verte/data)
 - Try it: [open the menu in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=maison)
 
+## Van Dam Advocaten: a letter and a fee note
+
+A law firm's formal letter and fee note sharing one [brand file](https://github.com/jhgbrt/netpdf/blob/master/example/van-dam-advocaten/van-dam-advocaten.yml)
+that is **locked** (`locked: true`): a template that sets one of its keys doesn't parse, so every document keeps the
+firm's look. Times only (a PDF standard font, nothing embedded), black as the accent colour and the `nl-BE` culture
+(`€ 1.192,99`, `14 december 2026`). The letterhead is a monogram drawn in SVG with positioned text; the letter puts
+the address in the envelope window and lists its enclosures only when there are some.
+
+- PDFs: [letter.pdf](https://jhgbrt.github.io/netpdf/examples/van-dam-advocaten/letter.pdf), [fee-note.pdf](https://jhgbrt.github.io/netpdf/examples/van-dam-advocaten/fee-note.pdf)
+- Source: [templates](https://github.com/jhgbrt/netpdf/tree/master/example/van-dam-advocaten/templates),
+  [data](https://github.com/jhgbrt/netpdf/tree/master/example/van-dam-advocaten/data)
+- Try it: [open the letter in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=vandam)
+
 ## Typography
 
 The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text, a thematic

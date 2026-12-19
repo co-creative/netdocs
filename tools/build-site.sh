@@ -36,6 +36,10 @@ netpdf template render --template example/maison-verte/templates/menu.md \
   --data example/maison-verte/data/menu.json --output "$examples/maison-verte/menu.pdf"
 netpdf template render --template example/maison-verte/templates/invitation.md \
   --data example/maison-verte/data/invitation.json --output "$examples/maison-verte" --name "invitation-{id}.pdf"
+netpdf template render --template example/van-dam-advocaten/templates/letter.md \
+  --data example/van-dam-advocaten/data/letter.json --output "$examples/van-dam-advocaten/letter.pdf"
+netpdf template render --template example/van-dam-advocaten/templates/fee-note.md \
+  --data example/van-dam-advocaten/data/fee-note.json --output "$examples/van-dam-advocaten/fee-note.pdf"
 for font in lato helvetica times courier; do
   netpdf template render --template "example/typography/templates/typography-$font.md" \
     --data example/typography/data/sample.json --output "$examples/typography/typography-$font.pdf"

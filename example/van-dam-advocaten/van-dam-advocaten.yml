@@ -1,0 +1,17 @@
+# Van Dam Advocaten's look, shared by its letters and its fee notes, and locked: a template that sets one of these
+# keys fails to parse, so every document of the firm looks the same. Times only (a PDF standard font, not embedded),
+# black as the accent colour, justified paragraphs and the nl-BE culture.
+locked: true
+culture: nl-BE
+page:
+  size: A4
+  marginsCm: [4.4, 2.2, 2.6, 2.2]
+theme:
+  fontName: Times
+  fontSize: 11
+  accentColor: "#000000"
+  footerText: "Van Dam Advocaten BV · Louizalaan 200, 1050 Brussel · ondernemingsnummer 0123.456.789 · balie Brussel"
+  pageNumberText: "Pagina {page} van {pages}"
+defaults:
+  paragraph:
+    alignment: justify

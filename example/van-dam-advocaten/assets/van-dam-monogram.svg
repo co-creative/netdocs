@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1.6cm" height="1.6cm" viewBox="0 0 64 64">
+  <!-- Van Dam Advocaten (fictional): the monogram, in black only. A V and a D drawn as strokes inside a square with a
+       double rule; no text, so it prints the same everywhere. -->
+  <rect x="1" y="1" width="62" height="62" fill="none" stroke="#000000" stroke-width="1.6"/>
+  <rect x="4.5" y="4.5" width="55" height="55" fill="none" stroke="#000000" stroke-width="0.5"/>
+  <path d="M11 16 L21.5 47 L32 16" fill="none" stroke="#000000" stroke-width="2.6" stroke-linejoin="miter" stroke-linecap="butt"/>
+  <path d="M36 16 V47 M34 16 H41 C56 16 56 47 41 47 H34" fill="none" stroke="#000000" stroke-width="2.6"/>
+  <path d="M9 13 H15 M28 13 H35 M32 50 H39" stroke="#000000" stroke-width="0.8"/>
+</svg>

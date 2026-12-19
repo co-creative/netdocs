@@ -1,0 +1,35 @@
+[
+  {
+    "number": "EV-2026-0188",
+    "date": "2026-12-18",
+    "due": "2027-01-17",
+    "lawyer": { "name": "mr. Eva Van Dam", "title": "advocaat-vennoot", "email": "eva.vandam@vandam-advocaten.example" },
+    "client": { "name": "Example Vastgoed BV", "street": "Kortrijksesteenweg 1000", "city": "9000 Gent", "vatNumber": "BE0987.654.321" },
+    "matter": "Example Vastgoed / Example Bouw",
+    "ourReference": "2026/0417 EVD",
+    "periodFrom": "2026-11-03",
+    "periodTo": "2026-12-14",
+    "rate": 185,
+    "services": [
+      { "date": "2026-11-03", "description": "Bespreking met cliënte; studie van de aannemingsovereenkomst", "hours": 1.5, "amount": 277.50 },
+      { "date": "2026-11-10", "description": "Analyse van de briefwisseling en de vorderingsstaten", "hours": 2.25, "amount": 416.25 },
+      { "date": "2026-11-24", "description": "Plaatsbezoek Dok Noord met de architect", "hours": 3, "amount": 555.00 },
+      { "date": "2026-12-04", "description": "Studie van de rechtspraak over overmacht bij laattijdige levering", "hours": 2.5, "amount": 462.50 },
+      { "date": "2026-12-14", "description": "Opstellen van de ingebrekestelling aan de aannemer", "hours": 1.75, "amount": 323.75 }
+    ],
+    "costs": [
+      { "description": "Kantoorkosten, forfaitair 7 % van het ereloon", "amount": 142.45 },
+      { "description": "Verplaatsing Brussel-Gent, 112 km", "amount": 48.16 }
+    ],
+    "totals": [
+      { "label": "Ereloon", "amount": 2035.00 },
+      { "label": "Kosten", "amount": 190.61 },
+      { "label": "Totaal excl. btw", "amount": 2225.61 },
+      { "label": "Btw 21 %", "amount": 467.38 },
+      { "label": "Totaal incl. btw", "amount": 2692.99 }
+    ],
+    "advance": 1500.00,
+    "balance": 1192.99,
+    "iban": "BE00 0000 0000 0000"
+  }
+]

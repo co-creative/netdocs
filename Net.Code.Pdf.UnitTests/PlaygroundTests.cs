@@ -48,7 +48,7 @@ public sealed class PlaygroundTests
     [Fact]
     public void Samples_IncludeTheQuoteInvoiceAndTypography_WithTheirAssets()
     {
-        Assert.Equal(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison"], Samples.All.Select(sample => sample.Name));
+        Assert.Equal(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison", "vandam"], Samples.All.Select(sample => sample.Name));
         Assert.Contains("Lato-Regular.ttf", Samples.Assets.Keys);
         Assert.Contains("JetBrainsMono-Regular.ttf", Samples.Assets.Keys);
         Assert.Contains("mark.svg", Samples.Assets.Keys);

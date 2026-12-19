@@ -1,0 +1,58 @@
+# Known limits of fee-note.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/fee-note.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must be
+# fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken number | balance on the last page
+unbroken number | no layout problems
+unbroken lawyer.name | no layout problems
+unbroken lawyer.title | no layout problems
+unbroken lawyer.email | no layout problems
+unbroken client.name | no layout problems
+unbroken client.street | no layout problems
+unbroken client.city | no layout problems
+unbroken client.vatNumber | no layout problems
+unbroken matter | no layout problems
+unbroken ourReference | no layout problems
+unbroken services[].description | no layout problems
+unbroken costs[].description | no layout problems
+unbroken totals[].label | no layout problems
+unbroken iban | no layout problems
+
+# Amounts from a billion up, and negative or many-decimal numbers, don't fit the narrow number columns; widening them
+# would narrow the text column of every document.
+large services[].hours | no layout problems
+large services[].amount | no layout problems
+large costs[].amount | no layout problems
+large totals[].amount | no layout problems
+large advance | no layout problems
+large balance | no layout problems
+
+# The fee note fills its first page. 200 cost or totals lines run over many pages; a 250-character note number (in the
+# title and in the payment paragraph) moves the payment paragraph to page 2, away from the balance in the table above.
+long number | balance on the last page
+many costs | at most two pages
+many totals | at most two pages
+
+# A fee note names its number, client, reference and services: an empty one is bad data, and 'itemised' says so.
+empty number | itemised
+empty client.name | itemised
+empty ourReference | itemised
+empty services[].description | itemised
+
+# Times is a PDF standard font: it writes the WinAnsi characters only, so the case's 'Ł', Greek and CJK characters
+# can't be written. The firm's brand keeps to standard fonts; a declared TrueType font would lift this.
+non-ASCII number | invalid
+non-ASCII lawyer.name | invalid
+non-ASCII lawyer.title | invalid
+non-ASCII lawyer.email | invalid
+non-ASCII client.name | invalid
+non-ASCII client.street | invalid
+non-ASCII client.city | invalid
+non-ASCII client.vatNumber | invalid
+non-ASCII matter | invalid
+non-ASCII ourReference | invalid
+non-ASCII services[].description | invalid
+non-ASCII costs[].description | invalid
+non-ASCII totals[].label | invalid
+non-ASCII iban | invalid

@@ -1,0 +1,18 @@
+[
+  {
+    "lawyer": { "name": "mr. Eva Van Dam", "title": "advocaat-vennoot", "email": "eva.vandam@vandam-advocaten.example" },
+    "recipient": { "name": "de heer Pieter Claes", "company": "Example Bouw NV", "street": "Industrieweg 14", "city": "9032 Wondelgem" },
+    "date": "2026-12-14",
+    "yourReference": "PC/2026/118",
+    "ourReference": "2026/0417 EVD",
+    "subject": "Oplevering kantoorgebouw Dok Noord: vertragingsboetes",
+    "salutation": "Geachte heer Claes",
+    "opening": "Wij treden op voor Example Vastgoed BV, bouwheer van het kantoorgebouw aan Dok Noord te Gent. Onze cliënte bezorgde ons uw brief van 2 december 2026, waarin u de voorlopige oplevering op 15 januari 2027 voorstelt.",
+    "body": "Volgens artikel 12 van de aannemingsovereenkomst van 3 maart 2025 moest het gebouw uiterlijk op 1 oktober 2026 voorlopig opgeleverd worden. Bij elke dag vertraging is een forfaitaire boete van € 750 verschuldigd, met een maximum van 5 % van de aannemingssom. Op 15 januari 2027 zou de vertraging 106 kalenderdagen bedragen. U beroept zich op overmacht wegens de late levering van de gevelpanelen, maar die levering valt onder uw eigen verantwoordelijkheid als hoofdaannemer.",
+    "closing": "Onze cliënte wil het dossier in der minne regelen. Zij stelt voor de boete te beperken tot 60 dagen, op voorwaarde dat de voorlopige oplevering uiterlijk op 15 januari 2027 plaatsvindt. Wij vernemen graag uw standpunt binnen vijftien dagen na deze brief. Deze brief geldt als ingebrekestelling.",
+    "enclosures": [
+      { "name": "Aannemingsovereenkomst van 3 maart 2025 (uittreksel, artikel 12)" },
+      { "name": "Uw brief van 2 december 2026" }
+    ]
+  }
+]
