@@ -12,10 +12,20 @@ return the layout report and SVG pages for a record, in the browser.
 
 ## Decisions
 
-### SVG view next to the PDF, not instead of it
+### SVG as the live preview, PDF on demand
 
-The PDF preview stays the truth (what users download). The review view uses SVG because the browser can hit-test it and
-attributes can carry source; a PDF in an iframe can't do either. Both come from the same layout.
+The SVG painter and the PDF painter draw the same `LaidOutDocument`, so line breaks, page breaks and positions can't
+differ. What differs is drawing only: declared fonts are the same embedded glyphs; standard fonts (metrics only, no
+glyph data) are drawn by a browser substitute, kept at their exact width by `textLength`, hence the note. The SVG path
+skips the PDF writer (object graph, xref, compression) and the viewer reload, and the browser can hit-test it and
+carry source in attributes, which a PDF in an iframe can't. The PDF stays the product: the PDF tab and Download render
+it from the same input, and a test checks page count and text per page are equal for every sample.
+
+### Fonts once per document
+
+Snapshots need self-contained pages; the preview doesn't. The painter gets an option to write the `@font-face` rules
+once (a `<style>` the playground puts in the page) and pages that reference them, so a keystroke doesn't re-encode
+font data. The font subset can grow as text changes; the playground replaces the style only when it changed.
 
 ### Source in attributes, only for review
 
