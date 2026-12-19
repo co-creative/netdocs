@@ -214,6 +214,11 @@ internal static class CompletionContextFinder
             return CompletionContext.None(offset) with { InFrontMatter = true, Line = line };
         }
 
+        if ((indent > 0 || content.StartsWith('-')) && TemplateText.IsInChecks(lines, line))
+        {
+            return Check(content, offset) with { Line = line, InFrontMatter = true };
+        }
+
         var section = TemplateText.SectionAt(lines, line, indent);
         var colon = content.IndexOf(':', StringComparison.Ordinal);
         if (colon < 0)
@@ -242,6 +247,138 @@ internal static class CompletionContextFinder
             Section = section,
             Line = line,
             InFrontMatter = true,
+        };
+    }
+
+    // A line of the checks section: '- kind: value', 'name: ...' or 'when: ...'; values are scalars, flow maps
+    // ('{ field: total, page: last }') or flow lists ('[OVERFLOW]'). Sections: ["checks"] for a check's keys and values,
+    // ["checks", key] inside a flow map or list of that key.
+    private static CompletionContext Check(string content, int offset)
+    {
+        if (content.StartsWith('-'))
+        {
+            content = content[1..].TrimStart(' ');
+        }
+
+        var colon = content.IndexOf(':', StringComparison.Ordinal);
+        if (colon < 0)
+        {
+            return content.All(IsNameChar)
+                ? new CompletionContext(CompletionContextKind.FrontMatterKey, offset - content.Length, offset)
+                {
+                    Prefix = content,
+                    Section = ["checks"],
+                }
+                : CompletionContext.None(offset);
+        }
+
+        var key = content[..colon].Trim();
+        var value = content[(colon + 1)..].TrimStart();
+        // Flow collections don't nest, so the first brace or bracket opens one ('[' also appears in 'lines[].amount').
+        var open = value.IndexOfAny(['{', '[']);
+        if (open < 0)
+        {
+            if (value.StartsWith("not ", StringComparison.Ordinal))
+            {
+                value = value[4..].TrimStart();
+            }
+
+            return key == "when"
+                ? CheckPath(value, offset)
+                : new CompletionContext(CompletionContextKind.FrontMatterValue, offset - value.Length, offset)
+                {
+                    Prefix = value,
+                    Name = key,
+                    Section = ["checks"],
+                };
+        }
+
+        var inner = value[(open + 1)..];
+        var closed = value[open] == '{'
+            ? inner.Contains('}')
+            : inner.Count(c => c == ']') > inner.Count(c => c == '[');
+        if (closed)
+        {
+            return CompletionContext.None(offset);
+        }
+
+        var item = inner[(inner.LastIndexOf(',') + 1)..].TrimStart();
+        if (item.StartsWith('"') || item.StartsWith('\''))
+        {
+            item = item[1..];
+        }
+
+        if (value[open] == '[')
+        {
+            return key == "shown"
+                ? CheckPath(item, offset)
+                : new CompletionContext(CompletionContextKind.FrontMatterValue, offset - item.Length, offset)
+                {
+                    Prefix = item,
+                    Name = key,
+                    Section = ["checks", key],
+                };
+        }
+
+        var itemColon = item.IndexOf(':', StringComparison.Ordinal);
+        if (itemColon < 0)
+        {
+            return item.All(IsNameChar)
+                ? new CompletionContext(CompletionContextKind.FrontMatterKey, offset - item.Length, offset)
+                {
+                    Prefix = item,
+                    Section = ["checks", key],
+                }
+                : CompletionContext.None(offset);
+        }
+
+        var itemKey = item[..itemColon].Trim();
+        var itemValue = item[(itemColon + 1)..].TrimStart();
+        if (itemValue.StartsWith('"') || itemValue.StartsWith('\''))
+        {
+            itemValue = itemValue[1..];
+        }
+
+        return itemKey is "field" or "count"
+            ? CheckPath(itemValue, offset)
+            : new CompletionContext(CompletionContextKind.FrontMatterValue, offset - itemValue.Length, offset)
+            {
+                Prefix = itemValue,
+                Name = itemKey,
+                Section = ["checks", key],
+            };
+    }
+
+    // A check's field path: 'items[].amount' looks up 'amount' in the items' fields (an index segment '0').
+    private static CompletionContext CheckPath(string path, int offset)
+    {
+        if (!path.All(c => IsNameChar(c) || c is '.' or '[' or ']'))
+        {
+            return CompletionContext.None(offset);
+        }
+
+        var dot = path.LastIndexOf('.');
+        var partial = path[(dot + 1)..];
+        if (!partial.All(IsNameChar))
+        {
+            return CompletionContext.None(offset);
+        }
+
+        var segments = new List<string>();
+        foreach (var segment in dot < 0 ? [] : path[..dot].Split('.'))
+        {
+            var bracket = segment.IndexOf('[', StringComparison.Ordinal);
+            segments.Add(bracket < 0 ? segment : segment[..bracket]);
+            for (var i = bracket; i >= 0; i = segment.IndexOf('[', i + 1))
+            {
+                segments.Add("0");
+            }
+        }
+
+        return new CompletionContext(CompletionContextKind.Path, offset - partial.Length, offset)
+        {
+            Prefix = partial,
+            Segments = segments,
         };
     }
 
@@ -386,6 +523,23 @@ internal static class TemplateText
     }
 
     public static bool IsInFrontMatter(IReadOnlyList<string> lines, int line) => line > 0 && line < FrontMatterEnd(lines);
+
+    /// <summary>Whether a front matter line is in the <c>checks:</c> section: the top-level key above it is <c>checks:</c>.</summary>
+    public static bool IsInChecks(IReadOnlyList<string> lines, int line)
+    {
+        for (var i = Math.Min(line, lines.Count) - 1; i > 0; i--)
+        {
+            var text = lines[i];
+            if (text.Trim().Length == 0 || text[0] is ' ' or '#' || text == "-" || text.StartsWith("- ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            return Services.MarkdownTemplateParser.IsSection(text.Trim(), "checks") && text.TrimEnd().EndsWith(':');
+        }
+
+        return false;
+    }
 
     /// <summary>The sections that enclose a line at <paramref name="indent"/>, outermost first.</summary>
     public static IReadOnlyList<string> SectionAt(IReadOnlyList<string> lines, int line, int indent)

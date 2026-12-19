@@ -364,6 +364,68 @@ public sealed class TemplateLanguageServiceTests
         Assert.Equal(["regular", "bold", "italic", "boldItalic"], Labels("---\nfonts:\n  Lato:\n    |^|"));
     }
 
+    // ---- checks (openspec template-checks) ----
+
+    private const string ChecksData = "---\ndata:\n  total: number\n  customer:\n    name: string\n  lines[]:\n    amount: number\nchecks:\n";
+
+    [Fact]
+    public void Complete_Checks_OffersKindsKeysAndValues()
+    {
+        Assert.Contains(Complete("---\n|^|\n---\n# Hi\n"), completion => completion is { Label: "checks", Insert: "checks:" });
+        Assert.Contains(Complete("---\n|^|\n---\n# Hi\n"), completion => completion is { Label: "Checks", Kind: CompletionKind.Snippet });
+
+        var kinds = Complete(ChecksData + "  - on|^|");
+        Assert.Equal(["pages", "onPage", "shown", "noEvents", "allFieldsShown", "name", "when"], kinds.Select(completion => completion.Label));
+        Assert.Equal("onPage: ", kinds[1].Insert);
+        Assert.Equal(["pages", "onPage", "shown", "noEvents", "allFieldsShown", "name", "when"], Labels(ChecksData + "  - name: x\n    |^|"));
+        Assert.Equal(["max", "exactly"], Labels(ChecksData + "  - pages: { |^|"));
+        Assert.Equal(["field", "page"], Labels(ChecksData + "  - onPage: { field: total, |^|"));
+        Assert.Equal(["count", "max", "min"], Labels(ChecksData + "  - pages: { max: 1 }\n    when: { |^|"));
+        Assert.Equal(["first", "last"], Labels(ChecksData + "  - onPage: { field: total, page: |^|"));
+        Assert.Equal(["true"], Labels(ChecksData + "  - allFieldsShown: |^|"));
+        Assert.Equal(["all", "[OVERFLOW]"], Labels(ChecksData + "  - noEvents: |^|"));
+        Assert.Equal(["OVERFLOW", "PAGE_BREAK", "HEADER_REPEATED", "WIDOW", "ORPHAN"], Labels(ChecksData + "  - noEvents: [OVERFLOW, |^|"));
+    }
+
+    [Fact]
+    public void Complete_CheckFieldPaths_OfferTheDeclaredFields()
+    {
+        Assert.Equal(["total", "customer", "lines"], Labels(ChecksData + "  - onPage: { field: |^|"));
+        Assert.Equal(["name"], Labels(ChecksData + "  - shown: [total, customer.|^|"));
+        Assert.Equal(["amount"], Labels(ChecksData + "  - shown: [\"lines[].|^|"));
+        Assert.Equal(["total", "customer", "lines"], Labels(ChecksData + "  - pages: { max: 1 }\n    when: not |^|"));
+        Assert.Equal(["total", "customer", "lines"], Labels(ChecksData + "  - pages: { max: 1 }\n    when: { count: |^|"));
+    }
+
+    [Fact]
+    public void Diagnose_MisspeltCheck_MarksItsLine_AndSuggestsTheKind()
+    {
+        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose(
+            "---\ndata:\n  total: number\nchecks:\n  - onpage: { field: total, page: last }\n---\n# {{ total }}\n", null));
+
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(5, diagnostic.Line);
+        Assert.Contains("Did you mean 'onPage'?", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Diagnose_CheckOnAnUndeclaredField_MarksItsLine()
+    {
+        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose(
+            "---\ndata:\n  total: number\nchecks:\n  - name: total\n    shown: [totl]\n---\n# {{ total }}\n", null));
+
+        Assert.Equal(6, diagnostic.Line);
+        Assert.Contains("Did you mean 'total'?", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Diagnose_TemplateWithChecks_IsClean()
+    {
+        Assert.Empty(new TemplateLanguageService().Diagnose(
+            "---\ndata:\n  total: number\nchecks:\n  - onPage: { field: total, page: last }\n---\n# {{ total }}\n",
+            """[{ "total": 1 }]"""));
+    }
+
     [Fact]
     public void Complete_DirectiveAttributes_LeaveOutTheOnesOnTheLine_AndOfferKnownValues()
     {
@@ -414,7 +476,7 @@ public sealed class TemplateLanguageServiceTests
     public void Snippets_CoverTheCatalogue_WithUniqueNames()
     {
         Assert.Equal(
-            ["Table from data", "Static table", "If block", "Image", "Positioned paragraph", "Spacer", "Page break", "List", "Code block", "Link", "Data declaration"],
+            ["Table from data", "Static table", "If block", "Image", "Positioned paragraph", "Spacer", "Page break", "List", "Code block", "Link", "Data declaration", "Checks"],
             TemplateLanguageService.Snippets.Select(snippet => snippet.Label));
         Assert.Equal(TemplateLanguageService.Snippets.Count, TemplateLanguageService.Snippets.Select(snippet => snippet.Name).Distinct().Count());
     }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
 
 namespace Net.Code.Pdf.Templating.Services;
@@ -15,7 +16,7 @@ internal static class MarkdownTemplateParser
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
-        [""] = ["documentTitle", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults", "data"],
+        [""] = ["documentTitle", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
@@ -96,6 +97,7 @@ internal static class MarkdownTemplateParser
             DefaultParagraphAlignment = frontMatter.DefaultParagraphAlignment,
             Markdown = frontMatter.Markdown,
             Data = frontMatter.Data,
+            Checks = frontMatter.Checks,
             FrontMatterLines = frontMatter.Lines,
             Nodes = nodes,
             Warnings = diagnostics.Warnings(),
@@ -107,7 +109,7 @@ internal static class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, null, new Dictionary<string, int>(), 0);
+            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0);
         }
 
         var closingIndex = -1;
@@ -137,6 +139,7 @@ internal static class MarkdownTemplateParser
         PdfConformance? conformance = null;
         var markdown = MarkdownSettings.Default;
         DataShape? data = null;
+        IReadOnlyList<TemplateCheck>? checks = null;
 
         // Line of every key and section (lower-case dotted path), so validation errors can point at their line.
         var keyLines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -201,6 +204,41 @@ internal static class MarkdownTemplateParser
 
                 keyLines.TryAdd("data", line.LineNumber);
                 data = DataDeclarationParser.Parse(dataLines, line.LineNumber, templateName);
+                continue;
+            }
+
+            if (indent == 0 && IsSection(trimmed, "checks"))
+            {
+                if (checks is not null)
+                {
+                    throw CreateParseException(templateName, line.LineNumber, "The front matter has more than one checks section.");
+                }
+
+                if (!trimmed.EndsWith(':'))
+                {
+                    throw CreateParseException(
+                        templateName,
+                        line.LineNumber,
+                        "The checks section takes a list of checks on the lines under it ('- pages: { max: 1 }'), not a value after 'checks:'.");
+                }
+
+                // Every following line that is indented, a list item, blank or a comment belongs to the checks.
+                var checkLines = new List<TemplateLine>();
+                while (i + 1 < closingIndex &&
+                    (string.IsNullOrWhiteSpace(lines[i + 1].Text) || lines[i + 1].Text[0] is ' ' or '\t' or '#' ||
+                        lines[i + 1].Text == "-" || lines[i + 1].Text.StartsWith("- ", StringComparison.Ordinal)))
+                {
+                    i++;
+                    if (lines[i].Text.Contains('\t'))
+                    {
+                        throw CreateParseException(templateName, lines[i].LineNumber, "Tabs are not supported in front matter.");
+                    }
+
+                    checkLines.Add(lines[i]);
+                }
+
+                keyLines.TryAdd("checks", line.LineNumber);
+                checks = ChecksParser.Parse(checkLines, line.LineNumber, templateName);
                 continue;
             }
 
@@ -291,6 +329,7 @@ internal static class MarkdownTemplateParser
             defaultParagraphAlignment,
             markdown,
             data,
+            checks ?? [],
             keyLines,
             closingIndex + 1);
     }
@@ -374,10 +413,13 @@ internal static class MarkdownTemplateParser
     }
 
     // "data:" (or "data: value", which fails), ignoring case as the other keys do.
-    internal static bool IsDataSection(string trimmed)
+    internal static bool IsDataSection(string trimmed) => IsSection(trimmed, "data");
+
+    // "name:" (or "name: value", which fails), ignoring case as the other keys do.
+    internal static bool IsSection(string trimmed, string name)
     {
         var separator = trimmed.IndexOf(':');
-        return separator > 0 && trimmed[..separator].Trim().Equals("data", StringComparison.OrdinalIgnoreCase);
+        return separator > 0 && trimmed[..separator].Trim().Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsFontsSection(IReadOnlyList<(int Indent, string Name)> sectionStack)
@@ -820,7 +862,7 @@ internal static class MarkdownTemplateParser
         return number;
     }
 
-    private static string ParseYamlScalar(string rawValue)
+    internal static string ParseYamlScalar(string rawValue)
     {
         var trimmed = rawValue.Trim();
         if (trimmed.Length >= 2 &&
@@ -879,6 +921,7 @@ internal static class MarkdownTemplateParser
         string? DefaultParagraphAlignment,
         MarkdownSettings Markdown,
         DataShape? Data,
+        IReadOnlyList<TemplateCheck> Checks,
         IReadOnlyDictionary<string, int> Lines,
         int BodyStartIndex);
 

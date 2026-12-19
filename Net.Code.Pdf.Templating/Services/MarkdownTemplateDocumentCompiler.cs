@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
@@ -53,6 +54,43 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
 
         DataShape = _definition.Data ?? DataShapeInference.Infer(uses);
+
+        // A check may only name declared fields; allFieldsShown is the same for every record, so it is found here once.
+        if (_definition.Data is { } declared && CheckShape.Check(declared, _definition.Checks) is { } checkProblem)
+        {
+            throw MarkdownTemplateParser.CreateParseException(templateName, checkProblem.Line, checkProblem.Message);
+        }
+
+        UnusedFields = _definition.Checks.Any(check => check is AllFieldsShownCheck)
+            ? CheckShape.UnusedFields(DataShape, uses)
+            : [];
+    }
+
+    /// <summary>The fields of the data shape the template never uses (for <c>allFieldsShown</c>), with their line.</summary>
+    public IReadOnlyList<(string Path, int Line)> UnusedFields { get; }
+
+    /// <summary>
+    /// A check's <c>when: field</c> on the record, true as <c>:::if condition="field"</c> would be; a field the record
+    /// doesn't have is false.
+    /// </summary>
+    public bool IsConditionTrue(JsonElement record, string path, RecordReference recordReference, int line)
+    {
+        var context = new BindingContext(record, null, recordReference, CultureInfo.InvariantCulture);
+        return TryResolvePath(path, context, out var resolved) && ConvertToBoolean(resolved, line, recordReference, path);
+    }
+
+    /// <summary>The number of items of a check's <c>when: { count: array }</c>; 0 when the record has none (or null).</summary>
+    public int CountItems(JsonElement record, string path, RecordReference recordReference, int line)
+    {
+        var context = new BindingContext(record, null, recordReference, CultureInfo.InvariantCulture);
+        if (!TryResolvePath(path, context, out var resolved) || resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return 0;
+        }
+
+        return resolved.ValueKind == JsonValueKind.Array
+            ? resolved.GetArrayLength()
+            : throw CreateBindingException(line, recordReference, $"when's count '{path}' must be an array, not {resolved.ValueKind}.");
     }
 
     /// <summary>The shape of a record: the template's <c>data:</c> declaration, or else inferred from the template.</summary>

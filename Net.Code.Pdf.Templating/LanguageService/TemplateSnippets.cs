@@ -49,6 +49,12 @@ internal static partial class TemplateSnippets
         new("data", "Data declaration", "The data: section of the front matter: the fields of a record", SnippetPlacement.FrontMatter,
             "data:\n" +
             "  ${1:name}: ${2:string}\n"),
+        new("checks", "Checks", "The checks: section of the front matter: what must be true of every document", SnippetPlacement.FrontMatter,
+            "checks:\n" +
+            "  - name: ${1:fits one page}\n" +
+            "    pages: { max: ${2:1} }\n" +
+            "  - noEvents: ${3:all}\n" +
+            "  - allFieldsShown: true\n"),
     ];
 
     /// <summary>The text with every stop replaced by its placeholder, as inserting and pressing Tab through it gives.</summary>

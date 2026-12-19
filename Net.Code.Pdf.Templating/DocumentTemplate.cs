@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
+using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
@@ -234,6 +235,55 @@ public sealed partial class DocumentTemplate
             return Task.FromException<LayoutReport>(ex);
         }
     }
+
+    /// <summary>
+    /// Runs the template's checks (its <c>checks:</c> front matter) on one record: lays it out without writing a PDF
+    /// and evaluates every check on the layout. A template without checks gives a report without results.
+    /// </summary>
+    /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
+    /// <param name="settings">
+    /// Culture, record identifier (the report's <c>record</c>) and conformance level, as for <see cref="LayoutAsync"/>;
+    /// <see langword="null"/> uses the defaults.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the layout; the call then throws <see cref="OperationCanceledException"/>.</param>
+    /// <exception cref="DocumentTemplateException">The record doesn't bind, the document is invalid or an asset is missing.</exception>
+    public Task<CheckReport> CheckAsync(
+        object record,
+        RenderSettings? settings = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<CheckReport>(cancellationToken);
+        }
+
+        try
+        {
+            settings ??= RenderSettings.Default;
+            var recordReference = new RecordReference(0, settings.RecordId);
+            var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
+            var element = ToRecordElement(record, recordReference);
+            var bound = Bind(element, recordReference, settings.Culture, archive.Conformance);
+            var report = LayoutBound(bound, settings, archive.Conformance, recordReference, cancellationToken);
+            return Task.FromResult(CheckLaidOut(element, recordReference, report));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<CheckReport>(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<CheckReport>(ex);
+        }
+    }
+
+    /// <summary>Whether the template declares checks (a <c>checks:</c> front matter section).</summary>
+    public bool HasChecks => _compiler.Definition.Checks.Count != 0;
+
+    /// <summary>Evaluates the checks on a record's layout report.</summary>
+    internal CheckReport CheckLaidOut(JsonElement record, RecordReference recordReference, LayoutReport report) =>
+        CheckEvaluator.Evaluate(_compiler, record, recordReference, report);
 
     /// <summary>
     /// Binds and validates sample records without writing PDFs: missing fields, wrong value types, invalid blocks and

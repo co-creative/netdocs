@@ -37,6 +37,12 @@ internal interface ITemplateRenderService
     /// index outside the payload an <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
     LayoutReport Layout(LayoutOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs the template's checks on every record of the data payload, laid out without writing a PDF, and returns one
+    /// report per record, in order. An invalid template, payload or record throws a <see cref="DocumentTemplateException"/>.
+    /// </summary>
+    IReadOnlyList<CheckReport> Check(CheckOptions options, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -88,6 +94,31 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         {
             cancellationToken.ThrowIfCancellationRequested();
             bound[i] = template.Bind(records[i], new RecordReference(i, null), culture: null, archive.Conformance);
+        }
+
+        // With --check, every record must pass the template's checks before anything is written.
+        if (options.Check)
+        {
+            var failures = new List<string>();
+            for (var i = 0; i < bound.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var record = new RecordReference(i, null);
+                var layout = template.LayoutBound(bound[i], settings, archive.Conformance, record, cancellationToken);
+                failures.AddRange(template.CheckLaidOut(records[i], record, layout).Failures
+                    .Select(result => CheckFailureLine(record, result)));
+            }
+
+            if (failures.Count != 0)
+            {
+                throw new DocumentTemplateException(
+                    $"{failures.Count} check(s) failed in '{options.TemplateName}', so nothing was rendered:{Environment.NewLine}" +
+                    string.Join(Environment.NewLine, failures),
+                    options.TemplateName,
+                    line: null,
+                    record: null,
+                    failures);
+            }
         }
 
         // Write every PDF to a temporary file first and move them into place only when all of them are complete:
@@ -203,6 +234,34 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         var bound = template.Bind(records[options.Index], record, culture: null, archive.Conformance);
         return template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
     }
+
+    public IReadOnlyList<CheckReport> Check(CheckOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        EnsureMarkdownTemplateName(options.TemplateName);
+        var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
+        var records = ResolveRecords(options.Records, options.TemplateName!);
+        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
+        var settings = new RenderSettings { Conformance = options.Conformance };
+        var archive = template.ResolveArchiving(settings, recordLabel: null);
+        var reports = new List<CheckReport>(records.Count);
+        for (var i = 0; i < records.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var record = new RecordReference(i, null);
+            var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
+            var layout = template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
+            reports.Add(template.CheckLaidOut(records[i], record, layout));
+        }
+
+        return reports;
+    }
+
+    /// <summary>A failed check as one line: <c>record 17, check "fits one page": 2 pages, max 1 (page 2, line 34)</c>.</summary>
+    internal static string CheckFailureLine(RecordReference record, CheckResult result) =>
+        $"record {record}, check \"{result.Name}\": {result.Message}";
 
     private DocumentTemplate CreateTemplate(
         string content,

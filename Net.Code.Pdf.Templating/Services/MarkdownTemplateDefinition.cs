@@ -31,6 +31,9 @@ internal sealed class MarkdownTemplateDefinition
     /// <summary>The front matter <c>data</c> section: the declared shape of a record, or <see langword="null"/>.</summary>
     public DataShape? Data { get; init; }
 
+    /// <summary>The front matter <c>checks</c> section, in order; empty without one.</summary>
+    public IReadOnlyList<Checks.TemplateCheck> Checks { get; init; } = [];
+
     /// <summary>The line of every front matter key and section, by dotted path (case-insensitive).</summary>
     public IReadOnlyDictionary<string, int> FrontMatterLines { get; init; } = new Dictionary<string, int>();
 

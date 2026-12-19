@@ -11,6 +11,11 @@ public sealed class PublicApiSurfaceTests
     private static readonly string[] ExpectedPublicTypes =
     [
         "Net.Code.Pdf.Templating.Abstractions.AttachmentRelationship",
+        "Net.Code.Pdf.Templating.Abstractions.CheckFailure",
+        "Net.Code.Pdf.Templating.Abstractions.CheckKind",
+        "Net.Code.Pdf.Templating.Abstractions.CheckOutcome",
+        "Net.Code.Pdf.Templating.Abstractions.CheckReport",
+        "Net.Code.Pdf.Templating.Abstractions.CheckResult",
         "Net.Code.Pdf.Templating.Abstractions.LayoutBlockKind",
         "Net.Code.Pdf.Templating.Abstractions.LayoutBox",
         "Net.Code.Pdf.Templating.Abstractions.LayoutEvent",

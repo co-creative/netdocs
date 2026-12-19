@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.LanguageService;
@@ -285,6 +286,16 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             return; // field names are the template's own
         }
 
+        if (section.Count > 0 && section[0] == "checks")
+        {
+            foreach (var (key, detail) in CheckKeys(section))
+            {
+                add(key, CompletionKind.Key, detail, key + ": ");
+            }
+
+            return;
+        }
+
         if (section.Count > 0 && section[0].Equals("fonts", StringComparison.OrdinalIgnoreCase))
         {
             if (section.Count == 2)
@@ -306,10 +317,30 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
 
         foreach (var key in keys)
         {
-            var isSection = key is "fonts" or "data" || MarkdownTemplateParser.FrontMatterKeys.ContainsKey(path.Length == 0 ? key : $"{path}.{key}");
+            var isSection = key is "fonts" or "data" or "checks" || MarkdownTemplateParser.FrontMatterKeys.ContainsKey(path.Length == 0 ? key : $"{path}.{key}");
             add(key, CompletionKind.Key, isSection ? "section" : null, isSection ? key + ":" : key + ": ");
         }
     }
+
+    // A check's keys (its kind, name, when), or the keys of the flow map of one of them.
+    private static IEnumerable<(string Key, string? Detail)> CheckKeys(IReadOnlyList<string> section) =>
+        (section.Count == 1 ? string.Empty : section[1]) switch
+        {
+            "" =>
+            [
+                ("pages", "{ max: n } or { exactly: n }"),
+                ("onPage", "{ field: path, page: first|last|n }"),
+                ("shown", "[path, ...]"),
+                ("noEvents", "[OVERFLOW, WIDOW, ORPHAN, ...] or all"),
+                ("allFieldsShown", "true"),
+                ("name", "shown in results"),
+                ("when", "field, not field or { count: array, max: n }"),
+            ],
+            "pages" => [("max", "at most n pages"), ("exactly", "exactly n pages")],
+            "onPage" => [("field", "a field path"), ("page", "first, last or a number")],
+            "when" => [("count", "an array"), ("max", "at most n items"), ("min", "at least n items")],
+            _ => [],
+        };
 
     private static void AddSnippets(SnippetPlacement placement, CompletionContext context, List<TemplateCompletion> items)
     {
@@ -325,6 +356,18 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         if (section.Count > 0 && section[0].Equals("data", StringComparison.OrdinalIgnoreCase))
         {
             return DataField.TypeNames;
+        }
+
+        if (section.Count > 0 && section[0] == "checks")
+        {
+            return (section.Count == 1 ? string.Empty : section[1], context.Name) switch
+            {
+                ("", "allFieldsShown") => Booleans[..1],
+                ("", "noEvents") => ["all", "[OVERFLOW]"],
+                ("noEvents", _) => ChecksParser.EventCodes,
+                ("onPage", "page") => ["first", "last"],
+                _ => [],
+            };
         }
 
         if (section.Count == 2 && section[0].Equals("fonts", StringComparison.OrdinalIgnoreCase))
