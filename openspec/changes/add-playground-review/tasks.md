@@ -8,23 +8,21 @@
 - [ ] 2.1 Click to line, line to highlight in the preview (`preview.js`)
 - [ ] 2.2 Events and checks panel with navigation
 - [ ] 2.3 Pinned comments (draw box, capture lines and paths), in share links
-- [ ] 2.4 "Copy for agent" and "Download review.json"
+- [x] 2.4 "Copy for agent" and "Download review.json" (owner supplied both; downloaded JSON matches the copied comment)
 - [x] 2.5 `PlaygroundTests`: every sample renders in the SVG preview with the same page count and text per page as its PDF; comment round-trip through a share link
 
 Checked by hand in Edge on Windows on the published playground (2026-12-19): in-place update with the scroll kept,
 click to line, the PDF tab and Download, and "Copy for agent" work (2.0 done). Still to check: the cursor-line
-highlight (2.1), the events and checks panel (2.2), "Download review.json" (2.4). The owner confirmed pinning works;
+highlight (2.1), the events and checks panel (2.2). The owner confirmed pinning works;
 the earlier report that it was broken was mistaken. The Claude in Chrome extension can't reach `localhost` or the Pages site (organization policy), so these
 checks are manual.
 
 ## Follow-ups
 
 - [ ] F.1 Two-click selection, Escape and dragging are implemented and covered by `preview.test.cjs`; verify them in a
-  browser and check 2.3 and the `review.json` download.
-- [ ] F.2 Preview latency is about 1 s after an edit: a fixed 400 ms wait (`Task.Delay(400)` in `App.razor`) plus the
-  render in interpreted WebAssembly. Read the "N pages in X ms" status first; then shorten the wait (about 150 ms) if a
-  render stays well under it, and consider `RunAOTCompilation` for the playground (needs the `wasm-tools` workload in
-  `pages.yml`; larger download, slower build), or skip checks while typing.
+  browser and check the share-link round trip (2.3). The owner supplied a matching `review.json` and copied comment.
+- [ ] F.2 Preview latency: reduced the fixed wait after typing from 400 ms to 150 ms. Measure the "N pages in X ms"
+  status and re-check the perceived latency in the browser; investigate render time if it remains slow.
 - [ ] F.3 Fixed: the site theme's `svg { fill: none; stroke: currentColor; stroke-width: 2 }` outlined every glyph of the
   preview; `app.css` resets the sheet's paint (`PreviewSheet_ResetsTheThemesIconPaint`). Listed so the history is here.
 

@@ -9,7 +9,7 @@ import {
   markdownLanguage, json,
 } from "../lib/codemirror/editor.js";
 
-// The render waits as long after the last key (App.razor), so markers and preview change together.
+// Let the preview start first; diagnosis also runs on the browser's main thread.
 const lintDelay = 400;
 
 let bridge = null;
