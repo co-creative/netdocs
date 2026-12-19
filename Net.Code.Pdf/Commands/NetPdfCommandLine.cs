@@ -7,7 +7,8 @@ namespace Net.Code.Pdf.Commands;
 /// <summary>
 /// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c>,
 /// <c>template validate</c>, <c>template explain</c>, <c>template schema</c>, <c>template cases</c>, <c>template layout</c>,
-/// <c>template check</c>, <c>template snapshot</c> and <c>template fix</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// <c>template check</c>, <c>template snapshot</c>, <c>template fix</c> and <c>mcp</c> (the MCP server for agents, on stdin
+/// and stdout). Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
 /// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
@@ -25,6 +26,7 @@ public static class NetPdfCommandLine
             CreateMergeCommand(),
             CreateSplitCommand(),
             CreateTemplateCommand(input),
+            CreateMcpCommand(),
         };
 
         return root;
@@ -122,6 +124,31 @@ public static class NetPdfCommandLine
                 parseResult.GetValue(force),
                 cancellationToken));
         });
+
+        return command;
+    }
+
+    private static Command CreateMcpCommand()
+    {
+        var root = new Option<string>("--root")
+        {
+            Description = "The folder the server may read (and with --allow-write write); paths outside it are refused. Default: the current directory.",
+        };
+        var allowWrite = new Option<bool>("--allow-write")
+        {
+            Description = "Let the render tool write PDFs (never overwriting without its force argument). Without it the server writes nothing.",
+        };
+
+        var command = new Command("mcp", "Run a Model Context Protocol server over stdin/stdout for agents (Claude Code, VS Code, ...): validate, fix, check, lay out, snapshot and render templates. Logs go to stderr.")
+        {
+            root,
+            allowWrite,
+        };
+
+        command.SetAction((parseResult, cancellationToken) => new McpCommand(parseResult.InvocationConfiguration.Error).RunAsync(
+            parseResult.GetValue(root),
+            parseResult.GetValue(allowWrite),
+            cancellationToken));
 
         return command;
     }

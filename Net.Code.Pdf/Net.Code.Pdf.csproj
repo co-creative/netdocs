@@ -10,10 +10,20 @@
   <ItemGroup>
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="System.CommandLine" Version="3.0.0" />
+    <!-- The MCP server (netpdf mcp): the official SDK's core package only (no hosting), Apache-2.0; see
+         openspec add-agent-tools design. -->
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Net.Code.Pdf.UnitTests" />
+  </ItemGroup>
+
+  <!-- The documentation the MCP server offers as resources and its prompt, embedded from docs/ (one source). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\docs\templating\template-format.md" LogicalName="Net.Code.Pdf.Docs.template-format.md" />
+    <EmbeddedResource Include="..\docs\templating\layout-report.md" LogicalName="Net.Code.Pdf.Docs.layout-report.md" />
+    <EmbeddedResource Include="..\docs\agents.md" LogicalName="Net.Code.Pdf.Docs.agents.md" />
   </ItemGroup>
 
   <ItemGroup>

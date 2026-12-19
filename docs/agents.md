@@ -1,0 +1,123 @@
+# Agents (MCP server)
+
+`netpdf mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server over stdin and stdout. An agent
+(Claude Code, GitHub Copilot in VS Code, Codex and other MCP clients) connects to it and calls the engine directly:
+it validates a template and gets every error with its range and fixes, applies the safe fixes, lays out a record,
+runs the template's checks on its edge cases and compares the pages with the approved ones. Results are JSON, the
+same JSON the CLI prints. A person still approves the pages and decides what to render.
+
+## Connect
+
+The CLI isn't published as a package yet. Publish it once from a clone of the
+[repository](https://github.com/jhgbrt/netpdf) and point the agent at the executable (`dotnet run` writes build
+messages to stdout, which is the protocol's channel, so don't use it as the server command):
+
+```bash
+dotnet publish Net.Code.Pdf -c Release -o ~/tools/netpdf
+```
+
+### Claude Code
+
+Add the server to `.mcp.json` at the root of the project that holds your templates:
+
+```json
+{
+  "mcpServers": {
+    "netpdf": {
+      "type": "stdio",
+      "command": "/home/me/tools/netpdf/netpdf",
+      "args": ["mcp", "--root", "."]
+    }
+  }
+}
+```
+
+On Windows the command is the `.exe`, such as `"C:/Users/me/tools/netpdf/netpdf.exe"`. Add `"--allow-write"` to the arguments to let
+the agent render PDFs.
+
+### VS Code
+
+Add it to `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "netpdf": {
+      "type": "stdio",
+      "command": "/home/me/tools/netpdf/netpdf",
+      "args": ["mcp", "--root", "${workspaceFolder}"]
+    }
+  }
+}
+```
+
+## Tools
+
+Every tool takes the template as text (`template`) or as a file (`templatePath`), and data as JSON (`data`: an array
+of records, or its JSON text) or as a file (`dataPath`). With both `template` and `templatePath`, the text is used
+and the path names it and gives the folder its images and fonts are read from; text alone is named `template.md` in
+the root. `conformance` (`none`, `pdfa-2b`, `pdfa-3b`) and `assets` (the asset folder) work as on the CLI.
+
+| Tool | Arguments | Result (JSON) |
+|---|---|---|
+| `validate` | template, data (optional) | As `template validate --format json`: every error and warning with its range and fixes. |
+| `explain` | template | The body outline (`line`, `depth`, `kind`, `detail`, `warnings`) and the warnings. |
+| `fix` | template, `includeUnsafe` | The fixed `text`, the fixes `applied` (with their edits), and the `diagnostics` left. Writes no file. |
+| `schema` | template, `record` | The JSON Schema of the data file, or of one record. |
+| `cases` | template, `sample` or `samplePath`, `many` | The edge-case records, as `template cases` writes them. |
+| `layout` | template, data, `index`, `pages`, `eventsOnly` | The [layout report](templating/layout-report.md) of one record; `pages` keeps only those pages (and their events), `eventsOnly` drops the pages. |
+| `check` | template, data, `cases` | As `template check --format json`. With `cases: true`, data is optional (the base of the cases). |
+| `render` | template, data, `output`, `name`, `force`, `check` | The files written. Only with `--allow-write`. |
+| `snapshot` | template, data, `approved`, `name`, `cases` | Every page's state (`unchanged`, `changed`, `added`, `removed`) and the received SVG of each changed or added page. |
+| `snippets` | none | The snippet catalogue. |
+| `complete` | template, `line` and `column` (or `offset`), `data` | The completions at that position. |
+
+A problem with the template, the data, an argument or a path is a tool result marked as an error, with the message
+and, for a template, its diagnostics in the shape of `validate`.
+
+The server also offers three resources, read from this documentation: `netpdf://docs/template-format` (the
+[template format](templating/template-format.md)), `netpdf://docs/checks` (its
+[checks section](templating/template-format.md#checks)) and `netpdf://docs/layout-report` (the
+[layout report](templating/layout-report.md)); and one prompt, `author-template`, the loop below.
+
+## The authoring loop
+
+The prompt `author-template` gives an agent this text:
+
+<!-- prompt: author-template -->
+You are writing a netpdf template: Markdown with YAML front matter that renders PDFs from JSON records. Read the
+resources `netpdf://docs/template-format` and `netpdf://docs/checks` first. Then work in this order:
+
+1. Declare the data and the checks. Write the front matter: the `data:` section with every field the document uses
+   (types, optional fields, arrays of items), and the `checks:` the document must pass (page count, no overflow, no
+   widowed table rows). Call `schema` to see the data shape as JSON Schema; `snippets` lists ready-made pieces.
+2. Write the body: headings, paragraphs, tables and directives with `{{ placeholders }}` for the data. Call
+   `complete` at a position when unsure what fits there.
+3. Validate and fix. Call `validate` with the template and a sample record. When it reports errors or warnings,
+   call `fix` to apply the safe fixes, read the remaining diagnostics, and edit the text yourself. Repeat until
+   `validate` reports no errors.
+4. Check with cases. Call `check` with `cases: true` (and the sample as `data`): the template's checks run on its
+   edge cases (long and empty strings, many items, missing fields, extreme numbers). For a failing case, call
+   `layout` with that record (from `cases`) and `eventsOnly: true` to see where it overflows, then change the
+   template and check again.
+5. Snapshot. Call `snapshot` with the approved folder: it compares the pages with the approved ones in memory and
+   returns the changed pages as SVG. Describe what changed and why. You don't approve: a person reviews and runs
+   `netpdf template snapshot --approve`.
+
+Paths are relative to the server's root. The server writes nothing unless a person started it with
+`--allow-write`, and `render` never overwrites a file unless you pass `force: true`.
+<!-- /prompt -->
+
+## Safety
+
+- **Confined to a root.** `--root` (default: the current directory) is the only folder the server reads or writes.
+  Every path, including the fonts and images a template refers to, is resolved against it; a path outside it,
+  through `..` or through a symbolic link or junction, is refused and nothing is read.
+- **Read-only by default.** Without `--allow-write` the server writes no file and `render` fails, saying that writing
+  is disabled. With it, `render` still never overwrites an existing file unless its `force` argument is true.
+- **No approval.** `snapshot` compares in memory and writes nothing, not even the received pages or the review page.
+  No tool approves snapshots: that is a person's sign-off, with
+  [`template snapshot --approve`](CLI.md#template-snapshot).
+- **Logs on stderr.** stdout carries the protocol only.
+
+See the [CLI reference](CLI.md#mcp) for the command's options.

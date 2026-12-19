@@ -356,6 +356,23 @@ case name in lower case, `[]` dropped and anything other than letters, digits an
 `check --cases`) is printed as `case "<name>": invalid: <problem>`, has no pages, leaves its approved pages alone and
 makes the command return 1, also with `--approve` (which still approves the other cases).
 
+## MCP
+
+`netpdf mcp [--root <dir>] [--allow-write]` runs a [Model Context Protocol](https://modelcontextprotocol.io) server
+over stdin and stdout, until stdin closes, for agents such as Claude Code and VS Code. Stdout carries the protocol
+only; messages go to stderr. Its tools mirror the template commands with JSON in and out: `validate`, `explain`,
+`fix`, `schema`, `cases`, `layout`, `check`, `render`, `snapshot`, `snippets` and `complete`. See
+[Agents](agents.md) for the tools' arguments, the resources, the `author-template` prompt and how to connect.
+
+| Option | Meaning |
+|---|---|
+| `--root <dir>` | The only folder the server reads (and writes). Paths are relative to it; a path outside it (through `..`, an absolute path or a symbolic link) is refused. Default: the current directory. |
+| `--allow-write` | Lets `render` write PDFs, never overwriting a file unless its `force` argument is true. Without it the server writes no file. |
+
+`snapshot` compares the pages in memory and returns the received SVGs: it writes no working files, and no tool
+approves snapshots. `fix` returns the fixed text and leaves the file alone. Exit code 0 when stdin closes; 1 when the
+root isn't an existing directory.
+
 ## Outputs
 
 `merge`, `split`, `template render` and `template snapshot` write their outputs all or nothing:

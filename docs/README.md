@@ -17,6 +17,8 @@
   and approval.
 - [CLI reference](CLI.md): every command and option.
 - [CLI examples](templating/cli-examples.md): worked commands.
+- [Agents (MCP)](agents.md): `netpdf mcp`, the MCP server agents connect to; its tools, the authoring loop and its
+  safety rules.
 
 ## Reference
 

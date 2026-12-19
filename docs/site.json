@@ -36,7 +36,8 @@
         { "path": "templating/layout-report.md", "title": "Layout report" },
         { "path": "templating/reviewing.md", "title": "Reviewing changes" },
         { "path": "CLI.md", "title": "CLI reference" },
-        { "path": "templating/cli-examples.md", "title": "CLI examples" }
+        { "path": "templating/cli-examples.md", "title": "CLI examples" },
+        { "path": "agents.md", "title": "Agents (MCP)" }
       ]
     },
     {
