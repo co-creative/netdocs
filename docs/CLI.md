@@ -80,6 +80,22 @@ inferred from the fields the template uses.
 netpdf template schema --template invoice.md --output invoice.schema.json
 ```
 
+With a data section, `render` and `validate` check every record against it before binding, and report all problems
+of a record at once, each with the path of its value (`'items[1].amount' should be a number, but is the string
+"ten"`).
+
+The data is always a JSON array: one record gives one file, several give a directory of files named with `--name`.
+Two records whose names differ only in case
+(`INV-1.pdf` and `inv-1.pdf`) are a duplicate on every OS, also on Linux: the command fails before writing
+anything, so a batch never depends on the file system's case rules, stays portable to Windows and macOS, and can't
+overwrite one of its own outputs on a case-insensitive file system.
+Image and font paths written in the template resolve against the template's directory and may leave it
+(`../assets/logo.png`). An image path that comes from the data (`path="{{ logo }}"`) must stay inside the asset
+root, by default the template's directory; `--assets <dir>` (on `template render` and `template validate`) chooses
+another root, such as the parent of `templates/`. A data path that escapes it (`..`, an absolute path, a drive
+letter, a UNC path, a symbolic link pointing outside) fails validation naming the record and the path, so the data
+can't read arbitrary files. `data:` URIs are unaffected.
+
 ### Template layout
 
 `netpdf template layout` prints the [layout report](templating/layout-report.md) of one record to standard output,
@@ -99,22 +115,6 @@ netpdf template layout --template invoice.md --data invoices.json --index 1 > in
 ```
 
 An index outside the data, or a record that doesn't render, returns 1 with the message on stderr.
-
-With a data section, `render` and `validate` check every record against it before binding, and report all problems
-of a record at once, each with the path of its value (`'items[1].amount' should be a number, but is the string
-"ten"`).
-
-The data is always a JSON array: one record gives one file, several give a directory of files named with `--name`.
-Two records whose names differ only in case
-(`INV-1.pdf` and `inv-1.pdf`) are a duplicate on every OS, also on Linux: the command fails before writing
-anything, so a batch never depends on the file system's case rules, stays portable to Windows and macOS, and can't
-overwrite one of its own outputs on a case-insensitive file system.
-Image and font paths written in the template resolve against the template's directory and may leave it
-(`../assets/logo.png`). An image path that comes from the data (`path="{{ logo }}"`) must stay inside the asset
-root, by default the template's directory; `--assets <dir>` (on `template render` and `template validate`) chooses
-another root, such as the parent of `templates/`. A data path that escapes it (`..`, an absolute path, a drive
-letter, a UNC path, a symbolic link pointing outside) fails validation naming the record and the path, so the data
-can't read arbitrary files. `data:` URIs are unaffected.
 
 ## Outputs
 

@@ -423,6 +423,33 @@ public sealed class LayoutReportTests
     }
 
     [Fact]
+    public async Task Events_Orphan_TakesTheDataPathOfTheFirstLine()
+    {
+        // The first line is fixed text, the placeholder's words start on the second line.
+        var report = await LayoutParagraphAfterSpacerAsync(linesThatFit: 1, fixedWords: 22, words: 30);
+
+        var orphan = Assert.Single(report.Events, e => e.Type == LayoutEventType.Orphan);
+        Assert.Null(orphan.DataPath);
+    }
+
+    [Fact]
+    public async Task Report_TableWithoutHeaderOverNoRows_HasNoBlock()
+    {
+        var template = DocumentTemplate.Parse(
+            """
+            :::table rowsFrom=rows header=false
+            |  |
+            |--|
+            | {{ n }} |
+            :::
+            """);
+
+        var report = await template.LayoutAsync(new { rows = Array.Empty<object>() }, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(report.Pages[0].Blocks, block => block.Kind is LayoutBlockKind.Table or LayoutBlockKind.TableRow);
+    }
+
+    [Fact]
     public async Task Events_LastLineAloneAtTheTop_IsAWidow()
     {
         var report = await LayoutParagraphAfterSpacerAsync(linesThatFit: 2);
@@ -434,7 +461,7 @@ public sealed class LayoutReportTests
     }
 
     // A three-line paragraph after a spacer that leaves room for linesThatFit of its lines on the first page.
-    private static async Task<LayoutReport> LayoutParagraphAfterSpacerAsync(int linesThatFit)
+    private static async Task<LayoutReport> LayoutParagraphAfterSpacerAsync(int linesThatFit, int fixedWords = 0, int words = 60)
     {
         var (top, lineHeight, bottom) = await MeasurePageAsync();
         var lines = (int)Math.Floor((bottom - top) / lineHeight);
@@ -444,9 +471,9 @@ public sealed class LayoutReportTests
             :::spacer spacingCm={spacer.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)}
             :::
 
-            {"{{ text }}"}
+            {string.Concat(Enumerable.Repeat("fixed ", fixedWords))}{"{{ text }}"}
             """);
-        var text = string.Join(" ", Enumerable.Repeat("word", 60));
+        var text = string.Join(" ", Enumerable.Repeat("word", words));
         var report = await template.LayoutAsync(new { text }, cancellationToken: TestContext.Current.CancellationToken);
         var parts = report.Pages.Select(page => page.Blocks.Where(block => block.Kind == LayoutBlockKind.Paragraph).Sum(block => block.Runs.Count)).ToArray();
         Assert.Equal([linesThatFit, 3 - linesThatFit], parts);

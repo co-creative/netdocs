@@ -365,7 +365,11 @@ internal static class LayoutEngine
                 Begin(new Origin(LayoutBlockKind.Footer, null, [], null));
                 PlaceLines(footerLines, bandFont, FontStyle.Regular, BandFontSize, _left, footerTop, RgbColor.Gray);
 
-                pages.Add(new LaidOutPage(index + 1, items) { Blocks = _parts[index].Select(part => part.Build()).ToArray() });
+                // A part that placed nothing (a table without header over no rows) isn't a block on the page.
+                pages.Add(new LaidOutPage(index + 1, items)
+                {
+                    Blocks = _parts[index].Where(part => part.Placed).Select(part => part.Build()).ToArray()
+                });
             }
 
             _bandPage = null;
@@ -793,7 +797,7 @@ internal static class LayoutEngine
                             CurrentPage + 1,
                             lastLineBox,
                             _origin.Line,
-                            line.Segments.SelectMany(segment => segment.Sources).Select(source => source.DataPath).FirstOrDefault(),
+                            lines[0].Segments.SelectMany(segment => segment.Sources).Select(source => source.DataPath).FirstOrDefault(),
                             "The first line of a paragraph is alone at the bottom of the page."));
                     }
 
@@ -1240,6 +1244,8 @@ internal static class LayoutEngine
             public int Page { get; } = page;
 
             public List<LaidOutItem> Items { get; } = [];
+
+            public bool Placed => Items.Count != 0 || !double.IsPositiveInfinity(_left);
 
             public void Extend(double x, double y, double width, double height)
             {
