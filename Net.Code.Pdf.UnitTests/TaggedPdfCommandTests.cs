@@ -89,6 +89,39 @@ public sealed class TaggedPdfCommandTests
         Assert.Contains("\"line\": 11", accessible.Output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Validate_PdfUAFromTheOption_FailsOnTheTemplatesRules()
+    {
+        using var scope = new TempDirectory();
+        var template = Write(scope, "note.md", "---\ndocumentTitle: Note\n---\n# Note\n\n### Detail\n");
+
+        var text = Run("template", "validate", "--template", template, "--accessibility", "pdfua-1");
+        var json = Run("template", "validate", "--template", template, "--accessibility", "pdfua-1", "--format", "json");
+
+        Assert.Equal(1, text.ExitCode);
+        Assert.Contains("PDF/UA-1 requires every font to be embedded", text.Error, StringComparison.Ordinal);
+        Assert.Contains("skips a level", text.Error, StringComparison.Ordinal);
+        Assert.Contains("at line 6", text.Error, StringComparison.Ordinal);
+        Assert.Equal(1, json.ExitCode);
+        Assert.Contains("\"line\": 6", json.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("tagged: true")]
+    [InlineData("accessibility: pdfua-1")]
+    public void BrandFile_RefusesTheContentKeys(string line)
+    {
+        using var scope = new TempDirectory();
+        Write(scope, "brand.yml", $"theme:\n  fontSize: 10\n{line}\n");
+        var template = Write(scope, "note.md", "---\nbrand: brand.yml\n---\n# Note\n");
+
+        var run = Run("template", "validate", "--template", template);
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("brand.yml", run.Error, StringComparison.Ordinal);
+        Assert.Contains(line.Split(':')[0], run.Error, StringComparison.Ordinal);
+    }
+
     private static void CopyFont(TempDirectory scope) =>
         File.Copy(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf"), Path.Combine(scope.Path, "Lato-Regular.ttf"));
 

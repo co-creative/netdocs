@@ -1,4 +1,5 @@
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.Validation;
@@ -28,7 +29,8 @@ internal static class AccessibilityValidator
     /// <summary>
     /// Headings don't skip a level: the first is level 1 (<c>#</c>), and each later one goes at most one level deeper
     /// than the one before it (<c>#</c> then <c>###</c> skips a level); each error names the heading's line. Headings
-    /// are taken in template order, through conditions, lists and quotes.
+    /// are taken in template order, through conditions, lists and quotes. A condition that is false for a record can
+    /// still make a record's headings skip a level: <see cref="ValidateRecordHeadings"/> checks the bound record.
     /// </summary>
     public static IReadOnlyList<(string Message, int Line)> ValidateHeadings(
         PdfAccessibility accessibility,
@@ -39,24 +41,51 @@ internal static class AccessibilityValidator
             return [];
         }
 
+        return CheckLevels(accessibility, Headings(nodes).Select(heading => (heading.Level, heading.LineNumber)));
+    }
+
+    /// <summary>
+    /// The heading rule of <see cref="ValidateHeadings"/> on a bound record, whose conditions are resolved: each error
+    /// names the block (<c>blocks[3]</c>), so it is located on the heading's template line.
+    /// </summary>
+    public static IReadOnlyList<string> ValidateRecordHeadings(PdfAccessibility accessibility, DocumentTemplateSpec spec)
+    {
+        if (accessibility == PdfAccessibility.None)
+        {
+            return [];
+        }
+
+        var headings = spec.Blocks
+            .Select((block, index) => (block, index))
+            .Where(pair => string.Equals(pair.block.Type, DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase))
+            .Select(pair => (pair.block.Level ?? 1, pair.index));
+        return CheckLevels(accessibility, headings)
+            .Select(error => $"blocks[{error.Key}]: {error.Message}")
+            .ToArray();
+    }
+
+    private static IReadOnlyList<(string Message, int Key)> CheckLevels(
+        PdfAccessibility accessibility,
+        IEnumerable<(int Level, int Key)> headings)
+    {
         var level = PdfAccessibilityNames.ToDisplayName(accessibility);
         var errors = new List<(string, int)>();
         int? previous = null;
-        foreach (var heading in Headings(nodes))
+        foreach (var heading in headings)
         {
             if (previous is null && heading.Level > 1)
             {
                 errors.Add((
                     $"The first heading is level {heading.Level} ('{new string('#', heading.Level)}'); {level} needs the " +
                     "first heading at level 1 ('#').",
-                    heading.LineNumber));
+                    heading.Key));
             }
             else if (previous is { } before && heading.Level > before + 1)
             {
                 errors.Add((
                     $"The level-{heading.Level} heading ('{new string('#', heading.Level)}') follows a level-{before} " +
                     $"heading and skips a level, which {level} doesn't allow; use '{new string('#', before + 1)}'.",
-                    heading.LineNumber));
+                    heading.Key));
             }
 
             previous = heading.Level;

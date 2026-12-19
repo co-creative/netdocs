@@ -772,7 +772,7 @@ the roles come from the Markdown and the directives:
 | Lists | `L`, with an `LI` per item holding the marker (`Lbl`) and the content (`LBody`) |
 | Block quotes | `BlockQuote` |
 | Code blocks | `Code` |
-| Tables, pipe or `:::table` | `Table`, with the header row in `THead` (its cells `TH`, scope column) and the rows in `TBody` (`TR`, `TD`) |
+| Tables, pipe or `:::table` | `Table`, with the header row in `THead` (its cells `TH`, scope column) and the rows in `TBody` (`TR`, `TD`); a table without rows (an empty `rowsFrom`) holds its header row directly |
 | Links | `Link`, with its text and the link annotation |
 | Images with alternative text | `Figure`, with the alt text |
 
@@ -788,7 +788,9 @@ template can break, naming the line:
 - every font is embedded: `theme.fontName` (and `theme.codeFontName` with code spans) must be a declared TrueType
   font, as for PDF/A;
 - `documentTitle` is set;
-- the first heading is level 1, and no heading skips a level after it (`#` then `###` fails; `###` then `#` is fine).
+- the first heading is level 1, and no heading goes more than one level deeper than the one before it (`#` then
+  `###` fails; going back up, `###` then `#`, is fine). Headings inside `:::if` are checked for each record too, as
+  rendered.
 
 An image without alternative text is a `DECORATIVE_IMAGE` warning under PDF/UA, with no fix: if the image carries
 meaning, write a description (`![Company logo](logo.png)`, `alt="Company logo"` on `:::image`); a decorative image

@@ -249,7 +249,7 @@ public sealed partial class DocumentTemplate
             settings ??= RenderSettings.Default;
             var recordReference = new RecordReference(0, settings.RecordId);
             var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
-            var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance);
+            var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance, archive.Accessibility);
             return Task.FromResult(LayoutBound(bound, settings, archive.Conformance, recordReference, cancellationToken));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -294,7 +294,7 @@ public sealed partial class DocumentTemplate
             settings ??= RenderSettings.Default;
             var recordReference = new RecordReference(0, settings.RecordId);
             var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
-            var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance);
+            var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance, archive.Accessibility);
             return Task.FromResult(RenderSvgBound(bound, settings, archive.Conformance, recordReference, cancellationToken).Pages);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -335,7 +335,7 @@ public sealed partial class DocumentTemplate
             var recordReference = new RecordReference(0, settings.RecordId);
             var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
             var element = ToRecordElement(record, recordReference);
-            var bound = Bind(element, recordReference, settings.Culture, archive.Conformance);
+            var bound = Bind(element, recordReference, settings.Culture, archive.Conformance, archive.Accessibility);
             var report = LayoutBound(bound, settings, archive.Conformance, recordReference, cancellationToken);
             return Task.FromResult(CheckLaidOut(element, recordReference, report));
         }
@@ -393,11 +393,14 @@ public sealed partial class DocumentTemplate
     {
         var errors = new List<string>();
         var conformance = settings?.Conformance ?? Conformance;
+        var accessibility = settings?.Accessibility ?? Accessibility;
         if (settings is not null)
         {
             try
             {
-                conformance = ResolveArchiving(settings, recordLabel: null).Conformance;
+                var archive = ResolveArchiving(settings, recordLabel: null);
+                conformance = archive.Conformance;
+                accessibility = archive.Accessibility;
             }
             catch (DocumentTemplateException ex)
             {
@@ -423,7 +426,7 @@ public sealed partial class DocumentTemplate
 
             try
             {
-                Bind(ToRecordElement(record, recordReference), recordReference, settings?.Culture, conformance);
+                Bind(ToRecordElement(record, recordReference), recordReference, settings?.Culture, conformance, accessibility);
             }
             catch (DocumentTemplateException ex)
             {
@@ -531,7 +534,8 @@ public sealed partial class DocumentTemplate
         JsonElement record,
         RecordReference recordReference,
         CultureInfo? culture,
-        PdfConformance conformance)
+        PdfConformance conformance,
+        PdfAccessibility accessibility = PdfAccessibility.None)
     {
         var recordLabel = recordReference.ToString();
         if (record.ValueKind != JsonValueKind.Object)
@@ -546,8 +550,10 @@ public sealed partial class DocumentTemplate
         ValidateDeclaredData(record, recordLabel);
         var bound = _compiler.Bind(record, recordReference, culture ?? Culture);
 
-        var errors = DocumentTemplateSpecValidator.ValidateRecord(bound.Spec);
-        if (errors.Count != 0)
+        var errors = DocumentTemplateSpecValidator.ValidateRecord(bound.Spec)
+            .Concat(AccessibilityValidator.ValidateRecordHeadings(accessibility, bound.Spec))
+            .ToArray();
+        if (errors.Length != 0)
         {
             var located = errors.Select(error => Locate(error, bound, recordLabel)).ToArray();
             throw new DocumentTemplateException(
@@ -789,7 +795,7 @@ public sealed partial class DocumentTemplate
     {
         var recordReference = new RecordReference(0, settings.RecordId);
         var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
-        var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance);
+        var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance, archive.Accessibility);
         return RenderBoundDocument(bound, settings, archive, recordReference, cancellationToken);
     }
 

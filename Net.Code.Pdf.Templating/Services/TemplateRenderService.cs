@@ -128,7 +128,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         for (var i = 0; i < records.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            bound[i] = template.Bind(records[i], new RecordReference(i, null), culture: null, archive.Conformance);
+            bound[i] = template.Bind(records[i], new RecordReference(i, null), culture: null, archive.Conformance, archive.Accessibility);
         }
 
         // With --check, every record must pass the template's checks before anything is written.
@@ -197,6 +197,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         DocumentTemplate template;
         IReadOnlyList<JsonElement> records;
         PdfConformance conformance;
+        PdfAccessibility accessibility;
         IReadOnlyList<TemplateWarning> warnings;
         try
         {
@@ -205,6 +206,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
                 new RenderSettings { Conformance = options.Conformance, Accessibility = options.Accessibility },
                 recordLabel: null);
             conformance = archive.Conformance;
+            accessibility = archive.Accessibility;
             warnings = template.WarningsFor(archive.Accessibility);
             if (options.Records is null)
             {
@@ -236,7 +238,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         {
             try
             {
-                template.Bind(records[i], new RecordReference(i, null), culture: null, conformance);
+                template.Bind(records[i], new RecordReference(i, null), culture: null, conformance, accessibility);
             }
             catch (Exception ex)
             {
@@ -308,7 +310,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         var settings = new RenderSettings { Conformance = options.Conformance };
         var archive = template.ResolveArchiving(settings, recordLabel: null);
         var record = new RecordReference(options.Index, null);
-        var bound = template.Bind(records[options.Index], record, culture: null, archive.Conformance);
+        var bound = template.Bind(records[options.Index], record, culture: null, archive.Conformance, archive.Accessibility);
         return template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
     }
 
@@ -341,7 +343,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             var recordSettings = caseNames is null ? settings : settings with { RecordId = caseNames[i] };
             try
             {
-                var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
+                var bound = template.Bind(records[i], record, culture: null, archive.Conformance, archive.Accessibility);
                 var layout = template.LayoutBound(bound, recordSettings, archive.Conformance, record, cancellationToken);
                 reports.Add(template.CheckLaidOut(records[i], record, layout));
             }
@@ -381,7 +383,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             var recordSettings = caseNames is null ? settings : settings with { RecordId = caseNames[i] };
             try
             {
-                var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
+                var bound = template.Bind(records[i], record, culture: null, archive.Conformance, archive.Accessibility);
                 var (pages, report) = template.RenderSvgBound(bound, recordSettings, archive.Conformance, record, cancellationToken);
                 rendered.Add(new SnapshotRecord(names[i], pages, report));
             }

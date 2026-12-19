@@ -1117,7 +1117,8 @@ internal static class LayoutEngine
             }
 
             // The report lists the table's part on each page, then its rows. In the structure the header row is the
-            // table's head; repeated on a later page it is page furniture.
+            // table's head; repeated on a later page it is page furniture. Without body rows (an empty rowsFrom) the
+            // header row sits in the table itself: PDF/UA allows no THead without a TBody.
             var tableOrigin = _origin;
             var tableNode = _node;
             StructureNode? body = null;
@@ -1125,7 +1126,7 @@ internal static class LayoutEngine
             var partStart = true;
             if (header is not null)
             {
-                var head = tableNode is null ? null : new StructureNode(StructureRole.THead, tableNode);
+                var head = tableNode is null ? null : rows.Count > 0 ? new StructureNode(StructureRole.THead, tableNode) : tableNode;
                 PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, head);
                 partStart = false;
             }

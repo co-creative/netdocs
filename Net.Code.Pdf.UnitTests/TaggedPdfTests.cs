@@ -35,8 +35,8 @@ public sealed class TaggedPdfTests
         Assets = new DirectoryAssetProvider(TemplateRenderingIntegrationTests.ExamplePath(), TemplateRenderingIntegrationTests.ExamplePath()),
     };
 
-    private static byte[] Render(string frontMatter, string body, RenderSettings? settings = null) =>
-        Template(frontMatter, body).Render(new { }, settings);
+    private static byte[] Render(string frontMatter, string body, RenderSettings? settings = null, object? record = null) =>
+        Template(frontMatter, body).Render(record ?? new { }, settings);
 
     // ---- Requirement: Structure tree from the template ----
 
@@ -303,6 +303,36 @@ public sealed class TaggedPdfTests
         Assert.Equal(15, error.Diagnostic!.Line);
     }
 
+    [Theory]
+    [InlineData(false, "# A\n\n:::if condition=\"show\"\n## B\n:::\n\n### C", 17, "level-3 heading ('###') follows a level-1 heading")]
+    [InlineData(false, ":::if condition=\"show\"\n# A\n:::\n\n## B", 15, "The first heading is level 2")]
+    public void PdfUA_ConditionalHeadings_AreCheckedPerRecord(bool show, string body, int line, string expected)
+    {
+        var template = Template($"documentTitle: T\naccessibility: pdfua-1\n{Lato}", body);
+
+        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { show }));
+
+        var message = Assert.Single(error.Errors);
+        Assert.Contains(expected, message, StringComparison.Ordinal);
+        Assert.Contains($"at line {line} for record 1", message, StringComparison.Ordinal);
+        Assert.Equal(line, error.Line);
+        Assert.NotEmpty(template.Render(new { show = true }));
+        Assert.False(template.Validate([new { show }]).IsValid);
+    }
+
+    [Fact]
+    public void EmptyRowsFromTable_KeepsItsHeaderRowInTheTable_WithoutAHead()
+    {
+        var bytes = Render(
+            "documentTitle: T\ntagged: true",
+            ":::table rowsFrom=\"items\"\n| Name | Value |\n|---|---|\n| {{ name }} | {{ value }} |\n:::",
+            settings: null,
+            record: new { items = Array.Empty<object>() });
+
+        using var pdf = new PdfArchiveReader(bytes);
+        Assert.Equal("Document(Table(TR(TH,TH)))", StructureTree(pdf).ToString());
+    }
+
     [Fact]
     public void PdfUA_FirstHeadingMustBeLevelOne()
     {
@@ -413,6 +443,15 @@ public sealed class TaggedPdfTests
         Assert.Equal("Northwind Borough Council", ((StringToken)document.Find("Figure").Single().Dictionary.Data["Alt"]).Data);
         Assert.Single(document.Find("Link"));
         Assert.Equal(52, document.Find("Table").Last().Find("TBody").Single().Find("TR").Count());
+
+        var again = Path.Combine(scope.Path, "again.pdf");
+        new Net.Code.Pdf.Templating.Services.TemplateRenderService().Render(new RenderOptions(
+            TemplateContent: File.ReadAllText(templatePath),
+            TemplateName: templatePath,
+            Records: System.Text.Json.JsonDocument.Parse(File.ReadAllText(
+                TemplateRenderingIntegrationTests.ExamplePath("accessible", "data", "notice.json"))).RootElement.Clone(),
+            OutputPath: again), TestContext.Current.CancellationToken);
+        Assert.Equal(File.ReadAllBytes(output), File.ReadAllBytes(again));
     }
 
     // The parent tree value of a key (number tree with a flat /Nums array).
