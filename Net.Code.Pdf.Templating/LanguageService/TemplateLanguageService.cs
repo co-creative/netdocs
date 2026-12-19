@@ -179,6 +179,35 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         return items;
     }
 
+    /// <summary>
+    /// The completions at <paramref name="offset"/> of a brand file (<paramref name="brand"/>, the YAML without
+    /// <c>---</c> lines): the look keys a brand file takes (<c>page</c>, <c>fonts</c>, <c>theme</c>, <c>defaults</c>,
+    /// <c>culture</c>, <c>locked</c>) and their values, as in a template's front matter.
+    /// </summary>
+    public IReadOnlyList<TemplateCompletion> CompleteBrand(string brand, int offset, bool requested = false)
+    {
+        ArgumentNullException.ThrowIfNull(brand);
+        const string Open = "---\n";
+        var wrapped = $"{Open}{brand}\n---\n";
+        var context = CompletionContextFinder.Find(wrapped, offset + Open.Length, requested);
+        var topLevel = context.Kind == CompletionContextKind.FrontMatterKey && context.Section.Count == 0;
+
+        IEnumerable<TemplateCompletion> items = Complete(wrapped, offset + Open.Length, data: null, requested)
+            .Where(completion => !completion.IsSnippet)
+            .Where(completion => !topLevel || MarkdownTemplateParser.BrandKeys.Contains(completion.Label, StringComparer.Ordinal));
+        if (topLevel)
+        {
+            items = items.Append(new TemplateCompletion("locked", CompletionKind.Key, "overrides fail", "locked: ", context.From, context.To));
+        }
+        else if (context.Kind == CompletionContextKind.FrontMatterValue && context.Section.Count == 0 &&
+            string.Equals(context.Name, "locked", StringComparison.OrdinalIgnoreCase))
+        {
+            items = Booleans.Select(value => new TemplateCompletion(value, CompletionKind.Value, null, value, context.From, context.To));
+        }
+
+        return [.. items.Select(completion => completion with { From = completion.From - Open.Length, To = completion.To - Open.Length })];
+    }
+
     // ---- diagnostics ----
 
     private static void DiagnoseData(string data, DataShape? shape, List<EditorDiagnostic> diagnostics)
@@ -346,6 +375,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         var key = string.Join(".", section.Append(context.Name!)).ToLowerInvariant();
         return key switch
         {
+            "brand" => _assetNames.Where(name =>
+                name.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)),
             "culture" => Cultures,
             "conformance" => PdfConformanceNames.AcceptedNames.Split(", "),
             "page.size" => PageSizes,

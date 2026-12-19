@@ -83,6 +83,12 @@ public sealed partial class DocumentTemplate
     /// <summary>How the body was read, one entry per block (<c>template explain</c>).</summary>
     internal IReadOnlyList<TemplateOutlineEntry> Outline => _compiler.Definition.Outline;
 
+    /// <summary>The brand file the template uses (<c>brand:</c>), or <see langword="null"/>.</summary>
+    internal TemplateBrand? Brand => _compiler.Definition.Brand;
+
+    /// <summary>Every look key in effect, with its value and source (<c>template explain --effective</c>).</summary>
+    internal IReadOnlyList<LookValue> EffectiveLook => Services.EffectiveLook.Of(_compiler.Definition);
+
     /// <summary>
     /// Parses and validates a template from its Markdown text. Without <see cref="TemplateOptions.Assets"/> the
     /// template has no assets (only <c>data:</c> URI images work).
@@ -435,7 +441,7 @@ public sealed partial class DocumentTemplate
     private static DocumentTemplate CreateChecked(string markdown, string name, IAssetProvider assets)
     {
 
-        var compiler = new MarkdownTemplateDocumentCompiler(markdown, name);
+        var compiler = new MarkdownTemplateDocumentCompiler(markdown, name, assets);
         var definition = compiler.Definition;
         var loader = new AssetLoader(assets);
 
@@ -821,6 +827,14 @@ public sealed partial class DocumentTemplate
     {
         var line = LineOf(message, bound);
         var location = line is null ? $"in '{Name}'" : $"in '{Name}' at line {line.Value}";
+
+        // A value the brand file supplies: its line there, and the template's brand line.
+        if (_compiler.Definition.Brand is { } brand && FrontMatterKeyOf(message) is { } key &&
+            brand.KeyLines.TryGetValue(key, out var brandLine))
+        {
+            location = $"in brand file '{brand.Path}' at line {brandLine}, the brand of '{Name}' at line {brand.Line}";
+        }
+
         return record is null ? $"{message} ({location})" : $"{message} ({location} for record {record})";
     }
 
@@ -838,20 +852,24 @@ public sealed partial class DocumentTemplate
             return bound.BlockLines[blockIndex];
         }
 
-        int? line = null;
-        var matchedLength = 0;
-        foreach (var (key, keyLine) in _compiler.Definition.FrontMatterLines)
+        return FrontMatterKeyOf(message) is { } key ? _compiler.Definition.FrontMatterLines[key] : null;
+    }
+
+    /// <summary>The longest front matter key (<c>theme.accentColor</c>, <c>fonts.Lato.bold</c>) a message starts with.</summary>
+    private string? FrontMatterKeyOf(string message)
+    {
+        string? matched = null;
+        foreach (var key in _compiler.Definition.FrontMatterLines.Keys)
         {
-            if (key.Length > matchedLength &&
+            if (key.Length > (matched?.Length ?? 0) &&
                 message.StartsWith(key, StringComparison.OrdinalIgnoreCase) &&
                 (message.Length == key.Length || !char.IsLetterOrDigit(message[key.Length])))
             {
-                line = keyLine;
-                matchedLength = key.Length;
+                matched = key;
             }
         }
 
-        return line;
+        return matched;
     }
 
     private static string GetTemplatePath(string path)

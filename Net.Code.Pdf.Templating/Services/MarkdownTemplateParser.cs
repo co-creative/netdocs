@@ -1,11 +1,12 @@
 using System.Globalization;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
 
 namespace Net.Code.Pdf.Templating.Services;
 
-internal static class MarkdownTemplateParser
+internal static partial class MarkdownTemplateParser
 {
     /// <summary>The deepest nesting of blocks (<c>:::if</c>) a template may have; deeper would risk the stack.</summary>
     public const int MaxNestingDepth = 64;
@@ -16,7 +17,7 @@ internal static class MarkdownTemplateParser
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
-        [""] = ["documentTitle", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
+        [""] = ["documentTitle", "brand", "culture", "conformance", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
@@ -48,10 +49,10 @@ internal static class MarkdownTemplateParser
     }
 
     /// <summary>
-    /// Parses a template: the front matter, then the body as CommonMark with pipe tables and directives
-    /// (<see cref="MarkdownBodyCompiler"/>).
+    /// Parses a template: the front matter (merged with its brand file, read through <paramref name="assets"/>), then
+    /// the body as CommonMark with pipe tables and directives (<see cref="MarkdownBodyCompiler"/>).
     /// </summary>
-    public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName)
+    public static MarkdownTemplateDefinition Parse(string templateContent, string? templateName, IAssetProvider? assets = null)
     {
         ArgumentNullException.ThrowIfNull(templateContent);
 
@@ -75,6 +76,7 @@ internal static class MarkdownTemplateParser
             .ToArray();
 
         var frontMatter = ParseFrontMatter(lines, templateName);
+        var look = ApplyBrand(frontMatter, lines, templateName, assets);
 
         var bodyLines = lines.Skip(frontMatter.BodyStartIndex).ToArray();
         var diagnostics = new BodyDiagnostics();
@@ -89,18 +91,20 @@ internal static class MarkdownTemplateParser
         {
             DocumentTitleTemplate = frontMatter.DocumentTitleTemplate,
             DocumentTitleLine = frontMatter.Lines.GetValueOrDefault("documenttitle", 1),
-            Page = frontMatter.Page,
-            Theme = frontMatter.Theme,
-            Fonts = frontMatter.Fonts,
-            Culture = frontMatter.Culture,
+            Page = look.FrontMatter.Page,
+            Theme = look.FrontMatter.Theme,
+            Fonts = look.FrontMatter.Fonts,
+            Culture = look.FrontMatter.Culture,
             Conformance = frontMatter.Conformance,
-            DefaultParagraphAlignment = frontMatter.DefaultParagraphAlignment,
+            DefaultParagraphAlignment = look.FrontMatter.DefaultParagraphAlignment,
             Markdown = frontMatter.Markdown,
             Data = frontMatter.Data,
             Checks = frontMatter.Checks,
-            FrontMatterLines = frontMatter.Lines,
+            FrontMatterLines = look.FrontMatter.Lines,
+            Brand = look.Brand,
+            Look = look.Values,
             Nodes = nodes,
-            Warnings = diagnostics.Warnings(),
+            Warnings = [.. look.Warnings, .. diagnostics.Warnings()],
             Outline = diagnostics.Outline()
         };
     }
@@ -109,7 +113,7 @@ internal static class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0);
+            return new FrontMatter(null, null, null, [], null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
         }
 
         var closingIndex = -1;
@@ -130,7 +134,24 @@ internal static class MarkdownTemplateParser
                 "Front matter is missing a closing '---' delimiter.");
         }
 
+        return ParseFrontMatterLines(lines, 1, closingIndex, templateName, brandFile: false);
+    }
+
+    /// <summary>
+    /// The front matter keys on lines <paramref name="start"/> up to (not including) <paramref name="end"/>. A brand
+    /// file (<paramref name="brandFile"/>) only takes the look keys (<see cref="BrandKeys"/>).
+    /// </summary>
+    private static FrontMatter ParseFrontMatterLines(
+        IReadOnlyList<TemplateLine> lines,
+        int start,
+        int end,
+        string? templateName,
+        bool brandFile)
+    {
+        var closingIndex = end;
         string? documentTitleTemplate = null;
+        string? brand = null;
+        var locked = false;
         PageDraft? page = null;
         ThemeDraft? theme = null;
         var fonts = new List<FontFamilyDraft>();
@@ -145,7 +166,7 @@ internal static class MarkdownTemplateParser
         var keyLines = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var sectionStack = new List<(int Indent, string Name)>();
 
-        for (var i = 1; i < closingIndex; i++)
+        for (var i = start; i < closingIndex; i++)
         {
             var line = lines[i];
             var raw = line.Text;
@@ -171,6 +192,11 @@ internal static class MarkdownTemplateParser
             while (sectionStack.Count != 0 && sectionStack[^1].Indent >= indent)
             {
                 sectionStack.RemoveAt(sectionStack.Count - 1);
+            }
+
+            if (brandFile && indent == 0)
+            {
+                EnsureBrandKey(trimmed, line.LineNumber, templateName);
             }
 
             if (indent == 0 && IsDataSection(trimmed))
@@ -250,6 +276,11 @@ internal static class MarkdownTemplateParser
                     throw CreateParseException(templateName, line.LineNumber, "Front matter section name is empty.");
                 }
 
+                if (indent == 0 && sectionName.Equals("brand", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw CreateParseException(templateName, line.LineNumber, "brand takes the path of a brand file ('brand: brand.yml').");
+                }
+
                 sectionStack.Add((indent, sectionName));
                 ValidateFrontMatterSection(sectionStack, line.LineNumber, templateName);
                 keyLines.TryAdd(KeyPath(sectionStack.Select(item => item.Name)), line.LineNumber);
@@ -283,6 +314,28 @@ internal static class MarkdownTemplateParser
             if (IsFontsSection(sectionStack))
             {
                 ApplyFontValue(sectionStack, key, rawValue, line.LineNumber, templateName, fonts);
+                continue;
+            }
+
+            if (fullPath.Length == 1 && key.Equals("brand", StringComparison.OrdinalIgnoreCase))
+            {
+                brand = ParseYamlScalar(rawValue);
+                if (string.IsNullOrWhiteSpace(brand))
+                {
+                    throw CreateParseException(templateName, line.LineNumber, "brand takes the path of a brand file ('brand: brand.yml').");
+                }
+
+                continue;
+            }
+
+            if (brandFile && fullPath.Length == 1 && key.Equals("locked", StringComparison.OrdinalIgnoreCase))
+            {
+                locked = ParseYamlScalar(rawValue).ToLowerInvariant() switch
+                {
+                    "true" => true,
+                    "false" => false,
+                    var other => throw CreateParseException(templateName, line.LineNumber, $"locked takes 'true' or 'false', not '{other}'."),
+                };
                 continue;
             }
 
@@ -331,7 +384,9 @@ internal static class MarkdownTemplateParser
             data,
             checks ?? [],
             keyLines,
-            closingIndex + 1);
+            closingIndex + 1,
+            brand,
+            locked);
     }
 
     private static MarkdownSettings ApplyMarkdownSetting(
@@ -923,7 +978,9 @@ internal static class MarkdownTemplateParser
         DataShape? Data,
         IReadOnlyList<TemplateCheck> Checks,
         IReadOnlyDictionary<string, int> Lines,
-        int BodyStartIndex);
+        int BodyStartIndex,
+        string? Brand,
+        bool Locked);
 
     private sealed class PageDraft
     {

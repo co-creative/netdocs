@@ -37,6 +37,15 @@ internal sealed class MarkdownTemplateDefinition
     /// <summary>The line of every front matter key and section, by dotted path (case-insensitive).</summary>
     public IReadOnlyDictionary<string, int> FrontMatterLines { get; init; } = new Dictionary<string, int>();
 
+    /// <summary>The brand file the template uses (<c>brand:</c>), or <see langword="null"/>.</summary>
+    public TemplateBrand? Brand { get; init; }
+
+    /// <summary>
+    /// The look values the template and its brand set (not the defaults), each with its source and line: the brand's
+    /// first, then the template's.
+    /// </summary>
+    public IReadOnlyList<LookValue> Look { get; init; } = [];
+
     public List<MarkdownTemplateNode> Nodes { get; init; } = [];
 
     /// <summary>The template's warnings, by line.</summary>

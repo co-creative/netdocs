@@ -199,7 +199,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
                 .Conformance;
             if (options.Records is null)
             {
-                return TemplateValidationReport.From(ValidationResult.Success(), template.Warnings);
+                return TemplateValidationReport.From(ValidationResult.Success(), template.Warnings) with { Brand = template.Brand?.Path };
             }
 
             records = ResolveRecords(options.Records.Value, options.TemplateName!);
@@ -241,7 +241,12 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             }
         }
 
-        return new TemplateValidationReport(errors.Count == 0, errors) { Warnings = template.Warnings, ErrorDiagnostics = recordDiagnostics };
+        return new TemplateValidationReport(errors.Count == 0, errors)
+        {
+            Warnings = template.Warnings,
+            ErrorDiagnostics = recordDiagnostics,
+            Brand = template.Brand?.Path,
+        };
     }
 
     public FixResult Fix(string templateContent, string templateName, bool includeUnsafe)
@@ -259,7 +264,11 @@ internal sealed class TemplateRenderService : ITemplateRenderService
 
         EnsureMarkdownTemplateName(templateName);
         var template = CreateTemplate(templateContent, templateName, ResolveTemplateBaseDirectory(templateName, _fileSystem), assetRoot: null);
-        return new TemplateExplanation(template.Outline, template.Warnings);
+        return new TemplateExplanation(template.Outline, template.Warnings)
+        {
+            Brand = template.Brand,
+            Effective = template.EffectiveLook,
+        };
     }
 
     public string Schema(string templateContent, string templateName, bool record)

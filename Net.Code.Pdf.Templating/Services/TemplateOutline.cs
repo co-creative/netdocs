@@ -71,4 +71,5 @@ internal static class TemplateWarningCodes
     public const string IndentedCode = "INDENTED_CODE";
     public const string UndefinedReference = "UNDEFINED_REFERENCE";
     public const string CollapsedBlankLines = "COLLAPSED_BLANK_LINES";
+    public const string BrandOverride = "BRAND_OVERRIDE";
 }

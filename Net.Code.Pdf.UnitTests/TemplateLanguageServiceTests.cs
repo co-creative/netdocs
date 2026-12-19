@@ -451,6 +451,37 @@ public sealed class TemplateLanguageServiceTests
     }
 
     [Fact]
+    public void Complete_BrandPath_ComesFromTheYamlAssetNames()
+    {
+        var service = new TemplateLanguageService(assetNames: ["logo.png", "acme.yml", "brands/b.yaml"]);
+
+        var (text, offset) = Split("---\nbrand: |^|");
+        Assert.Equal(["acme.yml", "brands/b.yaml"], service.Complete(text, offset, null).Select(completion => completion.Label));
+        Assert.Contains(Labels("---\n|^|\n---\n# Hi\n"), label => label == "brand");
+    }
+
+    [Fact]
+    public void CompleteBrand_OffersOnlyTheLookKeys_AndTheirValues()
+    {
+        var service = new TemplateLanguageService(assetNames: ["Lato-Regular.ttf"]);
+
+        var top = service.CompleteBrand("", 0, requested: true);
+        Assert.Equal(["culture", "page", "theme", "fonts", "defaults", "locked"], top.Select(completion => completion.Label));
+        Assert.All(top, completion => Assert.Equal((0, 0), (completion.From, completion.To)));
+
+        var (text, offset) = Split("theme:\n  font|^|");
+        var theme = service.CompleteBrand(text, offset);
+        Assert.Contains(theme, completion => completion is { Label: "fontSize", From: 9, To: 13 });
+
+        (text, offset) = Split("fonts:\n  Lato:\n    regular: |^|");
+        Assert.Equal(["Lato-Regular.ttf"], service.CompleteBrand(text, offset).Select(completion => completion.Label));
+        (text, offset) = Split("theme:\n  fontName: |^|");
+        Assert.Equal(["Helvetica", "Times", "Courier"], service.CompleteBrand(text, offset).Select(completion => completion.Label));
+        (text, offset) = Split("locked: |^|");
+        Assert.Equal(["true", "false"], service.CompleteBrand(text, offset).Select(completion => completion.Label));
+    }
+
+    [Fact]
     public void Complete_ReplacesThePrefix()
     {
         var (text, offset) = Split("Dear {{ customer.na|^| }}");

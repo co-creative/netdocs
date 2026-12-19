@@ -8,6 +8,9 @@ internal sealed record TemplateValidationReport(bool IsValid, IReadOnlyList<stri
 {
     public IReadOnlyList<TemplateWarning> Warnings { get; init; } = [];
 
+    /// <summary>The path of the brand file the template uses, as written in <c>brand:</c>; <see langword="null"/> without one.</summary>
+    public string? Brand { get; init; }
+
     /// <summary>The errors as diagnostics, with ranges and fixes (parse errors) or the line they name.</summary>
     public IReadOnlyList<TemplateDiagnostic> ErrorDiagnostics { get; init; } = [];
 

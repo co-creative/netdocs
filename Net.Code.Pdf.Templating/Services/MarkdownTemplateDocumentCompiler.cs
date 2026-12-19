@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
@@ -28,9 +29,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     // Filled in the constructor and only read afterwards.
     private readonly Dictionary<string, PlaceholderFilter> _filters = new(StringComparer.Ordinal);
 
-    public MarkdownTemplateDocumentCompiler(string templateContent, string? templateName)
+    public MarkdownTemplateDocumentCompiler(string templateContent, string? templateName, IAssetProvider? assets = null)
     {
-        _definition = MarkdownTemplateParser.Parse(templateContent, templateName);
+        _definition = MarkdownTemplateParser.Parse(templateContent, templateName, assets);
         _templateName = templateName;
 
         // Formatted values use plain spaces with the standard fonts, as they always have (no-break spaces would

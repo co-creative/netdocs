@@ -5,8 +5,8 @@ namespace Net.Code.Pdf.Templating.Abstractions;
 /// (a heading, not a divider). A warning never fails parsing or rendering.
 /// </summary>
 /// <param name="Code">
-/// A stable code: <c>SETEXT_HEADING</c>, <c>ORDERED_LIST_START</c>, <c>INDENTED_CODE</c>, <c>UNDEFINED_REFERENCE</c>
-/// or <c>COLLAPSED_BLANK_LINES</c>. Codes don't change; messages may improve.
+/// A stable code: <c>SETEXT_HEADING</c>, <c>ORDERED_LIST_START</c>, <c>INDENTED_CODE</c>, <c>UNDEFINED_REFERENCE</c>,
+/// <c>COLLAPSED_BLANK_LINES</c> or <c>BRAND_OVERRIDE</c>. Codes don't change; messages may improve.
 /// </param>
 /// <param name="Line">The 1-based template line the warning is about (where its range starts).</param>
 /// <param name="Message">What was read, and what to write instead.</param>
