@@ -53,12 +53,11 @@ public sealed partial class SvgPageTests
 
     // The examples' approved snapshots (tools/snapshot-examples.sh, which CI runs): a rendering change fails here
     // first; review it with 'template snapshot' and approve it with --approve.
+    // The invoice (nl-BE) and release note (en-GB) examples format with ICU culture data, which can differ between ICU
+    // versions: only CI (tools/snapshot-examples.sh) compares those, not every machine that runs the tests.
     public static TheoryData<string, string, string, string, string?> ApprovedSnapshots => new()
     {
-        { "invoices", "invoice.md", "invoices.batch.json", "batch", "invoiceNo" },
-        { "invoices", "invoice.md", "invoices.single.json", "single", null },
         { "letterhead", "letterhead.md", "letter.json", "", null },
-        { "markdown", "release-note.md", "release.json", "", null },
         { "typography", "typography-lato.md", "sample.json", "lato", null },
         { "typography", "typography-helvetica.md", "sample.json", "helvetica", null },
         { "typography", "typography-times.md", "sample.json", "times", null },
@@ -166,6 +165,28 @@ public sealed partial class SvgPageTests
         var subset = TrueTypeFile.Parse(first);
         Assert.Equal(0, subset.GetGlyphId('Z'));
         Assert.NotEqual(0, subset.GetGlyphId('€'));
+    }
+
+    [Fact]
+    public void WebFontSubsetter_CompositeGlyphs_KeepTheirRenumberedComponents()
+    {
+        var font = TrueTypeFile.Parse(File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")));
+        var composites = "éèêëàçñöüÉ".Where(c => font.GetComponents(font.GetGlyphId(c)).Count != 0).ToArray();
+        Assert.NotEmpty(composites);
+
+        var subset = TrueTypeFile.Parse(WebFontSubsetter.Subset(font, composites.Select(c => (int)c), "f1"));
+
+        foreach (var c in composites)
+        {
+            var original = font.GetComponents(font.GetGlyphId(c));
+            var renumbered = subset.GetComponents(subset.GetGlyphId(c));
+            Assert.Equal(original.Count, renumbered.Count);
+            for (var i = 0; i < original.Count; i++)
+            {
+                Assert.Equal(font.GetAdvanceWidth(original[i]), subset.GetAdvanceWidth(renumbered[i]));
+                Assert.Equal(font.GetGlyph(original[i]).Length != 0, subset.GetGlyph(renumbered[i]).Length != 0);
+            }
+        }
     }
 
     [Fact]

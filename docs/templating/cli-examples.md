@@ -55,6 +55,18 @@ netpdf template check --template .\templates\invoice.md --data .\data\invoices.b
 netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output --name "{invoiceNo}.pdf" --check
 ```
 
+## Compare Pages With Approved Snapshots
+
+Render every record's pages as SVG and compare them with the approved ones (exit code 1 when a page changed, was
+added or removed); open `.\snapshots\batch\review.html` to see what changed:
+
+```powershell
+netpdf template snapshot --template .\templates\invoice.md --data .\data\invoices.batch.json --approved .\snapshots\batch --name "{invoiceNo}"
+```
+
+When the change is what you meant, approve it with the same command and `--approve`. See
+[Reviewing changes](reviewing.md).
+
 ## Render Single PDF
 
 When the input array contains one record, `--output` is a file path.
