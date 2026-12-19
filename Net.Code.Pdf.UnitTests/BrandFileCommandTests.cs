@@ -71,6 +71,37 @@ public sealed class BrandFileCommandTests
     }
 
     [Fact]
+    public void ValidateJson_InvalidBrandValue_IsMarkedOnTheBrandLine()
+    {
+        using var scope = new TempDirectory();
+        Write(scope, "acme.yml", "theme:\n  accentColor: red\n");
+        var template = Write(scope, "quote.md", "---\ndocumentTitle: Q\nbrand: acme.yml\n---\n# Quote\n");
+
+        var run = Run("template", "validate", "--template", template, "--format", "json");
+
+        Assert.Equal(1, run.ExitCode);
+        var diagnostic = System.Text.Json.Nodes.JsonNode.Parse(run.Output)!["diagnostics"]!.AsArray().Single()!;
+        Assert.Equal(3, diagnostic["range"]!["line"]!.GetValue<int>());
+        Assert.Contains("from brand file 'acme.yml' at line 2", diagnostic["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Empty(diagnostic["fixes"]!.AsArray());
+    }
+
+    [Fact]
+    public void ValidateConformance_StandardFontFromTheBrand_IsMarkedOnTheBrandLine()
+    {
+        using var scope = new TempDirectory();
+        Write(scope, "acme.yml", "theme:\n  fontName: Helvetica\n");
+        var template = Write(scope, "quote.md", "---\ndocumentTitle: Q\nbrand: acme.yml\n---\n# Quote\n");
+
+        var run = Run("template", "validate", "--template", template, "--conformance", "pdfa-2b", "--format", "json");
+
+        Assert.Equal(1, run.ExitCode);
+        var diagnostic = System.Text.Json.Nodes.JsonNode.Parse(run.Output)!["diagnostics"]!.AsArray().First()!;
+        Assert.Equal(3, diagnostic["range"]!["line"]!.GetValue<int>());
+        Assert.Contains("from brand file 'acme.yml' at line 2", diagnostic["message"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Render_UsesTheBrand()
     {
         using var scope = new TempDirectory();

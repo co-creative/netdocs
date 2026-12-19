@@ -10,8 +10,8 @@
   it, and `locked: true` in the brand makes an override an error. A brand file with a content key (`data`, `checks`,
   `documentTitle`, ...) fails naming the brand file and its line; so do invalid brand values. CLI: `template explain
   --effective` prints the brand and every look key in effect with its source (template, brand or default), and
-  `template validate` names the brand; the MCP `explain` tool returns both. The language service completes `brand:`
-  paths and the keys of brand files. The typography samples and Northwind Atelier's letter and release note now
+  `template validate` names the brand; the MCP `explain` tool returns both. The playground completes `brand:` paths
+  from its assets (the editor language service also completes the keys of a brand file, for editors that open one). The typography samples and Northwind Atelier's letter and release note now
   share their look through brand files, with byte-identical output. Templates without `brand:` are unchanged. See
   [Brand files](templating/template-format.md#brand-files).
 - Agent tools: the new `netpdf mcp [--root <dir>] [--allow-write]` runs a Model Context Protocol server over stdio

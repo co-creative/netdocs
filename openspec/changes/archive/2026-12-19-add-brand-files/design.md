@@ -55,7 +55,7 @@ Additive; examples move shared values into a brand file in the same change.
   the brand file and its line, and the template's `brand:` line.
 - **Font paths:** joined to the brand's folder lexically with `/` (`..` folded where it can be), then read through
   the template's asset provider, so confinement is unchanged.
-- **Examples:** the proposal named invoices and letterhead, but they don't share a look (different companies,
-  font folders and sizes). The four typography samples share `example/typography/brand.yml`, and Northwind
+- **Examples:** the proposal named invoices and letterhead, but they don't share a look: different companies
+  (Contoso, Northwind Atelier), cultures, font sizes and footers; the invoice reads Lato from its own folder. The four typography samples share `example/typography/brand.yml`, and Northwind
   Atelier's letter and release note share `example/brands/northwind.yml`. Every example PDF and approved snapshot
   is byte-identical before and after.

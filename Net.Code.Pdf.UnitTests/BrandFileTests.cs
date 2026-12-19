@@ -190,7 +190,38 @@ public sealed class BrandFileTests
             Options(Assets(("acme.yml", "theme:\n  accentColor: red\n")))));
 
         Assert.Equal(3, error.Line);
-        Assert.Contains("in brand file 'acme.yml' at line 2, the brand of 't.md' at line 3", Assert.Single(error.Errors), StringComparison.Ordinal);
+        Assert.Contains("(from brand file 'acme.yml' at line 2) (in 't.md' at line 3)", Assert.Single(error.Errors), StringComparison.Ordinal);
+        var diagnostic = Assert.Single(error.Diagnostics);
+        Assert.Equal((3, 1, 3, 16), (diagnostic.Line, diagnostic.Column, diagnostic.EndLine, diagnostic.EndColumn));
+        Assert.Contains("from brand file 'acme.yml' at line 2", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Empty(diagnostic.Fixes);
+    }
+
+    [Fact]
+    public void MisspelledBrandFont_HasNoFixOnTheTemplate()
+    {
+        var error = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(
+            "---\nbrand: acme.yml\n---\nHelvetic",
+            Options(Assets(("acme.yml", "theme:\n  fontName: Helvetic\n")))));
+
+        var diagnostic = Assert.Single(error.Diagnostics);
+        Assert.Equal(2, diagnostic.Line);
+        Assert.Empty(diagnostic.Fixes);
+    }
+
+    [Fact]
+    public void ConformanceErrorOnABrandFont_IsOnTheBrandLine()
+    {
+        var template = DocumentTemplate.Parse(
+            "---\ndocumentTitle: T\nbrand: acme.yml\n---\nBody",
+            Options(Assets(("acme.yml", "theme:\n  fontName: Helvetica\n"))));
+
+        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
+
+        Assert.Equal(3, error.Line);
+        var message = Assert.Single(error.Errors);
+        Assert.Contains("(from brand file 'acme.yml' at line 2) (in 't.md' at line 3)", message, StringComparison.Ordinal);
+        Assert.Equal(3, TemplateErrorDiagnostics.LineOf(message));
     }
 
     [Fact]
@@ -248,7 +279,7 @@ public sealed class BrandFileTests
             new TemplateOptions { Name = "t.md", Assets = new DirectoryAssetProvider(root) }));
 
         Assert.Contains("'../Lato-Regular.ttf' was not found", error.Message, StringComparison.Ordinal);
-        Assert.Contains("in brand file 'brand.yml' at line 3", error.Message, StringComparison.Ordinal);
+        Assert.Contains("from brand file 'brand.yml' at line 3", error.Message, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -433,10 +433,17 @@ public sealed partial class DocumentTemplate
         }
         catch (DocumentTemplateException ex) when (ex.Diagnostics.Count == 0 && markdown is not null)
         {
-            ex.Diagnostics = TemplateErrorDiagnostics.From(new SourceText(markdown), ex, names.Names);
+            // An error in a brand value is marked on the template's brand line, without fixes: they would edit the
+            // template, not the brand file.
+            ex.Diagnostics = TemplateErrorDiagnostics.From(new SourceText(markdown), ex, names.Names)
+                .Select(diagnostic => diagnostic.Message.Contains(BrandSourceMarker, StringComparison.Ordinal) ? diagnostic with { Fixes = [] } : diagnostic)
+                .ToArray();
             throw;
         }
     }
+
+    // How an error message names the brand file a value comes from: "(from brand file 'acme.yml' at line 2)".
+    private const string BrandSourceMarker = "from brand file ";
 
     private static DocumentTemplate CreateChecked(string markdown, string name, IAssetProvider assets)
     {
@@ -828,11 +835,11 @@ public sealed partial class DocumentTemplate
         var line = LineOf(message, bound);
         var location = line is null ? $"in '{Name}'" : $"in '{Name}' at line {line.Value}";
 
-        // A value the brand file supplies: its line there, and the template's brand line.
+        // A value the brand file supplies: its line there; the location stays the template's brand line.
         if (_compiler.Definition.Brand is { } brand && FrontMatterKeyOf(message) is { } key &&
             brand.KeyLines.TryGetValue(key, out var brandLine))
         {
-            location = $"in brand file '{brand.Path}' at line {brandLine}, the brand of '{Name}' at line {brand.Line}";
+            message = $"{message} ({BrandSourceMarker}'{brand.Path}' at line {brandLine})";
         }
 
         return record is null ? $"{message} ({location})" : $"{message} ({location} for record {record})";
