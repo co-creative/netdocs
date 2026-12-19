@@ -48,6 +48,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         // With a data declaration, every path the template uses must name a declared field of a suitable type;
         // without one, the shape is inferred from those paths.
         var uses = DataUses();
+        Uses = uses;
         if (_definition.Data is { } data && DataShapeChecker.Check(data, uses) is { } problem)
         {
             throw CreateBindingException(problem.Line, problem.Message);
@@ -65,6 +66,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ? CheckShape.UnusedFields(DataShape, uses)
             : [];
     }
+
+    /// <summary>Every data path the template uses, in template order (<see cref="DataUses"/>).</summary>
+    public IReadOnlyList<DataUse> Uses { get; }
 
     /// <summary>The fields of the data shape the template never uses (for <c>allFieldsShown</c>), with their line.</summary>
     public IReadOnlyList<(string Path, int Line)> UnusedFields { get; }

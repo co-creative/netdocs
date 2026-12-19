@@ -323,6 +323,33 @@ public sealed partial class DocumentTemplate
         }
     }
 
+    /// <summary>
+    /// Generates edge-case records from the template's data shape (its <c>data:</c> declaration, or the shape inferred
+    /// from the template): records that each vary one field of a base record, such as a very long or unbroken string,
+    /// an empty string, a string with non-ASCII characters, an empty array, an array with one or many items, a missing
+    /// or <c>null</c> optional field, 0, a negative, large or many-decimal number, or a date at the start or end of a
+    /// year or on 29 February. Each record names its case in a <c>$case</c> field (<c>long customer.name</c>,
+    /// <c>many items</c>, <c>negative items[].amount</c>). Run the records through <see cref="CheckAsync"/> or render
+    /// them to find what breaks the layout.
+    /// </summary>
+    /// <param name="sample">
+    /// The base record (a <see cref="JsonElement"/> object, or any object serialised with camelCase names); its own
+    /// <c>$case</c> is dropped. <see langword="null"/> uses the minimal record: the shortest valid value of every
+    /// required field and one item in every array.
+    /// </param>
+    /// <param name="options">The number of items of the <c>many</c> cases; <see langword="null"/> uses the defaults.</param>
+    /// <returns>
+    /// The records as a JSON array (the input format of <c>template render</c>, <c>check</c> and <c>snapshot</c>),
+    /// indented with <c>\n</c> line ends: the same template and sample give the same text on every platform.
+    /// </returns>
+    /// <exception cref="ArgumentException">The sample isn't a JSON object, or <see cref="EdgeCaseOptions.ManyItems"/> is below 2.</exception>
+    public string GenerateEdgeCases(object? sample = null, EdgeCaseOptions? options = null) =>
+        EdgeCaseGenerator.Generate(
+            _compiler.DataShape,
+            _compiler.Uses,
+            sample is null ? null : ToJsonElement(sample),
+            options ?? EdgeCaseOptions.Default);
+
     /// <summary>Whether the template declares checks (a <c>checks:</c> front matter section).</summary>
     public bool HasChecks => _compiler.Definition.Checks.Count != 0;
 

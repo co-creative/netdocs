@@ -155,6 +155,26 @@ internal static class CheckShape
         }
     }
 
+    /// <summary>
+    /// The field a use names, resolved as binding resolves it, and whether it names the field's items (a path ending in
+    /// an index, <c>tags.0</c>); <see langword="null"/> when the path doesn't resolve to a field of the shape (or ends
+    /// below an <c>any</c> field).
+    /// </summary>
+    public static (DataField Field, bool Item)? ResolveField(IReadOnlyList<DataField> root, DataUse use)
+    {
+        var chain = ResolveUse(root, use);
+        var segments = use.Path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (chain.Count == 0 || segments.Length == 0)
+        {
+            return null;
+        }
+
+        var last = chain[^1];
+        var item = int.TryParse(segments[^1], NumberStyles.None, CultureInfo.InvariantCulture, out _) &&
+            last.Kind == DataFieldKind.Array;
+        return item || last.Name.Equals(segments[^1], StringComparison.OrdinalIgnoreCase) ? (last, item) : null;
+    }
+
     // The fields on the use's path, from the record (or the row's item) down; empty when it doesn't resolve.
     private static List<DataField> ResolveUse(IReadOnlyList<DataField> root, DataUse use)
     {
