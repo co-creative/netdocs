@@ -16,8 +16,9 @@ public sealed class CommandLineParserTests
     [Theory]
     [InlineData("merge", "--output,--force")]
     [InlineData("split", "--ranges,--output,--suffixes,--force")]
-    [InlineData("template render", "--template,--data,--output,--name,--force,--conformance,--assets,--report")]
+    [InlineData("template render", "--template,--data,--output,--name,--force,--conformance,--assets,--report,--check")]
     [InlineData("template layout", "--template,--data,--index,--conformance,--assets")]
+    [InlineData("template check", "--template,--data,--format,--conformance,--assets")]
     [InlineData("template validate", "--template,--data,--conformance,--assets,--warnings-as-errors")]
     [InlineData("template explain", "--template")]
     public void Command_HasExactlyTheDocumentedOptions(string path, string options)
@@ -36,6 +37,7 @@ public sealed class CommandLineParserTests
     [InlineData("template validate", "")]
     [InlineData("template explain", "")]
     [InlineData("template layout", "")]
+    [InlineData("template check", "")]
     public void Command_HasExactlyTheDocumentedArguments(string path, string arguments)
     {
         var command = Find(path);
@@ -61,6 +63,10 @@ public sealed class CommandLineParserTests
     [InlineData("template layout", "--template", true)]
     [InlineData("template layout", "--data", true)]
     [InlineData("template layout", "--index", false)]
+    [InlineData("template render", "--check", false)]
+    [InlineData("template check", "--template", true)]
+    [InlineData("template check", "--data", true)]
+    [InlineData("template check", "--format", false)]
     [InlineData("template validate", "--template", true)]
     [InlineData("template validate", "--data", false)]
     [InlineData("template validate", "--conformance", false)]

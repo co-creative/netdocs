@@ -2,14 +2,15 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Services;
 using Net.Code.Pdf.Validation;
 
 namespace Net.Code.Pdf.Commands;
 
 /// <summary>
-/// The <c>template render</c>, <c>template validate</c>, <c>template explain</c>, <c>template schema</c> and
-/// <c>template layout</c> commands. <see cref="NetPdfCommandLine"/> maps the
+/// The <c>template render</c>, <c>template validate</c>, <c>template explain</c>, <c>template schema</c>,
+/// <c>template layout</c> and <c>template check</c> commands. <see cref="NetPdfCommandLine"/> maps the
 /// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
 /// (the console by default).
 /// </summary>
@@ -50,7 +51,8 @@ public sealed class TemplateCommands
         string? conformance = null,
         string? assets = null,
         CancellationToken cancellationToken = default,
-        string? report = null)
+        string? report = null,
+        bool check = false)
     {
         try
         {
@@ -74,7 +76,8 @@ public sealed class TemplateCommands
                     Force: force,
                     Conformance: level,
                     AssetRoot: assetRoot,
-                    ReportPath: report),
+                    ReportPath: report,
+                    Check: check),
                 cancellationToken);
 
             // Warnings are about the template, so they are written once, whatever the number of records.
@@ -275,6 +278,76 @@ public sealed class TemplateCommands
                 cancellationToken);
             Output.Write(report.ToJson());
             return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Error.WriteLine("Cancelled.");
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// Runs the template's checks on every record of the data, laid out without writing a PDF, and prints one line per
+    /// failed check and a summary (<paramref name="format"/> <c>text</c>), or the results as JSON (<c>json</c>), to the
+    /// output writer. Returns 1 when a check fails. Writes no file.
+    /// </summary>
+    public int Check(
+        string template,
+        string data,
+        string? format = null,
+        string? conformance = null,
+        string? assets = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var json = (format ?? "text") switch
+            {
+                "text" => false,
+                "json" => true,
+                _ => throw new ArgumentException($"Unknown format '{format}'; use text or json.", nameof(format))
+            };
+            var level = ParseConformance(conformance);
+            var templatePath = NormalizeExistingPath(template, nameof(template));
+            var assetRoot = NormalizeAssetRoot(assets);
+            var reports = _templateService.Check(
+                new CheckOptions(
+                    TemplateContent: File.ReadAllText(templatePath),
+                    TemplateName: templatePath,
+                    Records: LoadJsonPayload(data),
+                    Conformance: level,
+                    AssetRoot: assetRoot),
+                cancellationToken);
+            var summary = CheckSummary.Of(reports);
+            if (json)
+            {
+                Output.Write(CheckReportJson.WriteBatch(Path.GetFileName(templatePath), reports));
+                return summary.Failed == 0 ? 0 : 1;
+            }
+
+            if (summary.Checks == 0)
+            {
+                Output.WriteLine($"{Path.GetFileName(templatePath)} has no checks (no 'checks:' in its front matter).");
+                return 0;
+            }
+
+            for (var i = 0; i < reports.Count; i++)
+            {
+                foreach (var failure in reports[i].Failures)
+                {
+                    Output.WriteLine(TemplateRenderService.CheckFailureLine(new RecordReference(i, null), failure));
+                }
+            }
+
+            Output.WriteLine(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{reports.Count} record(s): {summary.Passed} check(s) passed, {summary.Failed} failed, {summary.Skipped} skipped."));
+            return summary.Failed == 0 ? 0 : 1;
         }
         catch (OperationCanceledException)
         {

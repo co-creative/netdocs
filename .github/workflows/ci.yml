@@ -19,6 +19,27 @@ jobs:
           global-json-file: global.json
       - run: dotnet build Net.Code.Pdf.slnx -c Release
       - run: dotnet test Net.Code.Pdf.slnx -c Release --no-build
+      # specs/template-checks: every example with checks passes them on its data (exit code 1 on a failed check).
+      - name: Check the examples
+        shell: bash
+        run: |
+          examples=(
+            "example/invoices/templates/invoice.md example/invoices/data/invoices.batch.json"
+            "example/invoices/templates/invoice.md example/invoices/data/invoices.single.json"
+            "example/letterhead/templates/letterhead.md example/letterhead/data/letter.json"
+          )
+          for example in "${examples[@]}"; do
+            read -r template data <<< "$example"
+            echo "$template with $data"
+            dotnet run --project Net.Code.Pdf -c Release --no-build -- template check --template "$template" --data "$data"
+          done
+          # A new example with checks must be added to the list above.
+          for template in $(grep -rl --include='*.md' '^checks:' example); do
+            if ! printf '%s\n' "${examples[@]}" | grep -q "^$template "; then
+              echo "::error::$template has checks but isn't checked here; add it to the list."
+              exit 1
+            fi
+          done
       # Packs the templating library; the .nupkg is only kept as a workflow artifact (not published to any feed).
       - run: dotnet pack Net.Code.Pdf.slnx -c Release --no-build -o artifacts
       # The templating package writes PDFs itself: its .nuspec must list no package dependency (specs/pdf-writer).

@@ -11,6 +11,13 @@ A one-page letter with a company logo in SVG. The company and the people are fic
 The PDF holds the logo as vector paths: gradients become PDF shading patterns and opacity over a group becomes a
 transparency group. CI renders the letter as PDF/A-2b and validates it with veraPDF.
 
+The template's `checks` state that the letter is exactly one page, signed on the last page, addressed (recipient,
+subject and body shown) and free of overflow, widows and orphans. CI runs them:
+
+```powershell
+dotnet run --project Net.Code.Pdf\Net.Code.Pdf.csproj -- template check --template example\letterhead\templates\letterhead.md --data example\letterhead\data\letter.json
+```
+
 ## Render
 
 ```powershell

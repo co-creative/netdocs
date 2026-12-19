@@ -36,6 +36,19 @@ data:
     amount: number
   notes: string
   paymentTerms: string
+# What must be true of every invoice: 'netpdf template check' verifies it on the layout of each record.
+checks:
+  - name: fits one page
+    pages: { max: 1 }
+    when: { count: items, max: 15 }
+  - name: totals on the last page
+    onPage: { field: "totals[].amount", page: last }
+  - name: key fields shown
+    shown: [invoiceNo, customer.name, dueDate, "items[].description", "items[].amount"]
+  - name: no layout problems
+    noEvents: all
+  - name: every field used
+    allFieldsShown: true
 ---
 
 :::image path="../assets/logo.png" width=2.8 keepAspectRatio=true

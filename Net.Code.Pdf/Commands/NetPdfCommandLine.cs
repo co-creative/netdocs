@@ -6,7 +6,7 @@ namespace Net.Code.Pdf.Commands;
 
 /// <summary>
 /// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c>,
-/// <c>template validate</c>, <c>template explain</c>, <c>template schema</c> and <c>template layout</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// <c>template validate</c>, <c>template explain</c>, <c>template schema</c>, <c>template layout</c> and <c>template check</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
 /// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
@@ -178,6 +178,7 @@ public static class NetPdfCommandLine
             CreateExplainCommand(stdin),
             CreateSchemaCommand(stdin),
             CreateLayoutCommand(stdin),
+            CreateCheckCommand(stdin),
         };
     }
 
@@ -216,6 +217,11 @@ public static class NetPdfCommandLine
             Description = "Also write each PDF's layout report (JSON): a file path for one record, a directory for several ('<name>.layout.json').",
         };
 
+        var check = new Option<bool>("--check")
+        {
+            Description = "Run the template's checks on every record first; render nothing when one fails.",
+        };
+
         var command = new Command("render", "Render one or more PDFs from a template and JSON array data payload.")
         {
             template,
@@ -226,6 +232,7 @@ public static class NetPdfCommandLine
             conformance,
             assets,
             report,
+            check,
         };
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Render(
@@ -237,7 +244,8 @@ public static class NetPdfCommandLine
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
             cancellationToken,
-            parseResult.GetValue(report))));
+            parseResult.GetValue(report),
+            parseResult.GetValue(check))));
 
         return command;
     }
@@ -278,6 +286,50 @@ public static class NetPdfCommandLine
             parseResult.GetRequiredValue(template),
             parseResult.GetRequiredValue(data),
             parseResult.GetValue(index),
+            parseResult.GetValue(conformance),
+            parseResult.GetValue(assets),
+            cancellationToken)));
+
+        return command;
+    }
+
+    private static Command CreateCheckCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+        var data = new Option<string>("--data")
+        {
+            Description = "Data JSON array file path or '-' for STDIN.",
+            Required = true,
+        };
+        var format = new Option<string>("--format")
+        {
+            Description = "Output format: text (one line per failed check and a summary) or json.",
+            DefaultValueFactory = _ => "text",
+        };
+        format.AcceptOnlyFromAmong("text", "json");
+        var conformance = new Option<string?>("--conformance")
+        {
+            Description = "PDF/A conformance level to lay out for: pdfa-2b, pdfa-3b or none (overrides the template's conformance).",
+        };
+        var assets = CreateAssetsOption();
+
+        var command = new Command("check", "Run the template's checks on every record, without writing a PDF; exit code 1 when one fails.")
+        {
+            template,
+            data,
+            format,
+            conformance,
+            assets,
+        };
+
+        command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Check(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetRequiredValue(data),
+            parseResult.GetValue(format),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
             cancellationToken)));
