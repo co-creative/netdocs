@@ -6,7 +6,9 @@ namespace Net.Code.Pdf.Templating.Abstractions;
 /// The input of <c>template snapshot</c>: a template, the data payload, the folder of approved pages, the name
 /// pattern (as for <c>render</c>) and whether to approve. With <paramref name="Cases"/>, the records are the
 /// template's edge cases (the payload's first record, when there is a payload, as the base), each named after its
-/// case unless there is a name pattern, and a case that doesn't bind is reported, not thrown.
+/// case unless there is a name pattern, and a case that doesn't bind is reported, not thrown. With
+/// <paramref name="CompareOnly"/> the pages are compared and nothing is written (agent tools): the received pages are
+/// returned in <see cref="SnapshotPage.Received"/> instead.
 /// </summary>
 internal sealed record SnapshotOptions(
     string TemplateContent,
@@ -17,7 +19,8 @@ internal sealed record SnapshotOptions(
     bool Approve = false,
     PdfConformance? Conformance = null,
     string? AssetRoot = null,
-    bool Cases = false);
+    bool Cases = false,
+    bool CompareOnly = false);
 
 /// <summary>How a page compares with its approved page.</summary>
 internal enum SnapshotState
@@ -36,7 +39,11 @@ internal enum SnapshotState
 }
 
 /// <summary>One page of a snapshot run: its approved file name (<c>&lt;name&gt;.page-&lt;n&gt;.svg</c>) and state.</summary>
-internal sealed record SnapshotPage(string FileName, SnapshotState State, int Record, int Page);
+internal sealed record SnapshotPage(string FileName, SnapshotState State, int Record, int Page)
+{
+    /// <summary>The received page (SVG) of a changed or added page in a compare-only run; null otherwise.</summary>
+    public string? Received { get; init; }
+}
 
 /// <summary>
 /// The result of <c>template snapshot</c>: every page in record and page order, removed pages after a record's

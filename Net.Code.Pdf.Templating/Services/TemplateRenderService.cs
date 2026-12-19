@@ -85,6 +85,12 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         _fileSystem = new TemplateFileSystem();
     }
 
+    /// <summary>Renders with <see cref="DocumentTemplate"/> and reads and writes through <paramref name="fileSystem"/> (the agent tools' confined file system).</summary>
+    public TemplateRenderService(ITemplateFileSystem fileSystem)
+    {
+        _fileSystem = fileSystem ?? throw new ArgumentNullException(nameof(fileSystem));
+    }
+
     /// <summary>Writes bound documents with <paramref name="renderer"/> (tests use a stub).</summary>
     public TemplateRenderService(IDocumentTemplateRenderer renderer, ITemplateFileSystem fileSystem)
     {
@@ -368,7 +374,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             }
         }
 
-        var result = SnapshotFolder.Apply(_fileSystem, options.ApprovedDirectory, rendered, options.Approve, cancellationToken);
+        var result = SnapshotFolder.Apply(_fileSystem, options.ApprovedDirectory, rendered, options.Approve, cancellationToken, options.CompareOnly);
         return result with { CaseErrors = caseErrors };
     }
 

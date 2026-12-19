@@ -12,7 +12,8 @@ internal sealed record SnapshotRecord(string Name, IReadOnlyList<string> Pages, 
 /// Compares rendered SVG pages with the approved pages in a folder (<c>&lt;name&gt;.page-&lt;n&gt;.svg</c>, by bytes)
 /// and writes the result, all or nothing. Without approval it writes only its own working files: a
 /// <c>.received.svg</c> per changed or added page and <c>review.html</c>, and deletes received files of the run's
-/// names that are left from an earlier run; it never changes an approved page. With approval it writes the changed
+/// names that are left from an earlier run; it never changes an approved page. Compare only, it writes and deletes
+/// nothing and returns the received pages in <see cref="SnapshotPage.Received"/>. With approval it writes the changed
 /// and added pages as approved, deletes the removed ones, every received file of the run's names and
 /// <c>review.html</c>. Only files of the run's names are touched, so one folder can't lose another run's pages.
 /// </summary>
@@ -33,13 +34,19 @@ internal static class SnapshotFolder
         string approvedDirectory,
         IReadOnlyList<SnapshotRecord> records,
         bool approve,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool compareOnly = false)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         ArgumentNullException.ThrowIfNull(records);
         if (string.IsNullOrWhiteSpace(approvedDirectory))
         {
             throw new ArgumentException("The approved folder (--approved) is empty.", nameof(approvedDirectory));
+        }
+
+        if (approve && compareOnly)
+        {
+            throw new ArgumentException("A compare-only snapshot can't approve.", nameof(approve));
         }
 
         var directory = fileSystem.GetFullPath(approvedDirectory);
@@ -68,7 +75,10 @@ internal static class SnapshotFolder
                 var state = approved is null
                     ? SnapshotState.Added
                     : approved.AsSpan().SequenceEqual(received) ? SnapshotState.Unchanged : SnapshotState.Changed;
-                pages.Add(new SnapshotPage(fileName, state, r, number));
+                pages.Add(new SnapshotPage(fileName, state, r, number)
+                {
+                    Received = compareOnly && state != SnapshotState.Unchanged ? record.Pages[i] : null,
+                });
                 reviewPages.Add(new ReviewPage(fileName, state, approved, received, Events(record.Report, number)));
 
                 if (state != SnapshotState.Unchanged)
@@ -105,6 +115,11 @@ internal static class SnapshotFolder
                     deletions.Add(receivedPath);
                 }
             }
+        }
+
+        if (compareOnly)
+        {
+            return new SnapshotResult(pages, directory, Approved: false, ReviewPath: null);
         }
 
         var reviewPath = PathOf(ReviewFileName);
