@@ -172,6 +172,8 @@ defaults:
 
 Supported keys:
 
+- `brand`: the path of a brand file that holds the look (`page`, `fonts`, `theme`, `defaults`, `culture`); the
+  template's own values override it key by key (see [Brand files](#brand-files))
 - `documentTitle`: the PDF's title; a title longer than PDF/A's string limit (32767 bytes: 32767 ASCII
   characters, otherwise 16382 UTF-16 code units) is shortened, in the document information and the XMP alike
 - `culture`: an IETF tag such as `nl-BE`, `fr-BE` or `en-GB` for the formatting filters (see
@@ -198,6 +200,60 @@ Supported keys:
   lines with a space, as CommonMark does (see [Line breaks and blank lines](#line-breaks-and-blank-lines))
 - `markdown.blankLines`: `space` (the default) adds a line of space for every blank line beyond the first between two
   blocks; `collapse` makes any number of blank lines one gap, as CommonMark does
+
+## Brand files
+
+A company's invoice, letter and statement share a look: fonts, page size and margins, font size, accent colour,
+header and footer, page numbers. Declare it once in a brand file and name it in each template with `brand:`:
+
+```yaml
+# brand/acme.yml
+fonts:
+  Lato:
+    regular: fonts/Lato-Regular.ttf
+    bold: fonts/Lato-Bold.ttf
+page:
+  size: A4
+  marginsCm: [2, 2, 2, 2]
+theme:
+  fontName: Lato
+  fontSize: 10
+  accentColor: "#C8102E"
+  footerText: "Acme Ltd"
+```
+
+```md
+---
+documentTitle: "Quote {{ number }}"
+brand: brand/acme.yml
+---
+# Quote {{ number }}
+```
+
+- A brand file is YAML in the front matter syntax, without the `---` lines around it (a leading `---` and a closing
+  `---` or `...` are allowed). It takes only the look keys: `page.*`, `fonts.*`, `theme.*`, `defaults.*`, `culture`,
+  and `locked`. Any other key (`data`, `checks`, `documentTitle`, `conformance`, `markdown`, or another `brand`) fails
+  parsing, naming the brand file, its line and the accepted keys: content keys describe the document and stay in the
+  template. A brand file can't name another brand.
+- The brand path is an asset path, relative to the template like an image, and is read through the template's asset
+  provider: a folder (the CLI, `DocumentTemplate.Load`), embedded resources, in-memory assets or the playground's
+  assets. A missing or unreadable brand file fails parsing, naming the path.
+- Font paths in a brand file are relative to the brand file's folder: `fonts/Lato-Regular.ttf` in `brand/acme.yml`
+  is `brand/fonts/Lato-Regular.ttf`. They are read through the same asset provider, so they stay inside its root.
+- The brand's values apply first; every value the template sets overrides the brand's, key by key: a template
+  with `theme.fontSize: 11` keeps the brand's accent colour and fonts. `page.marginsCm` sets the four margins, so it
+  overrides each margin the brand sets. Font styles merge per family: a template can add `italic` to the brand's Lato.
+- Every override is a `BRAND_OVERRIDE` warning naming the key, the template's value and the brand's (see
+  [Warnings](#warnings)), also when the values are equal: the look stays declared in one place. With `locked: true` in
+  the brand file an override fails parsing instead, naming the key and the brand file.
+- An error in a brand value (an unknown font, a colour that isn't `#RRGGBB`) names the brand file and its line, and
+  the template's `brand:` line. Editors mark errors in a brand file on the template's `brand:` line; they offer no
+  fixes there, since a fix would edit the template rather than the brand file.
+- `template explain --effective` prints every look key in effect with its value and where it comes from: the template,
+  the brand or the default (see the [CLI reference](../CLI.md)).
+
+The typography samples share `example/typography/brand.yml`; the letter and the release note share Northwind
+Atelier's `example/brands/northwind.yml`.
 
 ## Markdown
 
@@ -834,6 +890,7 @@ parses and renders as written, and `template validate` reports the warning with 
 | `INDENTED_CODE` | Text indented by four spaces or more after a blank line: it is a code block. | Remove the indentation, or fence the code block with ```` ``` ````. |
 | `UNDEFINED_REFERENCE` | `[text]`, `[text][label]` or `[text][]` with no definition `[label]: url`: it reads as a link reference and prints as text. Not reported when a placeholder is inside (`[{{ n }}]`). | Escape each opening bracket (`\[note]`, `\[text]\[label]`), or add the definition. |
 | `COLLAPSED_BLANK_LINES` | With `markdown.blankLines: collapse`, more than one blank line between blocks: the extra lines have no effect. | Remove the extra lines, or use `blankLines: space`. |
+| `BRAND_OVERRIDE` | A front matter value overrides the value of the template's brand file (see [Brand files](#brand-files)); one warning per template line, naming each key with both values. | Remove the key to use the brand's look, or keep it when this template must differ. |
 
 For example, this body gives a `SETEXT_HEADING` warning at its second line, and renders "Total due" as a heading:
 
@@ -860,6 +917,7 @@ warning fix, because a warning means the author probably meant something else:
 | `INDENTED_CODE` | Remove four columns of indentation (a paragraph); or fence the lines with ```` ``` ```` (a code block that prints the same). |
 | `UNDEFINED_REFERENCE` | Escape the opening brackets (`\[note]`). |
 | `COLLAPSED_BLANK_LINES` | Remove the extra blank lines. |
+| `BRAND_OVERRIDE` | Remove the overriding line, and the sections it leaves empty, so the brand's value applies. |
 
 Fixes keep quote markers and list indentation as they are.
 

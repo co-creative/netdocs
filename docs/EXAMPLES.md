@@ -24,6 +24,7 @@ validate the note as PDF/A-2b with veraPDF.
 
 - PDF: [release-note.pdf](https://jhgbrt.github.io/netpdf/examples/markdown/release-note.pdf)
 - Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/markdown/templates/release-note.md),
+  [brand](https://github.com/jhgbrt/netpdf/blob/master/example/brands/northwind.yml) (shared with the letter),
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/markdown/data/release.json)
 - Try it: [open the release note in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=markdown)
 
@@ -46,6 +47,7 @@ group and a shape with one opacity over its fill and outline. CI validates its P
 - PDF: [letter.pdf](https://jhgbrt.github.io/netpdf/examples/letterhead/letter.pdf)
 - Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/templates/letterhead.md),
   [logo](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/assets/mark.svg),
+  [brand](https://github.com/jhgbrt/netpdf/blob/master/example/brands/northwind.yml) (shared with the release note),
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/data/letter.json)
 - Try it: [open the letter in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=letterhead)
 
@@ -53,7 +55,9 @@ group and a shape with one opacity over its fill and outline. CI validates its P
 
 The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text, a thematic
 break and a link.
-The page breaks fall in different places for each font; a heading never ends a page on its own.
+The page breaks fall in different places for each font; a heading never ends a page on its own. The four templates
+share their look through a [brand file](https://github.com/jhgbrt/netpdf/blob/master/example/typography/brand.yml) and
+set only their font and header.
 
 - PDFs: [Lato](https://jhgbrt.github.io/netpdf/examples/typography/typography-lato.pdf) (embedded TrueType),
   [Helvetica](https://jhgbrt.github.io/netpdf/examples/typography/typography-helvetica.pdf), [Times](https://jhgbrt.github.io/netpdf/examples/typography/typography-times.pdf),

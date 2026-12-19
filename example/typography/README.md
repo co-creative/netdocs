@@ -10,8 +10,10 @@ break.
 | `templates/typography-helvetica.md` | Helvetica, PDF standard font (not embedded) |
 | `templates/typography-times.md` | Times, PDF standard font |
 | `templates/typography-courier.md` | Courier, PDF standard font (monospaced) |
+| `brand.yml` | The look the four share: page size and margins, font size, accent colour, footer, page numbers, justified paragraphs |
 
-The templates differ only in their front matter; the body is the same. Lato comes from
+The templates differ only in their front matter, and there only in the font and the header: the rest of the look
+comes from the brand file they name with `brand: ../brand.yml`. The body is the same. Lato comes from
 `example/fonts` (SIL Open Font License, `OFL.txt` there). The templates have no placeholders,
 so the data is a single empty record (`data/sample.json`).
 

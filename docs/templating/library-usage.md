@@ -193,7 +193,9 @@ these pages with approved ones. Errors are the same `DocumentTemplateException`s
 
 ## Assets
 
-Images and fonts are read through an `IAssetProvider`, chosen when the template is parsed:
+Images, fonts and the template's brand file (`brand:`, see [Brand files](template-format.md#brand-files)) are read
+through an `IAssetProvider`, chosen when the template is parsed; the fonts a brand file names resolve relative to it
+and are read through the same provider:
 
 | Provider | Use |
 | --- | --- |
@@ -327,7 +329,7 @@ foreach (TemplateWarning warning in template.Warnings)
 (a heading, not a divider), a single list item numbered like a year, text indented into a code block, a `[note]`
 without a link definition, extra blank lines with `markdown.blankLines: collapse`. Each `TemplateWarning` has a
 stable `Code` (`SETEXT_HEADING`, `ORDERED_LIST_START`, `INDENTED_CODE`, `UNDEFINED_REFERENCE`,
-`COLLAPSED_BLANK_LINES`), the template `Line` and a `Message` that says what to write instead. Warnings never fail
+`COLLAPSED_BLANK_LINES`, `BRAND_OVERRIDE`), the template `Line` and a `Message` that says what to write instead. Warnings never fail
 parsing or rendering; they are computed once when the template is parsed, not per record. See
 [Warnings](template-format.md#warnings).
 

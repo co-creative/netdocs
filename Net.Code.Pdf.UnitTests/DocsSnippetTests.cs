@@ -8,7 +8,8 @@ namespace Net.Code.Pdf.UnitTests;
 /// <summary>
 /// Every <c>md</c> code block in the user documentation is a template, or part of one, that parses: a snippet can't
 /// keep syntax the library no longer reads. A snippet with only front matter gets a body line; fonts are left out,
-/// because their files aren't next to the docs. A snippet also has no template warnings.
+/// because their files aren't next to the docs. A <c>yaml</c> block that starts with a <c># path.yml</c> comment is a
+/// brand file the snippets of its document can name. A snippet also has no template warnings.
 /// </summary>
 public sealed partial class DocsSnippetTests
 {
@@ -51,7 +52,7 @@ public sealed partial class DocsSnippetTests
 
         var exception = Record.Exception(() => DocumentTemplate.Parse(
             Complete(snippet),
-            new TemplateOptions { Name = $"{document} #{index}", Assets = new InMemoryAssetProvider([]) }));
+            new TemplateOptions { Name = $"{document} #{index}", Assets = BrandFiles(document) }));
 
         Assert.True(exception is null, $"{document}, md snippet {index}:\n{snippet}\n{exception?.Message}");
     }
@@ -66,7 +67,7 @@ public sealed partial class DocsSnippetTests
 
         var template = DocumentTemplate.Parse(
             Complete(snippet),
-            new TemplateOptions { Name = $"{document} #{index}", Assets = new InMemoryAssetProvider([]) });
+            new TemplateOptions { Name = $"{document} #{index}", Assets = BrandFiles(document) });
 
         Assert.True(template.Warnings.Count == 0, $"{document}, md snippet {index}:\n{snippet}\n{string.Join("\n", template.Warnings)}");
     }
@@ -88,6 +89,18 @@ public sealed partial class DocsSnippetTests
         }
 
         return snippets;
+    }
+
+    // The brand files of a document: yaml blocks named by a first-line comment, their fonts left out as in templates.
+    private static InMemoryAssetProvider BrandFiles(string document)
+    {
+        var text = File.ReadAllText(Path.Combine(RepositoryRoot(), document)).Replace("\r\n", "\n", StringComparison.Ordinal);
+        return new InMemoryAssetProvider(BrandFence().Matches(text).Select(match =>
+        {
+            var body = FontsBlock().Replace(match.Groups["body"].Value, string.Empty);
+            body = FontName().Replace(body, string.Empty);
+            return new KeyValuePair<string, byte[]>(match.Groups["name"].Value, System.Text.Encoding.UTF8.GetBytes(body));
+        }));
     }
 
     // Front matter only: add a body. Declared fonts: drop them (and the theme font that names them).
@@ -118,6 +131,9 @@ public sealed partial class DocsSnippetTests
 
     [GeneratedRegex(@"^(?<fence>`{3,})md\n(?<body>.*?)^\k<fence>\n", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex Fence();
+
+    [GeneratedRegex(@"^```yaml\n# (?<name>[^\s]+\.yml)\n(?<body>.*?)^```\n", RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex BrandFence();
 
     [GeneratedRegex(@"^fonts:\n(?:[ \t]+.*\n)*", RegexOptions.Multiline)]
     private static partial Regex FontsBlock();

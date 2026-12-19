@@ -8,6 +8,7 @@ pipe table with rows from the data, a thematic break and an SVG image. The produ
 |---|---|
 | `templates/release-note.md` | The note. Text in Lato, code in JetBrains Mono (`theme.codeFontName`) |
 | `data/release.json` | One record: the version, the release date, links and the list of changes |
+| `../brands/northwind.yml` | Northwind Atelier's brand file, shared with the letter (`example/letterhead`): Lato regular and bold, the font size and the accent colour. The template adds Lato's italics and the code font. |
 
 Both fonts are declared and embedded, so the note renders as PDF/A too; CI renders it as PDF/A-2b and validates it
 with veraPDF. The fonts are in `example/fonts` (SIL Open Font License; JetBrains Mono with its own `OFL.txt` in

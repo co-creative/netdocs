@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Brand files: the look (`page.*`, `fonts.*`, `theme.*`, `defaults.*`, `culture`) can live in a YAML brand file that
+  templates name with the new front matter key `brand: <path>`, read through the template's asset provider (a
+  folder, embedded resources, in-memory assets, the playground and the MCP server's root). Font paths in a brand
+  resolve relative to the brand file. The brand applies first and the template's values override it key by key;
+  each override is a new `BRAND_OVERRIDE` warning naming the key and both values, with an unsafe fix that removes
+  it, and `locked: true` in the brand makes an override an error. A brand file with a content key (`data`, `checks`,
+  `documentTitle`, ...) fails naming the brand file and its line; so do invalid brand values. CLI: `template explain
+  --effective` prints the brand and every look key in effect with its source (template, brand or default), and
+  `template validate` names the brand; the MCP `explain` tool returns both. The language service completes `brand:`
+  paths and the keys of brand files. The typography samples and Northwind Atelier's letter and release note now
+  share their look through brand files, with byte-identical output. Templates without `brand:` are unchanged. See
+  [Brand files](templating/template-format.md#brand-files).
 - Agent tools: the new `netpdf mcp [--root <dir>] [--allow-write]` runs a Model Context Protocol server over stdio
   for agents (Claude Code, VS Code and other MCP clients). Its tools mirror the template commands with JSON in and
   out: `validate` (diagnostics with ranges and fixes), `explain`, `fix` (returns the fixed text; writes nothing),

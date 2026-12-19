@@ -61,7 +61,7 @@ the root. `conformance` (`none`, `pdfa-2b`, `pdfa-3b`) and `assets` (the asset f
 | Tool | Arguments | Result (JSON) |
 |---|---|---|
 | `validate` | template, data (optional) | As `template validate --format json`: every error and warning with its range and fixes. |
-| `explain` | template | The body outline (`line`, `depth`, `kind`, `detail`, `warnings`) and the warnings. |
+| `explain` | template | The `brand` the template uses, the `effective` look (every look key with its `value` and `source`: `template`, `brand <path>` or `default`), the body outline (`line`, `depth`, `kind`, `detail`, `warnings`) and the warnings. |
 | `fix` | template, `includeUnsafe` | The fixed `text`, the fixes `applied` (with their edits), and the `diagnostics` left. Writes no file. |
 | `schema` | template, `record` | The JSON Schema of the data file, or of one record. |
 | `cases` | template, `sample` or `samplePath`, `many` | The edge-case records, as `template cases` writes them. |
@@ -91,6 +91,9 @@ resources `netpdf://docs/template-format` and `netpdf://docs/checks` first. Then
 1. Declare the data and the checks. Write the front matter: the `data:` section with every field the document uses
    (types, optional fields, arrays of items), and the `checks:` the document must pass (page count, no overflow, no
    widowed table rows). Call `schema` to see the data shape as JSON Schema; `snippets` lists ready-made pieces.
+   When there is a brand file, name it with `brand:` and leave the look to it: don't set `page`, `fonts`, `theme`,
+   `defaults` or `culture` in the template (a `BRAND_OVERRIDE` warning means you did; its fix removes the key).
+   `explain` shows the look in effect.
 2. Write the body: headings, paragraphs, tables and directives with `{{ placeholders }}` for the data. Call
    `complete` at a position when unsure what fits there.
 3. Validate and fix. Call `validate` with the template and a sample record. When it reports errors or warnings,

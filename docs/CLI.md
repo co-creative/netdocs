@@ -135,6 +135,30 @@ Warnings (2):
 - line 21: SETEXT_HEADING The '---' line directly under 'Total due' makes it a level-2 heading; ...
 ```
 
+With `--effective`, `explain` first prints the brand file the template uses (`none` without one) and every look key
+in effect, with its value and its source: `template`, `brand <path>` (the path as written in `brand:`) or `default`.
+The look keys come in a fixed order (`culture`, `page.*`, `theme.*`, `defaults.paragraph.alignment`), then the
+declared fonts (see [Brand files](templating/template-format.md#brand-files)):
+
+```text
+Brand: ../brand/acme.yml
+culture = invariant (default)
+page.size = A4 (brand ../brand/acme.yml)
+page.marginTopCm = 2 (brand ../brand/acme.yml)
+...
+theme.fontName = Lato (brand ../brand/acme.yml)
+theme.fontSize = 11 (template)
+theme.accentColor = #C8102E (brand ../brand/acme.yml)
+theme.headerText = (none) (default)
+...
+fonts.Lato.regular = ../brand/fonts/Lato-Regular.ttf (brand ../brand/acme.yml)
+
+ 6  heading 1      Quote {{ number }}
+```
+
+`template validate` names the brand on success (`Brand: ../brand/acme.yml`), and a template value that overrides
+the brand's is a `BRAND_OVERRIDE` warning.
+
 `netpdf template schema` writes the JSON Schema (draft 2020-12) of the template's data, for whoever produces the
 JSON: declared in the template's [data section](templating/template-format.md#data-declaration), or, without one,
 inferred from the fields the template uses.
