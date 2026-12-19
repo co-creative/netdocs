@@ -71,6 +71,10 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 - Archiving: PDF/A-2b and PDF/A-3b (`RenderSettings.Conformance` or `conformance: pdfa-3b`), file attachments with
   their relationship (`PdfAttachment`, for example the UBL or CII XML of an invoice) and custom XMP metadata. The
   library knows no invoice formats: what is attached is the application's business.
+- Verifiable: `LayoutAsync` returns a layout report (pages, blocks, the template line and data path of every text,
+  and events such as overflow), `CheckAsync` evaluates the `checks:` declared in the template (page count, fields on
+  a page, no overflow, every field used), and `RenderSvgPagesAsync` draws each page as SVG for visual review; none of
+  them writes a PDF.
 - Deterministic: the same template, record, assets and settings give byte-identical PDFs.
 - Errors: `DocumentTemplateException` naming the template, line, record and field.
 - Small API: `DocumentTemplate`, its options and settings records, the asset providers and the archiving types;
