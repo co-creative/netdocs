@@ -40,6 +40,9 @@
     <EmbeddedResource Include="..\example\fonts\Lato-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\example\invoices\assets\logo.png" LogicalName="assets/logo.png" Link="Assets\logo.png" />
     <EmbeddedResource Include="..\example\letterhead\assets\mark.svg" LogicalName="assets/mark.svg" Link="Assets\mark.svg" />
+    <!-- The brand files the samples use (brand: ../brand.yml, ../../brands/northwind.yml), resolved by file name. -->
+    <EmbeddedResource Include="..\example\typography\brand.yml" LogicalName="assets/brand.yml" Link="Assets\brand.yml" />
+    <EmbeddedResource Include="..\example\brands\northwind.yml" LogicalName="assets/northwind.yml" Link="Assets\northwind.yml" />
   </ItemGroup>
 
   <ItemGroup>

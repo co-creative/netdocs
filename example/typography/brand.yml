@@ -1,0 +1,12 @@
+# The look the four typography samples share: only the font (theme.fontName) and the header differ per template.
+page:
+  size: A4
+  marginsCm: [2.0, 2.0, 2.0, 2.0]
+theme:
+  fontSize: 11
+  accentColor: "#11558F"
+  footerText: "netpdf"
+  pageNumberText: "Page {page} of {pages}"
+defaults:
+  paragraph:
+    alignment: justify

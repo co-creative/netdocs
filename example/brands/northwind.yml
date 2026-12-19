@@ -1,0 +1,10 @@
+# Northwind Atelier's look, shared by its letter (example/letterhead) and its release note (example/markdown).
+# Font paths are relative to this file.
+fonts:
+  Lato:
+    regular: ../fonts/Lato-Regular.ttf
+    bold: ../fonts/Lato-Bold.ttf
+theme:
+  fontName: Lato
+  fontSize: 10.5
+  accentColor: "#11558F"

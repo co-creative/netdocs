@@ -1,8 +1,7 @@
 ---
 documentTitle: "Typography sample (Lato)"
-page:
-  size: A4
-  marginsCm: [2.0, 2.0, 2.0, 2.0]
+# Page, font size, accent colour, footer, page numbers and alignment: the brand the four samples share.
+brand: ../brand.yml
 fonts:
   Lato:
     regular: ../../fonts/Lato-Regular.ttf
@@ -11,14 +10,7 @@ fonts:
     boldItalic: ../../fonts/Lato-BoldItalic.ttf
 theme:
   fontName: "Lato"
-  fontSize: 11
-  accentColor: "#11558F"
   headerText: "Typography sample - Lato"
-  footerText: "netpdf"
-  pageNumberText: "Page {page} of {pages}"
-defaults:
-  paragraph:
-    alignment: justify
 ---
 
 # Lorem Ipsum Dolor

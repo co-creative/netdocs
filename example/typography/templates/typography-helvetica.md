@@ -1,18 +1,10 @@
 ---
 documentTitle: "Typography sample (Helvetica)"
-page:
-  size: A4
-  marginsCm: [2.0, 2.0, 2.0, 2.0]
+# Page, font size, accent colour, footer, page numbers and alignment: the brand the four samples share.
+brand: ../brand.yml
 theme:
   fontName: "Helvetica"
-  fontSize: 11
-  accentColor: "#11558F"
   headerText: "Typography sample - Helvetica"
-  footerText: "netpdf"
-  pageNumberText: "Page {page} of {pages}"
-defaults:
-  paragraph:
-    alignment: justify
 ---
 
 # Lorem Ipsum Dolor

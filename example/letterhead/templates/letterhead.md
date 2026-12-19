@@ -1,16 +1,11 @@
 ---
 documentTitle: "Letter to {{ recipient.name }}"
+# Fonts, font size and accent colour: Northwind Atelier's brand, shared with its release note (example/markdown).
+brand: ../../brands/northwind.yml
 page:
   size: A4
   marginsCm: [4.2, 2.2, 2.5, 2.2]
-fonts:
-  Lato:
-    regular: ../../fonts/Lato-Regular.ttf
-    bold: ../../fonts/Lato-Bold.ttf
 theme:
-  fontName: "Lato"
-  fontSize: 10.5
-  accentColor: "#11558F"
   footerText: "Northwind Atelier · Harbour Street 12 · 1000 Brussels"
 # What must be true of every letter: 'netpdf template check' verifies it on the layout of each record.
 checks:

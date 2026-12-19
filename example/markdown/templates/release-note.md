@@ -1,20 +1,18 @@
 ---
 documentTitle: "{{ product }} {{ version }}: release note"
 culture: en-GB
+# Lato regular and bold, the font size and the accent colour: Northwind Atelier's brand, shared with its letter
+# (example/letterhead). The italics and the code font are this template's own.
+brand: ../../brands/northwind.yml
 fonts:
   Lato:
-    regular: ../../fonts/Lato-Regular.ttf
-    bold: ../../fonts/Lato-Bold.ttf
     italic: ../../fonts/Lato-Italic.ttf
     boldItalic: ../../fonts/Lato-BoldItalic.ttf
   JetBrains Mono:
     regular: ../../fonts/JetBrainsMono/JetBrainsMono-Regular.ttf
     bold: ../../fonts/JetBrainsMono/JetBrainsMono-Bold.ttf
 theme:
-  fontName: Lato
   codeFontName: JetBrains Mono
-  fontSize: 10.5
-  accentColor: "#11558F"
   headerText: "Release note"
   footerText: "Northwind Atelier"
   pageNumberText: "Page {page} of {pages}"
