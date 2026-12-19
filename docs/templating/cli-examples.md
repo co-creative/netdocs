@@ -40,6 +40,21 @@ netpdf template schema --template .\templates\invoice.md --output .\data\invoice
 
 `--record` writes the schema of one record instead; without `--output` the schema goes to standard output.
 
+## Run The Template's Checks
+
+Verify the template's [checks](template-format.md#checks) on every record, without writing a PDF (exit code 1 when
+one fails, for example in CI):
+
+```powershell
+netpdf template check --template .\templates\invoice.md --data .\data\invoices.batch.json
+```
+
+`--format json` prints the results as JSON instead. To render only when every check passes:
+
+```powershell
+netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output --name "{invoiceNo}.pdf" --check
+```
+
 ## Render Single PDF
 
 When the input array contains one record, `--output` is a file path.
