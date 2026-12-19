@@ -18,10 +18,15 @@ for example in "${examples[@]}"; do
   read -r template data <<< "$example"
   known="${template%.md}.known-cases.txt"
   echo "$template: edge cases with $data as the base"
-  # The command exits 1 when a case fails; what fails is compared below.
-  actual=$(dotnet run --project Net.Code.Pdf "$@" -- template check --template "$template" --data "$data" --cases \
-    | tr -d '\r' \
-    | sed -n -E -e 's/^case "([^"]*)", check "([^"]*)":.*/\1 | \2/p' -e 's/^case "([^"]*)": invalid:.*/\1 | invalid/p' \
+  # The command exits 1 when a case fails; what fails is compared below. Without its summary line it didn't run.
+  output=$(dotnet run --project Net.Code.Pdf "$@" -- template check --template "$template" --data "$data" --cases | tr -d '\r' || true)
+  if ! grep -q -E '^[0-9]+ case\(s\): ' <<< "$output"; then
+    echo "$output"
+    echo "::error::$template: 'template check --cases' didn't run to its summary."
+    status=1
+    continue
+  fi
+  actual=$(sed -n -E -e 's/^case "([^"]*)", check "([^"]*)":.*/\1 | \2/p' -e 's/^case "([^"]*)": invalid:.*/\1 | invalid/p' <<< "$output" \
     | LC_ALL=C sort -u || true)
   expected=""
   if [[ -f "$known" ]]; then
