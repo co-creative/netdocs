@@ -53,7 +53,9 @@ internal static partial class TemplateSnippets
             "checks:\n" +
             "  - name: ${1:fits one page}\n" +
             "    pages: { max: ${2:1} }\n" +
-            "  - noEvents: ${3:all}\n" +
+            "  - onPage: { field: ${3:total}, page: ${4:last} }\n" +
+            "  - shown: [${5:customer.name}]\n" +
+            "  - noEvents: ${6:all}\n" +
             "  - allFieldsShown: true\n"),
     ];
 
