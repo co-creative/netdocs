@@ -17,6 +17,7 @@ let template = null;
 let data = null;
 let setting = false;
 let diagnosis = { key: null, result: null };
+let cursorListener = null;
 const shown = { template: [], data: [] };
 
 // ---- editor look: the site's colours (CSS variables), so the light/dark switch needs no script ----
@@ -255,6 +256,12 @@ export function create(dotnet, templateText, dataText) {
   data?.destroy();
   template = editor(document.getElementById("template-editor"), templateText, "template-label", [
     markdown({ base: markdownLanguage }),
+    // The cursor's line, for the preview to highlight what that line produced (preview.js).
+    EditorView.updateListener.of(update => {
+      if ((update.selectionSet || update.docChanged) && cursorListener) {
+        cursorListener(update.state.doc.lineAt(update.state.selection.main.head).number);
+      }
+    }),
     templateHighlights,
     autocompletion({ override: [complete], icons: true }),
     linter(lintSource("template"), { delay: lintDelay }),
@@ -287,8 +294,54 @@ export function insertSnippet(text) {
   template.focus();
 }
 
+/** Calls back with the template cursor's line (1-based) whenever the cursor moves or the text changes. */
+export function onCursorLine(callback) {
+  cursorListener = callback;
+}
+
+/** The text of template line `number` (1-based), or null past the end. */
+export function lineText(number) {
+  if (!template || number < 1 || number > template.state.doc.lines) return null;
+  return template.state.doc.line(number).text;
+}
+
+/**
+ * Moves the template editor to what a click on the preview found: line `number` (the block's first line) or, when
+ * `path` is a data path, the first line of the block from there that has a placeholder ending in the path's last name
+ * (a table row's `{{ description }}` for `items[2].description`), with the cursor on that placeholder.
+ */
+export function revealSource(number, path) {
+  if (!template) return;
+  const doc = template.state.doc;
+  const start = doc.line(Math.min(Math.max(number, 1), doc.lines));
+  let anchor = start.from;
+  const name = path ? path.replace(/\[\d*\]/g, "").split(".").pop() : null;
+  if (name) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(`\\{\\{\\s*(?:[\\w$\\[\\]]+\\.)*${escaped}(?![\\w$])`);
+    let fence = false;
+    for (let n = start.number; n <= Math.min(doc.lines, start.number + 400); n++) {
+      const text = doc.line(n).text;
+      if (/^\s*(```|~~~)/.test(text)) fence = !fence;
+      if (n > start.number && !fence && text.trim() === "") break;
+      const match = pattern.exec(text);
+      if (match) {
+        anchor = doc.line(n).from + match.index;
+        break;
+      }
+    }
+  }
+  template.dispatch({ selection: { anchor }, scrollIntoView: true });
+  template.focus();
+}
+
+/** Moves the template editor to line `number` (the events and checks panel). */
+export function revealLine(number) {
+  if (template) goTo(template, number);
+}
+
 export function dispose() {
   template?.destroy();
   data?.destroy();
-  template = data = bridge = null;
+  template = data = bridge = cursorListener = null;
 }

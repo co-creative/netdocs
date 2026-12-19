@@ -1,6 +1,10 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Net.Code.Pdf.Playground;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Rendering.Svg;
+using UglyToad.PdfPig;
 
 namespace Net.Code.Pdf.UnitTests;
 
@@ -8,8 +12,10 @@ namespace Net.Code.Pdf.UnitTests;
 /// The browser playground's logic, run on the desktop: every sample renders, bad input gives a message instead of an
 /// exception, share links round-trip and assets resolve by file name.
 /// </summary>
-public sealed class PlaygroundTests
+public sealed partial class PlaygroundTests
 {
+    private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
+
     public static TheoryData<string, PdfConformance> SamplesAndConformance()
     {
         var data = new TheoryData<string, PdfConformance>();
@@ -164,4 +170,180 @@ public sealed class PlaygroundTests
         Assert.Equal(found, provider.TryOpen(path, out var stream));
         stream?.Dispose();
     }
+
+    [Theory]
+    [MemberData(nameof(SamplesAndConformance))]
+    public void Preview_EverySampleAndRecord_HasThePdfsPagesAndTextPerPage(string name, PdfConformance conformance)
+    {
+        var sample = Samples.Find(name)!;
+        var records = JsonDocument.Parse(sample.Data).RootElement.GetArrayLength();
+        var cache = new SvgFontFaceCache();
+
+        for (var record = 0; record < records; record++)
+        {
+            var preview = PlaygroundRenderer.Preview(sample.Template, sample.Data, record, conformance, cache);
+            var pdf = PlaygroundRenderer.Render(sample.Template, sample.Data, record, conformance);
+
+            Assert.True(preview.Succeeded, preview.Error);
+            Assert.Equal(records, preview.RecordCount);
+            var svg = preview.Preview!.Svg;
+            using var document = PdfDocument.Open(pdf.Pdf!);
+            Assert.Equal(document.NumberOfPages, svg.Pages.Count);
+            Assert.Equal(svg.Pages.Count, preview.Preview.Report.Pages.Count);
+            var faces = FaceFamilies().Matches(svg.FontFaces).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+            for (var i = 0; i < svg.Pages.Count; i++)
+            {
+                var page = XDocument.Parse(svg.Pages[i], LoadOptions.PreserveWhitespace);
+                var texts = page.Descendants(Svg + "text").ToArray();
+                Assert.Equal(WithoutWhitespace(document.GetPage(i + 1).Text), WithoutWhitespace(string.Concat(texts.Select(text => text.Value))));
+                Assert.DoesNotContain("@font-face", svg.Pages[i], StringComparison.Ordinal);
+
+                // Every face a page names is in the shared faces, or is a standard font's generic family.
+                foreach (var family in texts.Select(text => text.Attribute("font-family")!.Value).Distinct())
+                {
+                    Assert.True(faces.Contains(family) || family is "serif" or "sans-serif" or "monospace", $"{family} on page {i + 1} has no face.");
+                }
+            }
+
+            Assert.Equal(Families(svg).Any(family => family is "serif" or "sans-serif" or "monospace"), svg.UsesStandardFonts);
+        }
+
+        static IEnumerable<string> Families(SvgDocument svg) =>
+            svg.Pages.SelectMany(page => XDocument.Parse(page).Descendants(Svg + "text")).Select(text => text.Attribute("font-family")!.Value);
+    }
+
+    [Fact]
+    public void Preview_TextsCarryTheirTemplateLineAndDataPaths()
+    {
+        var sample = Samples.Find("invoice")!;
+        var preview = PlaygroundRenderer.Preview(sample.Template, sample.Data, 0, PdfConformance.None);
+
+        var texts = XDocument.Parse(preview.Preview!.Svg.Pages[0]).Descendants(Svg + "text").ToArray();
+        var customerLine = sample.Template.Split('\n').ToList().FindIndex(line => line.StartsWith("{{ customer.name }}", StringComparison.Ordinal)) + 1;
+        var customer = texts.First(text => text.Attribute("data-segments")?.Value.Contains("\"customer.name\"", StringComparison.Ordinal) == true);
+        Assert.Equal(customerLine.ToString(System.Globalization.CultureInfo.InvariantCulture), customer.Attribute("data-line")!.Value);
+    }
+
+    [Fact]
+    public void Preview_ListsTheLayoutEventsAndCheckResults()
+    {
+        const string Template = "---\nchecks:\n  - pages: { max: 1 }\n---\n| Name |\n| --- |\n| {{ name }} |\n";
+
+        var preview = PlaygroundRenderer.Preview(Template, """[{ "name": "Averyveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryverylongname" }]""", 0, PdfConformance.None);
+
+        Assert.True(preview.Succeeded, preview.Error);
+        var overflow = Assert.Single(preview.Preview!.Report.Events, e => e.Type == LayoutEventType.Overflow);
+        Assert.Equal(1, overflow.Page);
+        Assert.NotNull(overflow.Box);
+        Assert.Equal(CheckOutcome.Passed, Assert.Single(preview.Preview.Checks!.Results).Outcome);
+    }
+
+    [Fact]
+    public void Preview_TemplateError_GivesTheLibraryMessage()
+    {
+        var preview = PlaygroundRenderer.Preview(":::columns\n", "[{}]", 0, PdfConformance.None);
+
+        Assert.False(preview.Succeeded);
+        Assert.Contains("line 1", preview.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Link_Comments_RoundTripThroughTheQuery_WithASampleAndWithText()
+    {
+        PlaygroundComment[] comments =
+        [
+            new(2, 56.7, 120.25, 300, 40.5, [66], ["items[3].description", "items[3].amount"], "Total \"too close\" to the table\nsecond line"),
+            new(1, 0, 0, 10, 10, [], [], "Logo 🙂"),
+        ];
+
+        foreach (var link in new[]
+        {
+            new PlaygroundLink(Sample: "invoice", Comments: comments),
+            new PlaygroundLink(Template: "# {{ a }}", Data: """[{ "a": 1 }]""", Comments: comments),
+        })
+        {
+            var parsed = PlaygroundLink.Parse(link.ToQuery());
+
+            Assert.Equal(link.Sample, parsed.Sample);
+            Assert.Equal(link.Template, parsed.Template);
+            Assert.Equal(comments.Length, parsed.Comments!.Count);
+            for (var i = 0; i < comments.Length; i++)
+            {
+                Assert.Equal(comments[i] with { Lines = [], DataPaths = [] }, parsed.Comments[i] with { Lines = [], DataPaths = [] });
+                Assert.Equal(comments[i].Lines, parsed.Comments[i].Lines);
+                Assert.Equal(comments[i].DataPaths, parsed.Comments[i].DataPaths);
+            }
+        }
+    }
+
+    [Fact]
+    public void Link_WithoutComments_HasNoCommentsParameter_AndBadCommentsAreIgnored()
+    {
+        Assert.DoesNotContain("comments=", new PlaygroundLink(Sample: "invoice", Comments: []).ToQuery(), StringComparison.Ordinal);
+        Assert.Empty(PlaygroundLink.Parse("?sample=invoice&comments=" + PlaygroundLink.Encode("{\"not\":\"an array\"}")).Comments!);
+        Assert.Null(PlaygroundLink.Parse("?sample=invoice&comments=%%%").Comments);
+        Assert.Single(PlaygroundReview.Parse("""[{ "page": 1, "box": { "x": 1, "y": 2, "width": 3, "height": 4 }, "text": "ok" }, { "page": 0 }, 5]"""));
+    }
+
+    [Fact]
+    public void CopyForAgent_IsAMarkdownListItemPerComment_WithPageLinesPathsAndText()
+    {
+        PlaygroundComment[] comments =
+        [
+            new(2, 10, 20, 30, 40, [66, 72], ["items[3].description", "totals[0].amount"], "The total is too close to the table"),
+            new(1, 0, 0, 10, 10, [59], ["customer.name"], "Name is cut off\nafter 30 characters"),
+        ];
+
+        var markdown = PlaygroundReview.ToMarkdown(comments);
+
+        Assert.Equal(
+            "- Page 2, template lines 66, 72, data paths `items[3].description`, `totals[0].amount`: The total is too close to the table\n" +
+            "- Page 1, template line 59, data path `customer.name`: Name is cut off\n  after 30 characters\n",
+            markdown);
+        Assert.Equal(2, markdown.Split('\n').Count(line => line.StartsWith("- ", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void ReviewJson_HasTheVersionAndTheSameFields()
+    {
+        PlaygroundComment[] comments = [new(2, 10.123, 20, 30, 40, [66], ["items[3].description"], "Too close")];
+
+        var json = PlaygroundReview.ToReviewJson(comments, "template.md", "invoice", 1);
+
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        Assert.Equal(1, root.GetProperty("reviewVersion").GetInt32());
+        Assert.Equal("template.md", root.GetProperty("template").GetString());
+        Assert.Equal("invoice", root.GetProperty("sample").GetString());
+        Assert.Equal(1, root.GetProperty("record").GetInt32());
+        var comment = Assert.Single(root.GetProperty("comments").EnumerateArray().ToArray());
+        Assert.Equal(2, comment.GetProperty("page").GetInt32());
+        Assert.Equal(10.12, comment.GetProperty("box").GetProperty("x").GetDouble());
+        Assert.Equal([66], comment.GetProperty("lines").EnumerateArray().Select(line => line.GetInt32()));
+        Assert.Equal(["items[3].description"], comment.GetProperty("dataPaths").EnumerateArray().Select(path => path.GetString()));
+        Assert.Equal("Too close", comment.GetProperty("text").GetString());
+        Assert.DoesNotContain('\r', json);
+        Assert.Equal(comments.Length, PlaygroundReview.Parse(root.GetProperty("comments").GetRawText()).Count);
+    }
+
+    [Fact]
+    public void PreviewScript_ImportsOnlyWhatTheEditorsExport()
+    {
+        var root = TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Playground", "wwwroot", "js");
+        var preview = File.ReadAllText(Path.Combine(root, "preview.js"));
+        var editors = File.ReadAllText(Path.Combine(root, "editors.js"));
+
+        var imported = ImportedNames().Match(preview).Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.NotEmpty(imported);
+        Assert.All(imported, name => Assert.Contains($"export function {name}(", editors, StringComparison.Ordinal));
+    }
+
+    private static string WithoutWhitespace(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+
+    [GeneratedRegex("@font-face\\{font-family:\"([^\"]+)\"")]
+    private static partial Regex FaceFamilies();
+
+    [GeneratedRegex("import \\{([^}]*)\\} from \"\\./editors\\.js\"")]
+    private static partial Regex ImportedNames();
 }

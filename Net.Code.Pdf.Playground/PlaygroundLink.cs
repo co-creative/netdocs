@@ -7,14 +7,16 @@ namespace Net.Code.Pdf.Playground;
 /// <summary>
 /// The playground's state in its address: <c>?sample=invoice</c> for an unchanged sample, or <c>?template=…&amp;data=…</c>
 /// with the text deflated and base64url-encoded; <c>record</c> (from 1) and <c>conformance</c> (<c>pdfa-2b</c>,
-/// <c>pdfa-3b</c>) when they aren't the default. Unknown or undecodable parameters are ignored.
+/// <c>pdfa-3b</c>) when they aren't the default; <c>comments</c> (the pinned comments as JSON, deflated and
+/// base64url-encoded like the text) when there are any. Unknown or undecodable parameters are ignored.
 /// </summary>
 internal sealed record PlaygroundLink(
     string? Sample = null,
     string? Template = null,
     string? Data = null,
     int Record = 1,
-    PdfConformance Conformance = PdfConformance.None)
+    PdfConformance Conformance = PdfConformance.None,
+    IReadOnlyList<PlaygroundComment>? Comments = null)
 {
     public string ToQuery()
     {
@@ -37,6 +39,11 @@ internal sealed record PlaygroundLink(
         if (Conformance != PdfConformance.None)
         {
             parameters.Add("conformance=" + ConformanceName(Conformance));
+        }
+
+        if (Comments is { Count: > 0 } comments)
+        {
+            parameters.Add("comments=" + Encode(PlaygroundReview.ToJson(comments)));
         }
 
         return "?" + string.Join('&', parameters);
@@ -81,6 +88,11 @@ internal sealed record PlaygroundLink(
                     _ => PdfConformance.None,
                 },
             };
+        }
+
+        if (values.TryGetValue("comments", out var encodedComments) && TryDecode(encodedComments, out var comments))
+        {
+            link = link with { Comments = PlaygroundReview.Parse(comments) };
         }
 
         return link;

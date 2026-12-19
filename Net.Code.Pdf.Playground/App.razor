@@ -2,6 +2,7 @@
 @using System.Globalization
 @using Net.Code.Pdf.Templating.Abstractions
 @using Net.Code.Pdf.Templating.LanguageService
+@using Net.Code.Pdf.Templating.Rendering.Svg
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
@@ -93,30 +94,106 @@
     </p>
   </section>
 
-  <section class="preview" aria-label="PDF preview">
+  <section class="preview" aria-label="Preview">
     <div class="toolbar">
+      <span class="tabs-switch" role="tablist" aria-label="Preview">
+        <button type="button" role="tab" aria-selected="@(_tab == PreviewTab.Pages ? "true" : "false")" @onclick="() => ShowTab(PreviewTab.Pages)">Pages</button>
+        <button type="button" role="tab" aria-selected="@(_tab == PreviewTab.Pdf ? "true" : "false")" @onclick="() => ShowTab(PreviewTab.Pdf)">PDF</button>
+      </span>
       @if (_error is null)
       {
         <output class="status" aria-live="polite">@_status</output>
       }
       else
       {
-        <output class="status error-flag" aria-live="polite">Not rendered @(_hasPdf ? "· showing the last PDF that rendered" : "")</output>
+        <output class="status error-flag" aria-live="polite">Not rendered @(_pageCount > 0 ? "· showing the last pages that rendered" : "")</output>
       }
       <span class="actions">
+        <button type="button" aria-pressed="@(_commenting ? "true" : "false")" title="Drag a box on a page to pin a comment to it" @onclick="ToggleCommenting">@(_commenting ? "Commenting…" : "Comment")</button>
         <button type="button" @onclick="CopyLink">@(_copied ? "Link copied" : "Copy link")</button>
-        <button type="button" class="primary" disabled="@(!_hasPdf)" @onclick="Download">Download PDF</button>
+        <button type="button" class="primary" disabled="@(_error is not null)" title="Renders the PDF of the template and data the preview shows" @onclick="Download">Download PDF</button>
       </span>
     </div>
     @if (_error is not null)
     {
       <p class="error" role="alert">@_error</p>
     }
-    <iframe id="pdf" title="PDF preview" class="@(_hasPdf ? "" : "empty")"></iframe>
+    @if (_usesStandardFonts && _tab == PreviewTab.Pages)
+    {
+      <p class="note">
+        This document uses a standard font (Helvetica, Times or Courier). The preview draws it with a font of your
+        browser, so glyph shapes are approximate; positions and widths are exact. The PDF tab shows the real glyphs.
+      </p>
+    }
+    @if (_tab == PreviewTab.Pdf && _pdfStale)
+    {
+      <p class="note">The text changed since this PDF was rendered. <button type="button" class="link" @onclick="RefreshPdf">Render the PDF again</button></p>
+    }
+    <div class="pane">
+      <div id="pages" class="pages" hidden="@(_tab != PreviewTab.Pages)"></div>
+      <iframe id="pdf" title="PDF" hidden="@(_tab != PreviewTab.Pdf)"></iframe>
+    </div>
+    <output id="source-info" class="source-info" aria-live="polite"></output>
+
+    <div class="review">
+      <details open="@_panelOpen" @ontoggle="PanelToggled">
+        <summary>Layout and checks <span class="count">@PanelSummary()</span></summary>
+        <ul class="findings" aria-label="Layout events and check results">
+          @foreach (var item in _findings)
+          {
+            <li>
+              <button type="button" class="@item.Severity" @onclick="() => FocusFinding(item)">
+                <span class="kind">@item.Kind</span>
+                <span class="where">@item.Where</span>
+                <span class="message">@item.Message</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </details>
+      <details open>
+        <summary>Comments <span class="count">@_comments.Count</span></summary>
+        @if (_comments.Count == 0)
+        {
+          <p class="hint">Click Comment, then drag a box on a page. A comment keeps the page, the box and the template lines and data paths inside it; the link keeps the comments.</p>
+        }
+        else
+        {
+          <ol class="comments">
+            @for (var i = 0; i < _comments.Count; i++)
+            {
+              var index = i;
+              var comment = _comments[i];
+              <li>
+                <button type="button" class="comment" @onclick="() => FocusComment(comment)">
+                  <span class="where">Page @comment.Page@(comment.Lines.Count > 0 ? " · line " + string.Join(", ", comment.Lines) : "")@(comment.DataPaths.Count > 0 ? " · " + string.Join(", ", comment.DataPaths) : "")</span>
+                  <span class="message">@comment.Text</span>
+                </button>
+                <button type="button" class="remove" aria-label="Remove comment @(index + 1)" @onclick="() => RemoveComment(index)">×</button>
+              </li>
+            }
+          </ol>
+          <span class="actions">
+            <button type="button" @onclick="CopyForAgent">@(_copiedReview ? "Copied" : "Copy for agent")</button>
+            <button type="button" @onclick="DownloadReview">Download review.json</button>
+          </span>
+        }
+      </details>
+    </div>
   </section>
 </main>
 
+
 @code {
+    private enum PreviewTab
+    {
+        Pages,
+        Pdf,
+    }
+
+    // An item of the layout and checks panel: a layout event or a check failure, with where it points.
+    private sealed record Finding(string Kind, string Where, string Message, string Severity, int? Page, LayoutBox? Box, int? Line);
+
     private string? _sample;
     private string _template = string.Empty;
     private string _data = string.Empty;
@@ -124,15 +201,39 @@
     private int _recordCount;
     private PdfConformance _conformance;
 
-    private byte[]? _pdf;
-    private bool _pdfChanged;
-    private bool _hasPdf;
+    // The preview: what the page shows (by index) and the font faces it has, so only changes are sent.
+    private readonly SvgFontFaceCache _fontCache = new();
+    private string[] _shownPages = [];
+    private string? _shownFonts;
+    private string[] _pages = [];
+    private string _fonts = string.Empty;
+    private bool _pagesChanged;
+    private int _pageCount;
+    private bool _usesStandardFonts;
+    private IReadOnlyList<Finding> _findings = [];
+    private int _eventCount;
+    private int _checkCount;
+    private int _failedChecks;
+    private bool _panelOpen;
+
+    private List<PlaygroundComment> _comments = [];
+    private bool _commentsChanged = true;
+    private bool _commenting;
+
+    private PreviewTab _tab = PreviewTab.Pages;
+    private int _version;
+    private int _pdfVersion = -1;
+    private bool _pdfStale;
+
     private string? _error;
     private string _status = "Rendering…";
     private bool _copied;
+    private bool _copiedReview;
     private CancellationTokenSource? _typing;
     private IJSObjectReference? _editors;
+    private IJSObjectReference? _preview;
     private DotNetObjectReference<EditorBridge>? _bridge;
+    private DotNetObjectReference<PreviewBridge>? _previewBridge;
     private bool _insertOpen;
     private ElementReference _insertButton;
 
@@ -151,22 +252,19 @@
 
         _record = link.Record;
         _conformance = link.Conformance;
-        Render();
+        _comments = [.. link.Comments ?? []];
+        Preview();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_pdfChanged && _pdf is not null)
-        {
-            _pdfChanged = false;
-            await Js("playground.showPdf", _pdf);
-        }
-
         if (firstRender)
         {
             await Js("playground.setQuery", Query());
             await CreateEditors();
         }
+
+        await ShowPages();
     }
 
     private void Load(Sample sample)
@@ -177,21 +275,133 @@
         _record = 1;
     }
 
-    private void Render()
+    // One layout per change: the SVG pages, the layout events and the check results. The PDF is rendered only for the
+    // PDF tab and Download.
+    private void Preview()
     {
+        _version++;
         var watch = Stopwatch.StartNew();
-        var result = PlaygroundRenderer.Render(_template, _data, _record - 1, _conformance);
+        var result = PlaygroundRenderer.Preview(_template, _data, _record - 1, _conformance, _fontCache);
         watch.Stop();
 
         _recordCount = result.RecordCount;
         _record = Math.Clamp(_record, 1, Math.Max(1, _recordCount));
         _error = result.Error;
-        if (result.Pdf is { } pdf)
+        if (result.Preview is { } preview)
         {
-            _pdf = pdf;
-            _pdfChanged = true;
-            _hasPdf = true;
-            _status = string.Create(CultureInfo.InvariantCulture, $"Rendered {pdf.Length / 1024.0:0.0} KB in {watch.ElapsedMilliseconds} ms");
+            _pages = [.. preview.Svg.Pages];
+            _fonts = preview.Svg.FontFaces;
+            _pageCount = _pages.Length;
+            _pagesChanged = true;
+            _usesStandardFonts = preview.Svg.UsesStandardFonts;
+            _findings = Findings(preview.Report, preview.Checks);
+            _eventCount = preview.Report.Events.Count;
+            _checkCount = preview.Checks?.Results.Count ?? 0;
+            _failedChecks = preview.Checks?.Failures.Count() ?? 0;
+            _panelOpen |= _failedChecks > 0 || preview.Report.Events.Any(e => e.Type == LayoutEventType.Overflow);
+            _status = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{_pageCount} {(_pageCount == 1 ? "page" : "pages")} in {watch.ElapsedMilliseconds} ms");
+        }
+
+        _pdfStale = _pdfVersion >= 0 && _pdfVersion != _version;
+    }
+
+    private static IReadOnlyList<Finding> Findings(LayoutReport report, CheckReport? checks)
+    {
+        var findings = new List<Finding>();
+        foreach (var failed in checks?.Failures ?? [])
+        {
+            foreach (var failure in failed.Failures.DefaultIfEmpty(new CheckFailure(null, failed.Line, null, failed.Message ?? "failed")))
+            {
+                findings.Add(new Finding("CHECK " + failed.Name, Where(failure.Page, failure.Line ?? failed.Line, failure.DataPath), failure.Message, "error", failure.Page, null, failure.Line ?? failed.Line));
+            }
+        }
+
+        foreach (var e in report.Events)
+        {
+            var severity = e.Type is LayoutEventType.Overflow ? "error" : e.Type is LayoutEventType.Widow or LayoutEventType.Orphan ? "warning" : "info";
+            findings.Add(new Finding(EventName(e.Type), Where(e.Page, e.Line, e.DataPath), e.Message, severity, e.Page, e.Box, e.Line));
+        }
+
+        return findings;
+    }
+
+    private static string Where(int? page, int? line, string? path)
+    {
+        var parts = new List<string>();
+        if (page is { } p)
+        {
+            parts.Add("page " + p.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (line is { } l)
+        {
+            parts.Add("line " + l.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (path is not null)
+        {
+            parts.Add(path);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    // OVERFLOW, PAGE_BREAK, ... as the layout report's JSON writes them.
+    private static string EventName(LayoutEventType type) =>
+        string.Concat(type.ToString().Select((c, i) => i > 0 && char.IsUpper(c) ? "_" + c : char.ToUpperInvariant(c).ToString()));
+
+    private string PanelSummary()
+    {
+        var parts = new List<string> { _eventCount + (_eventCount == 1 ? " event" : " events") };
+        if (_checkCount > 0)
+        {
+            parts.Add(_failedChecks == 0 ? $"{_checkCount} checks passed" : $"{_failedChecks} of {_checkCount} checks failed");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private void PanelToggled() => _panelOpen = !_panelOpen;
+
+    // Sends the pages that changed, the font faces when they changed, and the comments when they changed.
+    private async Task ShowPages()
+    {
+        if (_preview is null)
+        {
+            return;
+        }
+
+        if (_pagesChanged)
+        {
+            _pagesChanged = false;
+            var indexes = new List<int>();
+            var svgs = new List<string>();
+            for (var i = 0; i < _pages.Length; i++)
+            {
+                if (i >= _shownPages.Length || !string.Equals(_shownPages[i], _pages[i], StringComparison.Ordinal))
+                {
+                    indexes.Add(i);
+                    svgs.Add(_pages[i]);
+                }
+            }
+
+            var fonts = string.Equals(_shownFonts, _fonts, StringComparison.Ordinal) ? null : _fonts;
+            if (indexes.Count > 0 || fonts is not null || _shownPages.Length != _pages.Length)
+            {
+                await Preview("update", _pages.Length, indexes.ToArray(), svgs.ToArray(), fonts);
+            }
+
+            _shownPages = _pages;
+            _shownFonts = _fonts;
+        }
+
+        await Preview("setStale", _error is not null);
+        if (_commentsChanged)
+        {
+            _commentsChanged = false;
+            await Preview("setComments", PlaygroundReview.ToJson(_comments));
         }
     }
 
@@ -215,7 +425,7 @@
         var token = _typing.Token;
         try
         {
-            await Task.Delay(400, token);
+            await Task.Delay(300, token);
         }
         catch (TaskCanceledException)
         {
@@ -224,7 +434,7 @@
 
         _sample = Samples.Matching(_template, _data)?.Name;
 
-        await RenderAndRemember();
+        await PreviewAndRemember();
     }
 
     private async Task SampleChanged(ChangeEventArgs e)
@@ -232,31 +442,78 @@
         if (Samples.Find(e.Value as string) is { } sample)
         {
             Load(sample);
+            _comments = [];
+            _commentsChanged = true;
             await Editors("setText", _template, _data);
-            await RenderAndRemember();
+            await PreviewAndRemember();
         }
     }
 
     private async Task ConformanceChanged(ChangeEventArgs e)
     {
         _conformance = PlaygroundLink.Parse("?conformance=" + e.Value).Conformance;
-        await RenderAndRemember();
+        await PreviewAndRemember();
     }
 
     private async Task RecordChanged(ChangeEventArgs e)
     {
         _record = int.TryParse(e.Value as string, NumberStyles.None, CultureInfo.InvariantCulture, out var record) ? record : 1;
-        await RenderAndRemember();
+        await PreviewAndRemember();
     }
 
-    private async Task RenderAndRemember()
+    private async Task PreviewAndRemember()
     {
-        Render();
+        Preview();
         StateHasChanged();
         await Js("playground.setQuery", Query());
     }
 
-    private string Query() => new PlaygroundLink(_sample, _sample is null ? _template : null, _sample is null ? _data : null, _record, _conformance).ToQuery();
+    private string Query() => new PlaygroundLink(
+        _sample,
+        _sample is null ? _template : null,
+        _sample is null ? _data : null,
+        _record,
+        _conformance,
+        _comments).ToQuery();
+
+    private async Task ShowTab(PreviewTab tab)
+    {
+        _tab = tab;
+        if (tab == PreviewTab.Pdf && _pdfVersion != _version)
+        {
+            await RefreshPdf();
+        }
+    }
+
+    // The PDF tab renders the PDF of the current text once; an edit marks it out of date instead of rendering again.
+    private async Task RefreshPdf()
+    {
+        var result = PlaygroundRenderer.Render(_template, _data, _record - 1, _conformance);
+        if (result.Pdf is { } pdf)
+        {
+            _pdfVersion = _version;
+            _pdfStale = false;
+            await Js("playground.showPdf", pdf);
+        }
+        else
+        {
+            _error = result.Error;
+        }
+    }
+
+    // Renders the PDF of the text the preview shows, when the user asks for it.
+    private async Task Download()
+    {
+        var result = PlaygroundRenderer.Render(_template, _data, _record - 1, _conformance);
+        if (result.Pdf is { } pdf)
+        {
+            await Js("playground.save", (_sample ?? "document") + ".pdf", pdf, "application/pdf");
+        }
+        else
+        {
+            _error = result.Error;
+        }
+    }
 
     private async Task CopyLink()
     {
@@ -267,7 +524,73 @@
         _copied = false;
     }
 
-    private Task Download() => Js("playground.download", (_sample ?? "document") + ".pdf");
+    private async Task ToggleCommenting()
+    {
+        _commenting = !_commenting;
+        if (_commenting)
+        {
+            _tab = PreviewTab.Pages;
+        }
+
+        await Preview("setCommenting", _commenting);
+    }
+
+    // A comment pinned in the preview (PreviewBridge.AddComment).
+    private Task CommentAdded(string json) => InvokeAsync(async () =>
+    {
+        if (PlaygroundReview.ParseOne(json) is { } comment)
+        {
+            _comments.Add(comment);
+            _commentsChanged = true;
+            StateHasChanged();
+            await Js("playground.setQuery", Query());
+        }
+    });
+
+    private async Task RemoveComment(int index)
+    {
+        if (index >= 0 && index < _comments.Count)
+        {
+            _comments.RemoveAt(index);
+            _commentsChanged = true;
+            await Js("playground.setQuery", Query());
+        }
+    }
+
+    private Task FocusComment(PlaygroundComment comment) =>
+        Preview("focus", comment.Page, comment.X, comment.Y, comment.Width, comment.Height, comment.Lines.Count > 0 ? comment.Lines[0] : (int?)null);
+
+    private async Task FocusFinding(Finding finding)
+    {
+        if (_tab != PreviewTab.Pages)
+        {
+            // The pages must be visible (laid out) before the preview can scroll to a box on them.
+            _tab = PreviewTab.Pages;
+            StateHasChanged();
+            await Task.Yield();
+        }
+
+        if (finding.Page is { } page)
+        {
+            await Preview("focus", page, finding.Box?.X, finding.Box?.Y, finding.Box?.Width, finding.Box?.Height, finding.Line);
+        }
+        else if (finding.Line is { } line)
+        {
+            await Editors("revealLine", line);
+        }
+    }
+
+    private async Task CopyForAgent()
+    {
+        await Js("playground.copy", PlaygroundReview.ToMarkdown(_comments));
+        _copiedReview = true;
+        StateHasChanged();
+        await Task.Delay(2000);
+        _copiedReview = false;
+    }
+
+    private Task DownloadReview() =>
+        Js("playground.save", "review.json", PlaygroundReview.ToReviewJson(_comments, PlaygroundRenderer.TemplateName, _sample, _record), "application/json");
 
     private Task ToggleTheme() => Js("playground.toggleTheme");
 
@@ -283,14 +606,18 @@
         }
     }
 
-    // The editors and their bundle are loaded once, eagerly, so editing keeps working offline after the page loads.
+    // The editors, the preview and the editor bundle are loaded once, eagerly, so editing keeps working offline after
+    // the page loads.
     private async Task CreateEditors()
     {
         _bridge = DotNetObjectReference.Create(new EditorBridge(EditorTextChanged));
+        _previewBridge = DotNetObjectReference.Create(new PreviewBridge(CommentAdded));
         try
         {
             _editors = await JS.InvokeAsync<IJSObjectReference>("import", new Uri(new Uri(Navigation.BaseUri), "js/editors.js").ToString());
             await _editors.InvokeVoidAsync("create", _bridge, _template, _data);
+            _preview = await JS.InvokeAsync<IJSObjectReference>("import", new Uri(new Uri(Navigation.BaseUri), "js/preview.js").ToString());
+            await _preview.InvokeVoidAsync("init", _previewBridge);
         }
         catch (JSException e)
         {
@@ -309,6 +636,22 @@
         try
         {
             await _editors.InvokeVoidAsync(identifier, args);
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    private async Task Preview(string identifier, params object?[] args)
+    {
+        if (_preview is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _preview.InvokeVoidAsync(identifier, args);
         }
         catch (JSException)
         {
@@ -335,12 +678,21 @@
     public async ValueTask DisposeAsync()
     {
         _typing?.Dispose();
-        if (_editors is not null)
+        foreach (var module in new[] { _preview, _editors })
         {
+            if (module is null)
+            {
+                continue;
+            }
+
             try
             {
-                await _editors.InvokeVoidAsync("dispose");
-                await _editors.DisposeAsync();
+                if (module == _editors)
+                {
+                    await module.InvokeVoidAsync("dispose");
+                }
+
+                await module.DisposeAsync();
             }
             catch (JSDisconnectedException)
             {
@@ -348,5 +700,6 @@
         }
 
         _bridge?.Dispose();
+        _previewBridge?.Dispose();
     }
 }

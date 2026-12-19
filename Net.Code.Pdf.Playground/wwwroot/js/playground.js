@@ -1,5 +1,6 @@
-// Net.Code.Pdf playground: shows the PDF bytes from .NET in the browser's PDF viewer, downloads them, keeps the
-// address in step with the editors and switches the theme like the documentation site does.
+// Net.Code.Pdf playground: shows the PDF bytes from .NET in the browser's PDF viewer (the PDF tab), saves files
+// (the PDF, review.json), keeps the address in step with the editors and switches the theme like the documentation
+// site does. The live preview is js/preview.js.
 window.playground = (() => {
   let url = null;
 
@@ -10,12 +11,13 @@ window.playground = (() => {
       if (url) setTimeout(URL.revokeObjectURL, 1000, url);
       url = next;
     },
-    download(name) {
-      if (!url) return;
-      const a = Object.assign(document.createElement("a"), { href: url, download: name });
+    save(name, data, type) {
+      const href = URL.createObjectURL(new Blob([data], { type }));
+      const a = Object.assign(document.createElement("a"), { href, download: name });
       document.body.append(a);
       a.click();
       a.remove();
+      setTimeout(URL.revokeObjectURL, 1000, href);
     },
     setQuery(query) {
       history.replaceState(null, "", location.pathname + query);
