@@ -94,6 +94,9 @@ co-creative rules so that onboarding later is a small step.
   the PDF/A output must keep veraPDF passing; `PdfArchivingTests` check the structure locally.
 - `TemplateRenderingIntegrationTests` and `PdfRenderingTests` render through the real layout engine and our PDF
   writer and read the PDFs back with PdfPig (`page.Text` keeps the spaces). Keep the examples rendering.
+- A change to the rendered output also changes the approved page snapshots (`example/*/snapshots/`): run
+  `tools/snapshot-examples.sh --approve`, look at the changes, and commit the new pages with the change (CI fails on
+  unapproved pages).
 - C#: nullable enabled, file-scoped namespaces, classes `sealed` (or `static`) by default. Options and results are
   immutable `sealed record`s (`Abstractions/`); the `Document*Spec` models are mutable classes because they're
   built by the parser. New I/O APIs are async and take a `CancellationToken`. Follow the `co-creative-coding` skill.
