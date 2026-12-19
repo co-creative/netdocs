@@ -497,7 +497,11 @@ public sealed class TemplateDataSchemaTests
 
             foreach (var template in Directory.GetFiles(templates, "*.md").Order(StringComparer.Ordinal))
             {
-                foreach (var file in Directory.GetFiles(records, "*.json").Order(StringComparer.Ordinal))
+                // A template with a data file of its own name (quote.md, quote.json) is checked against that file only;
+                // otherwise against every data file of its example (the typography samples share one).
+                var own = Path.Combine(records, Path.GetFileNameWithoutExtension(template) + ".json");
+                string[] files = File.Exists(own) ? [own] : Directory.GetFiles(records, "*.json");
+                foreach (var file in files.Order(StringComparer.Ordinal))
                 {
                     data.Add(
                         string.Join('/', Path.GetFileName(example), "templates", Path.GetFileName(template)),
