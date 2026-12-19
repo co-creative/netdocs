@@ -51,6 +51,45 @@ public sealed partial class SvgPageTests
         }
     }
 
+    // The examples' approved snapshots (tools/snapshot-examples.sh, which CI runs): a rendering change fails here
+    // first; review it with 'template snapshot' and approve it with --approve.
+    public static TheoryData<string, string, string, string, string?> ApprovedSnapshots => new()
+    {
+        { "invoices", "invoice.md", "invoices.batch.json", "batch", "invoiceNo" },
+        { "invoices", "invoice.md", "invoices.single.json", "single", null },
+        { "letterhead", "letterhead.md", "letter.json", "", null },
+        { "markdown", "release-note.md", "release.json", "", null },
+        { "typography", "typography-lato.md", "sample.json", "lato", null },
+        { "typography", "typography-helvetica.md", "sample.json", "helvetica", null },
+        { "typography", "typography-times.md", "sample.json", "times", null },
+        { "typography", "typography-courier.md", "sample.json", "courier", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(ApprovedSnapshots))]
+    public async Task Examples_MatchTheirApprovedSnapshots(string example, string templateFile, string dataFile, string folder, string? nameField)
+    {
+        var template = LoadExample(example, templateFile);
+        var approved = TemplateRenderingIntegrationTests.ExamplePath(example, "snapshots", folder);
+        var expectedFiles = new List<string>();
+        foreach (var record in Records(example, dataFile))
+        {
+            var name = nameField is null ? Path.GetFileNameWithoutExtension(templateFile) : record.GetProperty(nameField).GetString()!;
+            var pages = await template.RenderSvgPagesAsync(record, cancellationToken: TestContext.Current.CancellationToken);
+            for (var i = 0; i < pages.Count; i++)
+            {
+                var file = $"{name}.page-{i + 1}.svg";
+                expectedFiles.Add(file);
+                Assert.True(
+                    Encoding.UTF8.GetBytes(pages[i]).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(approved, file))),
+                    $"{file} differs from its approved snapshot in {approved}.");
+            }
+        }
+
+        var approvedFiles = Directory.GetFiles(approved, "*.svg").Select(Path.GetFileName).Where(file => !file!.EndsWith(".received.svg", StringComparison.Ordinal));
+        Assert.Equal(expectedFiles.Order(StringComparer.Ordinal), approvedFiles.Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task Page_HasThePageSizeInPoints_AndTextAtItsBaselineWithItsWidth()
     {

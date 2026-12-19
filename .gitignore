@@ -367,3 +367,7 @@ apm_modules/
 
 # Documentation site output (tools/build-site.sh)
 _site/
+
+# template snapshot working files (the approved pages are committed)
+*.received.svg
+example/**/snapshots/**/review.html

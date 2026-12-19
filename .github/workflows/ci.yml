@@ -40,6 +40,18 @@ jobs:
               exit 1
             fi
           done
+      # specs/page-snapshots: every example's pages, as SVG, are byte-identical to its approved snapshots in
+      # example/<name>/snapshots/ (exit code 1 on a changed, added or removed page). CI never approves.
+      - name: Compare the examples with their approved snapshots
+        shell: bash
+        run: tools/snapshot-examples.sh -c Release --no-build
+      # On a difference: the received pages and review.html, to look at what changed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: snapshot-review
+          path: example/**/snapshots/
+          if-no-files-found: ignore
       # Packs the templating library; the .nupkg is only kept as a workflow artifact (not published to any feed).
       - run: dotnet pack Net.Code.Pdf.slnx -c Release --no-build -o artifacts
       # The templating package writes PDFs itself: its .nuspec must list no package dependency (specs/pdf-writer).

@@ -81,3 +81,9 @@ example/**/*.xml text eol=lf
 ###############################################################################
 tools/playground-editor/** text eol=lf
 Net.Code.Pdf.Playground/wwwroot/lib/** text eol=lf
+
+###############################################################################
+# Approved page snapshots are compared byte for byte (template snapshot): the
+# same bytes on every OS, so Windows checkouts don't get CRLF.
+###############################################################################
+example/**/snapshots/** text eol=lf

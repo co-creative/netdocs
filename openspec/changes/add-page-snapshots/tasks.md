@@ -13,5 +13,5 @@
 
 ## 3. Examples, CI, docs
 
-- [ ] 3.1 Approved snapshots for each example; CI step runs `template snapshot` on them
+- [x] 3.1 Approved snapshots for each example; CI step runs `template snapshot` on them
 - [ ] 3.2 Docs: `reviewing.md` (workflow, standard-font note), `CLI.md`, `docs/site.json`, release notes

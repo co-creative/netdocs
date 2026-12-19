@@ -1,0 +1,427 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="595.28" height="841.89" viewBox="0 0 595.28 841.89" xml:space="preserve">
+<style>
+text{white-space:pre}
+</style>
+<rect width="595.28" height="841.89" fill="#ffffff"/>
+<text x="56.69" y="66.3" font-family="monospace" font-weight="bold" font-size="12" textLength="172.8" lengthAdjust="spacingAndGlyphs" fill="#000000">3.1 Observationes primae</text>
+<text x="56.69" y="85.25" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Quisque </text>
+<text x="112.14" y="85.25" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">cursus, </text>
+<text x="167.59" y="85.25" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">metus </text>
+<text x="209.84" y="85.25" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">vitae </text>
+<text x="252.09" y="85.25" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">pharetra </text>
+<text x="314.14" y="85.25" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">auctor, </text>
+<text x="369.59" y="85.25" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sem </text>
+<text x="398.64" y="85.25" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">massa </text>
+<text x="440.88" y="85.25" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">mattis </text>
+<text x="489.73" y="85.25" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">sem, </text>
+<text x="525.38" y="85.25" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">at</text>
+<text x="56.69" y="96.85" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">interdum </text>
+<text x="116.76" y="96.85" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">magna </text>
+<text x="157.03" y="96.85" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">augue </text>
+<text x="197.3" y="96.85" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">eget </text>
+<text x="230.97" y="96.85" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">diam. </text>
+<text x="271.24" y="96.85" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Vestibulum </text>
+<text x="344.51" y="96.85" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">ante </text>
+<text x="378.18" y="96.85" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum </text>
+<text x="418.44" y="96.85" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">primis </text>
+<text x="465.31" y="96.85" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">in </text>
+<text x="485.78" y="96.85" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">faucibus</text>
+<text x="56.69" y="108.46" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">orci </text>
+<text x="92.64" y="108.46" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">luctus </text>
+<text x="141.78" y="108.46" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">et </text>
+<text x="164.52" y="108.46" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">ultrices </text>
+<text x="226.87" y="108.46" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">posuere </text>
+<text x="282.61" y="108.46" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">cubilia </text>
+<text x="338.35" y="108.46" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">curae; </text>
+<text x="387.5" y="108.46" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Morbi </text>
+<text x="430.04" y="108.46" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">lacinia </text>
+<text x="485.78" y="108.46" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">molestie</text>
+<text x="56.69" y="120.06" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">dui. </text>
+<text x="93" y="120.06" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Praesent </text>
+<text x="155.71" y="120.06" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">blandit </text>
+<text x="211.82" y="120.06" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">dolor. </text>
+<text x="261.32" y="120.06" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="291.03" y="120.06" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">non </text>
+<text x="320.74" y="120.06" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">quam. </text>
+<text x="363.65" y="120.06" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">In </text>
+<text x="386.75" y="120.06" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">vel </text>
+<text x="416.46" y="120.06" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">mi </text>
+<text x="439.57" y="120.06" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sit </text>
+<text x="469.28" y="120.06" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">amet </text>
+<text x="505.58" y="120.06" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">augue</text>
+<text x="56.69" y="131.67" font-family="monospace" font-size="11" textLength="112.2" lengthAdjust="spacingAndGlyphs" fill="#000000">congue elementum.</text>
+<text x="56.69" y="147.52" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Morbi </text>
+<text x="96.3" y="147.52" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">in </text>
+<text x="116.11" y="147.52" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum </text>
+<text x="155.72" y="147.52" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sit </text>
+<text x="182.13" y="147.52" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">amet </text>
+<text x="215.13" y="147.52" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">pede </text>
+<text x="248.14" y="147.52" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">facilisis </text>
+<text x="314.15" y="147.52" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">laoreet. </text>
+<text x="373.56" y="147.52" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Donec </text>
+<text x="413.17" y="147.52" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">lacus </text>
+<text x="452.77" y="147.52" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">nunc, </text>
+<text x="492.38" y="147.52" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">viverra</text>
+<text x="56.69" y="159.13" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">nec, </text>
+<text x="94.65" y="159.13" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">blandit </text>
+<text x="152.42" y="159.13" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">vel, </text>
+<text x="190.38" y="159.13" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">egestas </text>
+<text x="248.14" y="159.13" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">et, </text>
+<text x="279.5" y="159.13" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">augue. </text>
+<text x="330.66" y="159.13" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Vestibulum </text>
+<text x="408.22" y="159.13" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">tincidunt </text>
+<text x="479.18" y="159.13" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">malesuada</text>
+<text x="56.69" y="170.73" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">tellus. </text>
+<text x="111.48" y="170.73" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Ut </text>
+<text x="133.27" y="170.73" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">ultrices </text>
+<text x="194.66" y="170.73" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">ultrices </text>
+<text x="256.05" y="170.73" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">enim. </text>
+<text x="297.64" y="170.73" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">Curabitur </text>
+<text x="365.63" y="170.73" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sit </text>
+<text x="394.02" y="170.73" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">amet </text>
+<text x="429" y="170.73" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">mauris. </text>
+<text x="483.79" y="170.73" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Morbi </text>
+<text x="525.38" y="170.73" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">in</text>
+<text x="56.69" y="182.34" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">dui </text>
+<text x="88.88" y="182.34" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">quis </text>
+<text x="127.67" y="182.34" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">est </text>
+<text x="159.85" y="182.34" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">pulvinar </text>
+<text x="225.04" y="182.34" font-family="monospace" font-size="11" textLength="85.8" lengthAdjust="spacingAndGlyphs" fill="#000000">ullamcorper. </text>
+<text x="316.62" y="182.34" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Nulla </text>
+<text x="362.01" y="182.34" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">facilisi. </text>
+<text x="433.8" y="182.34" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Integer </text>
+<text x="492.38" y="182.34" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">lacinia</text>
+<text x="56.69" y="193.94" font-family="monospace" font-size="11" textLength="125.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sollicitudin massa.</text>
+<text x="56.69" y="210.56" font-family="monospace" font-weight="bold" font-size="12" textLength="187.2" lengthAdjust="spacingAndGlyphs" fill="#000000">3.2 Observationes secundae</text>
+<text x="56.69" y="229.5" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">Cras </text>
+<text x="93.9" y="229.5" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">metus. </text>
+<text x="144.31" y="229.5" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="174.92" y="229.5" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">aliquet </text>
+<text x="231.93" y="229.5" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">risus </text>
+<text x="275.73" y="229.5" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">a </text>
+<text x="293.14" y="229.5" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">tortor. </text>
+<text x="350.15" y="229.5" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Integer </text>
+<text x="407.16" y="229.5" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">id </text>
+<text x="431.17" y="229.5" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">quam. </text>
+<text x="474.97" y="229.5" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Morbi </text>
+<text x="518.78" y="229.5" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">mi.</text>
+<text x="56.69" y="241.1" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Quisque </text>
+<text x="109.5" y="241.1" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">nisl </text>
+<text x="142.51" y="241.1" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">felis, </text>
+<text x="188.72" y="241.1" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">venenatis </text>
+<text x="254.73" y="241.1" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">tristique, </text>
+<text x="327.34" y="241.1" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">dignissim </text>
+<text x="393.35" y="241.1" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">in, </text>
+<text x="419.76" y="241.1" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">ultrices </text>
+<text x="479.17" y="241.1" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sit </text>
+<text x="505.58" y="241.1" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">amet,</text>
+<text x="56.69" y="252.71" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">augue. </text>
+<text x="108.04" y="252.71" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Proin </text>
+<text x="152.78" y="252.71" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">sodales </text>
+<text x="210.72" y="252.71" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">libero </text>
+<text x="262.07" y="252.71" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">eget </text>
+<text x="300.21" y="252.71" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">ante. </text>
+<text x="344.95" y="252.71" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Nulla </text>
+<text x="389.7" y="252.71" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">quam. </text>
+<text x="434.44" y="252.71" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Aenean </text>
+<text x="485.78" y="252.71" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">laoreet.</text>
+<text x="56.69" y="264.31" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Vestibulum </text>
+<text x="129.96" y="264.31" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">nisi </text>
+<text x="163.63" y="264.31" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">lectus, </text>
+<text x="217.1" y="264.31" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">commodo </text>
+<text x="270.57" y="264.31" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">ac, </text>
+<text x="297.64" y="264.31" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">facilisis </text>
+<text x="364.31" y="264.31" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">ac, </text>
+<text x="391.38" y="264.31" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">ultricies </text>
+<text x="458.04" y="264.31" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">eu, </text>
+<text x="485.11" y="264.31" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">pede. </text>
+<text x="525.38" y="264.31" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Ut</text>
+<text x="56.69" y="275.92" font-family="monospace" font-size="11" textLength="429" lengthAdjust="spacingAndGlyphs" fill="#000000">orci risus, accumsan porttitor, cursus quis, aliquet eget, justo.</text>
+<text x="56.69" y="291.78" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="85.5" y="291.78" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">pretium </text>
+<text x="140.71" y="291.78" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">blandit </text>
+<text x="195.92" y="291.78" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">orci. </text>
+<text x="237.93" y="291.78" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Ut </text>
+<text x="260.13" y="291.78" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">eu </text>
+<text x="282.34" y="291.78" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">diam </text>
+<text x="317.75" y="291.78" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">at </text>
+<text x="339.96" y="291.78" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">pede </text>
+<text x="375.37" y="291.78" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">suscipit </text>
+<text x="437.17" y="291.78" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sodales. </text>
+<text x="498.98" y="291.78" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Aenean</text>
+<text x="56.69" y="303.38" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">lectus </text>
+<text x="106.57" y="303.38" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">elit, </text>
+<text x="149.85" y="303.38" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">fermentum </text>
+<text x="219.52" y="303.38" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">non, </text>
+<text x="256.2" y="303.38" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">convallis </text>
+<text x="325.88" y="303.38" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">id, </text>
+<text x="355.95" y="303.38" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sagittis </text>
+<text x="419.03" y="303.38" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">at, </text>
+<text x="449.11" y="303.38" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">neque. </text>
+<text x="498.98" y="303.38" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Nullam</text>
+<text x="56.69" y="314.99" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">mauris </text>
+<text x="106.2" y="314.99" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">orci, </text>
+<text x="149.11" y="314.99" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">aliquet </text>
+<text x="205.22" y="314.99" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">et, </text>
+<text x="234.93" y="314.99" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">iaculis </text>
+<text x="291.04" y="314.99" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">et, </text>
+<text x="320.75" y="314.99" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">viverra </text>
+<text x="376.86" y="314.99" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">vitae, </text>
+<text x="426.36" y="314.99" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">ligula. </text>
+<text x="482.47" y="314.99" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Nulla </text>
+<text x="525.38" y="314.99" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">ut</text>
+<text x="56.69" y="326.59" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">felis </text>
+<text x="96.3" y="326.59" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">in </text>
+<text x="116.11" y="326.59" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">purus </text>
+<text x="155.72" y="326.59" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">aliquam </text>
+<text x="208.53" y="326.59" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">imperdiet. </text>
+<text x="281.14" y="326.59" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Maecenas </text>
+<text x="340.55" y="326.59" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">aliquet </text>
+<text x="393.36" y="326.59" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">mollis </text>
+<text x="439.57" y="326.59" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">lectus. </text>
+<text x="492.38" y="326.59" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Vivamus</text>
+<text x="56.69" y="338.2" font-family="monospace" font-size="11" textLength="191.4" lengthAdjust="spacingAndGlyphs" fill="#000000">consectetuer risus et tortor.</text>
+<text x="56.69" y="356.41" font-family="monospace" font-weight="bold" font-size="14" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#000000">4. Disputatio</text>
+<text x="56.69" y="376.61" font-family="monospace" font-weight="bold" font-size="12" textLength="122.4" lengthAdjust="spacingAndGlyphs" fill="#000000">4.1 Interpretatio</text>
+<text x="56.69" y="395.55" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Lorem </text>
+<text x="99.97" y="395.55" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum </text>
+<text x="143.25" y="395.55" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">dolor </text>
+<text x="186.52" y="395.55" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sit </text>
+<text x="216.6" y="395.55" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">amet, </text>
+<text x="259.88" y="395.55" font-family="monospace" font-size="11" textLength="79.2" lengthAdjust="spacingAndGlyphs" fill="#000000">consectetur </text>
+<text x="342.75" y="395.55" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">adipiscing </text>
+<text x="419.03" y="395.55" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">elit. </text>
+<text x="462.31" y="395.55" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Integer </text>
+<text x="518.78" y="395.55" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">nec</text>
+<text x="56.69" y="407.16" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">odio. </text>
+<text x="96.3" y="407.16" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Praesent </text>
+<text x="155.71" y="407.16" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">libero. </text>
+<text x="208.52" y="407.16" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="234.93" y="407.16" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">cursus </text>
+<text x="281.13" y="407.16" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">ante </text>
+<text x="314.14" y="407.16" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">dapibus </text>
+<text x="366.95" y="407.16" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">diam. </text>
+<text x="406.56" y="407.16" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="432.97" y="407.16" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">nisi. </text>
+<text x="472.57" y="407.16" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Nulla </text>
+<text x="512.18" y="407.16" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">quis</text>
+<text x="56.69" y="418.76" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sem </text>
+<text x="85.3" y="418.76" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">at </text>
+<text x="107.31" y="418.76" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">nibh </text>
+<text x="142.52" y="418.76" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">elementum </text>
+<text x="210.73" y="418.76" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">imperdiet. </text>
+<text x="285.54" y="418.76" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">Duis </text>
+<text x="320.75" y="418.76" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sagittis </text>
+<text x="382.36" y="418.76" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum. </text>
+<text x="430.77" y="418.76" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Praesent </text>
+<text x="492.38" y="418.76" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">mauris.</text>
+<text x="56.69" y="430.37" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Fusce </text>
+<text x="96.3" y="430.37" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">nec </text>
+<text x="122.71" y="430.37" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">tellus </text>
+<text x="168.92" y="430.37" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sed </text>
+<text x="195.33" y="430.37" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">augue </text>
+<text x="234.94" y="430.37" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">semper </text>
+<text x="281.15" y="430.37" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">porta. </text>
+<text x="327.36" y="430.37" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Mauris </text>
+<text x="373.56" y="430.37" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">massa. </text>
+<text x="419.77" y="430.37" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Vestibulum </text>
+<text x="492.38" y="430.37" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">lacinia</text>
+<text x="56.69" y="441.97" font-family="monospace" font-size="11" textLength="105.6" lengthAdjust="spacingAndGlyphs" fill="#000000">arcu eget nulla.</text>
+<text x="56.69" y="457.83" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Class </text>
+<text x="97.62" y="457.83" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">aptent </text>
+<text x="145.15" y="457.83" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">taciti </text>
+<text x="192.68" y="457.83" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sociosqu </text>
+<text x="253.41" y="457.83" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">ad </text>
+<text x="274.54" y="457.83" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">litora </text>
+<text x="322.07" y="457.83" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">torquent </text>
+<text x="382.8" y="457.83" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">per </text>
+<text x="410.52" y="457.83" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">conubia </text>
+<text x="464.65" y="457.83" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">nostra, </text>
+<text x="518.78" y="457.83" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">per</text>
+<text x="56.69" y="469.43" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">inceptos </text>
+<text x="119.4" y="469.43" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">himenaeos. </text>
+<text x="195.32" y="469.43" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">Curabitur </text>
+<text x="264.63" y="469.43" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">sodales </text>
+<text x="320.74" y="469.43" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">ligula </text>
+<text x="370.25" y="469.43" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">in </text>
+<text x="393.36" y="469.43" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">libero. </text>
+<text x="449.47" y="469.43" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="479.18" y="469.43" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">dignissim</text>
+<text x="56.69" y="481.04" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">lacinia </text>
+<text x="115.28" y="481.04" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">nunc. </text>
+<text x="160.67" y="481.04" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">Curabitur </text>
+<text x="232.45" y="481.04" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">tortor. </text>
+<text x="291.04" y="481.04" font-family="monospace" font-size="11" textLength="85.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Pellentesque </text>
+<text x="382.62" y="481.04" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">nibh. </text>
+<text x="428.01" y="481.04" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Aenean </text>
+<text x="480" y="481.04" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">quam. </text>
+<text x="525.38" y="481.04" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">In</text>
+<text x="56.69" y="492.64" font-family="monospace" font-size="11" textLength="79.2" lengthAdjust="spacingAndGlyphs" fill="#000000">scelerisque </text>
+<text x="137.37" y="492.64" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sem </text>
+<text x="165.25" y="492.64" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">at </text>
+<text x="186.52" y="492.64" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">dolor. </text>
+<text x="234.2" y="492.64" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Maecenas </text>
+<text x="295.08" y="492.64" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">mattis. </text>
+<text x="349.35" y="492.64" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="377.23" y="492.64" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">convallis </text>
+<text x="444.71" y="492.64" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">tristique </text>
+<text x="512.18" y="492.64" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sem.</text>
+<text x="56.69" y="504.25" font-family="monospace" font-size="11" textLength="283.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Proin ut ligula vel nunc egestas porttitor.</text>
+<text x="56.69" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">Nota </text>
+<text x="93.66" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">bene: </text>
+<text x="137.23" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">haec </text>
+<text x="174.2" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">sententia </text>
+<text x="244.17" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">in </text>
+<text x="267.94" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">littera </text>
+<text x="324.71" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">obliqua </text>
+<text x="381.48" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">scripta </text>
+<text x="438.24" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">est, </text>
+<text x="475.21" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">ut </text>
+<text x="498.98" y="520.11" font-family="monospace" font-style="italic" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">faciem</text>
+<text x="56.69" y="531.71" font-family="monospace" font-style="italic" font-size="11" textLength="118.8" lengthAdjust="spacingAndGlyphs" fill="#000000">italicam ostendat.</text>
+<text x="56.69" y="548.33" font-family="monospace" font-weight="bold" font-size="12" textLength="115.2" lengthAdjust="spacingAndGlyphs" fill="#000000">4.2 Limitationes</text>
+<text x="56.69" y="567.27" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Morbi </text>
+<text x="96.96" y="567.27" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">lectus </text>
+<text x="143.83" y="567.27" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">risus, </text>
+<text x="190.7" y="567.27" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">iaculis </text>
+<text x="244.17" y="567.27" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">vel, </text>
+<text x="277.84" y="567.27" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">suscipit </text>
+<text x="337.91" y="567.27" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">quis, </text>
+<text x="378.18" y="567.27" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">luctus </text>
+<text x="425.04" y="567.27" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">non, </text>
+<text x="458.71" y="567.27" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">massa. </text>
+<text x="505.58" y="567.27" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">Fusce</text>
+<text x="56.69" y="578.87" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">ac </text>
+<text x="77.82" y="578.87" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">turpis </text>
+<text x="125.35" y="578.87" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">quis </text>
+<text x="159.68" y="578.87" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">ligula </text>
+<text x="207.21" y="578.87" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">lacinia </text>
+<text x="261.34" y="578.87" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">aliquet. </text>
+<text x="322.07" y="578.87" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Mauris </text>
+<text x="369.6" y="578.87" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum. </text>
+<text x="417.12" y="578.87" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Nulla </text>
+<text x="458.05" y="578.87" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">metus </text>
+<text x="498.98" y="578.87" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">metus,</text>
+<text x="56.69" y="590.48" font-family="monospace" font-size="11" textLength="79.2" lengthAdjust="spacingAndGlyphs" fill="#000000">ullamcorper </text>
+<text x="141.68" y="590.48" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">vel, </text>
+<text x="180.47" y="590.48" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">tincidunt </text>
+<text x="252.25" y="590.48" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">sed, </text>
+<text x="291.04" y="590.48" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">euismod </text>
+<text x="349.62" y="590.48" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">in, </text>
+<text x="381.81" y="590.48" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">nibh. </text>
+<text x="427.2" y="590.48" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Quisque </text>
+<text x="485.78" y="590.48" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">volutpat</text>
+<text x="56.69" y="602.08" font-family="monospace" font-size="11" textLength="79.2" lengthAdjust="spacingAndGlyphs" fill="#000000">condimentum </text>
+<text x="138.1" y="602.08" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">velit. </text>
+<text x="186.51" y="602.08" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Class </text>
+<text x="228.32" y="602.08" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">aptent </text>
+<text x="276.73" y="602.08" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">taciti </text>
+<text x="325.14" y="602.08" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sociosqu </text>
+<text x="386.75" y="602.08" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">ad </text>
+<text x="408.76" y="602.08" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">litora </text>
+<text x="457.17" y="602.08" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">torquent </text>
+<text x="518.78" y="602.08" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">per</text>
+<text x="56.69" y="613.69" font-family="monospace" font-size="11" textLength="99" lengthAdjust="spacingAndGlyphs" fill="#000000">conubia nostra.</text>
+<text x="56.69" y="629.54" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Nam </text>
+<text x="87.72" y="629.54" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">nec </text>
+<text x="118.75" y="629.54" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">ante. </text>
+<text x="162.98" y="629.54" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="194.01" y="629.54" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">lacinia, </text>
+<text x="258.04" y="629.54" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">urna </text>
+<text x="295.67" y="629.54" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">non </text>
+<text x="326.7" y="629.54" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">tincidunt </text>
+<text x="397.32" y="629.54" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">mattis, </text>
+<text x="454.75" y="629.54" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">tortor </text>
+<text x="505.58" y="629.54" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">neque</text>
+<text x="56.69" y="641.15" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">adipiscing </text>
+<text x="132.6" y="641.15" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">diam, </text>
+<text x="175.51" y="641.15" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">a </text>
+<text x="192.02" y="641.15" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">cursus </text>
+<text x="241.53" y="641.15" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum </text>
+<text x="284.44" y="641.15" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">ante </text>
+<text x="320.75" y="641.15" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">quis </text>
+<text x="357.06" y="641.15" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">turpis. </text>
+<text x="413.16" y="641.15" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Nulla </text>
+<text x="456.07" y="641.15" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">facilisi. </text>
+<text x="525.38" y="641.15" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Ut</text>
+<text x="56.69" y="652.75" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">fringilla. </text>
+<text x="135.08" y="652.75" font-family="monospace" font-size="11" textLength="79.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Suspendisse </text>
+<text x="220.07" y="652.75" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">potenti. </text>
+<text x="285.25" y="652.75" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">Nunc </text>
+<text x="324.04" y="652.75" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">feugiat </text>
+<text x="382.62" y="652.75" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">mi </text>
+<text x="408.21" y="652.75" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">a </text>
+<text x="427.2" y="652.75" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">tellus </text>
+<text x="479.18" y="652.75" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">consequat</text>
+<text x="56.69" y="664.36" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">imperdiet. </text>
+<text x="130.13" y="664.36" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Vestibulum </text>
+<text x="203.57" y="664.36" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">sapien. </text>
+<text x="257.2" y="664.36" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Proin </text>
+<text x="297.64" y="664.36" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">quam. </text>
+<text x="338.07" y="664.36" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Etiam </text>
+<text x="378.51" y="664.36" font-family="monospace" font-size="11" textLength="66" lengthAdjust="spacingAndGlyphs" fill="#000000">ultrices. </text>
+<text x="445.35" y="664.36" font-family="monospace" font-size="11" textLength="79.2" lengthAdjust="spacingAndGlyphs" fill="#000000">Suspendisse </text>
+<text x="525.38" y="664.36" font-family="monospace" font-size="11" textLength="13.2" lengthAdjust="spacingAndGlyphs" fill="#000000">in</text>
+<text x="56.69" y="675.96" font-family="monospace" font-size="11" textLength="204.6" lengthAdjust="spacingAndGlyphs" fill="#000000">justo eu magna luctus suscipit.</text>
+<text x="56.69" y="694.18" font-family="monospace" font-weight="bold" font-size="14" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#000000">5. Conclusio</text>
+<text x="56.69" y="713.62" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="86.04" y="713.62" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">lectus. </text>
+<text x="141.78" y="713.62" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Integer </text>
+<text x="197.52" y="713.62" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">euismod </text>
+<text x="253.27" y="713.62" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">lacus </text>
+<text x="295.81" y="713.62" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">luctus </text>
+<text x="344.95" y="713.62" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">magna. </text>
+<text x="394.1" y="713.62" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">Quisque </text>
+<text x="449.84" y="713.62" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">cursus, </text>
+<text x="505.58" y="713.62" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">metus</text>
+<text x="56.69" y="725.23" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">vitae </text>
+<text x="96.3" y="725.23" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">pharetra </text>
+<text x="155.71" y="725.23" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">auctor, </text>
+<text x="208.52" y="725.23" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sem </text>
+<text x="234.93" y="725.23" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">massa </text>
+<text x="274.53" y="725.23" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">mattis </text>
+<text x="320.74" y="725.23" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">sem, </text>
+<text x="353.75" y="725.23" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">at </text>
+<text x="373.56" y="725.23" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">interdum </text>
+<text x="432.97" y="725.23" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">magna </text>
+<text x="472.57" y="725.23" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">augue </text>
+<text x="512.18" y="725.23" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">eget</text>
+<text x="56.69" y="736.83" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">diam. </text>
+<text x="98.28" y="736.83" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Vestibulum </text>
+<text x="172.87" y="736.83" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">ante </text>
+<text x="207.86" y="736.83" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum </text>
+<text x="249.45" y="736.83" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">primis </text>
+<text x="297.64" y="736.83" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">in </text>
+<text x="319.43" y="736.83" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">faucibus </text>
+<text x="380.82" y="736.83" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">orci </text>
+<text x="415.8" y="736.83" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">luctus </text>
+<text x="463.99" y="736.83" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">et </text>
+<text x="485.78" y="736.83" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">ultrices</text>
+<text x="56.69" y="748.44" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">posuere </text>
+<text x="114.45" y="748.44" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">cubilia </text>
+<text x="172.22" y="748.44" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">curae; </text>
+<text x="223.38" y="748.44" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Morbi </text>
+<text x="267.94" y="748.44" font-family="monospace" font-size="11" textLength="52.8" lengthAdjust="spacingAndGlyphs" fill="#000000">lacinia </text>
+<text x="325.7" y="748.44" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">molestie </text>
+<text x="390.06" y="748.44" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">dui. </text>
+<text x="428.02" y="748.44" font-family="monospace" font-size="11" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Praesent </text>
+<text x="492.38" y="748.44" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">blandit</text>
+<text x="56.69" y="760.04" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">dolor.</text>
+<text x="56.69" y="775.9" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">Sed </text>
+<text x="84.12" y="775.9" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">non </text>
+<text x="111.54" y="775.9" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">quam. </text>
+<text x="152.16" y="775.9" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">In </text>
+<text x="172.98" y="775.9" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">vel </text>
+<text x="200.4" y="775.9" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">mi </text>
+<text x="221.23" y="775.9" font-family="monospace" font-size="11" textLength="26.4" lengthAdjust="spacingAndGlyphs" fill="#000000">sit </text>
+<text x="248.65" y="775.9" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">amet </text>
+<text x="282.67" y="775.9" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">augue </text>
+<text x="323.29" y="775.9" font-family="monospace" font-size="11" textLength="46.2" lengthAdjust="spacingAndGlyphs" fill="#000000">congue </text>
+<text x="370.52" y="775.9" font-family="monospace" font-size="11" textLength="72.6" lengthAdjust="spacingAndGlyphs" fill="#000000">elementum. </text>
+<text x="444.14" y="775.9" font-family="monospace" font-size="11" textLength="39.6" lengthAdjust="spacingAndGlyphs" fill="#000000">Morbi </text>
+<text x="484.76" y="775.9" font-family="monospace" font-size="11" textLength="19.8" lengthAdjust="spacingAndGlyphs" fill="#000000">in </text>
+<text x="505.58" y="775.9" font-family="monospace" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">ipsum</text>
+<text x="224.74" y="35.59" font-family="monospace" font-size="9" textLength="145.8" lengthAdjust="spacingAndGlyphs" fill="#808080">Typography sample - Courier</text>
+<text x="281.44" y="801.8" font-family="monospace" font-size="9" textLength="32.4" lengthAdjust="spacingAndGlyphs" fill="#808080">netpdf</text>
+<text x="267.94" y="811.29" font-family="monospace" font-size="9" textLength="59.4" lengthAdjust="spacingAndGlyphs" fill="#808080">Page 2 of 3</text>
+</svg>
