@@ -1,3 +1,5 @@
+using Net.Code.Pdf.Templating.Abstractions;
+
 namespace Net.Code.Pdf.Templating.Models;
 
 /// <summary>A bound piece of inline Markdown: literal text in one style, linked or not.</summary>
@@ -14,4 +16,7 @@ internal sealed class DocumentSpanSpec
 
     /// <summary>The URI the text links to, if any.</summary>
     public string? Link { get; init; }
+
+    /// <summary>The ranges of <see cref="Text"/> bound from placeholders, with their data paths (none for fixed text).</summary>
+    public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
 }

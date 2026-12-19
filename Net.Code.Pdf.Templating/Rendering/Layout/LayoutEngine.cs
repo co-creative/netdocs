@@ -1,6 +1,8 @@
 using System.Globalization;
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Reporting;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
 
@@ -189,6 +191,13 @@ internal static class LayoutEngine
         private readonly HashSet<LayoutContainer> _placedMarkers = new(ReferenceEqualityComparer.Instance);
         private readonly List<QuoteRule> _quoteRules = [];
 
+        // For the layout report: every page's block parts, the events, what is being placed and its part on the page.
+        private readonly List<List<PartBuilder>> _parts = [];
+        private readonly List<LayoutEvent> _events = [];
+        private Origin _origin = Origin.None;
+        private PartBuilder? _part;
+        private int? _bandPage;
+
         public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
         {
             _resources = resources;
@@ -255,6 +264,7 @@ internal static class LayoutEngine
         /// <summary>Adds <paramref name="block"/>, which is <paramref name="blocks"/>[<paramref name="index"/>].</summary>
         public void Add(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
         {
+            Begin(new Origin(KindOf(block), block.Line > 0 ? block.Line : null, block is ImageBlock imageBlock ? imageBlock.DataPaths : [], null));
             (_frameLeft, _frameWidth) = FrameOf(block);
             CloseQuoteRules(block);
             AddSpaceBefore(block);
@@ -285,7 +295,7 @@ internal static class LayoutEngine
                     _cursor = Math.Min(_bottom, _cursor + spacer.Height);
                     break;
                 case PageBreakBlock:
-                    NewPage();
+                    NewPage(PageBreakCause.Explicit);
                     break;
                 case EmptyItemBlock empty:
                     AddEmptyItem(empty);
@@ -309,7 +319,7 @@ internal static class LayoutEngine
 
             if (_cursor + space >= _bottom - Tolerance)
             {
-                NewPage();
+                NewPage(PageBreakCause.Content);
                 return;
             }
 
@@ -338,7 +348,9 @@ internal static class LayoutEngine
             {
                 var items = _pages[index];
 
-                PlaceLines(items, _headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
+                _bandPage = index;
+                Begin(new Origin(LayoutBlockKind.Header, null, [], null));
+                PlaceLines(_headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
 
                 var pageNumber = string.IsNullOrWhiteSpace(_pageNumberText)
                     ? []
@@ -350,19 +362,101 @@ internal static class LayoutEngine
                         TextAlignment.Center);
                 var footerLines = _footerTextLines.Concat(pageNumber).ToArray();
                 var footerTop = _footerBottom - (footerLines.Length * bandLineHeight);
-                PlaceLines(items, footerLines, bandFont, FontStyle.Regular, BandFontSize, _left, footerTop, RgbColor.Gray);
+                Begin(new Origin(LayoutBlockKind.Footer, null, [], null));
+                PlaceLines(footerLines, bandFont, FontStyle.Regular, BandFontSize, _left, footerTop, RgbColor.Gray);
 
-                pages.Add(new LaidOutPage(index + 1, items));
+                pages.Add(new LaidOutPage(index + 1, items) { Blocks = _parts[index].Select(part => part.Build()).ToArray() });
             }
 
-            return new LaidOutDocument(_pageWidth, _pageHeight, pages);
+            _bandPage = null;
+            return new LaidOutDocument(_pageWidth, _pageHeight, pages) { Events = _events.ToArray() };
         }
 
+        // The first page, without an event.
         private void NewPage()
         {
             _pages.Add([]);
+            _parts.Add([]);
             _cursor = _top;
         }
+
+        private void NewPage(PageBreakCause cause)
+        {
+            NewPage();
+            var page = _pages.Count;
+            var reason = cause switch
+            {
+                PageBreakCause.Explicit => "a page break in the template",
+                PageBreakCause.KeepWithNext => "a heading kept with the block after it",
+                _ => "content that didn't fit"
+            };
+            _events.Add(new LayoutEvent(
+                LayoutEventType.PageBreak,
+                page,
+                Box: null,
+                _origin.Line,
+                DataPath: null,
+                string.Create(CultureInfo.InvariantCulture, $"Page {page} starts after {reason}."))
+            {
+                Cause = cause
+            });
+        }
+
+        // The page items go to: the current page, or the page whose bands are placed.
+        private int CurrentPage => _bandPage ?? (_pages.Count - 1);
+
+        // Starts placing something new: later items and boxes go to a new part.
+        private void Begin(Origin origin)
+        {
+            _origin = origin;
+            _part = null;
+        }
+
+        // The part of what is being placed on the current page; null for what the report doesn't list (a spacer).
+        private PartBuilder? Part()
+        {
+            if (_origin.Kind is not { } kind)
+            {
+                return null;
+            }
+
+            var page = CurrentPage;
+            if (_part is null || _part.Page != page)
+            {
+                _part = new PartBuilder(kind, _origin.Line, _origin.DataPaths, _origin.Row, page);
+                _parts[page].Add(_part);
+            }
+
+            return _part;
+        }
+
+        // Places an item on the current page, in the part of what is being placed.
+        private void Emit(LaidOutItem item)
+        {
+            item = item with { Line = _origin.Line };
+            _pages[CurrentPage].Add(item);
+            Part()?.Items.Add(item);
+        }
+
+        // Extends the box of the current part.
+        private void Extend(double x, double y, double width, double height) => Part()?.Extend(x, y, width, height);
+
+        private void Overflow(LayoutBox box, string? dataPath, string message) =>
+            _events.Add(new LayoutEvent(LayoutEventType.Overflow, CurrentPage + 1, box, _origin.Line, dataPath, message));
+
+        private static LayoutBlockKind? KindOf(LayoutBlock block) => block switch
+        {
+            TextBlock { KeepTogether: true } => LayoutBlockKind.Heading,
+            TextBlock { Containers: [.., { Kind: DocumentContainerKind.ListItem }] } => LayoutBlockKind.ListItem,
+            TextBlock { Containers: [.., { Kind: DocumentContainerKind.Quote }] } => LayoutBlockKind.Quote,
+            TextBlock => LayoutBlockKind.Paragraph,
+            CodeBlock => LayoutBlockKind.Code,
+            TableBlock => LayoutBlockKind.Table,
+            ImageBlock => LayoutBlockKind.Image,
+            DividerBlock => LayoutBlockKind.Divider,
+            EmptyItemBlock => LayoutBlockKind.ListItem,
+            _ => null
+        };
 
         /// <summary>The left edge and width of a flow block inside its lists and quotes.</summary>
         private (double Left, double Width) FrameOf(LayoutBlock block)
@@ -397,7 +491,7 @@ internal static class LayoutEngine
                 {
                     var font = _resources.GetFont(FontStyle.Regular);
                     var width = font.MeasureWidth(marker, BaseFontSize);
-                    Items.Add(new TextRun(marker, FontStyle.Regular, BaseFontSize, left + container.MarkerColumn - width, baseline, width, RgbColor.Black));
+                    Emit(new TextRun(marker, FontStyle.Regular, BaseFontSize, left + container.MarkerColumn - width, baseline, width, RgbColor.Black));
                 }
                 else if (container.Kind == DocumentContainerKind.Quote)
                 {
@@ -460,26 +554,32 @@ internal static class LayoutEngine
                     $"line does not fit on a page ({ContentHeight / Cm:0.##} cm available).");
             }
 
-            var lines = BreakCodeLines(block.Text, font, block.FontSize, Math.Max(1, _frameWidth - (2 * CodePadding)));
+            var lines = BreakCodeLines(block.Text, block.Segments, font, block.FontSize, Math.Max(1, _frameWidth - (2 * CodePadding)));
             var next = 0;
             while (next < lines.Count)
             {
                 if (!AtPageTop && _cursor + (2 * CodePadding) + lineHeight > _bottom + Tolerance)
                 {
-                    NewPage();
+                    NewPage(PageBreakCause.Content);
                 }
 
                 var count = Math.Clamp((int)Math.Floor((_bottom - _cursor - (2 * CodePadding) + Tolerance) / lineHeight), 1, lines.Count - next);
                 var height = (2 * CodePadding) + (count * lineHeight);
+                Extend(_frameLeft, _cursor, _frameWidth, height);
                 Placed(block, _cursor, _cursor + height, _cursor + CodePadding + ascent);
-                Items.Add(new RectangleItem(_frameLeft, _cursor, _frameWidth, height, CodeBackground, null, 0));
+                Emit(new RectangleItem(_frameLeft, _cursor, _frameWidth, height, CodeBackground, null, 0));
                 for (var i = 0; i < count; i++)
                 {
-                    var (text, width) = lines[next + i];
+                    var (text, width, segments) = lines[next + i];
                     if (text.Length != 0)
                     {
-                        var baseline = _cursor + CodePadding + (i * lineHeight) + ascent;
-                        Items.Add(new TextRun(text, CodeStyle, block.FontSize, _frameLeft + CodePadding, baseline, width, RgbColor.Black));
+                        var lineTop = _cursor + CodePadding + (i * lineHeight);
+                        Emit(new TextRun(text, CodeStyle, block.FontSize, _frameLeft + CodePadding, lineTop + ascent, width, RgbColor.Black)
+                        {
+                            Segments = segments,
+                            LineTop = lineTop,
+                            LineHeight = lineHeight
+                        });
                     }
                 }
 
@@ -487,7 +587,7 @@ internal static class LayoutEngine
                 _cursor += height;
                 if (next < lines.Count)
                 {
-                    NewPage();
+                    NewPage(PageBreakCause.Content);
                 }
             }
 
@@ -496,36 +596,65 @@ internal static class LayoutEngine
 
         // The lines of a code block with their widths: one per source line (at least one; \r\n, \r and \n all end a
         // line), each broken where the next character no longer fits (a line keeps at least one character).
-        private static List<(string Text, double Width)> BreakCodeLines(string text, IFontMetrics font, double fontSize, double width)
+        // The lines of a code block with their widths and segments: one per source line (at least one; \r\n, \r and \n
+        // all end a line), each broken where the next character no longer fits (a line keeps at least one character).
+        private static List<(string Text, double Width, IReadOnlyList<SourceSegment> Segments)> BreakCodeLines(
+            string text,
+            IReadOnlyList<SourceSegment> segments,
+            IFontMetrics font,
+            double fontSize,
+            double width)
         {
-            var lines = new List<(string, double)>();
+            var lines = new List<(string, double, IReadOnlyList<SourceSegment>)>();
             var line = new System.Text.StringBuilder();
+            var pieces = new List<(int Length, IReadOnlyList<SourceSegment> Segments)>();
+
             // A bound value may hold Windows or old Mac line breaks: each starts a line, never a printed character.
-            foreach (var source in text.ReplaceLineEndings("\n").Split('\n'))
+            var normalized = text.ReplaceLineEndings("\n");
+            if (segments.Count != 0)
+            {
+                var (rewritten, rewrittenSegments) = SourceSegments.Rewrite(text, segments, static (text, index) => text[index] switch
+                {
+                    '\r' when index + 1 < text.Length && text[index + 1] == '\n' => string.Empty,
+                    '\r' or '\u0085' or '\u2028' or '\u2029' or '\f' => "\n",
+                    var c => c.ToString()
+                });
+                segments = rewritten == normalized ? rewrittenSegments : [];
+            }
+
+            var start = 0;
+            foreach (var source in normalized.Split('\n'))
             {
                 var lineWidth = 0d;
                 var column = 0;
+                var position = start;
                 foreach (var rune in source.EnumerateRunes())
                 {
+                    var path = segments.Count == 0 ? null : SourceSegments.PathAt(segments, position);
+                    position += rune.Utf16SequenceLength;
                     var piece = rune.Value == '\t' ? new string(' ', CodeTabSize - (column % CodeTabSize)) : rune.ToString();
                     foreach (var character in piece.EnumerateRunes())
                     {
                         var advance = font.MeasureWidth(character.ToString(), fontSize);
                         if (line.Length != 0 && lineWidth + advance > width + Tolerance)
                         {
-                            lines.Add((line.ToString(), lineWidth));
+                            lines.Add((line.ToString(), lineWidth, SourceSegments.Concat(pieces)));
                             line.Clear();
+                            pieces.Clear();
                             lineWidth = 0;
                         }
 
                         line.Append(character.ToString());
+                        pieces.Add((character.Utf16SequenceLength, path is null ? [] : [new SourceSegment(0, character.Utf16SequenceLength, path)]));
                         lineWidth += advance;
                         column++;
                     }
                 }
 
-                lines.Add((line.ToString(), lineWidth));
+                lines.Add((line.ToString(), lineWidth, SourceSegments.Concat(pieces)));
                 line.Clear();
+                pieces.Clear();
+                start += source.Length + 1;
             }
 
             return lines;
@@ -536,9 +665,10 @@ internal static class LayoutEngine
             var lineHeight = _resources.GetFont(FontStyle.Regular).LineHeight(block.FontSize);
             if (!AtPageTop && _cursor + lineHeight > _bottom + Tolerance)
             {
-                NewPage();
+                NewPage(PageBreakCause.Content);
             }
 
+            Extend(_frameLeft, _cursor, _frameWidth, lineHeight);
             Placed(block, _cursor, _cursor + lineHeight, MarkerBaseline(_cursor));
             _cursor += lineHeight + block.SpaceAfter;
         }
@@ -637,25 +767,64 @@ internal static class LayoutEngine
             // an empty page (otherwise moving wouldn't help); paragraphs split between lines.
             if (block.KeepTogether && !AtPageTop)
             {
+                var alone = lines.Count * lineHeight;
                 var needed = keepWithNext is { } withNext && withNext <= ContentHeight + Tolerance
                     ? withNext
-                    : lines.Count * lineHeight;
+                    : alone;
                 if (_cursor + needed > _bottom + Tolerance)
                 {
-                    NewPage();
+                    NewPage(_cursor + alone > _bottom + Tolerance ? PageBreakCause.Content : PageBreakCause.KeepWithNext);
                 }
             }
 
+            // Lines on the current page, for widows and orphans: a paragraph's first line alone at the bottom of a
+            // page (orphan), its last line alone at the top of one (widow).
+            var linesOnPage = 0;
+            var firstPart = true;
+            var lastLineBox = default(LayoutBox);
             foreach (var line in lines)
             {
                 if (!AtPageTop && _cursor + lineHeight > _bottom + Tolerance)
                 {
-                    NewPage();
+                    if (!block.KeepTogether && firstPart && linesOnPage == 1 && lines.Count > 1)
+                    {
+                        _events.Add(new LayoutEvent(
+                            LayoutEventType.Orphan,
+                            CurrentPage + 1,
+                            lastLineBox,
+                            _origin.Line,
+                            line.Segments.SelectMany(segment => segment.Sources).Select(source => source.DataPath).FirstOrDefault(),
+                            "The first line of a paragraph is alone at the bottom of the page."));
+                    }
+
+                    NewPage(PageBreakCause.Content);
+                    firstPart = linesOnPage == 0 && firstPart;
+                    linesOnPage = 0;
                 }
 
+                var box = new LayoutBox(_frameLeft, _cursor, _frameWidth, lineHeight);
+                Extend(box.X, box.Y, box.Width, box.Height);
                 Placed(block, _cursor, _cursor + lineHeight, _cursor + metrics.Ascent);
-                PlaceLine(Items, line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft, _cursor, RgbColor.Black, _accent);
+                PlaceLine(line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft, _cursor, RgbColor.Black, _accent);
+                if (line.Overflow)
+                {
+                    Overflow(box, line.OverflowPath, "A word is broken because it doesn't fit the line.");
+                }
+
+                lastLineBox = box;
+                linesOnPage++;
                 _cursor += lineHeight;
+            }
+
+            if (!block.KeepTogether && !firstPart && linesOnPage == 1 && lines.Count > 1)
+            {
+                _events.Add(new LayoutEvent(
+                    LayoutEventType.Widow,
+                    CurrentPage + 1,
+                    lastLineBox,
+                    _origin.Line,
+                    lines[^1].Segments.SelectMany(segment => segment.Sources).Select(source => source.DataPath).FirstOrDefault(),
+                    "The last line of a paragraph is alone at the top of the page."));
             }
 
             _cursor += block.SpaceAfter;
@@ -667,11 +836,22 @@ internal static class LayoutEngine
             var textWidth = Math.Max(1, frameWidth - (2 * position.Padding));
             var (lines, metrics) = MeasureText(block, textWidth);
             var textHeight = lines.Count * metrics.LineHeight;
+            var frame = new LayoutBox(position.Left, position.Top, frameWidth, position.Height ?? (textHeight + (2 * position.Padding)));
+            Extend(frame.X, frame.Y, frame.Width, frame.Height);
+            if (position.Height is { } declared && textHeight + (2 * position.Padding) > declared + Tolerance)
+            {
+                Overflow(frame, FirstPath(lines), "The text is taller than its frame.");
+            }
+
+            if (frame.X + frame.Width > _pageWidth + Tolerance || frame.Y + frame.Height > _pageHeight + Tolerance)
+            {
+                Overflow(frame, FirstPath(lines), "The frame reaches past the edge of the page.");
+            }
 
             if (position.Border)
             {
                 var frameHeight = position.Height ?? (textHeight + (2 * position.Padding));
-                Items.Add(new RectangleItem(
+                Emit(new RectangleItem(
                     position.Left,
                     position.Top,
                     frameWidth,
@@ -683,16 +863,23 @@ internal static class LayoutEngine
 
             for (var i = 0; i < lines.Count; i++)
             {
+                var top = position.Top + position.Padding + (i * metrics.LineHeight);
                 PlaceLine(
-                    Items,
                     lines[i],
                     metrics,
                     block.Style.Face,
                     block.Style.FontSize,
                     position.Left + position.Padding,
-                    position.Top + position.Padding + (i * metrics.LineHeight),
+                    top,
                     RgbColor.Black,
                     _accent);
+                if (lines[i].Overflow)
+                {
+                    Overflow(
+                        new LayoutBox(position.Left + position.Padding, top, textWidth, metrics.LineHeight),
+                        lines[i].OverflowPath,
+                        "A word is broken because it doesn't fit the line.");
+                }
             }
         }
 
@@ -724,7 +911,7 @@ internal static class LayoutEngine
 
             if (!AtPageTop && _cursor + height > _bottom + Tolerance)
             {
-                NewPage();
+                NewPage(PageBreakCause.Content);
             }
 
             var x = block.Alignment switch
@@ -734,8 +921,9 @@ internal static class LayoutEngine
                 _ => _frameLeft
             };
 
+            Extend(x, _cursor, width, height);
             Placed(block, _cursor, _cursor + height, MarkerBaseline(_cursor));
-            Items.Add(new ImageItem(block.ImagePath, x, _cursor, width, height));
+            Emit(new ImageItem(block.ImagePath, x, _cursor, width, height));
             _cursor += height + ImageSpaceAfter;
         }
 
@@ -743,7 +931,16 @@ internal static class LayoutEngine
         {
             var info = _resources.GetImage(block.ImagePath);
             var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.NaturalWidth, info.NaturalHeight);
-            Items.Add(new ImageItem(block.ImagePath, position.Left, position.Top, width, height));
+            Extend(position.Left, position.Top, width, height);
+            if (position.Left + width > _pageWidth + Tolerance || position.Top + height > _pageHeight + Tolerance)
+            {
+                Overflow(
+                    new LayoutBox(position.Left, position.Top, width, height),
+                    block.DataPaths.FirstOrDefault(),
+                    "The image reaches past the edge of the page.");
+            }
+
+            Emit(new ImageItem(block.ImagePath, position.Left, position.Top, width, height));
         }
 
         private void AddDivider(DividerBlock block)
@@ -751,11 +948,12 @@ internal static class LayoutEngine
             _cursor += DividerSpaceBefore;
             if (!AtPageTop && _cursor + DividerThickness > _bottom + Tolerance)
             {
-                NewPage();
+                NewPage(PageBreakCause.Content);
             }
 
+            Extend(_frameLeft, _cursor, _frameWidth, DividerThickness);
             var y = _cursor + (DividerThickness / 2);
-            Items.Add(new LineItem(_frameLeft, y, _frameLeft + _frameWidth, y, DividerThickness, _accent));
+            Emit(new LineItem(_frameLeft, y, _frameLeft + _frameWidth, y, DividerThickness, _accent));
             Placed(block, _cursor, _cursor + DividerThickness, MarkerBaseline(_cursor));
             _cursor += DividerThickness + DividerSpaceAfter;
         }
@@ -802,13 +1000,16 @@ internal static class LayoutEngine
             var firstRowHeight = rows.Count != 0 ? rows[0].Height : 0;
             if (!AtPageTop && _cursor + headerHeight + firstRowHeight > _bottom + Tolerance)
             {
-                NewPage();
+                NewPage(PageBreakCause.Content);
             }
 
+            // The report lists the table's part on each page, then its rows.
+            var tableOrigin = _origin;
+            var tablePart = Part();
             var partStart = true;
             if (header is not null)
             {
-                PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null);
                 partStart = false;
             }
 
@@ -816,20 +1017,30 @@ internal static class LayoutEngine
             {
                 if (_cursor + rows[rowIndex].Height > _bottom + Tolerance)
                 {
-                    NewPage();
+                    Begin(tableOrigin);
+                    NewPage(PageBreakCause.Content);
+                    tablePart = Part();
                     partStart = true;
                     if (header is not null)
                     {
-                        PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart);
+                        _events.Add(new LayoutEvent(
+                            LayoutEventType.HeaderRepeated,
+                            CurrentPage + 1,
+                            new LayoutBox(_frameLeft, _cursor, widths.Sum(), header.Height),
+                            tableOrigin.Line,
+                            DataPath: null,
+                            "The table's header row is repeated at the top of the page."));
+                        PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null);
                         partStart = false;
                     }
                 }
 
                 RgbColor? fill = table.Zebra && rowIndex % 2 == 1 ? ZebraColor : null;
-                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, RgbColor.Black, _accent, BodyRowVerticalPadding, table.Borders, partStart);
+                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, RgbColor.Black, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex);
                 partStart = false;
             }
 
+            Begin(tableOrigin);
             _cursor += TableSpaceAfter;
         }
 
@@ -867,13 +1078,19 @@ internal static class LayoutEngine
             RgbColor linkColor,
             double verticalPadding,
             TableBorders borders,
-            bool firstOnPage)
+            bool firstOnPage,
+            PartBuilder? tablePart,
+            int? rowIndex)
         {
             var tableWidth = widths.Sum();
             var left = _frameLeft;
+            var tableLine = _origin.Line;
+            Begin(new Origin(LayoutBlockKind.TableRow, tableLine, [], rowIndex));
+            tablePart?.Extend(left, _cursor, tableWidth, row.Height);
+            Extend(left, _cursor, tableWidth, row.Height);
             if (fill is { } fillColor)
             {
-                Items.Add(new RectangleItem(left, _cursor, tableWidth, row.Height, fillColor, null, 0));
+                Emit(new RectangleItem(left, _cursor, tableWidth, row.Height, fillColor, null, 0));
             }
 
             if (borders == TableBorders.Rows)
@@ -881,11 +1098,11 @@ internal static class LayoutEngine
                 // A rule above the first row of every page part and under every row.
                 if (firstOnPage)
                 {
-                    Items.Add(new LineItem(left, _cursor, left + tableWidth, _cursor, TableBorderWidth, RgbColor.Black));
+                    Emit(new LineItem(left, _cursor, left + tableWidth, _cursor, TableBorderWidth, RgbColor.Black));
                 }
 
                 var bottom = _cursor + row.Height;
-                Items.Add(new LineItem(left, bottom, left + tableWidth, bottom, TableBorderWidth, RgbColor.Black));
+                Emit(new LineItem(left, bottom, left + tableWidth, bottom, TableBorderWidth, RgbColor.Black));
             }
 
             var x = left;
@@ -895,12 +1112,19 @@ internal static class LayoutEngine
                 for (var i = 0; i < lines.Count; i++)
                 {
                     var top = _cursor + verticalPadding + (i * row.Metrics.LineHeight);
-                    PlaceLine(Items, lines[i], row.Metrics, style, BaseFontSize, x + CellHorizontalPadding, top, textColor, linkColor);
+                    PlaceLine(lines[i], row.Metrics, style, BaseFontSize, x + CellHorizontalPadding, top, textColor, linkColor);
+                    if (lines[i].Overflow)
+                    {
+                        Overflow(
+                            new LayoutBox(x, _cursor, widths[column], row.Height),
+                            lines[i].OverflowPath,
+                            "A word is broken because it doesn't fit its table column.");
+                    }
                 }
 
                 if (borders == TableBorders.Grid)
                 {
-                    Items.Add(new RectangleItem(x, _cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth));
+                    Emit(new RectangleItem(x, _cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth));
                 }
 
                 x += widths[column];
@@ -910,8 +1134,7 @@ internal static class LayoutEngine
             _cursor += row.Height;
         }
 
-        private static void PlaceLines(
-            List<LaidOutItem> items,
+        private void PlaceLines(
             IReadOnlyList<TextLine> lines,
             IFontMetrics font,
             FontStyle style,
@@ -923,12 +1146,13 @@ internal static class LayoutEngine
             var lineHeight = font.LineHeight(fontSize);
             for (var i = 0; i < lines.Count; i++)
             {
-                PlaceLine(items, lines[i], new LineMetrics(lineHeight, font.Ascent * fontSize), style, fontSize, left, top + (i * lineHeight), color, color);
+                var lineTop = top + (i * lineHeight);
+                Extend(left, lineTop, _width, lineHeight);
+                PlaceLine(lines[i], new LineMetrics(lineHeight, font.Ascent * fontSize), style, fontSize, left, lineTop, color, color);
             }
         }
 
-        private static void PlaceLine(
-            List<LaidOutItem> items,
+        private void PlaceLine(
             TextLine line,
             LineMetrics metrics,
             FontStyle style,
@@ -941,14 +1165,19 @@ internal static class LayoutEngine
             var baseline = top + metrics.Ascent;
             foreach (var segment in line.Segments)
             {
-                items.Add(new TextRun(
+                Emit(new TextRun(
                     segment.Text,
                     segment.Style ?? style,
                     fontSize,
                     left + segment.Offset,
                     baseline,
                     segment.Width,
-                    segment.Link is null ? color : linkColor));
+                    segment.Link is null ? color : linkColor)
+                {
+                    Segments = segment.Sources,
+                    LineTop = top,
+                    LineHeight = metrics.LineHeight
+                });
             }
 
             // One clickable area per run of neighbouring segments with the same link, over the line's height.
@@ -966,7 +1195,7 @@ internal static class LayoutEngine
                 }
 
                 var last = line.Segments[i];
-                items.Add(new LinkItem(link, left + first.Offset, top, last.Offset + last.Width - first.Offset, metrics.LineHeight));
+                Emit(new LinkItem(link, left + first.Offset, top, last.Offset + last.Width - first.Offset, metrics.LineHeight));
             }
         }
 
@@ -989,6 +1218,45 @@ internal static class LayoutEngine
         }
 
         private sealed record QuoteRule(LayoutContainer Container, int Page, double X, double Top, double Bottom);
+
+        // The data path of the first placeholder text in lines, if any.
+        private static string? FirstPath(IReadOnlyList<TextLine> lines) =>
+            lines.SelectMany(line => line.Segments).SelectMany(segment => segment.Sources).Select(source => source.DataPath).FirstOrDefault();
+
+        /// <summary>What is being placed, for the report: its kind (none for a spacer), line, data paths and table row.</summary>
+        private sealed record Origin(LayoutBlockKind? Kind, int? Line, IReadOnlyList<string> DataPaths, int? Row)
+        {
+            public static Origin None { get; } = new(null, null, [], null);
+        }
+
+        /// <summary>A block's part on one page while it is placed: its items and the union of its boxes.</summary>
+        private sealed class PartBuilder(LayoutBlockKind kind, int? line, IReadOnlyList<string> dataPaths, int? row, int page)
+        {
+            private double _left = double.PositiveInfinity;
+            private double _top = double.PositiveInfinity;
+            private double _right = double.NegativeInfinity;
+            private double _bottom = double.NegativeInfinity;
+
+            public int Page { get; } = page;
+
+            public List<LaidOutItem> Items { get; } = [];
+
+            public void Extend(double x, double y, double width, double height)
+            {
+                _left = Math.Min(_left, x);
+                _top = Math.Min(_top, y);
+                _right = Math.Max(_right, x + width);
+                _bottom = Math.Max(_bottom, y + height);
+            }
+
+            public PlacedBlock Build()
+            {
+                var box = double.IsPositiveInfinity(_left)
+                    ? new LayoutBox(0, 0, 0, 0)
+                    : new LayoutBox(_left, _top, _right - _left, _bottom - _top);
+                return new PlacedBlock(kind, line, box, Items, dataPaths, row);
+            }
+        }
 
         private sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, LineMetrics Metrics, double Height);
     }

@@ -8,7 +8,8 @@ using Net.Code.Pdf.Validation;
 namespace Net.Code.Pdf.Commands;
 
 /// <summary>
-/// The <c>template render</c>, <c>template validate</c>, <c>template explain</c> and <c>template schema</c> commands. <see cref="NetPdfCommandLine"/> maps the
+/// The <c>template render</c>, <c>template validate</c>, <c>template explain</c>, <c>template schema</c> and
+/// <c>template layout</c> commands. <see cref="NetPdfCommandLine"/> maps the
 /// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
 /// (the console by default).
 /// </summary>
@@ -48,7 +49,8 @@ public sealed class TemplateCommands
         bool force = false,
         string? conformance = null,
         string? assets = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? report = null)
     {
         try
         {
@@ -57,6 +59,10 @@ public sealed class TemplateCommands
             var assetRoot = NormalizeAssetRoot(assets);
             var templateContent = File.ReadAllText(templatePath);
             var records = LoadJsonPayload(data);
+            if (report is not null && string.IsNullOrWhiteSpace(report))
+            {
+                throw new ArgumentException("The report path (--report) is empty.", nameof(report));
+            }
 
             var result = _templateService.Render(
                 new RenderOptions(
@@ -67,7 +73,8 @@ public sealed class TemplateCommands
                     NamePattern: name,
                     Force: force,
                     Conformance: level,
-                    AssetRoot: assetRoot),
+                    AssetRoot: assetRoot,
+                    ReportPath: report),
                 cancellationToken);
 
             // Warnings are about the template, so they are written once, whatever the number of records.
@@ -232,6 +239,47 @@ public sealed class TemplateCommands
             File.WriteAllText(outputPath, schema, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             Output.WriteLine($"Created {outputPath}");
             return 0;
+        }
+        catch (Exception ex)
+        {
+            Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// Lays out record <paramref name="index"/> (0-based, the first by default) of the data without writing a PDF and
+    /// prints its layout report (JSON) to the output writer. Writes no file.
+    /// </summary>
+    public int Layout(
+        string template,
+        string data,
+        int index = 0,
+        string? conformance = null,
+        string? assets = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var level = ParseConformance(conformance);
+            var templatePath = NormalizeExistingPath(template, nameof(template));
+            var assetRoot = NormalizeAssetRoot(assets);
+            var report = _templateService.Layout(
+                new LayoutOptions(
+                    TemplateContent: File.ReadAllText(templatePath),
+                    TemplateName: templatePath,
+                    Records: LoadJsonPayload(data),
+                    Index: index,
+                    Conformance: level,
+                    AssetRoot: assetRoot),
+                cancellationToken);
+            Output.Write(report.ToJson());
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            Error.WriteLine("Cancelled.");
+            return 1;
         }
         catch (Exception ex)
         {

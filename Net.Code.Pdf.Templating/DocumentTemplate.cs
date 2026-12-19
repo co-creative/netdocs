@@ -11,6 +11,7 @@ using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
+using Net.Code.Pdf.Templating.Rendering.Reporting;
 using Net.Code.Pdf.Templating.Services;
 using Net.Code.Pdf.Templating.Validation;
 
@@ -178,6 +179,60 @@ public sealed partial class DocumentTemplate
 
         var bytes = RenderCore(record, settings ?? RenderSettings.Default, cancellationToken);
         await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Renders one record to PDF bytes and, when <see cref="RenderSettings.IncludeLayoutReport"/> is set, returns its
+    /// layout report next to them. The PDF is the same as <see cref="Render"/> gives.
+    /// </summary>
+    /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
+    /// <param name="settings">The render settings; <see langword="null"/> uses the defaults (no report).</param>
+    /// <exception cref="DocumentTemplateException">As <see cref="Render"/>.</exception>
+    public RenderedDocument RenderDocument(object record, RenderSettings? settings = null)
+    {
+        return RenderDocumentCore(record, settings ?? RenderSettings.Default, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Lays out one record without writing a PDF and returns its layout report: per page the blocks with their kind,
+    /// box, template line, data paths and text, and the layout events. The layout is the one
+    /// <see cref="Render"/> paints with the same settings.
+    /// </summary>
+    /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
+    /// <param name="settings">
+    /// Culture, record identifier (the report's <c>record</c>) and conformance level; <see langword="null"/> uses the
+    /// defaults. <see cref="RenderSettings.IncludeLayoutReport"/> doesn't matter here.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the layout; the call then throws <see cref="OperationCanceledException"/>.</param>
+    /// <exception cref="DocumentTemplateException">The record doesn't bind, the document is invalid or an asset is missing.</exception>
+    public Task<LayoutReport> LayoutAsync(
+        object record,
+        RenderSettings? settings = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<LayoutReport>(cancellationToken);
+        }
+
+        // Layout reads assets that are already loaded or in memory: it runs synchronously, its errors in the task.
+        try
+        {
+            settings ??= RenderSettings.Default;
+            var recordReference = new RecordReference(0, settings.RecordId);
+            var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
+            var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance);
+            return Task.FromResult(LayoutBound(bound, settings, archive.Conformance, recordReference, cancellationToken));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<LayoutReport>(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<LayoutReport>(ex);
+        }
     }
 
     /// <summary>
@@ -412,14 +467,51 @@ public sealed partial class DocumentTemplate
         RecordReference recordReference,
         CancellationToken cancellationToken)
     {
+        return RenderBoundDocument(bound, settings, archive, recordReference, cancellationToken).Pdf;
+    }
+
+    /// <summary>
+    /// Lays out and writes a bound record, with its layout report when <see cref="RenderSettings.IncludeLayoutReport"/>
+    /// is set; the PDF is the same either way.
+    /// </summary>
+    internal RenderedDocument RenderBoundDocument(
+        BoundDocument bound,
+        RenderSettings settings,
+        PdfArchiveOptions archive,
+        RecordReference recordReference,
+        CancellationToken cancellationToken)
+    {
+        return Located(bound, recordReference, () =>
+        {
+            var (pdf, layout) = DocumentTemplateRenderer.Render(bound.Spec, _assets, settings.CreationDate, archive, cancellationToken);
+            return new RenderedDocument(pdf, settings.IncludeLayoutReport ? LayoutReportBuilder.Build(layout, ReportName, settings.RecordId) : null);
+        });
+    }
+
+    /// <summary>Lays out a bound record without writing a PDF and describes the layout.</summary>
+    internal LayoutReport LayoutBound(
+        BoundDocument bound,
+        RenderSettings settings,
+        PdfConformance conformance,
+        RecordReference recordReference,
+        CancellationToken cancellationToken)
+    {
+        return Located(bound, recordReference, () =>
+            LayoutReportBuilder.Build(
+                DocumentTemplateRenderer.Layout(bound.Spec, _assets, conformance, cancellationToken),
+                ReportName,
+                settings.RecordId));
+    }
+
+    // The template in a layout report: its file name, so a report doesn't depend on where the template lies.
+    private string ReportName => Path.GetFileName(Name);
+
+    // Runs layout (and painting); layout and asset errors name the template, line and record.
+    private T Located<T>(BoundDocument bound, RecordReference recordReference, Func<T> render)
+    {
         try
         {
-            return DocumentTemplateRenderer.RenderToBytes(
-                bound.Spec,
-                _assets,
-                settings.CreationDate,
-                archive,
-                cancellationToken);
+            return render();
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException)
         {
@@ -475,10 +567,15 @@ public sealed partial class DocumentTemplate
 
     private byte[] RenderCore(object record, RenderSettings settings, CancellationToken cancellationToken)
     {
+        return RenderDocumentCore(record, settings, cancellationToken).Pdf;
+    }
+
+    private RenderedDocument RenderDocumentCore(object record, RenderSettings settings, CancellationToken cancellationToken)
+    {
         var recordReference = new RecordReference(0, settings.RecordId);
         var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
         var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance);
-        return RenderBound(bound, settings, archive, recordReference, cancellationToken);
+        return RenderBoundDocument(bound, settings, archive, recordReference, cancellationToken);
     }
 
     private void ValidateImages(BoundDocument bound, string recordLabel, PdfConformance conformance)

@@ -7,7 +7,7 @@ commands, see the [CLI examples](templating/cli-examples.md).
 The CLI isn't published as a package yet: run it from a clone of the repository with
 `dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
-## Template render, validate, explain and schema
+## Template render, validate, explain, schema and layout
 
 `netpdf template render` renders one PDF per record:
 
@@ -20,6 +20,11 @@ The CLI isn't published as a package yet: run it from a clone of the repository 
 | `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
 | `--force` | Replace output files that already exist. |
+| `--report <path>` | Also write each PDF's [layout report](templating/layout-report.md) (JSON): the report file for one record, or a directory for several, with one `<name>.layout.json` per PDF (`INV-1.pdf` gives `INV-1.layout.json`). |
+
+The reports are outputs like the PDFs: an existing report is replaced only with `--force` (otherwise nothing is
+written), and they are written all or nothing together with the PDFs. The PDFs are the same with or without
+`--report`.
 
 When the template has [warnings](templating/template-format.md#warnings) (text that parses but probably doesn't mean
 what it looks like), `render` prints them on stderr once, however many records it renders, and renders as usual:
@@ -74,6 +79,26 @@ inferred from the fields the template uses.
 ```text
 netpdf template schema --template invoice.md --output invoice.schema.json
 ```
+
+### Template layout
+
+`netpdf template layout` prints the [layout report](templating/layout-report.md) of one record to standard output,
+without writing a PDF or any file: per page the blocks with their kind, box, template line, data paths and text, and
+the layout events (overflow, page breaks, repeated table headers, widows and orphans).
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template. Required. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Required. |
+| `--index <n>` | The record to lay out, counted from 0. Default: 0, the first. |
+| `--assets <dir>` | As for `render`. |
+| `--conformance <level>` | As for `render`: lays out for that level. |
+
+```text
+netpdf template layout --template invoice.md --data invoices.json --index 1 > invoice-2.layout.json
+```
+
+An index outside the data, or a record that doesn't render, returns 1 with the message on stderr.
 
 With a data section, `render` and `validate` check every record against it before binding, and report all problems
 of a record at once, each with the path of its value (`'items[1].amount' should be a number, but is the string

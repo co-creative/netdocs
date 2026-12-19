@@ -1,20 +1,44 @@
 using System.Text;
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Reporting;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
 
 /// <summary>A piece of inline text in one face; <see cref="Link"/> is the URI it links to, if any.</summary>
-internal sealed record StyledText(string Text, FontStyle Style, string? Link = null);
+internal sealed record StyledText(string Text, FontStyle Style, string? Link = null)
+{
+    /// <summary>The ranges of <see cref="Text"/> bound from placeholders; they never change how the text is laid out.</summary>
+    public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
+
+    /// <summary>The characters <paramref name="start"/> to <paramref name="end"/>, with their segments.</summary>
+    public StyledText Slice(int start, int end) =>
+        this with { Text = Text[start..end], Segments = SourceSegments.Slice(Segments, start, end) };
+}
 
 /// <summary>
 /// A piece of a line written as one text run; <see cref="Offset"/> is relative to the line's left edge.
 /// <see cref="Style"/> is the face of the piece, or <see langword="null"/> when the text was laid out in one face that
 /// the caller knows (the plain-text overload of <see cref="TextLayouter.Layout(string, IFontMetrics, double, double, TextAlignment)"/>).
 /// </summary>
-internal sealed record TextSegment(string Text, double Offset, double Width, FontStyle? Style = null, string? Link = null);
+internal sealed record TextSegment(string Text, double Offset, double Width, FontStyle? Style = null, string? Link = null)
+{
+    /// <summary>The ranges of <see cref="Text"/> bound from placeholders.</summary>
+    public IReadOnlyList<SourceSegment> Sources { get; init; } = [];
+}
 
 /// <summary>One line of laid-out text; an empty line (from an explicit blank line) has no segments.</summary>
-internal sealed record TextLine(IReadOnlyList<TextSegment> Segments);
+internal sealed record TextLine(IReadOnlyList<TextSegment> Segments)
+{
+    /// <summary>
+    /// Whether the line overflows: it ends in a word broken because it didn't fit, or it is wider than the width
+    /// (a glyph wider than the line). Layout is the same either way; the flag only reports it.
+    /// </summary>
+    public bool Overflow { get; init; }
+
+    /// <summary>The data path of the broken word, when it came from a placeholder.</summary>
+    public string? OverflowPath { get; init; }
+}
 
 /// <summary>
 /// Breaks text into lines: explicit line breaks first, then greedy breaking at spaces; a word that doesn't fit breaks
@@ -74,11 +98,18 @@ internal static class TextLayouter
                 continue;
             }
 
-            var brokenLines = BreakIntoLines(words, measure, width);
+            var broken = new Dictionary<int, string?>();
+            var brokenLines = BreakIntoLines(words, measure, width, broken);
             for (var i = 0; i < brokenLines.Count; i++)
             {
                 var isLast = i == brokenLines.Count - 1;
-                lines.Add(Align(brokenLines[i], measure, width, alignment, isLast));
+                var line = Align(brokenLines[i], measure, width, alignment, isLast);
+                if (broken.TryGetValue(i, out var path))
+                {
+                    line = line with { Overflow = true, OverflowPath = path };
+                }
+
+                lines.Add(line);
             }
         }
 
@@ -89,25 +120,55 @@ internal static class TextLayouter
     private static List<List<StyledText>> SplitExplicitLines(IReadOnlyList<StyledText> spans)
     {
         var lines = new List<List<StyledText>> { new() };
-        foreach (var span in spans)
+        foreach (var original in spans)
         {
-            var text = span.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Replace('\t', ' ');
-            var parts = text.Split('\n');
-            for (var i = 0; i < parts.Length; i++)
+            var span = Normalize(original);
+            var start = 0;
+            for (var end = 0; end <= span.Text.Length; end++)
             {
-                if (i > 0)
+                if (end < span.Text.Length && span.Text[end] != '\n')
+                {
+                    continue;
+                }
+
+                if (start > 0)
                 {
                     lines.Add([]);
                 }
 
-                if (parts[i].Length != 0)
+                if (end > start)
                 {
-                    lines[^1].Add(span with { Text = parts[i] });
+                    lines[^1].Add(span.Slice(start, end));
                 }
+
+                start = end + 1;
             }
         }
 
         return lines;
+    }
+
+    // Line ends as \n (\r\n and \r alike) and tabs as spaces, the segments kept in step.
+    private static StyledText Normalize(StyledText span)
+    {
+        if (span.Text.AsSpan().IndexOfAny('\r', '\t') < 0)
+        {
+            return span;
+        }
+
+        if (span.Segments.Count == 0)
+        {
+            return span with { Text = span.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Replace('\t', ' ') };
+        }
+
+        var (text, segments) = SourceSegments.Rewrite(span.Text, span.Segments, static (text, index) => text[index] switch
+        {
+            '\r' when index + 1 < text.Length && text[index + 1] == '\n' => string.Empty,
+            '\r' => "\n",
+            '\t' => " ",
+            var c => c.ToString()
+        });
+        return span with { Text = text, Segments = segments };
     }
 
     // The words of one explicit line, each with the face of the space after it; a word of soft hyphens only is no word.
@@ -117,12 +178,13 @@ internal static class TextLayouter
         var pieces = new List<StyledText>();
         var piece = new StringBuilder();
         StyledText? pieceSpan = null;
+        var pieceStart = 0;
 
         void EndPiece()
         {
             if (piece.Length != 0)
             {
-                pieces.Add(pieceSpan! with { Text = piece.ToString() });
+                pieces.Add(pieceSpan!.Slice(pieceStart, pieceStart + piece.Length));
                 piece.Clear();
             }
         }
@@ -146,20 +208,26 @@ internal static class TextLayouter
         {
             EndPiece();
             pieceSpan = span;
-            foreach (var c in span.Text)
+            for (var index = 0; index < span.Text.Length; index++)
             {
+                var c = span.Text[index];
                 if (c == ' ')
                 {
                     if (piece.Length != 0 || pieces.Count != 0)
                     {
-                        EndWord(span with { Text = " " });
+                        EndWord(span.Slice(index, index + 1));
                     }
                     else if (words.Count != 0 && words[^1].Gap is null)
                     {
-                        words[^1] = words[^1] with { Gap = span with { Text = " " } };
+                        words[^1] = words[^1] with { Gap = span.Slice(index, index + 1) };
                     }
 
                     continue;
+                }
+
+                if (piece.Length == 0)
+                {
+                    pieceStart = index;
                 }
 
                 piece.Append(c);
@@ -170,7 +238,8 @@ internal static class TextLayouter
         return words;
     }
 
-    private static List<List<Word>> BreakIntoLines(List<Word> words, Measure measure, double width)
+    // The lines, and the indexes of those that end in a word broken because it didn't fit, with the word's data path.
+    private static List<List<Word>> BreakIntoLines(List<Word> words, Measure measure, double width, Dictionary<int, string?> broken)
     {
         var lines = new List<List<Word>>();
         var current = new List<Word>();
@@ -212,8 +281,15 @@ internal static class TextLayouter
 
                 // A word wider than the line without a usable soft hyphen: break it at the character that no longer fits.
                 var pieces = BreakWord(visible, measure, width);
+                var path = visible.Pieces.SelectMany(p => p.Segments).Select(segment => segment.DataPath).FirstOrDefault();
                 for (var i = 0; i < pieces.Count - 1; i++)
                 {
+                    // One overflow per broken word: on the line where it breaks first.
+                    if (i == 0)
+                    {
+                        broken[lines.Count] = path;
+                    }
+
                     lines.Add([pieces[i]]);
                 }
 
@@ -255,6 +331,7 @@ internal static class TextLayouter
                 continue;
             }
 
+            // The hyphen is added text: the segments of the piece before it stay as they are.
             var hyphenated = new Word([.. head.Pieces.SkipLast(1), last with { Text = last.Text + Hyphen }], null);
             if (measure.Width(hyphenated.Pieces) <= available + Tolerance)
             {
@@ -285,6 +362,7 @@ internal static class TextLayouter
 
             // By code point, so a character outside the BMP (a surrogate pair) is never split.
             var rest = span.Text.AsSpan();
+            var pieceStart = 0;
             while (!rest.IsEmpty)
             {
                 Rune.DecodeFromUtf16(rest, out var rune, out var length);
@@ -293,13 +371,18 @@ internal static class TextLayouter
                 {
                     if (piece.Length != 0)
                     {
-                        pieces.Add(span with { Text = piece.ToString() });
+                        pieces.Add(span.Slice(pieceStart, pieceStart + piece.Length));
                         piece.Clear();
                     }
 
                     lines.Add(new Word([.. pieces], null));
                     pieces.Clear();
                     lineWidth = 0;
+                }
+
+                if (piece.Length == 0)
+                {
+                    pieceStart = span.Text.Length - rest.Length;
                 }
 
                 piece.Append(rest[..length]);
@@ -309,7 +392,7 @@ internal static class TextLayouter
 
             if (piece.Length != 0)
             {
-                pieces.Add(span with { Text = piece.ToString() });
+                pieces.Add(span.Slice(pieceStart, pieceStart + piece.Length));
                 piece.Clear();
             }
         }
@@ -341,6 +424,7 @@ internal static class TextLayouter
         }
 
         var textWidth = measure.Width(runs);
+        var overflow = textWidth > width + Tolerance;
         var free = Math.Max(0, width - textWidth);
         var offset = alignment switch
         {
@@ -353,11 +437,15 @@ internal static class TextLayouter
         foreach (var run in runs)
         {
             var runWidth = measure.Width(run);
-            segments.Add(new TextSegment(run.Text, offset, runWidth, run.Style, run.Link));
+            segments.Add(new TextSegment(run.Text, offset, runWidth, run.Style, run.Link) { Sources = run.Segments });
             offset += runWidth;
         }
 
-        return new TextLine(segments);
+        return new TextLine(segments)
+        {
+            Overflow = overflow,
+            OverflowPath = overflow ? runs.SelectMany(run => run.Segments).Select(segment => segment.DataPath).FirstOrDefault() : null
+        };
     }
 
     private static TextLine Justify(List<Word> words, Measure measure, double width)
@@ -390,7 +478,7 @@ internal static class TextLayouter
             foreach (var run in runs)
             {
                 var runWidth = measure.Width(run);
-                segments.Add(new TextSegment(run.Text, offset, runWidth, run.Style, run.Link));
+                segments.Add(new TextSegment(run.Text, offset, runWidth, run.Style, run.Link) { Sources = run.Segments });
                 offset += runWidth;
             }
 
@@ -404,7 +492,14 @@ internal static class TextLayouter
     {
         if (runs.Count != 0 && runs[^1].Style == piece.Style && runs[^1].Link == piece.Link)
         {
-            runs[^1] = runs[^1] with { Text = runs[^1].Text + piece.Text };
+            var last = runs[^1];
+            runs[^1] = last with
+            {
+                Text = last.Text + piece.Text,
+                Segments = last.Segments.Count == 0 && piece.Segments.Count == 0
+                    ? []
+                    : SourceSegments.Concat([(last.Text.Length, last.Segments), (piece.Text.Length, piece.Segments)])
+            };
         }
         else
         {
@@ -419,7 +514,21 @@ internal static class TextLayouter
 
         /// <summary>The word without soft hyphens (and without pieces that become empty).</summary>
         public Word Visible() =>
-            this with { Pieces = Pieces.Select(p => p with { Text = TextLayouter.Visible(p.Text) }).Where(p => p.Text.Length != 0).ToArray() };
+            this with { Pieces = Pieces.Select(VisiblePiece).Where(p => p.Text.Length != 0).ToArray() };
+
+        private static StyledText VisiblePiece(StyledText piece)
+        {
+            if (!piece.Text.Contains(SoftHyphen, StringComparison.Ordinal))
+            {
+                return piece;
+            }
+
+            var (text, segments) = SourceSegments.Rewrite(
+                piece.Text,
+                piece.Segments,
+                static (text, index) => text[index] == SoftHyphen ? string.Empty : text[index].ToString());
+            return piece with { Text = text, Segments = segments };
+        }
 
         /// <summary>The characters from <paramref name="start"/> to <paramref name="end"/> of <see cref="Text"/>.</summary>
         public Word Slice(int start, int end)
@@ -432,7 +541,7 @@ internal static class TextLayouter
                 var to = Math.Min(end, position + piece.Text.Length);
                 if (from < to)
                 {
-                    pieces.Add(piece with { Text = piece.Text[(from - position)..(to - position)] });
+                    pieces.Add(piece.Slice(from - position, to - position));
                 }
 
                 position += piece.Text.Length;

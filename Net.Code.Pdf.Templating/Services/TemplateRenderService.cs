@@ -30,6 +30,13 @@ internal interface ITemplateRenderService
     /// <paramref name="record"/> of one record. An invalid template throws a <see cref="DocumentTemplateException"/>.
     /// </summary>
     string Schema(string templateContent, string templateName, bool record);
+
+    /// <summary>
+    /// Lays out record <see cref="LayoutOptions.Index"/> (0-based) of the data payload without writing a PDF and returns its
+    /// layout report. An invalid template, payload or record throws a <see cref="DocumentTemplateException"/>; an
+    /// index outside the payload an <see cref="ArgumentOutOfRangeException"/>.
+    /// </summary>
+    LayoutReport Layout(LayoutOptions options, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -65,11 +72,15 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
         var records = ResolveRecords(options.Records, options.TemplateName!);
         var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
-        var settings = new RenderSettings { Conformance = options.Conformance };
+        var settings = new RenderSettings { Conformance = options.Conformance, IncludeLayoutReport = options.ReportPath is not null };
         var archive = template.ResolveArchiving(settings, recordLabel: null);
         var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
+        var reportPaths = options.ReportPath is { } reportPath
+            ? OutputPathPlanner.PlanReports(outputPaths, reportPath, _fileSystem)
+            : null;
 
-        EnsureOutputPathsWritable(outputPaths, options.Force, _fileSystem);
+        // The reports fall under the same rules as the PDFs: no overwrite without --force, no duplicates.
+        EnsureOutputPathsWritable([.. outputPaths, .. reportPaths ?? []], options.Force, _fileSystem);
 
         // Bind and validate every record before writing anything, so a bad record never leaves a partial batch.
         var bound = new BoundDocument[records.Count];
@@ -86,13 +97,13 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         for (var i = 0; i < bound.Length; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], templateBaseDirectory, staging, cancellationToken);
+            WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], reportPaths?[i], templateBaseDirectory, staging, cancellationToken);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         staging.Commit();
 
-        return new RenderResult(outputPaths) { Warnings = template.Warnings };
+        return new RenderResult([.. outputPaths, .. reportPaths ?? []]) { Warnings = template.Warnings };
     }
 
     public TemplateValidationReport Validate(TemplateValidationOptions options)
@@ -170,6 +181,29 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         return record ? template.DataSchema : template.DataFileSchema();
     }
 
+    public LayoutReport Layout(LayoutOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        EnsureMarkdownTemplateName(options.TemplateName);
+        var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
+        var records = ResolveRecords(options.Records, options.TemplateName!);
+        if (options.Index < 0 || options.Index >= records.Count)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                $"--index {options.Index} is outside the data: it has {records.Count} record(s), counted from 0.");
+        }
+
+        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
+        var settings = new RenderSettings { Conformance = options.Conformance };
+        var archive = template.ResolveArchiving(settings, recordLabel: null);
+        var record = new RecordReference(options.Index, null);
+        var bound = template.Bind(records[options.Index], record, culture: null, archive.Conformance);
+        return template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
+    }
+
     private DocumentTemplate CreateTemplate(
         string content,
         string templateName,
@@ -189,23 +223,34 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         PdfArchiveOptions archive,
         RecordReference record,
         string outputPath,
+        string? reportPath,
         string? templateBaseDirectory,
         StagedOutputFiles staging,
         CancellationToken cancellationToken)
     {
         // Render before creating the file, so a layout error never creates one.
-        var bytes = _renderer is null
-            ? template.RenderBound(bound, settings, archive, record, cancellationToken)
+        var document = _renderer is null
+            ? template.RenderBoundDocument(bound, settings, archive, record, cancellationToken)
             : null;
 
-        using var stream = staging.Create(outputPath);
-        if (bytes is not null)
+        using (var stream = staging.Create(outputPath))
         {
-            stream.Write(bytes);
+            if (document is not null)
+            {
+                stream.Write(document.Pdf);
+            }
+            else
+            {
+                _renderer!.Render(bound.Spec, stream, templateBaseDirectory);
+            }
         }
-        else
+
+        if (reportPath is not null)
         {
-            _renderer!.Render(bound.Spec, stream, templateBaseDirectory);
+            var report = document?.LayoutReport
+                ?? template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
+            using var reportStream = staging.Create(reportPath);
+            reportStream.Write(report.ToJsonUtf8());
         }
     }
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Layout report: a JSON description of the laid-out pages of a record, for agents and reviewers to read instead of
+  the PDF. Per page the blocks with their kind, box, template line, data paths and text; every text run with the
+  ranges that came from a placeholder and their data paths (`lines[2].description`); and the layout events
+  `OVERFLOW` (a word broken because it didn't fit, a frame or image past the page edge, text taller than its frame),
+  `PAGE_BREAK` with its cause, `HEADER_REPEATED`, `WIDOW` and `ORPHAN`. Library: `DocumentTemplate.LayoutAsync`
+  returns the `LayoutReport` without writing a PDF, and `RenderDocument` with `RenderSettings.IncludeLayoutReport`
+  returns it next to the PDF; `LayoutReport.ToJson()` writes the stable JSON form (`reportVersion: 1`). CLI:
+  `template render --report <file|dir>` writes `<name>.layout.json` next to each PDF (with the `--force` rule), and
+  the new `template layout --template <t> --data <d> [--index <n>]` prints the report of one record. The PDF bytes
+  don't change. See [Layout report](templating/layout-report.md).
 - **Breaking:** the body prints the way it is typed. A newline inside a paragraph, heading, list item, quote or
   `:::paragraph` is a line break (it was a space), and each blank line beyond the first between two blocks adds a
   line of space (they collapsed into one gap). A line made only of placeholders that bind to empty text is left out

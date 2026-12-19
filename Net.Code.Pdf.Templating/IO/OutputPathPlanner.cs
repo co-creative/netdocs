@@ -32,6 +32,48 @@ internal static partial class OutputPathPlanner
             : ResolveBatchOutputPaths(records, outputPath, namePattern, fileSystem);
     }
 
+    /// <summary>
+    /// The layout report of every output PDF: <paramref name="reportPath"/> itself for one PDF (a file path), else one
+    /// file per PDF in the directory <paramref name="reportPath"/>, named after the PDF with <c>.layout.json</c>.
+    /// </summary>
+    public static IReadOnlyList<string> PlanReports(
+        IReadOnlyList<string> outputPaths,
+        string reportPath,
+        ITemplateFileSystem? fileSystem = null)
+    {
+        ArgumentNullException.ThrowIfNull(outputPaths);
+        fileSystem ??= new TemplateFileSystem();
+
+        if (string.IsNullOrWhiteSpace(reportPath))
+        {
+            throw new ArgumentException("Report path is required.", nameof(reportPath));
+        }
+
+        var fullReportPath = fileSystem.GetFullPath(reportPath);
+        if (outputPaths.Count == 1)
+        {
+            if (fileSystem.DirectoryExists(fullReportPath))
+            {
+                throw new ArgumentException(
+                    "Single-record render requires --report to be a file path, not an existing directory.",
+                    nameof(reportPath));
+            }
+
+            return [fullReportPath];
+        }
+
+        if (fileSystem.FileExists(fullReportPath))
+        {
+            throw new ArgumentException(
+                "Multi-record render requires --report to be a directory path, not an existing file.",
+                nameof(reportPath));
+        }
+
+        return outputPaths
+            .Select(path => Path.Combine(fullReportPath, Path.GetFileNameWithoutExtension(path) + ".layout.json"))
+            .ToArray();
+    }
+
     private static string ResolveSingleOutputPath(string outputPath, ITemplateFileSystem fileSystem)
     {
         var fullOutputPath = fileSystem.GetFullPath(outputPath);

@@ -1,3 +1,5 @@
+using Net.Code.Pdf.Templating.Abstractions;
+
 namespace Net.Code.Pdf.Templating.Models;
 
 internal sealed class DocumentBlockSpec
@@ -66,4 +68,16 @@ internal sealed class DocumentBlockSpec
 
     /// <summary>Body lines of extra space before the block, from blank lines in the template (0 for none).</summary>
     public int ExtraLinesBefore { get; set; }
+
+    /// <summary>The template line the block comes from (1-based, as in error messages); 0 when unknown.</summary>
+    public int Line { get; set; }
+
+    /// <summary>
+    /// The data paths a block without spans was bound from (a code block's text, an image path), in order; empty for
+    /// fixed content.
+    /// </summary>
+    public IReadOnlyList<string> DataPaths { get; init; } = [];
+
+    /// <summary>The ranges of a code block's <see cref="Text"/> bound from placeholders.</summary>
+    public IReadOnlyList<SourceSegment> TextSegments { get; init; } = [];
 }

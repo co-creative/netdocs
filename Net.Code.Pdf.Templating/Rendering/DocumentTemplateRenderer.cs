@@ -48,6 +48,17 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         PdfArchiveOptions archive,
         CancellationToken cancellationToken)
     {
+        return Render(spec, assets, creationDate, archive, cancellationToken).Pdf;
+    }
+
+    /// <summary>Lays out and paints one bound document, and returns the layout that was painted with the PDF.</summary>
+    internal static (byte[] Pdf, LaidOutDocument Layout) Render(
+        DocumentTemplateSpec spec,
+        AssetLoader assets,
+        DateTimeOffset? creationDate,
+        PdfArchiveOptions archive,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var resources = new DocumentResources(spec, assets, archive.Conformance);
         var document = LayoutEngine.Layout(spec, resources, cancellationToken);
@@ -55,6 +66,18 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         cancellationToken.ThrowIfCancellationRequested();
         var title = string.IsNullOrWhiteSpace(spec.DocumentTitle) ? DefaultTitle : spec.DocumentTitle;
         var date = creationDate ?? PdfRenderSettings.DefaultCreationDate;
-        return PdfPainter.Paint(document, resources, title, date, archive, cancellationToken);
+        return (PdfPainter.Paint(document, resources, title, date, archive, cancellationToken), document);
+    }
+
+    /// <summary>Lays out one bound document without painting it.</summary>
+    internal static LaidOutDocument Layout(
+        DocumentTemplateSpec spec,
+        AssetLoader assets,
+        PdfConformance conformance,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var resources = new DocumentResources(spec, assets, conformance);
+        return LayoutEngine.Layout(spec, resources, cancellationToken);
     }
 }

@@ -9,4 +9,5 @@ internal sealed record RenderOptions(
     string? NamePattern = null,
     bool Force = false,
     PdfConformance? Conformance = null,
-    string? AssetRoot = null);
+    string? AssetRoot = null,
+    string? ReportPath = null);

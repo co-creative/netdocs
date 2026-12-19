@@ -1,3 +1,4 @@
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 
@@ -36,6 +37,9 @@ internal abstract record LayoutBlock(int Index)
     /// ignored by positioned blocks.
     /// </summary>
     public double SpaceBefore { get; init; }
+
+    /// <summary>The template line the block comes from (0 when unknown).</summary>
+    public int Line { get; init; }
 }
 
 /// <summary>
@@ -95,7 +99,11 @@ internal sealed record ImageBlock(
     double? Height,
     bool KeepAspectRatio,
     TextAlignment Alignment,
-    FramePosition? Position) : LayoutBlock(Index);
+    FramePosition? Position) : LayoutBlock(Index)
+{
+    /// <summary>The data paths the image path was bound from.</summary>
+    public IReadOnlyList<string> DataPaths { get; init; } = [];
+}
 
 internal sealed record DividerBlock(int Index) : LayoutBlock(Index);
 
@@ -104,7 +112,11 @@ internal sealed record SpacerBlock(int Index, double Height) : LayoutBlock(Index
 internal sealed record PageBreakBlock(int Index) : LayoutBlock(Index);
 
 /// <summary>A code block: its lines in the code font, spaces kept, broken at the character that no longer fits.</summary>
-internal sealed record CodeBlock(int Index, string Text, double FontSize, double SpaceAfter) : LayoutBlock(Index);
+internal sealed record CodeBlock(int Index, string Text, double FontSize, double SpaceAfter) : LayoutBlock(Index)
+{
+    /// <summary>The ranges of <see cref="Text"/> bound from placeholders.</summary>
+    public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
+}
 
 /// <summary>A list item without content: one empty line that shows the item's marker.</summary>
 internal sealed record EmptyItemBlock(int Index, double FontSize, double SpaceAfter) : LayoutBlock(Index);
@@ -139,7 +151,7 @@ internal static class LayoutBlockMapper
         var result = new List<LayoutBlock>(blocks.Count);
         for (var index = 0; index < blocks.Count; index++)
         {
-            var block = Map(blocks[index], index, baseFontSize);
+            var block = Map(blocks[index], index, baseFontSize) with { Line = blocks[index].Line };
             if (blocks[index].ExtraLinesBefore > 0)
             {
                 block = block with { SpaceBefore = blocks[index].ExtraLinesBefore * markerFont.LineHeight(baseFontSize) };
@@ -304,7 +316,10 @@ internal static class LayoutBlockMapper
                 block.HeightCm is > 0 ? block.HeightCm.Value * PointsPerCentimeter : null,
                 block.KeepAspectRatio ?? true,
                 ParseAlignment(block.Alignment),
-                MapPosition(block));
+                MapPosition(block))
+            {
+                DataPaths = block.DataPaths
+            };
         }
 
         if (Is(block, DocumentBlockTypes.Divider))
@@ -326,7 +341,7 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.Code))
         {
-            return new CodeBlock(index, block.Text ?? string.Empty, baseFontSize, ParagraphSpaceAfter);
+            return new CodeBlock(index, block.Text ?? string.Empty, baseFontSize, ParagraphSpaceAfter) { Segments = block.TextSegments };
         }
 
         if (Is(block, DocumentBlockTypes.EmptyItem))
@@ -346,7 +361,7 @@ internal static class LayoutBlockMapper
             ? spans.Select(span => new StyledText(
                 span.Text,
                 new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code),
-                span.Link)).ToArray()
+                span.Link) { Segments = span.Segments }).ToArray()
             : [new StyledText(text ?? string.Empty, style.Face)];
 
     private static FramePosition? MapPosition(DocumentBlockSpec block)

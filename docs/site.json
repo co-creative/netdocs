@@ -33,6 +33,7 @@
       "pages": [
         { "path": "templating/template-format.md", "title": "Template format" },
         { "path": "templating/library-usage.md", "title": "Library usage" },
+        { "path": "templating/layout-report.md", "title": "Layout report" },
         { "path": "CLI.md", "title": "CLI reference" },
         { "path": "templating/cli-examples.md", "title": "CLI examples" }
       ]

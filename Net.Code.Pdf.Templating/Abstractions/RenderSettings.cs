@@ -55,6 +55,14 @@ public sealed record RenderSettings
         init => _xmpMetadata = value is null ? null : new XDocument(value);
     }
 
+    /// <summary>
+    /// Whether <see cref="DocumentTemplate.RenderDocument"/> also returns the layout report of the record
+    /// (<see cref="RenderedDocument.LayoutReport"/>). The PDF bytes are the same either way; the report is never
+    /// embedded in the PDF. <see cref="DocumentTemplate.Render"/> and <see cref="DocumentTemplate.RenderAsync"/>
+    /// return only the PDF.
+    /// </summary>
+    public bool IncludeLayoutReport { get; init; }
+
     /// <summary>The settings' own copy of <see cref="XmpMetadata"/>, without copying it again; never modify it.</summary>
     internal XDocument? XmpMetadataSnapshot => _xmpMetadata;
 

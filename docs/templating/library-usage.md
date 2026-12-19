@@ -94,6 +94,33 @@ none without them) and the creation date is fixed, so output stays byte-determin
 PDF should carry the real date. `Conformance`, `Attachments` and `XmpMetadata` are described in
 [Archiving and attachments](#archiving-and-attachments).
 
+## Layout Report
+
+```csharp
+LayoutReport report = await template.LayoutAsync(record, settings, cancellationToken);   // no PDF
+File.WriteAllText("quote.layout.json", report.ToJson());
+
+foreach (var overflow in report.Events.Where(e => e.Type == LayoutEventType.Overflow))
+{
+    Console.WriteLine($"page {overflow.Page}, line {overflow.Line}: {overflow.DataPath} {overflow.Message}");
+}
+
+RenderedDocument rendered = template.RenderDocument(record, new RenderSettings { IncludeLayoutReport = true });
+```
+
+`LayoutAsync` lays out one record as `Render` would with the same settings, without painting it, and returns its
+`LayoutReport`: the page size, per page (`Pages`) the blocks in reading order (`LayoutReportBlock`: `Kind`, `Line`,
+`Box`, `Text`, `DataPaths`, `Runs`, and `Row` for table rows), each run (`LayoutTextRun`) with its `Segments`
+(`SourceSegment`: the range of the run's text bound from a placeholder and its `DataPath`, such as
+`lines[2].description`), and the layout events (`LayoutEvent`: `Type`, `Page`, `Box`, `Line`, `DataPath`, `Message`,
+and `Cause` for page breaks). Boxes (`LayoutBox`) are in points from the top-left corner of the page.
+
+`RenderDocument` renders as `Render` does and, with `RenderSettings.IncludeLayoutReport`, returns the report of the
+same layout next to the PDF (`RenderedDocument.Pdf`, `RenderedDocument.LayoutReport`). The PDF bytes are the same
+with or without the report. `ToJson()` (or `ToJsonUtf8()`) writes the report in its stable, versioned JSON form; the
+[layout report](layout-report.md) page describes the format and every event. Errors are the same
+`DocumentTemplateException`s as for rendering.
+
 ## Assets
 
 Images and fonts are read through an `IAssetProvider`, chosen when the template is parsed:
@@ -271,7 +298,9 @@ an empty path).
 
 The package's public types are the ones above: `DocumentTemplate` and `DocumentTemplateException` (namespace
 `Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `TemplateWarning`, `PdfConformance`,
-`PdfAttachment` and `AttachmentRelationship` (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
+`PdfAttachment`, `AttachmentRelationship`, `RenderedDocument` and the layout report types (`LayoutReport`,
+`LayoutReportPage`, `LayoutReportBlock`, `LayoutTextRun`, `SourceSegment`, `LayoutBox`, `LayoutBlockKind`,
+`LayoutEvent`, `LayoutEventType`, `PageBreakCause`) (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
 `DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`
 (`Net.Code.Pdf.Templating.Assets`). Everything else is internal and may change between versions.
 

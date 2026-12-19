@@ -11,6 +11,8 @@
 
 - [Template format](templating/template-format.md): front matter, Markdown blocks, directives, fonts, formatting.
 - [Library usage](templating/library-usage.md): the in-process API, assets, settings, archiving and errors.
+- [Layout report](templating/layout-report.md): the laid-out pages, their source lines and data paths, and the layout
+  events, as JSON.
 - [CLI reference](CLI.md): every command and option.
 - [CLI examples](templating/cli-examples.md): worked commands.
 

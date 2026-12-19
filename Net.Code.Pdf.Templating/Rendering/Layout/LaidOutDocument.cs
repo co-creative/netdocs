@@ -1,4 +1,5 @@
 using System.Globalization;
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
@@ -7,12 +8,36 @@ namespace Net.Code.Pdf.Templating.Rendering.Layout;
 /// The result of layout: pages of placed items, ready to paint. Coordinates are in points, measured from the
 /// top-left corner of the page (y grows downwards); the painter converts them to PDF user space.
 /// </summary>
-internal sealed record LaidOutDocument(double PageWidth, double PageHeight, IReadOnlyList<LaidOutPage> Pages);
+internal sealed record LaidOutDocument(double PageWidth, double PageHeight, IReadOnlyList<LaidOutPage> Pages)
+{
+    /// <summary>What layout met on the way (overflow, page breaks, ...), in order; the painter ignores them.</summary>
+    public IReadOnlyList<LayoutEvent> Events { get; init; } = [];
+}
 
-internal sealed record LaidOutPage(int Number, IReadOnlyList<LaidOutItem> Items);
+internal sealed record LaidOutPage(int Number, IReadOnlyList<LaidOutItem> Items)
+{
+    /// <summary>
+    /// The blocks (or parts of blocks) on the page in reading order, each with the items it placed: what the layout
+    /// report describes. Items that belong to no block (the rule of a block quote) are in <see cref="Items"/> only.
+    /// </summary>
+    public IReadOnlyList<PlacedBlock> Blocks { get; init; } = [];
+}
+
+/// <summary>A block's part on one page: its kind, template line, box, data paths (of an image path) and items.</summary>
+internal sealed record PlacedBlock(
+    LayoutBlockKind Kind,
+    int? Line,
+    LayoutBox Box,
+    IReadOnlyList<LaidOutItem> Items,
+    IReadOnlyList<string> DataPaths,
+    int? Row);
 
 /// <summary>An item placed on a page.</summary>
-internal abstract record LaidOutItem;
+internal abstract record LaidOutItem
+{
+    /// <summary>The template line of the block that placed the item; <see langword="null"/> for bands and quote rules.</summary>
+    public int? Line { get; init; }
+}
 
 /// <summary>
 /// Text written on one baseline, spaces included. <see cref="X"/> is the start of the first glyph and
@@ -25,7 +50,17 @@ internal sealed record TextRun(
     double X,
     double Baseline,
     double Width,
-    RgbColor Color) : LaidOutItem;
+    RgbColor Color) : LaidOutItem
+{
+    /// <summary>The ranges of <see cref="Text"/> bound from placeholders.</summary>
+    public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
+
+    /// <summary>The top of the run's line (points from the top of the page).</summary>
+    public double LineTop { get; init; }
+
+    /// <summary>The height of the run's line.</summary>
+    public double LineHeight { get; init; }
+}
 
 /// <summary>
 /// A clickable area over the part of a link on one line (top-left corner, width and height in points), linking to

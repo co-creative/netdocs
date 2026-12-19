@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Reporting;
 
 namespace Net.Code.Pdf.Templating.Services;
 
@@ -74,6 +76,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         var blockLines = new List<int>();
 
         BindNodes(_definition.Nodes, context, blocks, blockLines, containers: null);
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            blocks[index].Line = blockLines[index];
+        }
 
         var documentTitle = string.IsNullOrWhiteSpace(_definition.DocumentTitleTemplate)
             ? null
@@ -552,20 +558,31 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 blockLines.Add(breakNode.LineNumber);
                 break;
             case MarkdownImageNode imageNode:
+            {
+                var dataPaths = new List<string>();
                 blocks.Add(new DocumentBlockSpec
                 {
                     Type = DocumentBlockTypes.Image,
-                    ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber),
+                    ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber, dataPaths),
                     ImagePathFromData = ContainsPlaceholder(imageNode.Path),
+                    DataPaths = dataPaths,
                     Containers = containers
                 });
                 blockLines.Add(imageNode.LineNumber);
                 break;
+            }
             case MarkdownCodeNode codeNode:
             {
                 // An empty code block still shows its (empty) box.
-                var text = string.Concat(BindSpans(codeNode.Spans, context).Select(span => span.Text));
-                blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.Code, Text = text, Containers = containers });
+                var spans = BindSpans(codeNode.Spans, context);
+                var text = string.Concat(spans.Select(span => span.Text));
+                blocks.Add(new DocumentBlockSpec
+                {
+                    Type = DocumentBlockTypes.Code,
+                    Text = text,
+                    TextSegments = SourceSegments.Concat(spans.Select(span => (span.Text.Length, span.Segments))),
+                    Containers = containers
+                });
                 blockLines.Add(codeNode.LineNumber);
                 break;
             }
@@ -607,10 +624,18 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             })
             .ToList();
         var itemFields = options?.RowsFrom is { } source ? DeclaredItemFields(source, context) : null;
+        var rowsPath = options?.RowsFrom is { } from ? DataPathOf(from, context) : null;
         var cells = options?.RowsFrom is { } rowsFrom
             ? ResolveTableRows(rowsFrom, context, directiveLine).EnumerateArray()
-                .Select(item => node.Rows[0].Cells
-                    .Select(cell => BindSpans(cell, context with { Local = item, LocalFields = itemFields }))
+                .Select((item, row) => node.Rows[0].Cells
+                    .Select(cell => BindSpans(
+                        cell,
+                        context with
+                        {
+                            Local = item,
+                            LocalFields = itemFields,
+                            LocalPath = string.Create(CultureInfo.InvariantCulture, $"{rowsPath}[{row}]")
+                        }))
                     .ToList())
                 .ToList()
             : node.Rows
@@ -696,12 +721,22 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     /// </summary>
     private List<DocumentSpanSpec> BindSpans(IReadOnlyList<TemplateSpan> spans, BindingContext context)
     {
+        var paths = new string?[spans.Count];
         var bound = spans
-            .Select(span => span.Kind switch
+            .Select((span, index) =>
             {
-                TemplateSpanKind.Placeholder => Interpolate(span.Text, context, span.LineNumber),
-                TemplateSpanKind.LineBreak => "\n",
-                _ => span.Text
+                switch (span.Kind)
+                {
+                    case TemplateSpanKind.Placeholder:
+                        var found = new List<string>(1);
+                        var value = Interpolate(span.Text, context, span.LineNumber, found);
+                        paths[index] = found.Count == 0 ? null : found[0];
+                        return value;
+                    case TemplateSpanKind.LineBreak:
+                        return "\n";
+                    default:
+                        return span.Text;
+                }
             })
             .ToArray();
         if (_definition.Markdown.Breaks)
@@ -730,13 +765,22 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             var bold = span.Style.HasFlag(TemplateSpanStyle.Bold);
             var italic = span.Style.HasFlag(TemplateSpanStyle.Italic);
             var code = span.Style.HasFlag(TemplateSpanStyle.Code);
+            IReadOnlyList<SourceSegment> segments = paths[index] is { } path ? [new SourceSegment(0, text.Length, path)] : [];
             if (result is [.., var last] && last.Bold == bold && last.Italic == italic && last.Code == code && last.Link == link)
             {
-                result[^1] = new DocumentSpanSpec { Text = last.Text + text, Bold = bold, Italic = italic, Code = code, Link = link };
+                result[^1] = new DocumentSpanSpec
+                {
+                    Text = last.Text + text,
+                    Bold = bold,
+                    Italic = italic,
+                    Code = code,
+                    Link = link,
+                    Segments = SourceSegments.Concat([(last.Text.Length, last.Segments), (text.Length, segments)])
+                };
                 continue;
             }
 
-            result.Add(new DocumentSpanSpec { Text = text, Bold = bold, Italic = italic, Code = code, Link = link });
+            result.Add(new DocumentSpanSpec { Text = text, Bold = bold, Italic = italic, Code = code, Link = link, Segments = segments });
         }
 
         return result;
@@ -862,11 +906,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
             var options = ParseImageDirectiveOptions(node);
+            var dataPaths = new List<string>();
             return new DocumentBlockSpec
             {
                 Type = DocumentBlockTypes.Image,
-                ImagePath = Interpolate(options.Path, context, node.LineNumber),
+                ImagePath = Interpolate(options.Path, context, node.LineNumber, dataPaths),
                 ImagePathFromData = ContainsPlaceholder(options.Path),
+                DataPaths = dataPaths,
                 LeftCm = options.LeftCm,
                 TopCm = options.TopCm,
                 WidthCm = options.WidthCm,
@@ -1139,7 +1185,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    private string Interpolate(string input, BindingContext context, int lineNumber)
+    /// <summary>
+    /// Binds the placeholders of <paramref name="input"/>; adds the data path of each placeholder to
+    /// <paramref name="dataPaths"/> when given.
+    /// </summary>
+    private string Interpolate(string input, BindingContext context, int lineNumber, List<string>? dataPaths = null)
     {
         // One pass over the template text: substituted values are never scanned again, so braces in data print as is.
         return PlaceholderPattern().Replace(input, match =>
@@ -1155,6 +1205,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             }
 
             var path = match.Groups["path"].Value;
+            dataPaths?.Add(DataPathOf(path, context));
             var filter = match.Groups["filter"].Success ? GetFilter(match.Groups["filter"].Value) : null;
             var found = TryResolvePath(path, context, out var resolved);
 
@@ -1251,6 +1302,86 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return true;
         }
 
+        return false;
+    }
+
+    /// <summary>
+    /// The data path a placeholder's path binds from, scoped as <see cref="TryResolvePath"/> scopes it (<c>record.</c>
+    /// the record, else the row's item, then the record): the record's own JSON names, <c>.</c> for members and
+    /// <c>[n]</c> for indexes, a row's item as <c>lines[2]</c>. Segments the data doesn't have are kept as written.
+    /// </summary>
+    private static string DataPathOf(string path, BindingContext context)
+    {
+        if (path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
+        {
+            return DataPathFrom(context.Root, path["record.".Length..], prefix: null);
+        }
+
+        return context.Local is JsonElement local && TryResolveFromElement(local, path, out _)
+            ? DataPathFrom(local, path, context.LocalPath)
+            : DataPathFrom(context.Root, path, prefix: null);
+    }
+
+    private static string DataPathFrom(JsonElement source, string path, string? prefix)
+    {
+        var result = new System.Text.StringBuilder(prefix);
+        var current = (JsonElement?)source;
+        foreach (var segment in path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var isIndex = int.TryParse(segment, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index);
+            if (current is { ValueKind: JsonValueKind.Object } element && TryGetPropertyName(element, segment, out var name, out var value))
+            {
+                AppendMember(result, name);
+                current = value;
+            }
+            else if (current is { ValueKind: JsonValueKind.Array } array && isIndex && index >= 0 && index < array.GetArrayLength())
+            {
+                result.Append('[').Append(index.ToString(CultureInfo.InvariantCulture)).Append(']');
+                current = array[index];
+            }
+            else
+            {
+                current = null;
+                if (isIndex)
+                {
+                    result.Append('[').Append(segment).Append(']');
+                }
+                else
+                {
+                    AppendMember(result, segment);
+                }
+            }
+        }
+
+        return result.ToString();
+
+        static void AppendMember(System.Text.StringBuilder builder, string name)
+        {
+            if (builder.Length != 0)
+            {
+                builder.Append('.');
+            }
+
+            builder.Append(name);
+        }
+    }
+
+    // As TryGetPropertyCaseInsensitive, with the property's name as the data spells it.
+    private static bool TryGetPropertyName(JsonElement element, string propertyName, out string name, out JsonElement value)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (property.NameEquals(propertyName) ||
+                property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                name = property.Name;
+                value = property.Value;
+                return true;
+            }
+        }
+
+        name = propertyName;
+        value = default;
         return false;
     }
 
@@ -1557,7 +1688,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         JsonElement? Local,
         RecordReference Record,
         CultureInfo Culture,
-        IReadOnlyList<DataField>? LocalFields = null);
+        IReadOnlyList<DataField>? LocalFields = null,
+        string? LocalPath = null);
 
     private readonly record struct ParagraphDirectiveOptions(
         double? LeftCm,

@@ -6,7 +6,7 @@ namespace Net.Code.Pdf.Commands;
 
 /// <summary>
 /// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c>,
-/// <c>template validate</c>, <c>template explain</c> and <c>template schema</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// <c>template validate</c>, <c>template explain</c>, <c>template schema</c> and <c>template layout</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
 /// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
@@ -177,6 +177,7 @@ public static class NetPdfCommandLine
             CreateValidateCommand(stdin),
             CreateExplainCommand(stdin),
             CreateSchemaCommand(stdin),
+            CreateLayoutCommand(stdin),
         };
     }
 
@@ -210,6 +211,10 @@ public static class NetPdfCommandLine
             Description = "PDF/A conformance level of every output file: pdfa-2b, pdfa-3b or none (overrides the template's conformance).",
         };
         var assets = CreateAssetsOption();
+        var report = new Option<string?>("--report")
+        {
+            Description = "Also write each PDF's layout report (JSON): a file path for one record, a directory for several ('<name>.layout.json').",
+        };
 
         var command = new Command("render", "Render one or more PDFs from a template and JSON array data payload.")
         {
@@ -220,6 +225,7 @@ public static class NetPdfCommandLine
             force,
             conformance,
             assets,
+            report,
         };
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Render(
@@ -228,6 +234,50 @@ public static class NetPdfCommandLine
             parseResult.GetRequiredValue(output),
             parseResult.GetValue(name),
             parseResult.GetValue(force),
+            parseResult.GetValue(conformance),
+            parseResult.GetValue(assets),
+            cancellationToken,
+            parseResult.GetValue(report))));
+
+        return command;
+    }
+
+    private static Command CreateLayoutCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+        var data = new Option<string>("--data")
+        {
+            Description = "Data JSON array file path or '-' for STDIN.",
+            Required = true,
+        };
+        var index = new Option<int>("--index")
+        {
+            Description = "The record to lay out, counted from 0 (default: the first).",
+            DefaultValueFactory = _ => 0,
+        };
+        var conformance = new Option<string?>("--conformance")
+        {
+            Description = "PDF/A conformance level to lay out for: pdfa-2b, pdfa-3b or none (overrides the template's conformance).",
+        };
+        var assets = CreateAssetsOption();
+
+        var command = new Command("layout", "Print the layout report (JSON) of one record to stdout, without writing a PDF.")
+        {
+            template,
+            data,
+            index,
+            conformance,
+            assets,
+        };
+
+        command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Layout(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetRequiredValue(data),
+            parseResult.GetValue(index),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
             cancellationToken)));

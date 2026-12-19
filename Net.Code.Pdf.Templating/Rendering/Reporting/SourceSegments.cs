@@ -1,0 +1,104 @@
+using Net.Code.Pdf.Templating.Abstractions;
+
+namespace Net.Code.Pdf.Templating.Rendering.Reporting;
+
+/// <summary>
+/// Keeps <see cref="SourceSegment"/>s in step with the text they describe while binding and layout cut, join and
+/// rewrite it. Neighbouring segments with the same data path are merged, so a value broken into words and joined
+/// again into one run is one segment. Text is never split for segments: they only describe it.
+/// </summary>
+internal static class SourceSegments
+{
+    /// <summary>The segments of pieces of text joined in order; each piece gives its length and its own segments.</summary>
+    public static IReadOnlyList<SourceSegment> Concat(IEnumerable<(int Length, IReadOnlyList<SourceSegment> Segments)> pieces)
+    {
+        List<SourceSegment>? result = null;
+        var offset = 0;
+        foreach (var (length, segments) in pieces)
+        {
+            foreach (var segment in segments)
+            {
+                result ??= [];
+                Add(result, segment.Offset + offset, segment.Length, segment.DataPath);
+            }
+
+            offset += length;
+        }
+
+        return result is null ? [] : result;
+    }
+
+    /// <summary>The segments of the characters <paramref name="start"/> (inclusive) to <paramref name="end"/> (exclusive).</summary>
+    public static IReadOnlyList<SourceSegment> Slice(IReadOnlyList<SourceSegment> segments, int start, int end)
+    {
+        if (segments.Count == 0)
+        {
+            return [];
+        }
+
+        List<SourceSegment>? result = null;
+        foreach (var segment in segments)
+        {
+            var from = Math.Max(start, segment.Offset);
+            var to = Math.Min(end, segment.Offset + segment.Length);
+            if (from < to)
+            {
+                result ??= [];
+                Add(result, from - start, to - from, segment.DataPath);
+            }
+        }
+
+        return result is null ? [] : result;
+    }
+
+    /// <summary>
+    /// The text rewritten character by character: <paramref name="rewrite"/> gives, for each character, the text that
+    /// replaces it (empty to drop it); the replacement takes the character's data path.
+    /// </summary>
+    public static (string Text, IReadOnlyList<SourceSegment> Segments) Rewrite(
+        string text,
+        IReadOnlyList<SourceSegment> segments,
+        Func<string, int, string> rewrite)
+    {
+        var builder = new System.Text.StringBuilder(text.Length);
+        List<SourceSegment>? result = null;
+        for (var index = 0; index < text.Length; index++)
+        {
+            var replacement = rewrite(text, index);
+            if (replacement.Length != 0 && PathAt(segments, index) is { } path)
+            {
+                result ??= [];
+                Add(result, builder.Length, replacement.Length, path);
+            }
+
+            builder.Append(replacement);
+        }
+
+        return (builder.ToString(), result is null ? [] : result);
+    }
+
+    /// <summary>The data path of the character at <paramref name="index"/>, or <see langword="null"/> for fixed text.</summary>
+    public static string? PathAt(IReadOnlyList<SourceSegment> segments, int index)
+    {
+        foreach (var segment in segments)
+        {
+            if (index >= segment.Offset && index < segment.Offset + segment.Length)
+            {
+                return segment.DataPath;
+            }
+        }
+
+        return null;
+    }
+
+    private static void Add(List<SourceSegment> result, int offset, int length, string path)
+    {
+        if (result is [.., var last] && last.DataPath == path && last.Offset + last.Length == offset)
+        {
+            result[^1] = last with { Length = last.Length + length };
+            return;
+        }
+
+        result.Add(new SourceSegment(offset, length, path));
+    }
+}
