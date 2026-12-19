@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Checks;
+using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Services;
 using Net.Code.Pdf.Validation;
 
@@ -10,7 +11,7 @@ namespace Net.Code.Pdf.Commands;
 
 /// <summary>
 /// The <c>template render</c>, <c>template validate</c>, <c>template explain</c>, <c>template schema</c>,
-/// <c>template cases</c>, <c>template layout</c>, <c>template check</c> and <c>template snapshot</c> commands. <see cref="NetPdfCommandLine"/> maps the
+/// <c>template cases</c>, <c>template layout</c>, <c>template check</c>, <c>template snapshot</c> and <c>template fix</c> commands. <see cref="NetPdfCommandLine"/> maps the
 /// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
 /// (the console by default).
 /// </summary>
@@ -111,10 +112,12 @@ public sealed class TemplateCommands
         string? data = null,
         string? conformance = null,
         string? assets = null,
-        bool warningsAsErrors = false)
+        bool warningsAsErrors = false,
+        string? format = null)
     {
         try
         {
+            var json = ParseFormat(format);
             var level = ParseConformance(conformance);
             var templatePath = NormalizeExistingPath(template, nameof(template));
             var assetRoot = NormalizeAssetRoot(assets);
@@ -129,7 +132,14 @@ public sealed class TemplateCommands
                     Conformance: level,
                     AssetRoot: assetRoot));
 
-            if (result.IsValid && (result.Warnings.Count == 0 || !warningsAsErrors))
+            var success = result.IsValid && (result.Warnings.Count == 0 || !warningsAsErrors);
+            if (json)
+            {
+                Output.Write(TemplateDiagnosticsJson.Write(Path.GetFileName(templatePath), result.IsValid, result.Diagnostics));
+                return success ? 0 : 1;
+            }
+
+            if (success)
             {
                 Output.WriteLine("Template is valid.");
                 WriteWarnings(Output, result.Warnings);
@@ -159,6 +169,84 @@ public sealed class TemplateCommands
             return 1;
         }
     }
+
+    /// <summary>
+    /// Applies the template's fixes and writes the template in place (<c>template fix</c>): the safe fixes, and with
+    /// <paramref name="includeUnsafe"/> the first fix of each diagnostic that has only unsafe ones, in rounds until
+    /// none applies (at most 10). Prints every change with its line; with <paramref name="dryRun"/> prints a unified
+    /// diff and writes nothing. Exit code 0 when the result has no errors.
+    /// </summary>
+    public int Fix(string template, bool includeUnsafe = false, bool dryRun = false)
+    {
+        try
+        {
+            var templatePath = NormalizeExistingPath(template, nameof(template));
+            var bytes = File.ReadAllBytes(templatePath);
+            var bom = bytes.AsSpan().StartsWith(Utf8Bom);
+            var before = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bom ? bytes[Utf8Bom.Length..] : bytes);
+
+            var result = _templateService.Fix(before, templatePath, includeUnsafe);
+            var name = Path.GetFileName(templatePath);
+            foreach (var applied in result.Applied)
+            {
+                var line = applied.Fix.Edits.Count == 0 ? applied.Diagnostic.Line : applied.Fix.Edits[0].Line;
+                Output.WriteLine($"line {line}: {applied.Diagnostic.Code} {applied.Fix.Title}");
+            }
+
+            if (!result.Changed)
+            {
+                Output.WriteLine($"Nothing to fix in {name}.");
+            }
+            else if (dryRun)
+            {
+                Output.Write(UnifiedDiff.Create(before, result.Text, $"a/{name}", $"b/{name}"));
+                Output.WriteLine($"Dry run: {result.Applied.Count} fix(es) not written.");
+            }
+            else
+            {
+                File.WriteAllBytes(templatePath, [.. (bom ? Utf8Bom : []), .. Encoding.UTF8.GetBytes(result.Text)]);
+                Output.WriteLine($"Fixed {result.Applied.Count} issue(s) in {name}.");
+            }
+
+            var errors = result.Diagnostics.Where(diagnostic => diagnostic.Severity == TemplateDiagnosticSeverity.Error).ToList();
+            var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Severity == TemplateDiagnosticSeverity.Warning).ToList();
+            if (warnings.Count != 0)
+            {
+                Output.WriteLine($"Warnings ({warnings.Count}):");
+                foreach (var warning in warnings)
+                {
+                    Output.WriteLine($"- line {warning.Line}: {warning.Code} {warning.Message}");
+                }
+            }
+
+            if (errors.Count == 0)
+            {
+                return 0;
+            }
+
+            Error.WriteLine($"{name} still has errors:");
+            foreach (var error in errors)
+            {
+                Error.WriteLine($"- line {error.Line}: {error.Message}");
+            }
+
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+
+    private static readonly byte[] Utf8Bom = [0xEF, 0xBB, 0xBF];
+
+    private static bool ParseFormat(string? format) => (format ?? "text") switch
+    {
+        "text" => false,
+        "json" => true,
+        _ => throw new ArgumentException($"Unknown format '{format}'; use text or json.", nameof(format))
+    };
 
     /// <summary>
     /// Prints how the template's body was read, one line per block (template line, kind indented by nesting, detail

@@ -34,6 +34,37 @@ internal static partial class TemplateErrorDiagnostics
         return diagnostics;
     }
 
+    /// <summary>
+    /// Errors that aren't from parsing (render settings, records): each with its code and the line it names as the
+    /// range (line 0, no range, when it names none). <paramref name="keepLocation"/> keeps the message as written
+    /// (a record error names its record there).
+    /// </summary>
+    public static IReadOnlyList<TemplateDiagnostic> FromErrors(SourceText? source, IEnumerable<string> errors, string code, bool keepLocation)
+    {
+        ArgumentNullException.ThrowIfNull(errors);
+        var diagnostics = new List<TemplateDiagnostic>();
+        foreach (var error in errors.Distinct(StringComparer.Ordinal))
+        {
+            var line = LineOf(error);
+            var message = keepLocation ? error : Locate(error, line).Message;
+            if (line is not { } number || source is null || number > source.LineCount)
+            {
+                diagnostics.Add(new TemplateDiagnostic(TemplateDiagnosticSeverity.Error, code, 0, message) { Column = 0, EndColumn = 0 });
+                continue;
+            }
+
+            var range = source.TrimmedLine(number);
+            diagnostics.Add(new TemplateDiagnostic(TemplateDiagnosticSeverity.Error, code, number, message)
+            {
+                Column = range.Column,
+                EndLine = range.EndLine,
+                EndColumn = range.EndColumn,
+            });
+        }
+
+        return diagnostics;
+    }
+
     private static TemplateDiagnostic Create(SourceText source, int line, string message, string error, IReadOnlyList<SuggestedName> names)
     {
         line = Math.Clamp(line, 1, source.LineCount);

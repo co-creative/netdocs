@@ -20,8 +20,9 @@ public sealed class CommandLineParserTests
     [InlineData("template layout", "--template,--data,--index,--conformance,--assets")]
     [InlineData("template check", "--template,--data,--cases,--format,--conformance,--assets")]
     [InlineData("template cases", "--template,--sample,--output,--many,--force")]
-    [InlineData("template validate", "--template,--data,--conformance,--assets,--warnings-as-errors")]
+    [InlineData("template validate", "--template,--data,--conformance,--assets,--warnings-as-errors,--format")]
     [InlineData("template explain", "--template")]
+    [InlineData("template fix", "--template,--unsafe,--dry-run")]
     public void Command_HasExactlyTheDocumentedOptions(string path, string options)
     {
         var command = Find(path);
@@ -40,6 +41,7 @@ public sealed class CommandLineParserTests
     [InlineData("template layout", "")]
     [InlineData("template check", "")]
     [InlineData("template cases", "")]
+    [InlineData("template fix", "")]
     public void Command_HasExactlyTheDocumentedArguments(string path, string arguments)
     {
         var command = Find(path);
@@ -79,7 +81,11 @@ public sealed class CommandLineParserTests
     [InlineData("template validate", "--conformance", false)]
     [InlineData("template validate", "--assets", false)]
     [InlineData("template validate", "--warnings-as-errors", false)]
+    [InlineData("template validate", "--format", false)]
     [InlineData("template explain", "--template", true)]
+    [InlineData("template fix", "--template", true)]
+    [InlineData("template fix", "--unsafe", false)]
+    [InlineData("template fix", "--dry-run", false)]
     public void Option_IsRequiredOnlyWhenItHasNoDefault(string path, string option, bool required)
     {
         Assert.Equal(required, Find(path).Options.Single(o => o.Name == option).Required);

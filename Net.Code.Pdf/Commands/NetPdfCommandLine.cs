@@ -7,7 +7,7 @@ namespace Net.Code.Pdf.Commands;
 /// <summary>
 /// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c>,
 /// <c>template validate</c>, <c>template explain</c>, <c>template schema</c>, <c>template cases</c>, <c>template layout</c>,
-/// <c>template check</c> and <c>template snapshot</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// <c>template check</c>, <c>template snapshot</c> and <c>template fix</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
 /// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
@@ -182,6 +182,7 @@ public static class NetPdfCommandLine
             CreateLayoutCommand(stdin),
             CreateCheckCommand(stdin),
             CreateSnapshotCommand(stdin),
+            CreateFixCommand(stdin),
         };
     }
 
@@ -496,6 +497,12 @@ public static class NetPdfCommandLine
         {
             Description = "Fail (exit code 1) when the template has warnings.",
         };
+        var format = new Option<string>("--format")
+        {
+            Description = "Output format: text (messages) or json (every error and warning with its range and fixes, on stdout).",
+            DefaultValueFactory = _ => "text",
+        };
+        format.AcceptOnlyFromAmong("text", "json");
 
         var command = new Command("validate", "Validate a template, optionally against sample JSON array data.")
         {
@@ -504,6 +511,7 @@ public static class NetPdfCommandLine
             conformance,
             assets,
             warningsAsErrors,
+            format,
         };
 
         command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Validate(
@@ -511,7 +519,39 @@ public static class NetPdfCommandLine
             parseResult.GetValue(data),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
-            parseResult.GetValue(warningsAsErrors)));
+            parseResult.GetValue(warningsAsErrors),
+            parseResult.GetValue(format)));
+
+        return command;
+    }
+
+    private static Command CreateFixCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path; fixed in place.",
+            Required = true,
+        };
+        var includeUnsafe = new Option<bool>("--unsafe")
+        {
+            Description = "Also apply the first fix of each diagnostic that has only unsafe fixes (every warning fix is unsafe).",
+        };
+        var dryRun = new Option<bool>("--dry-run")
+        {
+            Description = "Print a unified diff of the fixes and write nothing.",
+        };
+
+        var command = new Command("fix", "Apply the template's safe fixes (did-you-mean with one candidate) in place, printing each change.")
+        {
+            template,
+            includeUnsafe,
+            dryRun,
+        };
+
+        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Fix(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetValue(includeUnsafe),
+            parseResult.GetValue(dryRun)));
 
         return command;
     }

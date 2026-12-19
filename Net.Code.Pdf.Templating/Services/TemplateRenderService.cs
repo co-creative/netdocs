@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
@@ -59,6 +60,12 @@ internal interface ITemplateRenderService
     /// the review page, or with <see cref="SnapshotOptions.Approve"/> replaces the approved pages. All or nothing.
     /// </summary>
     SnapshotResult Snapshot(SnapshotOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Applies the template's fixes (<see cref="TemplateFixer"/>): the safe ones, and with
+    /// <paramref name="includeUnsafe"/> the first fix of a diagnostic that has no safe one. Writes nothing.
+    /// </summary>
+    FixResult Fix(string templateContent, string templateName, bool includeUnsafe);
 }
 
 /// <summary>
@@ -153,6 +160,9 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         return new RenderResult([.. outputPaths, .. reportPaths ?? []]) { Warnings = template.Warnings };
     }
 
+    /// <summary>The code of a diagnostic about a record of the data (it names the record in its message).</summary>
+    internal const string RecordErrorCode = "DATA";
+
     public TemplateValidationReport Validate(TemplateValidationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -163,9 +173,13 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         }
         catch (DocumentTemplateException ex)
         {
-            return new TemplateValidationReport(false, ex.Errors);
+            return new TemplateValidationReport(false, ex.Errors)
+            {
+                ErrorDiagnostics = TemplateErrorDiagnostics.FromErrors(null, ex.Errors, TemplateDiagnostic.ErrorCode, keepLocation: true),
+            };
         }
 
+        var source = new SourceText(options.TemplateContent);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
 
         DocumentTemplate template;
@@ -186,14 +200,23 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         }
         catch (DocumentTemplateException ex)
         {
-            return new TemplateValidationReport(false, ex.Errors);
+            return new TemplateValidationReport(false, ex.Errors)
+            {
+                ErrorDiagnostics = ex.Diagnostics.Count != 0
+                    ? ex.Diagnostics
+                    : TemplateErrorDiagnostics.FromErrors(source, ex.Errors, TemplateDiagnostic.ErrorCode, keepLocation: false),
+            };
         }
         catch (Exception ex)
         {
-            return new TemplateValidationReport(false, [ex.Message]);
+            return new TemplateValidationReport(false, [ex.Message])
+            {
+                ErrorDiagnostics = TemplateErrorDiagnostics.FromErrors(null, [ex.Message], TemplateDiagnostic.ErrorCode, keepLocation: true),
+            };
         }
 
         var errors = new List<string>();
+        var recordDiagnostics = new List<TemplateDiagnostic>();
         for (var i = 0; i < records.Count; i++)
         {
             try
@@ -202,12 +225,26 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             }
             catch (Exception ex)
             {
-                // One entry per record, with all of that record's errors.
+                // One entry per record, with all of that record's errors; a diagnostic per error.
                 errors.Add(ex.Message);
+                recordDiagnostics.AddRange(TemplateErrorDiagnostics.FromErrors(
+                    source,
+                    ex is DocumentTemplateException templateError ? templateError.Errors : [ex.Message],
+                    RecordErrorCode,
+                    keepLocation: true));
             }
         }
 
-        return new TemplateValidationReport(errors.Count == 0, errors) { Warnings = template.Warnings };
+        return new TemplateValidationReport(errors.Count == 0, errors) { Warnings = template.Warnings, ErrorDiagnostics = recordDiagnostics };
+    }
+
+    public FixResult Fix(string templateContent, string templateName, bool includeUnsafe)
+    {
+        ArgumentNullException.ThrowIfNull(templateContent);
+
+        EnsureMarkdownTemplateName(templateName);
+        var assets = new FileSystemAssetProvider(_fileSystem, ResolveTemplateBaseDirectory(templateName, _fileSystem), assetRoot: null);
+        return TemplateFixer.Apply(templateContent, includeUnsafe, text => TemplateFixer.Diagnose(text, templateName, assets));
     }
 
     public TemplateExplanation Explain(string templateContent, string templateName)
