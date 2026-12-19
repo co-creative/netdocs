@@ -28,6 +28,19 @@ validate the note as PDF/A-2b with veraPDF.
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/markdown/data/release.json)
 - Try it: [open the release note in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=markdown)
 
+## Accessible (PDF/UA)
+
+A council notice rendered as a tagged PDF that follows PDF/UA-1 and PDF/A-2b at once (`accessibility: pdfua-1`,
+`conformance: pdfa-2b`): headings, paragraphs, a list with a link, a quote and two tables are in the structure tree
+in reading order, the logo is a figure with its alternative text, and the header, footer, page numbers and the
+calendar's repeated header row on page 2 are artifacts. Open it with a screen reader, or look at the tags panel of
+your PDF viewer. CI validates it with [veraPDF](https://verapdf.org/) against PDF/UA-1 and PDF/A-2b.
+
+- PDF: [notice.pdf](https://jhgbrt.github.io/netpdf/examples/accessible/notice.pdf)
+- Source: [template](https://github.com/jhgbrt/netpdf/blob/master/example/accessible/templates/notice.md),
+  [brand](https://github.com/jhgbrt/netpdf/blob/master/example/brands/northwind.yml),
+  [data](https://github.com/jhgbrt/netpdf/blob/master/example/accessible/data/notice.json)
+
 ## Archiving (PDF/A)
 
 The invoice rendered through the library as an archival PDF/A file. The PDF/A-3b version has the invoice's UBL XML

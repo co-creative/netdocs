@@ -19,6 +19,8 @@ The CLI isn't published as a package yet: run it from a clone of the repository 
 | `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"`, or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records. |
 | `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
+| `--tagged` | Write tagged PDFs, with a structure tree from the template (see [Accessibility](templating/template-format.md#accessibility)). Without it the template's `tagged` applies. |
+| `--accessibility <standard>` | `pdfua-1` or `none`, for every output; overrides the template's `accessibility`. `pdfua-1` tags the PDF, adds the PDF/UA-1 identification and checks the PDF/UA rules first. |
 | `--force` | Replace output files that already exist. |
 | `--report <path>` | Also write each PDF's [layout report](templating/layout-report.md) (JSON): the report file for one record, or a directory for several, with one `<name>.layout.json` per PDF (`INV-1.pdf` gives `INV-1.layout.json`). |
 | `--check` | First run the template's [checks](templating/template-format.md#checks) on every record (see [Template check](#template-check)); when one fails, render nothing and return 1 with the failures on stderr. |
@@ -39,6 +41,7 @@ what it looks like), `render` prints them on stderr once, however many records i
 | `--data <file>` | Optional sample data (a JSON array, or `-` for standard input): also checks every record. |
 | `--assets <dir>` | As for `render`. |
 | `--conformance <level>` | Also checks that the template can be rendered as `pdfa-2b` or `pdfa-3b`. |
+| `--accessibility <standard>` | Also checks the PDF/UA rules for `pdfua-1` (embedded fonts, `documentTitle`, heading levels), and reports images without alternative text as `DECORATIVE_IMAGE` warnings; overrides the template's `accessibility`. |
 | `--warnings-as-errors` | Fails (exit code 1) when the template has warnings. |
 | `--format <text\|json>` | `text` (default): the messages below. `json`: every error and warning, with its range and fixes, as one JSON document on stdout. |
 

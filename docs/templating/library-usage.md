@@ -85,6 +85,8 @@ var settings = new RenderSettings
     Culture = CultureInfo.GetCultureInfo("fr-BE"),            // overrides the template's culture
     CreationDate = DateTimeOffset.UtcNow,                     // written in the PDF; default: a fixed date
     RecordId = "Q-2026-0042",                                 // used in error messages instead of "record 1"
+    Tagged = true,                                            // a tagged PDF; default: the template's tagged
+    Accessibility = PdfAccessibility.PdfUA1,                  // None or PdfUA1; overrides the template's accessibility
 };
 byte[] pdf = template.Render(record, settings);
 ```
@@ -93,6 +95,17 @@ Without settings (or with `RenderSettings.Default`) the template's `culture` and
 none without them) and the creation date is fixed, so output stays byte-deterministic. Set `CreationDate` when the
 PDF should carry the real date. `Conformance`, `Attachments` and `XmpMetadata` are described in
 [Archiving and attachments](#archiving-and-attachments).
+
+**Tagged PDF and PDF/UA.** `Tagged = true` writes a tagged PDF: a structure tree read from the template (headings,
+paragraphs, lists, quotes, code, tables, links and figures in the template's order), with the page furniture as
+artifacts and the document language from the culture. `Accessibility = PdfAccessibility.PdfUA1` writes a PDF that
+follows PDF/UA-1: tagged (whatever `Tagged` says), with the PDF/UA identification in the XMP metadata, and it fails
+validation unless every font is embedded, `documentTitle` is set and the headings start at level 1 without skipping
+a level. It combines with `Conformance` (PDF/A-2b and PDF/UA-1 in one file). Without these settings the template's
+`tagged` and `accessibility` apply (see [Accessibility](template-format.md#accessibility));
+`DocumentTemplate.Tagged` and `DocumentTemplate.Accessibility` tell what the template declares, and with PDF/UA
+`DocumentTemplate.Warnings` includes a `DECORATIVE_IMAGE` warning for each image without alternative text. Untagged
+output is unchanged.
 
 ## Layout Report
 
@@ -257,8 +270,8 @@ sRGB output intent and an XMP packet declaring the level, title and dates. A tem
 matter key `conformance: pdfa-3b`; `RenderSettings.Conformance` overrides it (`PdfConformance.None` turns it off).
 Validation fails before anything is laid out when the document can't conform: the PDF standard fonts are not
 embedded, so a conformant document needs a declared TrueType font as `theme.fontName` (the error names the standard
-font). The CLI option is `--conformance none|pdfa-2b|pdfa-3b`. PDF/A level "a" (tagged PDF), PDF/UA and PDF/A-1 are not
-supported.
+font). The CLI option is `--conformance none|pdfa-2b|pdfa-3b`. PDF/A-1 and PDF/A level "a" are not supported; for
+tagged PDF and PDF/UA-1 see [Render settings](#render-settings).
 
 **Attachments.** Any number of files, with PDF/A-3b or without a conformance level. With `PdfA2B` the library
 accepts no attachments (PDF/A-2 only allows attachments that are PDF/A files themselves), so they fail validation. Each attachment has a file name (no directory; unique,
@@ -272,8 +285,9 @@ for them.
 merged into the document's XMP packet, for example a profile's properties and the PDF/A extension schema that
 describes them. The library's own entries win on conflict: the PDF/A identification (`pdfaid:*`), `dc:title`,
 `dc:format`, the `xmp:` dates, `pdf:Producer` and `pdf:PDFVersion`. Every description gets `rdf:about=""`, as XMP
-requires all descriptions in a packet to describe the same resource. Custom XMP needs a conformance level, because
-only a PDF/A render has an XMP packet. `RenderSettings` keeps its own copy of the document: changing your
+requires all descriptions in a packet to describe the same resource. Custom XMP needs a conformance level. With
+PDF/UA-1 too, the library adds the PDF/UA identification (`pdfuaid:part`) and its extension schema entry, after
+yours when you supply `pdfaExtension:schemas`. `RenderSettings` keeps its own copy of the document: changing your
 `XDocument` after creating the settings, or the copy the property returns, doesn't change them, so one settings
 instance can be shared between threads.
 
@@ -393,6 +407,7 @@ an empty path).
 The package's public types are the ones above: `DocumentTemplate` and `DocumentTemplateException` (namespace
 `Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `TemplateWarning`, the diagnostic
 types (`TemplateDiagnostic`, `TemplateDiagnosticSeverity`, `TemplateFix`, `TextEdit`), `PdfConformance`,
+`PdfAccessibility`,
 `PdfAttachment`, `AttachmentRelationship`, `RenderedDocument` and the layout report types (`LayoutReport`,
 `LayoutReportPage`, `LayoutReportBlock`, `LayoutTextRun`, `SourceSegment`, `LayoutBox`, `LayoutBlockKind`,
 `LayoutEvent`, `LayoutEventType`, `PageBreakCause`) and the check types (`CheckReport`, `CheckResult`,

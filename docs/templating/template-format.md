@@ -184,6 +184,12 @@ Supported keys:
   validation). The CLI's `--conformance` and the library's
   `RenderSettings.Conformance` override it. Attachments (PDF/A-3b) are added through the library, see
   [Archiving and attachments](library-usage.md#archiving-and-attachments).
+- `tagged`: `true` writes a tagged PDF, with a structure tree read from the template (see
+  [Accessibility](#accessibility)); `false` (the default) an untagged one. The CLI's `--tagged` and the library's
+  `RenderSettings.Tagged` turn it on too.
+- `accessibility`: `pdfua-1` renders a PDF that follows PDF/UA-1 (ISO 14289-1): tagged, with the PDF/UA rules checked
+  at validation (see [Accessibility](#accessibility)); `none` (the default) adds nothing. It combines with
+  `conformance`. The CLI's `--accessibility` and the library's `RenderSettings.Accessibility` override it.
 - `page.size` (`A4` or `Letter`)
 - `page.marginsCm` (`[top, left, bottom, right]`)
 - `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
@@ -232,7 +238,8 @@ brand: brand/acme.yml
 
 - A brand file is YAML in the front matter syntax, without the `---` lines around it (a leading `---` and a closing
   `---` or `...` are allowed). It takes only the look keys: `page.*`, `fonts.*`, `theme.*`, `defaults.*`, `culture`,
-  and `locked`. Any other key (`data`, `checks`, `documentTitle`, `conformance`, `markdown`, or another `brand`) fails
+  and `locked`. Any other key (`data`, `checks`, `documentTitle`, `conformance`, `tagged`, `accessibility`,
+  `markdown`, or another `brand`) fails
   parsing, naming the brand file, its line and the accepted keys: content keys describe the document and stay in the
   template. A brand file can't name another brand.
 - The brand path is an asset path, relative to the template like an image, and is read through the template's asset
@@ -408,7 +415,9 @@ A line of three or more `-`, `*` or `_` (with a blank line before it, or `---` w
 divider across the text width, in the accent colour; inside a list or a quote it spans that block's width. An image
 alone in its paragraph is a flow image at its natural size, left-aligned and narrowed to the text width when it's
 wider. Its path follows the `:::image` rules (relative to the template, from the data, a `data:` URI); the alt text
-isn't shown. Use `:::image` for a sized, aligned or positioned image.
+isn't shown, but a tagged PDF keeps it as the image's alternative text (placeholders included:
+`![Signature of {{ name }}](sign.png)`). An empty alt (`![](rule.png)`) marks a decorative image. Use `:::image` for a
+sized, aligned or positioned image.
 
 ### Pipe tables
 
@@ -497,6 +506,8 @@ Supported attributes:
 - A file path that comes from the data must stay inside the asset root: with the CLI the template's directory or
   `--assets <dir>`, with the library the `DirectoryAssetProvider` root. `..`, absolute paths, drive letters, UNC paths
   and symbolic links leading outside fail validation naming the record and the path.
+- `alt`: the image's alternative text in a tagged PDF (`alt="Company logo"`, placeholders allowed); without it the
+  image is decorative (see [Accessibility](#accessibility)).
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
 - `keepAspectRatio` (default `true`), `alignment`
 
@@ -699,8 +710,8 @@ theme:
 - Standard fonts are not embedded and write the WinAnsi characters (printable ASCII, Latin-1 letters such as `é`,
   `ë`, `ç`, and `€`, `–`, `—`, curly quotes, `…`, `•`, `™`). Other characters (`Ł`, `₹`, Greek, Cyrillic, emoji)
   need a declared font, and validation names the field and character otherwise.
-- PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) requires every font to be embedded, so a standard font fails
-  validation with a conformance level; declare a TrueType font.
+- PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) and PDF/UA (`accessibility: pdfua-1`) require every font to be
+  embedded, so a standard font fails validation with a conformance level or PDF/UA; declare a TrueType font.
 
 The typography example declares Lato in four styles (SIL Open Font License, `example/fonts` in the repository).
 
@@ -738,6 +749,51 @@ usage](library-usage.md#assets)).
 - Output is byte-deterministic: rendering the same template, data and assets twice gives identical files (fixed
   creation date, document ID derived from the content), on any operating system with Microsoft's .NET builds (see
   the compression note in [library usage](library-usage.md#output)).
+
+## Accessibility
+
+```yaml
+---
+documentTitle: Waste collection notice
+culture: en-GB
+accessibility: pdfua-1
+conformance: pdfa-2b
+---
+```
+
+A tagged PDF (`tagged: true`) carries a structure tree: the logical content in reading order, which screen readers,
+reflow and text extraction use. The tree follows the template, so the reading order is the template's order, and
+the roles come from the Markdown and the directives:
+
+| Template | Structure element |
+|---|---|
+| `#`, `##`, `###` headings | `H1`, `H2`, `H3` |
+| Paragraphs, `:::paragraph` | `P` |
+| Lists | `L`, with an `LI` per item holding the marker (`Lbl`) and the content (`LBody`) |
+| Block quotes | `BlockQuote` |
+| Code blocks | `Code` |
+| Tables, pipe or `:::table` | `Table`, with the header row in `THead` (its cells `TH`, scope column) and the rows in `TBody` (`TR`, `TD`) |
+| Links | `Link`, with its text and the link annotation |
+| Images with alternative text | `Figure`, with the alt text |
+
+Everything else is an artifact, which assistive technology skips: the header, footer and page numbers, a table's
+header row repeated on the next pages, borders, zebra stripes, dividers, and images without alternative text
+(decorative images). A table that runs over several pages is one `Table`. The document language (`/Lang`) is
+`culture` (`en` without one), and a viewer shows `documentTitle` in its title bar.
+
+`accessibility: pdfua-1` writes a tagged PDF that follows PDF/UA-1. It adds the PDF/UA identification to the XMP
+metadata (with `conformance` too, so a file can be PDF/A-2b and PDF/UA-1 at once), and validation checks the rules a
+template can break, naming the line:
+
+- every font is embedded: `theme.fontName` (and `theme.codeFontName` with code spans) must be a declared TrueType
+  font, as for PDF/A;
+- `documentTitle` is set;
+- the first heading is level 1, and no heading skips a level after it (`#` then `###` fails; `###` then `#` is fine).
+
+An image without alternative text is a `DECORATIVE_IMAGE` warning under PDF/UA, with no fix: if the image carries
+meaning, write a description (`![Company logo](logo.png)`, `alt="Company logo"` on `:::image`); a decorative image
+(a rule, a background) is fine as it is. `tagged: false` doesn't turn tagging off with `pdfua-1`. Without `tagged`
+and `accessibility` the PDF is exactly as before, byte for byte.
 
 ## Checks
 
@@ -865,6 +921,9 @@ and table rows, images, characters the standard fonts can show) are checked for 
 - `culture` must be a known culture; filters must be known and have valid arguments.
 - `conformance` must be `none`, `pdfa-2b` or `pdfa-3b`; with a conformance level `theme.fontName` must be a declared
   (embedded) font and JPEG images must not be CMYK (4 colour components).
+- `tagged` must be `true` or `false`; `accessibility` must be `none` or `pdfua-1`. With `pdfua-1` `theme.fontName`
+  must be a declared font, `documentTitle` must be set, the first heading must be level 1 and no heading may skip a
+  level (see [Accessibility](#accessibility)).
 - Table `borders` must be `grid`, `rows` or `none`.
 - Headings are levels 1 to 3. HTML, images inside text and links other than `http:`, `https:` and `mailto:` fail
   (a link destination from the data is checked per record).
@@ -891,6 +950,7 @@ parses and renders as written, and `template validate` reports the warning with 
 | `UNDEFINED_REFERENCE` | `[text]`, `[text][label]` or `[text][]` with no definition `[label]: url`: it reads as a link reference and prints as text. Not reported when a placeholder is inside (`[{{ n }}]`). | Escape each opening bracket (`\[note]`, `\[text]\[label]`), or add the definition. |
 | `COLLAPSED_BLANK_LINES` | With `markdown.blankLines: collapse`, more than one blank line between blocks: the extra lines have no effect. | Remove the extra lines, or use `blankLines: space`. |
 | `BRAND_OVERRIDE` | A front matter value overrides the value of the template's brand file (see [Brand files](#brand-files)); one warning per template line, naming each key with both values. | Remove the key to use the brand's look, or keep it when this template must differ. |
+| `DECORATIVE_IMAGE` | With `accessibility: pdfua-1` (or `--accessibility pdfua-1`), an image without alternative text: PDF/UA writes it as an artifact that assistive technology skips. | A description: `![Company logo](logo.png)`, or `alt="..."` on `:::image`; nothing when the image is decorative. |
 
 For example, this body gives a `SETEXT_HEADING` warning at its second line, and renders "Total due" as a heading:
 
@@ -918,6 +978,7 @@ warning fix, because a warning means the author probably meant something else:
 | `UNDEFINED_REFERENCE` | Escape the opening brackets (`\[note]`). |
 | `COLLAPSED_BLANK_LINES` | Remove the extra blank lines. |
 | `BRAND_OVERRIDE` | Remove the overriding line, and the sections it leaves empty, so the brand's value applies. |
+| `DECORATIVE_IMAGE` | None: only the author knows what the image shows. |
 
 Fixes keep quote markers and list indentation as they are.
 

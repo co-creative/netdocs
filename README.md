@@ -9,7 +9,7 @@ plus JSON data.
 - **Library** (`Net.Code.Pdf.Templating/`, package `Net.Code.Pdf.Templating`, preview): parse a Markdown template
   once and render records in-process to a byte array or a stream, with culture-aware formatting, embedded fonts and
   images from disk, memory, embedded resources or `data:` URIs, PDF/A-2b/3b output and file attachments (for
-  example the UBL XML of an invoice). The CLI's `template` commands use the same library.
+  example the UBL XML of an invoice), and tagged PDF and PDF/UA-1 for accessibility. The CLI's `template` commands use the same library.
 
 Both are managed-only and run on Windows, Linux and macOS; rendering is byte-deterministic. The templating library
 writes PDFs with its own writer and has no dependencies; the CLI uses System.CommandLine and PdfPig (split and merge).
@@ -67,7 +67,8 @@ playground (`Net.Code.Pdf.Playground`).
 - [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors
 - [CLI reference](docs/CLI.md) and [CLI examples](docs/templating/cli-examples.md)
 - [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers),
-  the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), and a lorem ipsum text in four fonts
+  the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), a notice as tagged PDF/UA-1
+  (`example/accessible`), and a lorem ipsum text in four fonts
   showing paragraphs, headings and page breaks (`example/typography`)
 - [OpenSpec changes](openspec/): current proposals and specs
 - [Releasing](RELEASING.md): publishing a version to nuget.org with a `v*` tag

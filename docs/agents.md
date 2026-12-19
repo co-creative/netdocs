@@ -56,7 +56,8 @@ Add it to `.vscode/mcp.json`:
 Every tool takes the template as text (`template`) or as a file (`templatePath`), and data as JSON (`data`: an array
 of records, or its JSON text) or as a file (`dataPath`). With both `template` and `templatePath`, the text is used
 and the path names it and gives the folder its images and fonts are read from; text alone is named `template.md` in
-the root. `conformance` (`none`, `pdfa-2b`, `pdfa-3b`) and `assets` (the asset folder) work as on the CLI.
+the root. `conformance` (`none`, `pdfa-2b`, `pdfa-3b`), `accessibility` (`none`, `pdfua-1`) and `assets` (the asset
+folder) work as on the CLI; `render` also takes `tagged` (`true` for a tagged PDF).
 
 | Tool | Arguments | Result (JSON) |
 |---|---|---|

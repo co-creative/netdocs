@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Tagged PDF and PDF/UA-1: `tagged: true` (front matter), `RenderSettings.Tagged` or `--tagged` write a tagged PDF
+  whose structure tree follows the template: headings `H1`-`H3`, paragraphs `P`, lists `L`/`LI`/`Lbl`/`LBody`,
+  `BlockQuote`, `Code`, tables `Table`/`THead`/`TBody`/`TR`/`TH`/`TD` (one table over several pages), links `Link`
+  with their annotation, and images with alternative text `Figure`. The header, footer, page numbers, repeated table
+  headers, borders, dividers and images without alternative text are artifacts; `/Lang` comes from the culture and
+  viewers show `documentTitle`. `accessibility: pdfua-1` (`RenderSettings.Accessibility`, `--accessibility pdfua-1`
+  on `template render` and `template validate`, and the MCP `render` and `validate` tools) writes PDF/UA-1, alone or
+  with PDF/A-2b/3b, and checks its rules at validation: embedded fonts only, `documentTitle` set, the first heading
+  at level 1 and no skipped heading level. Under PDF/UA an image without alternative text is a `DECORATIVE_IMAGE`
+  warning. `:::image` takes an `alt` attribute, and Markdown image alt text (placeholders included) becomes the
+  figure's alternative text. Untagged output is byte-identical to before. A new example, `example/accessible`, is
+  validated by veraPDF against PDF/UA-1 and PDF/A-2b in CI. See
+  [Accessibility](templating/template-format.md#accessibility).
 - Brand files: the look (`page.*`, `fonts.*`, `theme.*`, `defaults.*`, `culture`) can live in a YAML brand file that
   templates name with the new front matter key `brand: <path>`, read through the template's asset provider (a
   folder, embedded resources, in-memory assets, the playground and the MCP server's root). Font paths in a brand
