@@ -1,0 +1,75 @@
+# Known limits of quote.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/quote.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must
+# be fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its column is broken (an OVERFLOW event): a 120-character word fits no column of this quote.
+unbroken number | no layout problems
+unbroken project | no layout problems
+unbroken intro | no layout problems
+unbroken client.name | no layout problems
+unbroken client.attention | no layout problems
+unbroken client.street | no layout problems
+unbroken client.city | no layout problems
+unbroken client.vatNumber | no layout problems
+unbroken contact.name | no layout problems
+unbroken contact.role | no layout problems
+unbroken contact.email | no layout problems
+unbroken items[].name | no layout problems
+unbroken items[].detail | no layout problems
+unbroken totals[].label | no layout problems
+unbroken paymentTerms | no layout problems
+
+# The quote fills most of its page. 250 characters take eight lines or more in the 3.6-5.4 cm columns of the
+# 'Prepared for' row (the client's name is also the acceptance table's header), and four times as many lines when every
+# item or total label is that long: the acceptance block moves to a second page.
+long client.name | fits one page
+long contact.name | fits one page
+long contact.role | fits one page
+long contact.email | fits one page
+long items[].name | fits one page
+long items[].detail | fits one page
+long totals[].label | fits one page
+
+# Amounts from a billion up, negative or many-decimal quantities don't fit the 1.3-2.8 cm number columns; widening
+# them would narrow the item column of every quote. The decimals also add lines, so the quote runs to page 2.
+large items[].quantity | no layout problems
+large items[].unitPrice | no layout problems
+large items[].amount | no layout problems
+large totals[].amount | no layout problems
+large total | no layout problems
+negative items[].quantity | no layout problems
+decimals items[].quantity | no layout problems
+decimals items[].quantity | fits one page
+
+# A quote names its client and its items: an empty one is bad data, and 'priced' says so.
+empty client.name | priced
+empty items[].name | priced
+
+# The intro and the quote number are the whole text of a ':::paragraph' block, and a paragraph block without text is
+# invalid.
+empty intro | invalid
+empty number | invalid
+
+# A few totals lines (subtotal, VAT) are what the quote is for: 200 of them run over several pages. With 200 items or
+# totals a bullet of the terms can start at the bottom of a page (an ORPHAN event).
+many totals | fits one page
+many totals | no layout problems
+many items | no layout problems
+
+# IBM Plex Sans has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'), and IBM Plex Mono, used for the
+# quote number, has no Greek ones either.
+non-ASCII number | invalid
+non-ASCII project | invalid
+non-ASCII intro | invalid
+non-ASCII client.name | invalid
+non-ASCII client.attention | invalid
+non-ASCII client.street | invalid
+non-ASCII client.city | invalid
+non-ASCII client.vatNumber | invalid
+non-ASCII contact.name | invalid
+non-ASCII contact.role | invalid
+non-ASCII contact.email | invalid
+non-ASCII items[].name | invalid
+non-ASCII items[].detail | invalid
+non-ASCII totals[].label | invalid
+non-ASCII paymentTerms | invalid

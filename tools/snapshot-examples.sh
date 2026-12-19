@@ -21,6 +21,8 @@ examples=(
   "example/typography/templates/typography-helvetica.md|example/typography/data/sample.json|example/typography/snapshots/helvetica|"
   "example/typography/templates/typography-times.md|example/typography/data/sample.json|example/typography/snapshots/times|"
   "example/typography/templates/typography-courier.md|example/typography/data/sample.json|example/typography/snapshots/courier|"
+  "example/helix-labs/templates/release-notes.md|example/helix-labs/data/release-notes.json|example/helix-labs/snapshots/release-notes|"
+  "example/helix-labs/templates/quote.md|example/helix-labs/data/quote.json|example/helix-labs/snapshots/quote|"
 )
 
 status=0

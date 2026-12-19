@@ -1,0 +1,32 @@
+[
+  {
+    "product": "Relay",
+    "version": "3.4.0",
+    "released": "2026-12-08",
+    "summary": "Relay 3.4 runs jobs closer to the data: workers pick up jobs by region, retries back off on their own, and a failed job can be replayed from the step that failed instead of from the start.",
+    "docsUrl": "https://docs.helixlabs.example/relay/3.4",
+    "highlights": [
+      { "title": "Regional workers", "text": "A worker only picks up jobs tagged with its own region, so data stays in the region it was stored in." },
+      { "title": "Replay from a step", "text": "relay replay --from-step reruns a failed job from the step that failed, with the inputs it had then." },
+      { "title": "Adaptive back-off", "text": "Retries wait longer when a dependency keeps failing, and shorter when it recovers: no more retry storms." },
+      { "title": "Smaller workers", "text": "The worker image is 38% smaller and starts in under a second." }
+    ],
+    "breaking": [
+      { "setting": "retry.delay", "before": "retry.delay = \"5s\"", "after": "retry.backoff = \"adaptive\"" },
+      { "setting": "worker.queue", "before": "worker.queue = \"default\"", "after": "worker.region = \"eu-west\"" },
+      { "setting": "log.json", "before": "log.json = true", "after": "log.format = \"json\"" }
+    ],
+    "changes": [
+      { "kind": "Feature", "area": "scheduler", "description": "Jobs and workers carry a region; the scheduler matches them.", "pr": 2214 },
+      { "kind": "Feature", "area": "cli", "description": "relay replay --from-step replays a job from the failed step.", "pr": 2230 },
+      { "kind": "Feature", "area": "retry", "description": "Adaptive back-off, based on the failure rate of the dependency.", "pr": 2187 },
+      { "kind": "Improvement", "area": "worker", "description": "Worker image based on a distroless base: 38% smaller.", "pr": 2241 },
+      { "kind": "Improvement", "area": "dashboard", "description": "The job timeline shows retries and their wait times.", "pr": 2199 },
+      { "kind": "Fix", "area": "scheduler", "description": "A job cancelled while queued no longer starts after all.", "pr": 2203 },
+      { "kind": "Fix", "area": "cli", "description": "relay logs --follow reconnects after a network change.", "pr": 2226 },
+      { "kind": "Security", "area": "api", "description": "API tokens are compared in constant time.", "pr": 2235 }
+    ],
+    "contributors": 23,
+    "commits": 1184
+  }
+]

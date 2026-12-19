@@ -1,0 +1,29 @@
+[
+  {
+    "number": "Q-2026-0142",
+    "issued": "2026-12-10",
+    "validUntil": "2027-01-31",
+    "project": "Relay onboarding for Example Biotech",
+    "intro": "Thank you for considering Relay for your lab pipelines. This quote covers a year of Relay Cloud for two regions, the migration of your current jobs, and a week of training for your engineers.",
+    "client": {
+      "name": "Example Biotech NV",
+      "attention": "Attn. Dr. Lise Wouters",
+      "street": "Technologiepark 21",
+      "city": "9052 Zwijnaarde",
+      "vatNumber": "BE0123.456.789"
+    },
+    "contact": { "name": "Sam De Smet", "role": "Solutions engineer", "email": "sam@helixlabs.example" },
+    "items": [
+      { "name": "Relay Cloud, Team plan", "detail": "two regions, 12 months, up to 40 workers", "quantity": 12, "unitPrice": 1450.00, "amount": 17400.00 },
+      { "name": "Job migration", "detail": "your 64 current pipelines moved to Relay and tested", "quantity": 1, "unitPrice": 9800.00, "amount": 9800.00 },
+      { "name": "Training", "detail": "five half-day sessions on site, up to 12 people", "quantity": 5, "unitPrice": 850.00, "amount": 4250.00 },
+      { "name": "Priority support", "detail": "4-hour response on working days, 12 months", "quantity": 12, "unitPrice": 290.00, "amount": 3480.00 }
+    ],
+    "totals": [
+      { "label": "Subtotal", "amount": 34930.00 },
+      { "label": "VAT 21%", "amount": 7335.30 }
+    ],
+    "total": 42265.30,
+    "paymentTerms": "The subscription is invoiced monthly in advance; migration and training on delivery. Invoices are due 30 days after their date."
+  }
+]

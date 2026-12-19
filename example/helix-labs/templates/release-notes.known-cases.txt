@@ -1,0 +1,47 @@
+# Known limits of release-notes.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI
+# with data/release-notes.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts
+# to fail must be fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken product | no overflow
+unbroken version | no overflow
+unbroken summary | no overflow
+unbroken highlights[].title | no overflow
+unbroken highlights[].text | no overflow
+unbroken breaking[].setting | no overflow
+unbroken breaking[].before | no overflow
+unbroken breaking[].after | no overflow
+unbroken changes[].kind | no overflow
+unbroken changes[].area | no overflow
+unbroken changes[].description | no overflow
+# A code span keeps its spaces, so a long area name is one word in the 2.6 cm column; a PR number from a billion up
+# doesn't fit the 1.4 cm column.
+long changes[].area | no overflow
+large changes[].pr | no overflow
+
+# The notes need a version and a description per change: an empty one is bad data, and the checks say so.
+empty version | version on the first page
+empty changes[].description | every change listed
+empty highlights[].title | every change listed
+
+# The summary is the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
+empty summary | invalid
+
+# The documentation URL is a link destination: words with spaces, or other scripts, aren't a valid http(s) URL.
+long docsUrl | invalid
+unbroken docsUrl | invalid
+non-ASCII docsUrl | invalid
+
+# IBM Plex Sans has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'), and IBM Plex Mono, used for the
+# settings and areas, has no Greek ones either.
+non-ASCII product | invalid
+non-ASCII version | invalid
+non-ASCII summary | invalid
+non-ASCII highlights[].title | invalid
+non-ASCII highlights[].text | invalid
+non-ASCII breaking[].setting | invalid
+non-ASCII breaking[].before | invalid
+non-ASCII breaking[].after | invalid
+non-ASCII changes[].kind | invalid
+non-ASCII changes[].area | invalid
+non-ASCII changes[].description | invalid

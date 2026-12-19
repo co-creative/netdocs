@@ -1,0 +1,21 @@
+# Helix Labs' look, shared by its release notes and its quote. Font paths are relative to this file.
+# IBM Plex Sans for the text (SemiBold as its bold face) and IBM Plex Mono for code, both embedded, so the release
+# notes can be PDF/A and PDF/UA. The header graphic (assets/helix-header.svg) is placed by each template.
+culture: en-GB
+fonts:
+  IBM Plex Sans:
+    regular: ../fonts/IBMPlexSans/IBMPlexSans-Regular.ttf
+    bold: ../fonts/IBMPlexSans/IBMPlexSans-SemiBold.ttf
+    italic: ../fonts/IBMPlexSans/IBMPlexSans-Italic.ttf
+  IBM Plex Mono:
+    regular: ../fonts/IBMPlexMono/IBMPlexMono-Regular.ttf
+page:
+  size: A4
+  marginsCm: [3.6, 2.0, 2.2, 2.0]
+theme:
+  fontName: IBM Plex Sans
+  codeFontName: IBM Plex Mono
+  fontSize: 9.5
+  accentColor: "#312E81"
+  footerText: "Helix Labs BV · Dok Noord 7, 9000 Ghent · helixlabs.example"
+  pageNumberText: "{page} / {pages}"

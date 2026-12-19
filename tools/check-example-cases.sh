@@ -11,6 +11,8 @@ cd "$(dirname "$0")/.."
 examples=(
   "example/invoices/templates/invoice.md example/invoices/data/invoices.single.json"
   "example/letterhead/templates/letterhead.md example/letterhead/data/letter.json"
+  "example/helix-labs/templates/release-notes.md example/helix-labs/data/release-notes.json"
+  "example/helix-labs/templates/quote.md example/helix-labs/data/quote.json"
 )
 
 status=0

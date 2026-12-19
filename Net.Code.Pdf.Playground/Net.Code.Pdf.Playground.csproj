@@ -43,6 +43,15 @@
     <!-- The brand files the samples use (brand: ../brand.yml, ../../brands/northwind.yml), resolved by file name. -->
     <EmbeddedResource Include="..\example\typography\brand.yml" LogicalName="assets/brand.yml" Link="Assets\brand.yml" />
     <EmbeddedResource Include="..\example\brands\northwind.yml" LogicalName="assets/northwind.yml" Link="Assets\northwind.yml" />
+    <!-- Helix Labs (example/helix-labs): the release notes, with the brand, header graphic and IBM Plex fonts. -->
+    <EmbeddedResource Include="..\example\helix-labs\templates\release-notes.md" LogicalName="samples/helix/template.md" Link="Samples\helix.md" />
+    <EmbeddedResource Include="..\example\helix-labs\data\release-notes.json" LogicalName="samples/helix/data.json" Link="Samples\helix.json" />
+    <EmbeddedResource Include="..\example\helix-labs\helix-labs.yml" LogicalName="assets/helix-labs.yml" Link="Assets\helix-labs.yml" />
+    <EmbeddedResource Include="..\example\helix-labs\assets\helix-header.svg" LogicalName="assets/helix-header.svg" Link="Assets\helix-header.svg" />
+    <EmbeddedResource Include="..\example\fonts\IBMPlexSans\IBMPlexSans-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\fonts\IBMPlexMono\IBMPlexMono-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\fonts\IBMPlexSans\OFL.txt" LogicalName="licences/IBMPlexSans-OFL.txt" Link="Assets\IBMPlexSans-OFL.txt" />
+    <EmbeddedResource Include="..\example\fonts\IBMPlexMono\OFL.txt" LogicalName="licences/IBMPlexMono-OFL.txt" Link="Assets\IBMPlexMono-OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

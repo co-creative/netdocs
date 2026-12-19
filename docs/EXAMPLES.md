@@ -64,6 +64,19 @@ group and a shape with one opacity over its fill and outline. CI validates its P
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/data/letter.json)
 - Try it: [open the letter in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=letterhead)
 
+## Helix Labs: release notes and a quote
+
+A software start-up's two documents sharing one [brand file](https://github.com/jhgbrt/netpdf/blob/master/example/helix-labs/helix-labs.yml):
+IBM Plex Sans for text and IBM Plex Mono for code (declared and embedded), a dark indigo accent and an SVG page header
+with gradients. The release notes have tables from the data, settings in code spans and code blocks in an ordered
+list, and are **PDF/A-2b and PDF/UA-1** at once (CI validates them with veraPDF). The quote has a summary row, zebra
+item rows, totals and an acceptance table, and checks that it fits one page.
+
+- PDFs: [release-notes.pdf](https://jhgbrt.github.io/netpdf/examples/helix-labs/release-notes.pdf), [quote.pdf](https://jhgbrt.github.io/netpdf/examples/helix-labs/quote.pdf)
+- Source: [templates](https://github.com/jhgbrt/netpdf/tree/master/example/helix-labs/templates),
+  [data](https://github.com/jhgbrt/netpdf/tree/master/example/helix-labs/data)
+- Try it: [open the release notes in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=helix)
+
 ## Typography
 
 The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text, a thematic
