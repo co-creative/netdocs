@@ -7,7 +7,7 @@ commands, see the [CLI examples](templating/cli-examples.md).
 The CLI isn't published as a package yet: run it from a clone of the repository with
 `dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
-## Template render, validate, explain, schema, cases, layout, check and snapshot
+## Template render, validate, fix, explain, schema, cases, layout, check and snapshot
 
 `netpdf template render` renders one PDF per record:
 
@@ -40,10 +40,79 @@ what it looks like), `render` prints them on stderr once, however many records i
 | `--assets <dir>` | As for `render`. |
 | `--conformance <level>` | Also checks that the template can be rendered as `pdfa-2b` or `pdfa-3b`. |
 | `--warnings-as-errors` | Fails (exit code 1) when the template has warnings. |
+| `--format <text\|json>` | `text` (default): the messages below. `json`: every error and warning, with its range and fixes, as one JSON document on stdout. |
 
 After "Template is valid." it lists the template's warnings, each with its line and code, and still returns 0;
 with `--warnings-as-errors` a warning fails the command, on stderr. When the template has errors, the warnings
 follow them.
+
+With `--format json` the exit code follows the same rules, and stdout is one document:
+
+```json
+{
+  "diagnosticsVersion": 1,
+  "template": "quote.md",
+  "valid": true,
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "SETEXT_HEADING",
+      "message": "The '---' line directly under 'Total due' makes it a level-2 heading; ...",
+      "range": { "line": 4, "column": 1, "endLine": 4, "endColumn": 4 },
+      "fixes": [
+        {
+          "title": "Write it as a level-2 heading ('## ...')",
+          "safe": false,
+          "edits": [
+            { "range": { "line": 3, "column": 1, "endLine": 4, "endColumn": 4 }, "newText": "## Total due" }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`valid` is false when the template or a record has an error (warnings never make it false). Each diagnostic has a
+`severity` (`error` or `warning`), a `code` (a [warning code](templating/template-format.md#warnings), `TEMPLATE`
+for a template error, `DATA` for an error in a record of `--data`, whose message names the record), a `message`
+without the file name and line, a `range` and its `fixes`. Ranges are 1-based lines and columns, columns counted in
+UTF-16 code units, the end exclusive; an error that names no line (a missing file, a bad data file) has
+`"range": null`. A fix has a `title`, a `safe` flag and `edits`, each replacing its `range` with `newText` (`\n` for
+a line break). A fix is safe only when it is a did-you-mean with one candidate; several candidates, and every fix of
+a warning, are unsafe. `diagnosticsVersion` rises with every breaking change to this shape.
+
+`netpdf template fix --template <file>` applies the template's safe fixes and writes the template in place:
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template; it is rewritten in place. Required. |
+| `--unsafe` | Also apply the first fix of each diagnostic that has only unsafe fixes (so every warning gets its first fix). |
+| `--dry-run` | Print a unified diff of the fixes and write nothing. |
+
+It parses the template, applies the fixes of every diagnostic (edits that overlap wait for the next round), parses
+again, and repeats until no fix applies or after 10 rounds; a template that fails on its first error shows the next
+one once that is fixed. It prints each change with its line (`line 4: TEMPLATE Replace 'currncy' with 'currency'`),
+then writes the file, keeping its byte order mark and line breaks, then lists the warnings that remain. It returns 0
+when the result has no errors, and 1 with the remaining errors on stderr otherwise. `template fix` is the one
+command that changes its input without `--force`: rewriting the template is its purpose; `--dry-run` writes nothing.
+
+```text
+$ netpdf template fix --template invoice.md --dry-run
+line 1: TEMPLATE Replace 'rowsfrom' with 'rowsFrom'
+line 4: TEMPLATE Replace 'currncy' with 'currency'
+--- a/invoice.md
++++ b/invoice.md
+@@ -1,5 +1,5 @@
+-:::table rowsfrom=lines
++:::table rowsFrom=lines
+ | A |
+ |---|
+-| {{ amount | currncy:EUR }} |
++| {{ amount | currency:EUR }} |
+ :::
+Dry run: 2 fix(es) not written.
+```
 
 `netpdf template explain --template <file>` shows how the body was read: one line per block with its template
 line, its kind indented by nesting (heading with its level, paragraph, list with its type, items and tight or

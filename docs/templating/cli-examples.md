@@ -23,6 +23,20 @@ Fail on [warnings](template-format.md#warnings) too, for example in CI:
 netpdf template validate --template .\templates\invoice.md --warnings-as-errors
 ```
 
+Every error and warning with its range and fixes, as JSON (for editors and agents):
+
+```powershell
+netpdf template validate --template .\templates\invoice.md --format json
+```
+
+Apply the safe fixes (a misspelt name with one close candidate) in place, or first see them as a diff; `--unsafe`
+also applies the first fix of each warning:
+
+```powershell
+netpdf template fix --template .\templates\invoice.md --dry-run
+netpdf template fix --template .\templates\invoice.md
+```
+
 See how the body was read, one line per block, with the warnings:
 
 ```powershell

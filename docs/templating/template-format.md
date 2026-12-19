@@ -844,6 +844,25 @@ Total due
 
 `template explain --template <file>` shows how the body was read, one line per block, with the warnings.
 
+#### Fixes
+
+Every warning and error has a range (start and end line and column) and zero or more fixes: edits of the template
+text that resolve it. The playground offers them on the marker, `template validate --format json` lists them, and
+`template fix` applies them (see the [CLI reference](../CLI.md)). A fix is *safe* only when it is a did-you-mean
+with a single candidate (`currncy` becomes `currency`); a tool may apply it without asking. Every other fix is
+unsafe and is for a person or agent to choose: one fix per candidate when several names are equally close, and every
+warning fix, because a warning means the author probably meant something else:
+
+| Code | Fixes (all unsafe) |
+|---|---|
+| `SETEXT_HEADING` | Write it as an ATX heading (`## Total due`, the lines joined); or put a blank line before the underline (a divider after `---`, text after `===`). |
+| `ORDERED_LIST_START` | Escape the number (`2026\. A good year`). |
+| `INDENTED_CODE` | Remove four columns of indentation (a paragraph); or fence the lines with ```` ``` ```` (a code block that prints the same). |
+| `UNDEFINED_REFERENCE` | Escape the opening brackets (`\[note]`). |
+| `COLLAPSED_BLANK_LINES` | Remove the extra blank lines. |
+
+Fixes keep quote markers and list indentation as they are.
+
 Errors about an unknown directive, directive attribute, filter, front matter key or record field name the closest
 known name when there is one (the same letters in another case, or at most two edits away):
 `Directive 'table' does not support attribute 'rowsfrom'. Allowed: ... Did you mean 'rowsFrom'?`. Directive

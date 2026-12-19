@@ -331,6 +331,28 @@ stable `Code` (`SETEXT_HEADING`, `ORDERED_LIST_START`, `INDENTED_CODE`, `UNDEFIN
 parsing or rendering; they are computed once when the template is parsed, not per record. See
 [Warnings](template-format.md#warnings).
 
+Each warning also has a range, `Line` and `Column` to `EndLine` and `EndColumn` (1-based, columns in UTF-16 code
+units, the end exclusive), and `Fixes`: `TemplateFix` records with a `Title`, `Edits` (`TextEdit`: a range and its
+`NewText`) and `Safe`, which is false for every warning fix (a person or agent chooses).
+`warning.ToDiagnostic()` gives the warning as a `TemplateDiagnostic`, the shape errors use too.
+
+```csharp
+try
+{
+    DocumentTemplate.Parse("Total: {{ total | currncy:EUR }}\n");
+}
+catch (DocumentTemplateException ex) when (ex.Diagnostic is { } diagnostic)
+{
+    // line 1, columns 19-26; one safe fix: Replace 'currncy' with 'currency'
+    TemplateFix fix = diagnostic.Fixes.Single(fix => fix.Safe);
+}
+```
+
+A template that fails to parse has `DocumentTemplateException.Diagnostics`: one `TemplateDiagnostic` per entry of
+`Errors`, with its `Severity`, `Code` (`TEMPLATE`), range, `Message` (without the template name and line) and
+`Fixes`; `Diagnostic` is the first. A did-you-mean with one candidate is a safe fix; equally close candidates give
+one unsafe fix each. Errors raised while rendering a record have no diagnostics.
+
 ## Data Schema
 
 ```csharp
@@ -367,7 +389,8 @@ an empty path).
 ## Public API
 
 The package's public types are the ones above: `DocumentTemplate` and `DocumentTemplateException` (namespace
-`Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `TemplateWarning`, `PdfConformance`,
+`Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `TemplateWarning`, the diagnostic
+types (`TemplateDiagnostic`, `TemplateDiagnosticSeverity`, `TemplateFix`, `TextEdit`), `PdfConformance`,
 `PdfAttachment`, `AttachmentRelationship`, `RenderedDocument` and the layout report types (`LayoutReport`,
 `LayoutReportPage`, `LayoutReportBlock`, `LayoutTextRun`, `SourceSegment`, `LayoutBox`, `LayoutBlockKind`,
 `LayoutEvent`, `LayoutEventType`, `PageBreakCause`) and the check types (`CheckReport`, `CheckResult`,

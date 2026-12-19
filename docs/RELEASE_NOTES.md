@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Diagnostic fixes: errors and warnings name a range in the template (line and column to end line and column) and
+  carry fixes as text edits. A fix is safe only when it is a did-you-mean with one candidate; equally close
+  candidates and every warning fix are unsafe (`SETEXT_HEADING`: an `##` heading or a blank line before the
+  underline; `INDENTED_CODE`: unindent or fence; `ORDERED_LIST_START`, `UNDEFINED_REFERENCE`: escape;
+  `COLLAPSED_BLANK_LINES`: remove the extra lines). Library: `TemplateWarning` gains `Column`, `EndLine`, `EndColumn`,
+  `Fixes` and `ToDiagnostic()`; `DocumentTemplateException` gains `Diagnostic` and `Diagnostics` for parse errors;
+  new types `TemplateDiagnostic`, `TemplateDiagnosticSeverity`, `TemplateFix` and `TextEdit`. CLI: `template validate
+  --format json` prints every error and warning with its range and fixes; the new `template fix --template <t>
+  [--unsafe] [--dry-run]` applies the safe fixes in place (with `--unsafe` also the first fix of each diagnostic that
+  has only unsafe ones), in rounds, printing each change, or prints a unified diff. The playground marks the exact
+  range and offers the fixes as quick actions. See [Warnings](templating/template-format.md#warnings) and the
+  [CLI reference](CLI.md).
 - Edge-case records: the engine generates the records that break documents, from the template's data shape
   (declared, or inferred), each varying one field of a sample or of the minimal record and named in a `$case` field:
   long, unbroken, empty and non-ASCII strings; empty, single and many-item arrays; missing and `null` optional
