@@ -3,6 +3,16 @@
     "microsoft-learn": {
       "type": "http",
       "url": "https://learn.microsoft.com/api/mcp"
+    },
+    "roslynk": {
+      "type": "stdio",
+      "command": "dnx",
+      "args": [
+        "Roslynk",
+        "--yes",
+        "--",
+        "stdio"
+      ]
     }
   }
 }

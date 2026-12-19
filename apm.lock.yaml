@@ -1,6 +1,41 @@
-lockfile_version: '1'
-apm_version: 0.34.0
+lockfile_version: '4'
+apm_version: 1.0.0
+manifest_targets:
+- claude
+- codex
+- copilot
+- opencode
 dependencies:
+- repo_url: co-creative/agent-harness
+  name: co-creative-delivery
+  host: github.com
+  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
+  resolved_ref: v0.5.0
+  version: 0.4.0
+  virtual_path: packages/delivery
+  is_virtual: true
+  package_type: apm_package
+  deployed_files:
+  - .github/instructions/co-creative-delivery.instructions.md
+  deployed_file_hashes:
+    .github/instructions/co-creative-delivery.instructions.md: sha256:c43e9d7a494ff6938b069b9779c7ebc42a91ed69fe904f7f294125b347dc3929
+  content_hash: sha256:759520b48d2bbcc8eb5bb23b402c7a74db3ba43158b12fc74721479282dfad71
+  declared_license: MIT
+- repo_url: co-creative/agent-harness
+  name: co-creative-context
+  host: github.com
+  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
+  resolved_ref: v0.5.0
+  version: 0.4.0
+  virtual_path: packages/context
+  is_virtual: true
+  package_type: apm_package
+  deployed_files:
+  - .github/instructions/co-creative-context.instructions.md
+  deployed_file_hashes:
+    .github/instructions/co-creative-context.instructions.md: sha256:f86af413b32bb37edf5ee79172265bc875a47b1d29a560f50df045a06bb3703f
+  content_hash: sha256:e9a8b6fbf575ff2a35794c2844636f0dd1c784e9816bfb1ac301ec1cba6c16e3
+  declared_license: MIT
 - repo_url: co-creative/agent-harness
   name: co-creative-coding
   host: github.com
@@ -38,7 +73,7 @@ dependencies:
     .claude/skills/co-creative-coding/references/frontend.md: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
     .claude/skills/co-creative-coding/references/sources.md: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
     .claude/skills/co-creative-coding/references/testing.md: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
-  content_hash: sha256:e843b38f79496cc1f6a59d382510f1f1f4382abda694dfe7727c249495c23200
+  content_hash: sha256:cf37972b83fd3e19f4549806341e4ae3c878002bc9a5fb29e721809b3cb9e733
 - repo_url: co-creative/agent-harness
   name: co-creative-specs
   host: github.com
@@ -56,41 +91,7 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/co-creative-specs/SKILL.md: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
     .claude/skills/co-creative-specs/SKILL.md: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
-  content_hash: sha256:ef7c015fdaaafb03ffb7a3de99ef5a2f7f98c9db1781742722f5b280f9d2c207
-- repo_url: co-creative/agent-harness
-  name: co-creative-context
-  host: github.com
-  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
-  resolved_ref: v0.5.0
-  version: 0.4.0
-  virtual_path: packages/context
-  is_virtual: true
-  package_type: apm_package
-  deployed_files:
-  - .claude/rules/co-creative-context.md
-  - .github/instructions/co-creative-context.instructions.md
-  deployed_file_hashes:
-    .claude/rules/co-creative-context.md: sha256:2396ef15fae2d41947f4cb415048730c11e4d715e1d15b418da5a232c76585eb
-    .github/instructions/co-creative-context.instructions.md: sha256:f86af413b32bb37edf5ee79172265bc875a47b1d29a560f50df045a06bb3703f
-  content_hash: sha256:0793fc75dd023b6a6aa3b10fd0f9416eb5b1e2dfbed1a8e7a8babf7f9144c325
-  declared_license: MIT
-- repo_url: co-creative/agent-harness
-  name: co-creative-delivery
-  host: github.com
-  resolved_commit: e15b5fa910e4ed09c812307fee25ae5763ed7693
-  resolved_ref: v0.5.0
-  version: 0.4.0
-  virtual_path: packages/delivery
-  is_virtual: true
-  package_type: apm_package
-  deployed_files:
-  - .claude/rules/co-creative-delivery.md
-  - .github/instructions/co-creative-delivery.instructions.md
-  deployed_file_hashes:
-    .claude/rules/co-creative-delivery.md: sha256:45beeb1624500f07516bb5285a69ca1fb5cc82d57bb2353ae6b50aa33690b3b3
-    .github/instructions/co-creative-delivery.instructions.md: sha256:c43e9d7a494ff6938b069b9779c7ebc42a91ed69fe904f7f294125b347dc3929
-  content_hash: sha256:c2432152e72dbfc3e4fad94842a68b86cda8e64453f82e511076e852a5710e15
-  declared_license: MIT
+  content_hash: sha256:9daea64347829b9548656a7c2f63ad068f6237a033a1b7465ab7ac30c7a980ce
 - repo_url: dotnet/skills
   name: csharp-expert
   host: github.com
@@ -112,7 +113,7 @@ dependencies:
     .agents/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
     .claude/skills/csharp-expert/SKILL.md: sha256:9ed04dc09f4eb894879cd568b0661d17da379c944e841d636eff48119a262ce9
     .claude/skills/csharp-expert/references/dotnet-skills-marketplace.md: sha256:e41fa64545d59b6c51fe91edcd2f5bbe20fc0e5d92edba79c792fac8540aad19
-  content_hash: sha256:ca88325a22cfd5ff4c0391eadc7612a1127e07c10dfe96e1ff56ee1beadba66c
+  content_hash: sha256:623aac7f4112d16a185e1169834782981b5cc182c504e713d8c0cac12beb902f
 - repo_url: dotnet/skills
   name: csharp-refactoring
   host: github.com
@@ -134,35 +135,31 @@ dependencies:
     .agents/skills/csharp-refactoring/references/operation-catalog.md: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
     .claude/skills/csharp-refactoring/SKILL.md: sha256:4d7ef3b0abc08f44940565ddc336041fbde95b116c1894ba93abd455a332488c
     .claude/skills/csharp-refactoring/references/operation-catalog.md: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
-  content_hash: sha256:c9bba7479dc65efa72dd2cbf9f77a98ca36d05f9dc4b6b11e2245e5ca304caeb
+  content_hash: sha256:dd4f281157bf8e69da36e86a16d08f4b591e07f0771d1dce81dff926a282e696
+- repo_url: mrpmorris/roslynk
+  materialization_repo_url: mrpmorris/Roslynk
+  name: roslynk
+  host: github.com
+  resolved_commit: 74d12a533c90594c0ce10db914a99a4bcea37ff4
+  resolved_ref: 74d12a533c90594c0ce10db914a99a4bcea37ff4
+  version: unknown
+  virtual_path: skills/roslynk
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/roslynk
+  - .agents/skills/roslynk/SKILL.md
+  - .agents/skills/roslynk/references/tools.md
+  - .claude/skills/roslynk
+  - .claude/skills/roslynk/SKILL.md
+  - .claude/skills/roslynk/references/tools.md
+  deployed_file_hashes:
+    .agents/skills/roslynk/SKILL.md: sha256:106351ec4152a05d44de1e12c227b08231fbdefe11fdf476e2fe4a1675a4b677
+    .agents/skills/roslynk/references/tools.md: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    .claude/skills/roslynk/SKILL.md: sha256:106351ec4152a05d44de1e12c227b08231fbdefe11fdf476e2fe4a1675a4b677
+    .claude/skills/roslynk/references/tools.md: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  content_hash: sha256:a27f37ca666155c6a668cc21acd0da950ea8c5bf508d03e75816ee3cdd2992c3
 deployments:
-- kind: project-relative
-  target: claude
-  value: .claude/rules/co-creative-context.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/packages/context
-  active_owner: co-creative/agent-harness/packages/context
-  content_hash: sha256:2396ef15fae2d41947f4cb415048730c11e4d715e1d15b418da5a232c76585eb
-- kind: project-relative
-  target: claude
-  value: .claude/rules/co-creative-delivery.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/packages/delivery
-  active_owner: co-creative/agent-harness/packages/delivery
-  content_hash: sha256:45beeb1624500f07516bb5285a69ca1fb5cc82d57bb2353ae6b50aa33690b3b3
-- kind: project-relative
-  target: claude
-  value: .claude/rules/netpdf.md
-  runtime: null
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:6ac10eeb10741cd8a9945912cab32da0996dcb33035e97838121b215ace5de65
 - kind: project-relative
   target: claude
   value: .claude/skills/co-creative-coding
@@ -299,6 +296,33 @@ deployments:
   active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
   content_hash: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
 - kind: project-relative
+  target: claude
+  value: .claude/skills/roslynk
+  runtime: null
+  scope: project
+  owners:
+  - mrpmorris/roslynk/skills/roslynk
+  active_owner: mrpmorris/roslynk/skills/roslynk
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roslynk/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - mrpmorris/roslynk/skills/roslynk
+  active_owner: mrpmorris/roslynk/skills/roslynk
+  content_hash: sha256:106351ec4152a05d44de1e12c227b08231fbdefe11fdf476e2fe4a1675a4b677
+- kind: project-relative
+  target: claude
+  value: .claude/skills/roslynk/references/tools.md
+  runtime: null
+  scope: project
+  owners:
+  - mrpmorris/roslynk/skills/roslynk
+  active_owner: mrpmorris/roslynk/skills/roslynk
+  content_hash: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+- kind: project-relative
   target: codex
   value: .agents/skills/co-creative-coding
   runtime: null
@@ -434,6 +458,33 @@ deployments:
   active_owner: dotnet/skills/plugins/dotnet/skills/csharp-refactoring
   content_hash: sha256:94311ac23ea1098c130942084ceb07969f73790d59072c90b87967cbdc3b8dfa
 - kind: project-relative
+  target: codex
+  value: .agents/skills/roslynk
+  runtime: null
+  scope: project
+  owners:
+  - mrpmorris/roslynk/skills/roslynk
+  active_owner: mrpmorris/roslynk/skills/roslynk
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/roslynk/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - mrpmorris/roslynk/skills/roslynk
+  active_owner: mrpmorris/roslynk/skills/roslynk
+  content_hash: sha256:106351ec4152a05d44de1e12c227b08231fbdefe11fdf476e2fe4a1675a4b677
+- kind: project-relative
+  target: codex
+  value: .agents/skills/roslynk/references/tools.md
+  runtime: null
+  scope: project
+  owners:
+  - mrpmorris/roslynk/skills/roslynk
+  active_owner: mrpmorris/roslynk/skills/roslynk
+  content_hash: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+- kind: project-relative
   target: copilot
   value: .github/instructions/co-creative-context.instructions.md
   runtime: null
@@ -459,7 +510,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:f61c947faef9fa9d714469eaec2fa652f5e2b5da01026164adfe4c4ffb02bdfc
+  content_hash: sha256:5d543714f45423cd6a31abd3d017f6b411d781553fc768140debce106c395cf3
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -468,7 +519,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: null
+  content_hash: sha256:d2772832e36d4a259be991a0c9319f07f31f342e0bb8cbaf956538aff31ab6c4
+- kind: uri
+  target: mcp
+  value: roslynk
+  runtime: claude
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:d79c61c2c6b97cf13db6ddb0eeb94ea948d60fd4a6d91fed6cf6b2042b2c78fb
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -477,7 +537,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: null
+  content_hash: sha256:93099150ef6fe93063eff7c77644e10b6f630cdb278ca89c1533d16c767098ad
+- kind: uri
+  target: mcp
+  value: roslynk
+  runtime: codex
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:897901de8ad88ae3999eaef73d5c8fa209746bb43240af2a40e181afb4ccfb09
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -486,7 +555,16 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: null
+  content_hash: sha256:d2772832e36d4a259be991a0c9319f07f31f342e0bb8cbaf956538aff31ab6c4
+- kind: uri
+  target: mcp
+  value: roslynk
+  runtime: copilot
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:d79c61c2c6b97cf13db6ddb0eeb94ea948d60fd4a6d91fed6cf6b2042b2c78fb
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -495,27 +573,49 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: null
+  content_hash: sha256:e846026ad481f7c40e51a34a557a88c3afbf213844ef0827dbd3d422b9e0785a
+- kind: uri
+  target: mcp
+  value: roslynk
+  runtime: opencode
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:8023807aee20c9c8b3106fe4732d79477bdc675224b1d605fad2759ac48ee9e2
 mcp_servers:
 - microsoft-learn
+- roslynk
 mcp_configs:
   microsoft-learn:
     name: microsoft-learn
     transport: http
     registry: false
     url: https://learn.microsoft.com/api/mcp
+  roslynk:
+    name: roslynk
+    transport: stdio
+    args:
+    - Roslynk
+    - --yes
+    - --
+    - stdio
+    registry: false
+    command: dnx
 mcp_target_servers:
   claude:
   - microsoft-learn
+  - roslynk
   codex:
   - microsoft-learn
+  - roslynk
   copilot:
   - microsoft-learn
+  - roslynk
   opencode:
   - microsoft-learn
+  - roslynk
 local_deployed_files:
-- .claude/rules/netpdf.md
 - .github/instructions/netpdf.instructions.md
 local_deployed_file_hashes:
-  .claude/rules/netpdf.md: sha256:6ac10eeb10741cd8a9945912cab32da0996dcb33035e97838121b215ace5de65
-  .github/instructions/netpdf.instructions.md: sha256:f61c947faef9fa9d714469eaec2fa652f5e2b5da01026164adfe4c4ffb02bdfc
+  .github/instructions/netpdf.instructions.md: sha256:5d543714f45423cd6a31abd3d017f6b411d781553fc768140debce106c395cf3

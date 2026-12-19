@@ -109,8 +109,8 @@ co-creative rules so that onboarding later is a small step.
 - New material decisions are OpenSpec changes in `openspec/` (skill `co-creative-specs`), not new ADRs.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), one logical change
   per commit.
-- Harness: `apm install` then `apm compile` with **APM 0.34.0** (not 0.35.0). Edit this file, not the generated
-  `AGENTS.md`, `CLAUDE.md`, `.claude/rules/` or `.github/instructions/`.
+- Harness: `apm install` then `apm compile` with **APM 1.0.0**. Edit this file, not the generated
+  `AGENTS.md`, `CLAUDE.md` or `.github/instructions/`.
 
 ## Pending onboarding (decisions for the owner; don't do these on your own)
 

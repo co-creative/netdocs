@@ -4,6 +4,17 @@
       "type": "remote",
       "enabled": true,
       "url": "https://learn.microsoft.com/api/mcp"
+    },
+    "roslynk": {
+      "type": "local",
+      "enabled": true,
+      "command": [
+        "dnx",
+        "Roslynk",
+        "--yes",
+        "--",
+        "stdio"
+      ]
     }
   }
 }

@@ -1,7 +1,6 @@
 name: netpdf
 version: 1.0.0
-description: Agent context for netpdf (PDF CLI and templating library; not yet 
-  onboarded on the co-creative platform)
+description: Agent context for netpdf (PDF CLI and templating library; not yet onboarded on the co-creative platform)
 # Owned by this repository. A library takes only the harness parts that apply: no platform/app, UI or Azure skills.
 targets:
   - claude
@@ -17,8 +16,14 @@ dependencies:
   # Official .NET skills, pinned to the same commit as the harness.
     - dotnet/skills/plugins/dotnet/skills/csharp-expert#96c3d68dad2855e3ab5178aa1a262789d86a1466
     - dotnet/skills/plugins/dotnet/skills/csharp-refactoring#96c3d68dad2855e3ab5178aa1a262789d86a1466
+    - mrpmorris/Roslynk/skills/roslynk#74d12a533c90594c0ce10db914a99a4bcea37ff4
   mcp:
     - name: microsoft-learn
       registry: false
       transport: http
       url: https://learn.microsoft.com/api/mcp
+    - name: roslynk
+      registry: false
+      transport: stdio
+      command: dnx
+      args: [Roslynk, --yes, --, stdio]
