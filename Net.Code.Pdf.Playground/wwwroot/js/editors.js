@@ -138,11 +138,48 @@ function diagnose() {
   return diagnosis.result;
 }
 
+// A diagnostic's range (1-based line and UTF-16 column, end exclusive) as offsets in the editor; the whole line
+// without one.
+function offsets(doc, item) {
+  const lineAt = number => doc.line(Math.min(Math.max(number, 1), doc.lines));
+  if (!item.range) {
+    const line = lineAt(item.line);
+    return { from: line.from, to: line.to };
+  }
+  const position = (number, column) => {
+    const line = lineAt(number);
+    return Math.min(line.from + Math.max(column, 1) - 1, line.to);
+  };
+  const from = position(item.range.line, item.range.column);
+  return { from, to: Math.max(from, position(item.range.endLine, item.range.endColumn)) };
+}
+
+// A fix's edits as one change, from positions in the text the diagnosis was made on; nothing when that text has
+// changed since (the markers are about to be replaced).
+function fixAction(fix, diagnosedText) {
+  return {
+    name: fix.title,
+    apply(view) {
+      const doc = view.state.doc;
+      if (doc.toString() !== diagnosedText) return;
+      const changes = fix.edits.map(edit => {
+        const { from, to } = offsets(doc, { range: edit });
+        return { from, to, insert: edit.newText };
+      });
+      view.dispatch({ changes, userEvent: "input.fix" });
+      view.focus();
+    },
+  };
+}
+
 function toMarkers(view, diagnostics) {
   const doc = view.state.doc;
+  const text = doc.toString();
   return diagnostics.map(item => {
-    const line = doc.line(Math.min(Math.max(item.line, 1), doc.lines));
-    return { from: line.from, to: line.to, severity: item.severity, source: item.code, message: item.message };
+    const { from, to } = offsets(doc, item);
+    const marker = { from, to, severity: item.severity, source: item.code, message: item.message };
+    if (item.fixes && item.fixes.length) marker.actions = item.fixes.map(fix => fixAction(fix, text));
+    return marker;
   });
 }
 

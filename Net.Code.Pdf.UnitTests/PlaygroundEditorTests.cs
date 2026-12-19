@@ -76,6 +76,35 @@ public sealed partial class PlaygroundEditorTests
     }
 
     [Fact]
+    public void Diagnose_GivesRangesAndFixes_ForQuickActions()
+    {
+        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+
+        using var json = JsonDocument.Parse(bridge.Diagnose("Total: {{ total | currncy:EUR }}\n", "[{}]"));
+
+        var item = Assert.Single(json.RootElement.EnumerateArray());
+        var range = item.GetProperty("range");
+        Assert.Equal((1, 19, 1, 26), (range.GetProperty("line").GetInt32(), range.GetProperty("column").GetInt32(), range.GetProperty("endLine").GetInt32(), range.GetProperty("endColumn").GetInt32()));
+        var fix = Assert.Single(item.GetProperty("fixes").EnumerateArray());
+        Assert.Equal("Replace 'currncy' with 'currency'", fix.GetProperty("title").GetString());
+        Assert.True(fix.GetProperty("safe").GetBoolean());
+        var edit = Assert.Single(fix.GetProperty("edits").EnumerateArray());
+        Assert.Equal((1, 19, 1, 26, "currency"), (edit.GetProperty("line").GetInt32(), edit.GetProperty("column").GetInt32(), edit.GetProperty("endLine").GetInt32(), edit.GetProperty("endColumn").GetInt32(), edit.GetProperty("newText").GetString()));
+    }
+
+    [Fact]
+    public void Diagnose_DataDiagnostics_HaveNoRange()
+    {
+        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+
+        using var json = JsonDocument.Parse(bridge.Diagnose("# T\n", "[\n  { \"a\": 1 }\n"));
+
+        var item = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("range").ValueKind);
+        Assert.Empty(item.GetProperty("fixes").EnumerateArray());
+    }
+
+    [Fact]
     public void Diagnose_EverySample_HasNoErrors()
     {
         var bridge = new EditorBridge((_, _) => Task.CompletedTask);

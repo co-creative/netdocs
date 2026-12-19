@@ -52,7 +52,10 @@ public sealed class EditorBridge(Func<string, string, Task> textChanged)
 
     /// <summary>
     /// The template's and the data's errors and warnings, as a JSON array of
-    /// <c>{ target: "template" | "data", line, severity: "error" | "warning", code, message }</c>.
+    /// <c>{ target: "template" | "data", line, severity: "error" | "warning", code, message, range, fixes }</c>:
+    /// <c>range</c> is <c>{ line, column, endLine, endColumn }</c> (1-based, UTF-16 columns, end exclusive) or null for
+    /// the whole line; <c>fixes</c> are <c>{ title, safe, edits: [{ line, column, endLine, endColumn, newText }] }</c>,
+    /// offered as quick actions.
     /// </summary>
     [JSInvokable]
     public string Diagnose(string template, string data)
@@ -69,11 +72,50 @@ public sealed class EditorBridge(Func<string, string, Task> textChanged)
                 writer.WriteString("severity", diagnostic.Severity.ToString().ToLowerInvariant());
                 writer.WriteString("code", diagnostic.Code);
                 writer.WriteString("message", diagnostic.Message);
+                if (diagnostic.Range is { } range)
+                {
+                    writer.WriteStartObject("range");
+                    WritePosition(writer, range.Line, range.Column, range.EndLine, range.EndColumn);
+                    writer.WriteEndObject();
+                }
+                else
+                {
+                    writer.WriteNull("range");
+                }
+
+                writer.WriteStartArray("fixes");
+                foreach (var fix in diagnostic.Fixes)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("title", fix.Title);
+                    writer.WriteBoolean("safe", fix.Safe);
+                    writer.WriteStartArray("edits");
+                    foreach (var edit in fix.Edits)
+                    {
+                        writer.WriteStartObject();
+                        WritePosition(writer, edit.Line, edit.Column, edit.EndLine, edit.EndColumn);
+                        writer.WriteString("newText", edit.NewText);
+                        writer.WriteEndObject();
+                    }
+
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
+                }
+
+                writer.WriteEndArray();
                 writer.WriteEndObject();
             }
 
             writer.WriteEndArray();
         });
+    }
+
+    private static void WritePosition(Utf8JsonWriter writer, int line, int column, int endLine, int endColumn)
+    {
+        writer.WriteNumber("line", line);
+        writer.WriteNumber("column", column);
+        writer.WriteNumber("endLine", endLine);
+        writer.WriteNumber("endColumn", endColumn);
     }
 
     private static string Write(Action<Utf8JsonWriter> write)
