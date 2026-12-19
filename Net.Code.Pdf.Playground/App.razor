@@ -136,7 +136,7 @@
     <output id="source-info" class="source-info" aria-live="polite"></output>
 
     <div class="review">
-      <details open="@_panelOpen" @ontoggle="PanelToggled">
+      <details open>
         <summary>Layout and checks <span class="count">@PanelSummary()</span></summary>
         <ul class="findings" aria-label="Layout events and check results">
           @foreach (var item in _findings)
@@ -214,7 +214,6 @@
     private int _eventCount;
     private int _checkCount;
     private int _failedChecks;
-    private bool _panelOpen;
 
     private List<PlaygroundComment> _comments = [];
     private bool _commentsChanged = true;
@@ -298,7 +297,6 @@
             _eventCount = preview.Report.Events.Count;
             _checkCount = preview.Checks?.Results.Count ?? 0;
             _failedChecks = preview.Checks?.Failures.Count() ?? 0;
-            _panelOpen |= _failedChecks > 0 || preview.Report.Events.Any(e => e.Type == LayoutEventType.Overflow);
             _status = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{_pageCount} {(_pageCount == 1 ? "page" : "pages")} in {watch.ElapsedMilliseconds} ms");
@@ -309,13 +307,20 @@
 
     private static IReadOnlyList<Finding> Findings(LayoutReport report, CheckReport? checks)
     {
+        // Failed checks first (one item per failure), then the passed and skipped ones, then the layout events.
         var findings = new List<Finding>();
         foreach (var failed in checks?.Failures ?? [])
         {
             foreach (var failure in failed.Failures.DefaultIfEmpty(new CheckFailure(null, failed.Line, null, failed.Message ?? "failed")))
             {
-                findings.Add(new Finding("CHECK " + failed.Name, Where(failure.Page, failure.Line ?? failed.Line, failure.DataPath), failure.Message, "error", failure.Page, null, failure.Line ?? failed.Line));
+                findings.Add(new Finding("FAILED " + failed.Name, Where(failure.Page, failure.Line ?? failed.Line, failure.DataPath), failure.Message, "error", failure.Page, null, failure.Line ?? failed.Line));
             }
+        }
+
+        foreach (var result in checks?.Results.Where(result => result.Outcome != CheckOutcome.Failed) ?? [])
+        {
+            var outcome = result.Outcome == CheckOutcome.Passed ? "PASSED " : "SKIPPED ";
+            findings.Add(new Finding(outcome + result.Name, Where(null, result.Line, null), result.Message ?? "The check passed.", "info", null, null, result.Line));
         }
 
         foreach (var e in report.Events)
@@ -363,8 +368,6 @@
         return string.Join(" · ", parts);
     }
 
-    private void PanelToggled() => _panelOpen = !_panelOpen;
-
     // Sends the pages that changed, the font faces when they changed, and the comments when they changed.
     private async Task ShowPages()
     {
@@ -387,14 +390,17 @@
                 }
             }
 
-            var fonts = string.Equals(_shownFonts, _fonts, StringComparison.Ordinal) ? null : _fonts;
-            if (indexes.Count > 0 || fonts is not null || _shownPages.Length != _pages.Length)
+            // Recorded as shown before the await: a preview that lands meanwhile is compared with these pages.
+            var pages = _pages;
+            var allFonts = _fonts;
+            var fonts = string.Equals(_shownFonts, allFonts, StringComparison.Ordinal) ? null : allFonts;
+            var resize = _shownPages.Length != pages.Length;
+            _shownPages = pages;
+            _shownFonts = allFonts;
+            if (indexes.Count > 0 || fonts is not null || resize)
             {
-                await Preview("update", _pages.Length, indexes.ToArray(), svgs.ToArray(), fonts);
+                await Preview("update", pages.Length, indexes.ToArray(), svgs.ToArray(), fonts);
             }
-
-            _shownPages = _pages;
-            _shownFonts = _fonts;
         }
 
         await Preview("setStale", _error is not null);
@@ -425,7 +431,7 @@
         var token = _typing.Token;
         try
         {
-            await Task.Delay(300, token);
+            await Task.Delay(400, token);
         }
         catch (TaskCanceledException)
         {

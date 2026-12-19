@@ -74,6 +74,7 @@ export function update(count, indexes, svgs, fontFaces) {
     page.replaceChildren(sheet, overlay);
   });
   hovered = null;
+  for (const page of host.children) layer(page, "hover")?.replaceChildren();
   host.classList.remove("stale");
   drawHighlight();
   drawComments();
