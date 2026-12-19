@@ -55,7 +55,8 @@ their results. Each item SHALL be clickable and SHALL highlight its region on it
 - **THEN** the panel lists an `OVERFLOW` event, and clicking it highlights the cell and moves the editor to the table
 
 ### Requirement: Pinned comments
-The user SHALL be able to draw a box on a page and attach a comment to it. A comment SHALL record the page, the box in
+The user SHALL be able to select a box on a page by clicking its two corners or dragging, cancel the selection with Escape,
+and attach a comment to it. A comment SHALL record the page, the box in
 points, the template lines and data paths of the texts inside the box, and the text the user wrote. Comments SHALL be
 kept in the share link with the template and data, and SHALL be restored when the link is opened.
 

@@ -109,7 +109,7 @@
         <output class="status error-flag" aria-live="polite">Not rendered @(_pageCount > 0 ? "· showing the last pages that rendered" : "")</output>
       }
       <span class="actions">
-        <button type="button" aria-pressed="@(_commenting ? "true" : "false")" title="Drag a box on a page to pin a comment to it" @onclick="ToggleCommenting">@(_commenting ? "Commenting…" : "Comment")</button>
+        <button type="button" aria-pressed="@(_commenting ? "true" : "false")" title="Click two corners on a page to pin a comment" @onclick="ToggleCommenting">@(_commenting ? "Commenting…" : "Comment")</button>
         <button type="button" @onclick="CopyLink">@(_copied ? "Link copied" : "Copy link")</button>
         <button type="button" class="primary" disabled="@(_error is not null)" title="Renders the PDF of the template and data the preview shows" @onclick="Download">Download PDF</button>
       </span>
@@ -155,7 +155,7 @@
         <summary>Comments <span class="count">@_comments.Count</span></summary>
         @if (_comments.Count == 0)
         {
-          <p class="hint">Click Comment, then drag a box on a page. A comment keeps the page, the box and the template lines and data paths inside it; the link keeps the comments.</p>
+          <p class="hint">Click Comment, then click two corners of a box on a page. Press Escape to cancel. A comment keeps the page, the box and the template lines and data paths inside it; the link keeps the comments.</p>
         }
         else
         {

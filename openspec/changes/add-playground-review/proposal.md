@@ -23,7 +23,8 @@ update in place, so they make a better live preview, and the same view carries t
   separate review mode: the live preview is the review view.
 - **Layout and check panel:** the layout events and check results of the current record, each one clickable to its
   page region and template line.
-- **Pinned comments:** the user drags a box on a page and writes a comment. A comment stores the page, the box, and
+- **Pinned comments:** the user clicks two corners of a box on a page (or drags it) and writes a comment. Escape cancels
+  a draft. A comment stores the page, the box, and
   the template lines and data paths of the content inside it. Comments stay in the share link.
 - **Hand-off:** "Copy for agent" copies the comments as a short Markdown list (one comment per item with page, lines,
   data paths and the user's text); "Download review.json" saves them as JSON, the same shape the CLI and MCP tools can

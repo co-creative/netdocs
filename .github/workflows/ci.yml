@@ -19,6 +19,7 @@ jobs:
           global-json-file: global.json
       - run: dotnet build Net.Code.Pdf.slnx -c Release
       - run: dotnet test Net.Code.Pdf.slnx -c Release --no-build
+      - run: node tools/playground-editor/preview.test.cjs
       # specs/template-checks: every example with checks passes them on its data (exit code 1 on a failed check).
       - name: Check the examples
         shell: bash

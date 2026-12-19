@@ -27,6 +27,13 @@ export function init(dotnet) {
   host.addEventListener("pointerleave", () => setHover(null));
   host.addEventListener("pointerdown", onPointerDown);
   host.addEventListener("pointerup", onPointerUp);
+  host.addEventListener("pointercancel", cancelDraft);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && (drag || host.querySelector(".comment-form"))) {
+      event.preventDefault();
+      cancelDraft();
+    }
+  }, true);
   onCursorLine(line => {
     cursorLine = line;
     drawHighlight();
@@ -39,6 +46,11 @@ export function init(dotnet) {
  */
 export function update(count, indexes, svgs, fontFaces) {
   if (!host) return;
+  if ((drag && (Number(drag.page.dataset.page) > count || indexes.includes(Number(drag.page.dataset.page) - 1))) ||
+      [...host.querySelectorAll(".comment-form")].some(form => {
+        const page = Number(form.closest(".page").dataset.page);
+        return page > count || indexes.includes(page - 1);
+      })) cancelDraft();
   if (fontFaces !== null && fontFaces !== undefined) {
     let style = document.getElementById("preview-fonts");
     if (!style) {
@@ -209,8 +221,15 @@ function blockLine(line) {
 
 function onPointerDown(event) {
   if (!commenting || event.button !== 0) return;
+  if (event.target.closest?.(".comment-form")) return;
+  if (drag) {
+    moveDraft(event);
+    finishDraft();
+    event.preventDefault();
+    return;
+  }
   const page = event.target.closest?.(".page");
-  if (!page || event.target.closest(".comment-form")) return;
+  if (!page) return;
   cancelDraft();
   const sheet = page.querySelector("svg.sheet");
   const start = toPoint(sheet, event);
@@ -233,13 +252,17 @@ function moveDraft(event) {
 
 function onPointerUp(event) {
   if (!drag) return;
-  host.releasePointerCapture?.(event.pointerId);
+  if (host.hasPointerCapture(event.pointerId)) host.releasePointerCapture(event.pointerId);
+  moveDraft(event);
+  // A click starts a box; a drag still finishes it on release.
+  if (drag.box.width < 4 || drag.box.height < 4) return;
+  finishDraft();
+}
+
+function finishDraft() {
   const { page, sheet, box } = drag;
+  if (box.width < 4 || box.height < 4) return;
   drag = null;
-  if (box.width < 4 || box.height < 4) {
-    cancelDraft();
-    return;
-  }
   openForm(page, sheet, box);
 }
 
@@ -276,7 +299,6 @@ function openForm(page, sheet, box) {
     bridge?.invokeMethodAsync("AddComment", JSON.stringify(comment));
   });
   text.addEventListener("keydown", event => {
-    if (event.key === "Escape") cancelDraft();
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) form.requestSubmit();
   });
   form.append(label, save, cancel);

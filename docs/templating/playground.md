@@ -39,7 +39,7 @@ from one layout.
 
 ## Comments for an agent
 
-Click **Comment** and drag a box on a page, then write what is wrong and pin it. A comment keeps the page, the box in
+Click **Comment**, then click two corners of a box on a page (or drag a box). Press Escape to cancel. Write what is wrong and pin it. A comment keeps the page, the box in
 points, the template lines and data paths of the texts the box touches, and your text, so it still points at the right
 place after you keep editing. Comments are numbered on the pages and listed under the preview; **Copy link** keeps
 them with the template and data.

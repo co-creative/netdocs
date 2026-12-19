@@ -13,16 +13,14 @@
 
 Checked by hand in Edge on Windows on the published playground (2026-12-19): in-place update with the scroll kept,
 click to line, the PDF tab and Download, and "Copy for agent" work (2.0 done). Still to check: the cursor-line
-highlight (2.1), the events and checks panel (2.2), "Download review.json" (2.4). Pinning comments is broken (2.3, see
-follow-ups). The Claude in Chrome extension can't reach `localhost` or the Pages site (organization policy), so these
+highlight (2.1), the events and checks panel (2.2), "Download review.json" (2.4). The owner confirmed pinning works;
+the earlier report that it was broken was mistaken. The Claude in Chrome extension can't reach `localhost` or the Pages site (organization policy), so these
 checks are manual.
 
 ## Follow-ups
 
-- [ ] F.1 Pinning comments doesn't work in Edge (it did once, before `fix(playground): reset the theme's icon stroke`,
-  which only changes paint, so probably unrelated). Find out which step fails (does "Commenting…" show, does the
-  dashed box appear while dragging, does the Pin form open, console errors), fix it, then re-check 2.3 and the
-  `review.json` download.
+- [ ] F.1 Two-click selection, Escape and dragging are implemented and covered by `preview.test.cjs`; verify them in a
+  browser and check 2.3 and the `review.json` download.
 - [ ] F.2 Preview latency is about 1 s after an edit: a fixed 400 ms wait (`Task.Delay(400)` in `App.razor`) plus the
   render in interpreted WebAssembly. Read the "N pages in X ms" status first; then shorten the wait (about 150 ms) if a
   render stays well under it, and consider `RunAOTCompilation` for the playground (needs the `wasm-tools` workload in
