@@ -117,6 +117,13 @@ jobs:
           --data example/markdown/data/release.json
           --output "$RUNNER_TEMP/samples/release-note.pdfa-2b.pdf"
           --conformance pdfa-2b
+      # Tagged and accessible: the notice declares accessibility: pdfua-1 and conformance: pdfa-2b.
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/accessible/templates/notice.md
+          --data example/accessible/data/notice.json
+          --output "$RUNNER_TEMP/samples/notice.pdfua-1.pdfa-2b.pdf"
       # The image is pinned by digest. The step doesn't rely on veraPDF's exit code alone: the text report must have
       # one "PASS <file> <flavour>" line per sample and no "FAIL" line.
       - name: Validate the PDF/A samples with veraPDF
@@ -125,13 +132,26 @@ jobs:
           samples=(
             /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf /data/invoice.fullfont.pdfa-2b.pdf
             /data/typography-lato.pdfa-3b.pdf /data/letter.pdfa-2b.pdf /data/release-note.pdfa-2b.pdf
+            /data/notice.pdfua-1.pdfa-2b.pdf
           )
           docker run --rm -v "$RUNNER_TEMP/samples:/data" \
             verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb \
             --format text -v "${samples[@]}" | tee "$RUNNER_TEMP/verapdf.txt"
-          passed=$(grep -c '^PASS ' "$RUNNER_TEMP/verapdf.txt" || true)
+          # Count the PDF/A flavours only: veraPDF also reports "ua1" for the PDF/UA sample, which it detects too.
+          passed=$(grep -c '^PASS .* [23]b$' "$RUNNER_TEMP/verapdf.txt" || true)
           if grep -q '^FAIL ' "$RUNNER_TEMP/verapdf.txt" || [ "$passed" -ne "${#samples[@]}" ]; then
             echo "::error::veraPDF reported $passed of ${#samples[@]} samples as compliant."
+            exit 1
+          fi
+      # The PDF/UA sample again, against the PDF/UA-1 profile: one "PASS <file> ua1" line and no "FAIL" line.
+      - name: Validate the PDF/UA sample with veraPDF
+        shell: bash
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/samples:/data" \
+            verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb \
+            --flavour ua1 --format text -v /data/notice.pdfua-1.pdfa-2b.pdf | tee "$RUNNER_TEMP/verapdf-ua.txt"
+          if grep -q '^FAIL ' "$RUNNER_TEMP/verapdf-ua.txt" || [ "$(grep -c '^PASS .* ua1$' "$RUNNER_TEMP/verapdf-ua.txt" || true)" -ne 1 ]; then
+            echo "::error::veraPDF didn't report the PDF/UA sample as compliant with PDF/UA-1."
             exit 1
           fi
       # For the manual check in PDF readers (attachment visible and extractable).
