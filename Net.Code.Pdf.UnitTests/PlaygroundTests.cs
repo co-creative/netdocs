@@ -19,7 +19,7 @@ public sealed class PlaygroundTests
         }
 
         // PDF/A needs embedded fonts: the samples that declare Lato (and JetBrains Mono for code).
-        foreach (var name in new[] { "invoice", "typography", "letterhead", "markdown", "helix", "aurora" })
+        foreach (var name in new[] { "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison" })
         {
             data.Add(name, PdfConformance.PdfA2B);
             data.Add(name, PdfConformance.PdfA3B);
@@ -48,7 +48,7 @@ public sealed class PlaygroundTests
     [Fact]
     public void Samples_IncludeTheQuoteInvoiceAndTypography_WithTheirAssets()
     {
-        Assert.Equal(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora"], Samples.All.Select(sample => sample.Name));
+        Assert.Equal(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison"], Samples.All.Select(sample => sample.Name));
         Assert.Contains("Lato-Regular.ttf", Samples.Assets.Keys);
         Assert.Contains("JetBrainsMono-Regular.ttf", Samples.Assets.Keys);
         Assert.Contains("mark.svg", Samples.Assets.Keys);

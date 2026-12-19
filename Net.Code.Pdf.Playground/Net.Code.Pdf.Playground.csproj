@@ -61,6 +61,13 @@
     <EmbeddedResource Include="..\example\fonts\DMSerifDisplay\DMSerifDisplay-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\example\fonts\SourceSans3\OFL.txt" LogicalName="licences/SourceSans3-OFL.txt" Link="Assets\SourceSans3-OFL.txt" />
     <EmbeddedResource Include="..\example\fonts\DMSerifDisplay\OFL.txt" LogicalName="licences/DMSerifDisplay-OFL.txt" Link="Assets\DMSerifDisplay-OFL.txt" />
+    <!-- Maison Verte (example/maison-verte): the menu, with the brand, art and Fraunces. -->
+    <EmbeddedResource Include="..\example\maison-verte\templates\menu.md" LogicalName="samples/maison/template.md" Link="Samples\maison.md" />
+    <EmbeddedResource Include="..\example\maison-verte\data\menu.json" LogicalName="samples/maison/data.json" Link="Samples\maison.json" />
+    <EmbeddedResource Include="..\example\maison-verte\maison-verte.yml" LogicalName="assets/maison-verte.yml" Link="Assets\maison-verte.yml" />
+    <EmbeddedResource Include="..\example\maison-verte\assets\maison-verte-*.svg" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\fonts\Fraunces\Fraunces9pt-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\fonts\Fraunces\OFL.txt" LogicalName="licences/Fraunces-OFL.txt" Link="Assets\Fraunces-OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

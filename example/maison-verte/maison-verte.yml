@@ -1,0 +1,21 @@
+# Maison Verte's look, shared by its menu and its invitations. Font paths are relative to this file.
+# Fraunces in its 9 pt optical size (made for text) in three faces, centred paragraphs, an olive accent colour and the
+# fr-BE culture: prices as '24,00 €', dates as 'samedi 13 février 2027'.
+culture: fr-BE
+fonts:
+  Fraunces:
+    regular: ../fonts/Fraunces/Fraunces9pt-Regular.ttf
+    italic: ../fonts/Fraunces/Fraunces9pt-Italic.ttf
+    bold: ../fonts/Fraunces/Fraunces9pt-SemiBold.ttf
+page:
+  size: A4
+  marginsCm: [2.4, 3.2, 2.8, 3.2]
+theme:
+  fontName: Fraunces
+  fontSize: 11
+  accentColor: "#5B6B2F"
+  footerText: "Maison Verte · rue des Chartreux 12, 1000 Bruxelles · maison-verte.example"
+  pageNumberText: ""
+defaults:
+  paragraph:
+    alignment: center

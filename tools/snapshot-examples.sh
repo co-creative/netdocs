@@ -25,6 +25,8 @@ examples=(
   "example/helix-labs/templates/quote.md|example/helix-labs/data/quote.json|example/helix-labs/snapshots/quote|"
   "example/aurora-studio/templates/proposal.md|example/aurora-studio/data/proposal.json|example/aurora-studio/snapshots/proposal|"
   "example/aurora-studio/templates/invoice.md|example/aurora-studio/data/invoice.json|example/aurora-studio/snapshots/invoice|"
+  "example/maison-verte/templates/menu.md|example/maison-verte/data/menu.json|example/maison-verte/snapshots/menu|"
+  "example/maison-verte/templates/invitation.md|example/maison-verte/data/invitation.json|example/maison-verte/snapshots/invitation|invitation-{id}"
 )
 
 status=0

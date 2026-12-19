@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="6cm" height="0.5cm" viewBox="0 0 170 14">
+  <!-- Maison Verte (fictional): a divider. Two fine rules fading out towards the ends (linear gradients) and a leaf
+       with an olive in the middle. -->
+  <defs>
+    <linearGradient id="left" x1="0" y1="0" x2="70" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#5B6B2F"/>
+    </linearGradient>
+    <linearGradient id="right" x1="100" y1="0" x2="170" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B6B2F"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="6.5" width="70" height="1" fill="url(#left)"/>
+  <rect x="100" y="6.5" width="70" height="1" fill="url(#right)"/>
+  <path d="M74 7 C78 2 86 2 90 7 C86 12 78 12 74 7 Z" fill="#6B7B35"/>
+  <circle cx="95" cy="7" r="3" fill="#5B6B2F"/>
+</svg>

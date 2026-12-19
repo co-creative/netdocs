@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="64" viewBox="0 0 120 64">
+  <!-- Maison Verte (fictional): an olive branch. A curved stem, leaves in a linear gradient (reused with 'use'), and
+       olives in a radial gradient with a highlight. -->
+  <defs>
+    <linearGradient id="leaf" x1="0" y1="-5" x2="0" y2="5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8A9A4B"/>
+      <stop offset="1" stop-color="#4E5D23"/>
+    </linearGradient>
+    <radialGradient id="olive" cx="-1.5" cy="-2" r="7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A3AE5E"/>
+      <stop offset="0.6" stop-color="#5B6B2F"/>
+      <stop offset="1" stop-color="#3A4519"/>
+    </radialGradient>
+    <path id="l" d="M0 0 C6 -5 16 -5 22 0 C16 5 6 5 0 0 Z" fill="url(#leaf)"/>
+    <g id="o">
+      <ellipse cx="0" cy="0" rx="4.6" ry="6" fill="url(#olive)"/>
+      <ellipse cx="-1.6" cy="-2.4" rx="1.1" ry="1.6" fill="#FFFFFF" opacity="0.35"/>
+    </g>
+  </defs>
+  <path d="M8 46 C34 40 64 30 112 14" fill="none" stroke="#5B6B2F" stroke-width="1.8" stroke-linecap="round"/>
+  <use href="#l" transform="translate(22 42) rotate(-150)"/>
+  <use href="#l" transform="translate(30 40) rotate(-40)"/>
+  <use href="#l" transform="translate(46 36) rotate(-160)"/>
+  <use href="#l" transform="translate(54 33) rotate(-30)"/>
+  <use href="#l" transform="translate(72 27) rotate(-165)"/>
+  <use href="#l" transform="translate(80 24) rotate(-25)"/>
+  <use href="#l" transform="translate(96 19) rotate(-175)"/>
+  <use href="#l" transform="translate(110 14) rotate(-15)"/>
+  <use href="#o" transform="translate(40 46) rotate(-15)"/>
+  <use href="#o" transform="translate(66 39) rotate(-20)"/>
+</svg>

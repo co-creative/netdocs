@@ -1,0 +1,38 @@
+[
+  {
+    "id": "dumont",
+    "guest": "Madame Hélène Dumont",
+    "event": "Dîner des vignerons",
+    "starts": "2027-02-13T19:30:00",
+    "winemaker": { "name": "Mathieu Roussel", "domain": "Domaine des Coteaux Clairs", "region": "Loire" },
+    "courses": [
+      { "course": "Mise en bouche", "dish": "Gougères au comté", "wine": "Crémant de Loire brut" },
+      { "course": "Entrée", "dish": "Saint-Jacques snackées, beurre noisette", "wine": "Vouvray sec 2022" },
+      { "course": "Plat", "dish": "Pigeonneau rôti, jus aux griottes", "wine": "Chinon « Les Graviers » 2020" },
+      { "course": "Fromage", "dish": "Sainte-Maure affiné", "wine": "Sancerre 2023" },
+      { "course": "Dessert", "dish": "Poire pochée au vin, sabayon", "wine": "Coteaux du Layon 2018" }
+    ],
+    "price": 95,
+    "seats": 28,
+    "rsvpBy": "2027-02-05",
+    "rsvpEmail": "reservation@maison-verte.example"
+  },
+  {
+    "id": "peeters",
+    "guest": "Monsieur et Madame Peeters",
+    "event": "Dîner des vignerons",
+    "starts": "2027-02-13T19:30:00",
+    "winemaker": { "name": "Mathieu Roussel", "domain": "Domaine des Coteaux Clairs", "region": "Loire" },
+    "courses": [
+      { "course": "Mise en bouche", "dish": "Gougères au comté", "wine": "Crémant de Loire brut" },
+      { "course": "Entrée", "dish": "Saint-Jacques snackées, beurre noisette", "wine": "Vouvray sec 2022" },
+      { "course": "Plat", "dish": "Pigeonneau rôti, jus aux griottes", "wine": "Chinon « Les Graviers » 2020" },
+      { "course": "Fromage", "dish": "Sainte-Maure affiné", "wine": "Sancerre 2023" },
+      { "course": "Dessert", "dish": "Poire pochée au vin, sabayon", "wine": "Coteaux du Layon 2018" }
+    ],
+    "price": 95,
+    "seats": 28,
+    "rsvpBy": "2027-02-05",
+    "rsvpEmail": "reservation@maison-verte.example"
+  }
+]

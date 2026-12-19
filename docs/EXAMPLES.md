@@ -90,6 +90,20 @@ item rows, totals and an acceptance table, and checks that it fits one page.
   [data](https://github.com/jhgbrt/netpdf/tree/master/example/helix-labs/data)
 - Try it: [open the release notes in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=helix)
 
+## Maison Verte: a menu and invitations
+
+A bistro's menu and wine-dinner invitations sharing one [brand file](https://github.com/jhgbrt/netpdf/blob/master/example/maison-verte/maison-verte.yml):
+Fraunces, centred paragraphs, an olive accent and the `fr-BE` culture, so prices print as `24,00 €` and dates as
+`samedi 13 février 2027`. An SVG frame with gradient rules and corner sprigs sits behind the text, with an olive
+branch and leaf dividers. The menu shows the chef's suggestions only when there are some; the invitations are one per
+guest, from two records.
+
+- PDFs: [menu.pdf](https://jhgbrt.github.io/netpdf/examples/maison-verte/menu.pdf), [invitation-dumont.pdf](https://jhgbrt.github.io/netpdf/examples/maison-verte/invitation-dumont.pdf),
+  [invitation-peeters.pdf](https://jhgbrt.github.io/netpdf/examples/maison-verte/invitation-peeters.pdf)
+- Source: [templates](https://github.com/jhgbrt/netpdf/tree/master/example/maison-verte/templates),
+  [data](https://github.com/jhgbrt/netpdf/tree/master/example/maison-verte/data)
+- Try it: [open the menu in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=maison)
+
 ## Typography
 
 The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text, a thematic

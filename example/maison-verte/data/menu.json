@@ -1,0 +1,28 @@
+[
+  {
+    "title": "Carte d'hiver",
+    "validFrom": "2026-12-01",
+    "lunch": { "twoCourses": 27, "threeCourses": 34 },
+    "suggestions": [
+      { "name": "Lièvre à la royale", "description": "purée de céleri, sauce au porto, le week-end seulement", "price": 38 }
+    ],
+    "starters": [
+      { "name": "Velouté de potimarron", "description": "noisettes torréfiées, crème à l'huile de sauge", "price": 12 },
+      { "name": "Croquettes aux crevettes grises", "description": "persil frit, citron", "price": 17.5 },
+      { "name": "Betteraves rôties", "description": "chèvre frais de Namur, miel, thym", "price": 14 },
+      { "name": "Pâté en croûte maison", "description": "pickles d'oignons rouges, moutarde à l'ancienne", "price": 15 }
+    ],
+    "mains": [
+      { "name": "Carbonnade flamande", "description": "bière brune, pain d'épices, frites fraîches", "price": 24 },
+      { "name": "Cabillaud rôti", "description": "poireaux fondants, beurre blanc aux câpres", "price": 29 },
+      { "name": "Risotto aux champignons des bois", "description": "parmesan affiné, roquette", "price": 22 },
+      { "name": "Suprême de volaille fermière", "description": "jus corsé, purée de pommes de terre à l'huile d'olive", "price": 26 }
+    ],
+    "desserts": [
+      { "name": "Tarte Tatin", "description": "crème fraîche d'Isigny", "price": 9.5 },
+      { "name": "Mousse au chocolat noir", "description": "fleur de sel, tuile aux amandes", "price": 9 },
+      { "name": "Café gourmand", "description": "trois mignardises du moment", "price": 11 }
+    ],
+    "chef": "Camille Lefèvre"
+  }
+]

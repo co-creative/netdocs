@@ -32,6 +32,10 @@ netpdf template render --template example/aurora-studio/templates/proposal.md \
   --data example/aurora-studio/data/proposal.json --output "$examples/aurora-studio/proposal.pdf"
 netpdf template render --template example/aurora-studio/templates/invoice.md \
   --data example/aurora-studio/data/invoice.json --output "$examples/aurora-studio/invoice.pdf"
+netpdf template render --template example/maison-verte/templates/menu.md \
+  --data example/maison-verte/data/menu.json --output "$examples/maison-verte/menu.pdf"
+netpdf template render --template example/maison-verte/templates/invitation.md \
+  --data example/maison-verte/data/invitation.json --output "$examples/maison-verte" --name "invitation-{id}.pdf"
 for font in lato helvetica times courier; do
   netpdf template render --template "example/typography/templates/typography-$font.md" \
     --data example/typography/data/sample.json --output "$examples/typography/typography-$font.pdf"

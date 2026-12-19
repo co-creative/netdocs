@@ -1,0 +1,53 @@
+# Known limits of menu.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/menu.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must be
+# fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken title | no overflow
+unbroken suggestions[].name | no overflow
+unbroken suggestions[].description | no overflow
+unbroken starters[].name | one page
+unbroken starters[].name | no overflow
+unbroken starters[].description | one page
+unbroken starters[].description | no overflow
+unbroken mains[].name | one page
+unbroken mains[].name | no overflow
+unbroken mains[].description | one page
+unbroken mains[].description | no overflow
+unbroken desserts[].name | one page
+unbroken desserts[].name | no overflow
+unbroken desserts[].description | one page
+unbroken desserts[].description | no overflow
+unbroken chef | no overflow
+
+# Amounts from a billion up, and negative or many-decimal numbers, don't fit the narrow number columns; widening them
+# would narrow the text column of every document.
+large suggestions[].price | no overflow
+large starters[].price | no overflow
+large mains[].price | no overflow
+large desserts[].price | no overflow
+
+# The menu is one page, framed, and full: 200 dishes in a section, or a dish whose name or description is 250
+# characters long in every row, run onto more pages.
+many suggestions | one page
+long suggestions[].name | one page
+many starters | one page
+long starters[].name | one page
+long starters[].description | one page
+long mains[].name | one page
+long mains[].description | one page
+many desserts | one page
+long desserts[].name | one page
+long desserts[].description | one page
+
+# Fraunces has Latin glyphs only: the case's Greek and CJK characters can't be written.
+non-ASCII title | invalid
+non-ASCII suggestions[].name | invalid
+non-ASCII suggestions[].description | invalid
+non-ASCII starters[].name | invalid
+non-ASCII starters[].description | invalid
+non-ASCII mains[].name | invalid
+non-ASCII mains[].description | invalid
+non-ASCII desserts[].name | invalid
+non-ASCII desserts[].description | invalid
+non-ASCII chef | invalid

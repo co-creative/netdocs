@@ -15,6 +15,8 @@ examples=(
   "example/helix-labs/templates/quote.md example/helix-labs/data/quote.json"
   "example/aurora-studio/templates/proposal.md example/aurora-studio/data/proposal.json"
   "example/aurora-studio/templates/invoice.md example/aurora-studio/data/invoice.json"
+  "example/maison-verte/templates/menu.md example/maison-verte/data/menu.json"
+  "example/maison-verte/templates/invitation.md example/maison-verte/data/invitation.json"
 )
 
 status=0

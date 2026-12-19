@@ -1,0 +1,44 @@
+# Known limits of invitation.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/invitation.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must be
+# fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken guest | no layout problems
+unbroken event | no layout problems
+unbroken winemaker.name | no layout problems
+unbroken winemaker.domain | no layout problems
+unbroken winemaker.region | no layout problems
+unbroken courses[].course | one page
+unbroken courses[].course | no layout problems
+unbroken courses[].dish | one page
+unbroken courses[].dish | no layout problems
+unbroken courses[].wine | one page
+unbroken courses[].wine | no layout problems
+unbroken rsvpEmail | no layout problems
+
+# The invitation is one framed page with room to breathe: a 250-character event name at 30 pt, or 250 characters in
+# every course, dish or wine of the three narrow columns, run onto a second page.
+long event | one page
+long courses[].course | one page
+long courses[].dish | one page
+long courses[].wine | one page
+
+# A guest needs every dish, every wine and the address to reply to: an empty one is bad data, and the check says so.
+empty courses[].dish | everything a guest needs
+empty courses[].wine | everything a guest needs
+empty rsvpEmail | everything a guest needs
+
+# The value is the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
+empty guest | invalid
+empty event | invalid
+
+# Fraunces has Latin glyphs only: the case's Greek and CJK characters can't be written.
+non-ASCII guest | invalid
+non-ASCII event | invalid
+non-ASCII winemaker.name | invalid
+non-ASCII winemaker.domain | invalid
+non-ASCII winemaker.region | invalid
+non-ASCII courses[].course | invalid
+non-ASCII courses[].dish | invalid
+non-ASCII courses[].wine | invalid
+non-ASCII rsvpEmail | invalid

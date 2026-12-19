@@ -20,6 +20,7 @@ internal static class Samples
         ("markdown", "Markdown: lists, quotes, code, links"),
         ("helix", "Helix Labs: release notes, PDF/A and PDF/UA"),
         ("aurora", "Aurora Studio: a proposal with a cover"),
+        ("maison", "Maison Verte: a menu in fr-BE"),
     ];
 
     private static readonly Lazy<IReadOnlyList<Sample>> Loaded = new(() =>

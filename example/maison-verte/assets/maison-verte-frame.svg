@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="19cm" height="26.6cm" viewBox="0 0 538.6 754">
+  <!-- Maison Verte (fictional): the frame of its menu and invitations, 19 x 26.6 cm. A double rule, the outer one in a
+       gradient from olive to gold, and a sprig of two leaves in each corner (one shape, reused with 'use'). -->
+  <defs>
+    <linearGradient id="rule" x1="0" y1="0" x2="538.6" y2="754" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B6B2F"/>
+      <stop offset="0.5" stop-color="#8A9A4B"/>
+      <stop offset="1" stop-color="#B8964A"/>
+    </linearGradient>
+    <g id="sprig">
+      <path d="M0 0 C8 -6 18 -6 26 0 C18 6 8 6 0 0 Z" fill="#6B7B35" transform="rotate(-20)"/>
+      <path d="M0 0 C8 -6 18 -6 26 0 C18 6 8 6 0 0 Z" fill="#8A9A4B" transform="rotate(70)"/>
+      <circle cx="0" cy="0" r="2.4" fill="#B8964A"/>
+    </g>
+  </defs>
+  <rect x="2" y="2" width="534.6" height="750" fill="none" stroke="url(#rule)" stroke-width="2.2"/>
+  <rect x="9" y="9" width="520.6" height="736" fill="none" stroke="#5B6B2F" stroke-width="0.6"/>
+  <use href="#sprig" transform="translate(9 9) rotate(0)"/>
+  <use href="#sprig" transform="translate(529.6 9) rotate(90)"/>
+  <use href="#sprig" transform="translate(529.6 745) rotate(180)"/>
+  <use href="#sprig" transform="translate(9 745) rotate(270)"/>
+</svg>
