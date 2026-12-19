@@ -339,10 +339,28 @@ public sealed partial class PlaygroundTests
         Assert.All(imported, name => Assert.Contains($"export function {name}(", editors, StringComparison.Ordinal));
     }
 
+    // The site theme styles every svg as a stroked icon; without a reset the preview's glyphs get an outline.
+    [Fact]
+    public void PreviewSheet_ResetsTheThemesIconPaint()
+    {
+        var css = File.ReadAllText(TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Playground", "wwwroot", "css", "app.css"));
+
+        var rule = SheetRule().Match(css);
+
+        Assert.True(rule.Success, "app.css has no '.page > svg.sheet' rule");
+        var body = WithoutWhitespace(rule.Groups[1].Value);
+        Assert.Contains("stroke:none;", body, StringComparison.Ordinal);
+        Assert.Contains("fill:#000;", body, StringComparison.Ordinal);
+        Assert.Contains("font-synthesis:none;", body, StringComparison.Ordinal);
+    }
+
     private static string WithoutWhitespace(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
 
     [GeneratedRegex("@font-face\\{font-family:\"([^\"]+)\"")]
     private static partial Regex FaceFamilies();
+
+    [GeneratedRegex(@"\.page\s*>\s*svg\.sheet\s*\{([^}]*)\}")]
+    private static partial Regex SheetRule();
 
     [GeneratedRegex("import \\{([^}]*)\\} from \"\\./editors\\.js\"")]
     private static partial Regex ImportedNames();

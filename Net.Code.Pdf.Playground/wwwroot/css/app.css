@@ -95,7 +95,13 @@ select, .preview button {
 .pages[hidden], #pdf[hidden] { display: none; }
 .pages.stale .page { opacity: .45; }
 .page { position: relative; width: 100%; max-width: 900px; flex: none; background: #fff; box-shadow: 0 1px 4px color-mix(in srgb, #000 30%, transparent); }
-.page > svg.sheet { display: block; width: 100%; height: auto; }
+/* The site theme styles every svg as a stroked icon (fill: none; stroke: currentColor); a page needs SVG's own
+   initial paint, or every glyph gets a 2-unit outline. No synthesized bold or italic on the embedded faces either. */
+.page > svg.sheet {
+  display: block; width: 100%; height: auto;
+  fill: #000; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter;
+  font-weight: normal; font-style: normal; font-synthesis: none;
+}
 .page > svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .page svg.sheet text { cursor: pointer; }
 .page svg.sheet a, .page svg.sheet a * { pointer-events: none; }
