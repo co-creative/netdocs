@@ -11,40 +11,50 @@ internal static class NameSuggestion
     /// <summary>The candidate <paramref name="name"/> probably meant, or <see langword="null"/>.</summary>
     public static string? Find(string name, IEnumerable<string> candidates)
     {
+        var found = Candidates(name, candidates);
+        Recorder.Current?.Add(new SuggestedName(name, found));
+        return found.Count == 1 ? found[0] : null;
+    }
+
+    /// <summary>
+    /// The candidates <paramref name="name"/> may have meant: the one <see cref="Find"/> returns, or the tied ones
+    /// (equal ignoring case, or at the same smallest distance within the rule); empty when none is close.
+    /// </summary>
+    internal static IReadOnlyList<string> Candidates(string name, IEnumerable<string> candidates)
+    {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(candidates);
 
         var distinct = candidates.Where(candidate => !string.IsNullOrEmpty(candidate)).Distinct(StringComparer.Ordinal).ToList();
         if (name.Length == 0 || distinct.Contains(name, StringComparer.Ordinal))
         {
-            return null;
+            return [];
         }
 
         var sameLetters = distinct.Where(candidate => candidate.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
         if (sameLetters.Count != 0)
         {
-            return sameLetters.Count == 1 ? sameLetters[0] : null;
+            return sameLetters;
         }
 
-        string? best = null;
+        var best = new List<string>();
         var bestDistance = int.MaxValue;
-        var tie = false;
         foreach (var candidate in distinct)
         {
             var distance = Distance(name.ToLowerInvariant(), candidate.ToLowerInvariant());
             if (distance < bestDistance)
             {
-                best = candidate;
+                best.Clear();
+                best.Add(candidate);
                 bestDistance = distance;
-                tie = false;
             }
             else if (distance == bestDistance)
             {
-                tie = true;
+                best.Add(candidate);
             }
         }
 
-        return best is not null && !tie && bestDistance <= MaxDistance ? best : null;
+        return bestDistance <= MaxDistance ? best : [];
     }
 
     /// <summary><c> Did you mean 'x'?</c> for the candidate <see cref="Find"/> returns, or an empty string.</summary>
@@ -83,4 +93,37 @@ internal static class NameSuggestion
 
         return d[a.Length, b.Length];
     }
+
+    /// <summary>
+    /// Records every name looked up on this thread while a parse runs, so the parse can turn a did-you-mean into a
+    /// fix: the messages stay as they are, the names and candidates come from here.
+    /// </summary>
+    internal sealed class Recorder : IDisposable
+    {
+        [ThreadStatic]
+        private static Recorder? _current;
+
+        private readonly Recorder? _previous;
+        private readonly List<SuggestedName> _names = [];
+
+        private Recorder()
+        {
+            _previous = _current;
+            _current = this;
+        }
+
+        public static Recorder? Current => _current;
+
+        /// <summary>The names looked up so far, in order.</summary>
+        public IReadOnlyList<SuggestedName> Names => _names;
+
+        public static Recorder Start() => new();
+
+        public void Add(SuggestedName name) => _names.Add(name);
+
+        public void Dispose() => _current = _previous;
+    }
 }
+
+/// <summary>An unknown <paramref name="Name"/> and the known names it may have meant (one: a suggestion; several: a tie).</summary>
+internal sealed record SuggestedName(string Name, IReadOnlyList<string> Candidates);

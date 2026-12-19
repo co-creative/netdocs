@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Checks;
+using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.LanguageService;
@@ -67,26 +68,27 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
     /// (at the line where it stops being valid) or isn't records; and, when the template declares its data, every
     /// record that doesn't match the declaration, at the line of the value (or of its parent object when missing).
     /// </summary>
-    public IReadOnlyList<TemplateDiagnostic> Diagnose(string template, string? data)
+    public IReadOnlyList<EditorDiagnostic> Diagnose(string template, string? data)
     {
         ArgumentNullException.ThrowIfNull(template);
-        var diagnostics = new List<TemplateDiagnostic>();
+        var diagnostics = new List<EditorDiagnostic>();
 
         DocumentTemplate? parsed = null;
         try
         {
             parsed = DocumentTemplate.Parse(template, _options);
             _lastShape = parsed.DataShape;
-            diagnostics.AddRange(parsed.Warnings.Select(warning =>
-                new TemplateDiagnostic(DiagnosticTarget.Template, warning.Line, DiagnosticSeverity.Warning, warning.Code, warning.Message)));
+            diagnostics.AddRange(parsed.Warnings.Select(warning => EditorDiagnostic.From(warning.ToDiagnostic())));
         }
         catch (DocumentTemplateException e)
         {
-            foreach (var error in e.Errors.Distinct(StringComparer.Ordinal))
-            {
-                var (line, message) = LocateError(error, e.Line);
-                diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Template, line, DiagnosticSeverity.Error, TemplateDiagnostic.TemplateError, message));
-            }
+            diagnostics.AddRange(e.Diagnostics.Count != 0
+                ? e.Diagnostics.Select(EditorDiagnostic.From)
+                : e.Errors.Distinct(StringComparer.Ordinal).Select(error =>
+                {
+                    var (line, message) = TemplateErrorDiagnostics.Locate(error, e.Line);
+                    return new EditorDiagnostic(DiagnosticTarget.Template, line, DiagnosticSeverity.Error, EditorDiagnostic.TemplateError, message);
+                }));
         }
 
         DiagnoseData(string.IsNullOrWhiteSpace(data) ? "[{}]" : data, parsed?.DataShape, diagnostics);
@@ -179,41 +181,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
 
     // ---- diagnostics ----
 
-    // "Markdown template parsing failed at 'x' line 3: message" and "message (in 'x' at line 3)": the line, and the
-    // message without the location (the editor shows the line).
-    private static (int Line, string Message) LocateError(string error, int? fallback)
-    {
-        var line = fallback ?? 1;
-        var message = error;
-        if (Prefix().Match(message) is { Success: true } prefix)
-        {
-            line = int.Parse(prefix.Groups["line"].Value, CultureInfo.InvariantCulture);
-            message = message[prefix.Length..];
-        }
-
-        if (Suffix().Match(message) is { Success: true } suffix)
-        {
-            line = int.Parse(suffix.Groups["line"].Value, CultureInfo.InvariantCulture);
-            message = message[..suffix.Index];
-        }
-        else if (SuffixWithoutLine().Match(message) is { Success: true } bare)
-        {
-            message = message[..bare.Index];
-        }
-
-        return (Math.Max(1, line), message.Trim());
-    }
-
-    [GeneratedRegex(@"^Markdown template (?:parsing|binding) failed (?:at|in) (?:'[^']*' )?(?:at )?line (?<line>\d+): ")]
-    private static partial Regex Prefix();
-
-    [GeneratedRegex(@" \(in '[^']*' at line (?<line>\d+)[^)]*\)\.?$")]
-    private static partial Regex Suffix();
-
-    [GeneratedRegex(@" \(in '[^']*'\)\.?$")]
-    private static partial Regex SuffixWithoutLine();
-
-    private static void DiagnoseData(string data, DataShape? shape, List<TemplateDiagnostic> diagnostics)
+    private static void DiagnoseData(string data, DataShape? shape, List<EditorDiagnostic> diagnostics)
     {
         JsonDocument document;
         try
@@ -229,7 +197,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             var line = (int)(e.LineNumber ?? 0) + 1;
             var message = string.Create(CultureInfo.InvariantCulture, $"The data stops being valid JSON at line {line}, character {(e.BytePositionInLine ?? 0) + 1}") +
                 (detail.Contains(' ', StringComparison.Ordinal) ? ": " + detail : ".");
-            diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Data, line, DiagnosticSeverity.Error, TemplateDiagnostic.JsonError, message));
+            diagnostics.Add(new EditorDiagnostic(DiagnosticTarget.Data, line, DiagnosticSeverity.Error, EditorDiagnostic.JsonError, message));
             return;
         }
 
@@ -238,7 +206,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             var root = document.RootElement;
             if (root.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object))
             {
-                diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Data, 1, DiagnosticSeverity.Error, TemplateDiagnostic.JsonError,
+                diagnostics.Add(new EditorDiagnostic(DiagnosticTarget.Data, 1, DiagnosticSeverity.Error, EditorDiagnostic.JsonError,
                     "Give a JSON array of records (objects), or one object."));
                 return;
             }
@@ -252,7 +220,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
                 if (record.ValueKind != JsonValueKind.Object)
                 {
                     lines ??= JsonLineMap.Build(data);
-                    diagnostics.Add(new TemplateDiagnostic(DiagnosticTarget.Data, lines.LineOf(path), DiagnosticSeverity.Error, TemplateDiagnostic.JsonError,
+                    diagnostics.Add(new EditorDiagnostic(DiagnosticTarget.Data, lines.LineOf(path), DiagnosticSeverity.Error, EditorDiagnostic.JsonError,
                         $"Record {number} is not an object; a record must be a JSON object."));
                     continue;
                 }
@@ -265,11 +233,11 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
                 foreach (var problem in DataRecordValidator.Validate(shape, record))
                 {
                     lines ??= JsonLineMap.Build(data);
-                    diagnostics.Add(new TemplateDiagnostic(
+                    diagnostics.Add(new EditorDiagnostic(
                         DiagnosticTarget.Data,
                         lines.LineOf(JsonLineMap.Join(path, problem.Path)),
                         DiagnosticSeverity.Error,
-                        TemplateDiagnostic.DataError,
+                        EditorDiagnostic.DataError,
                         string.Create(CultureInfo.InvariantCulture, $"Record {number}: {problem} (declared at template line {problem.Line}).")));
                 }
             }

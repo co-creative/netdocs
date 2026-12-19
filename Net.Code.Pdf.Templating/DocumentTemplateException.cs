@@ -1,3 +1,5 @@
+using Net.Code.Pdf.Templating.Abstractions;
+
 namespace Net.Code.Pdf.Templating;
 
 /// <summary>
@@ -52,4 +54,16 @@ public sealed class DocumentTemplateException : Exception
 
     /// <summary>Every error found, each with its own location; a single error repeats the message.</summary>
     public IReadOnlyList<string> Errors { get; }
+
+    /// <summary>
+    /// The first of <see cref="Diagnostics"/>: the error with its range in the template source and its fixes;
+    /// <see langword="null"/> when the error isn't about the template text (a record, a render setting).
+    /// </summary>
+    public TemplateDiagnostic? Diagnostic => Diagnostics.Count == 0 ? null : Diagnostics[0];
+
+    /// <summary>
+    /// For a template that fails to parse: every error of <see cref="Errors"/>, with its range in the template source
+    /// and its fixes. Empty for errors that aren't about the template text.
+    /// </summary>
+    public IReadOnlyList<TemplateDiagnostic> Diagnostics { get; internal set; } = [];
 }

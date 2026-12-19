@@ -1,3 +1,6 @@
+using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Diagnostics;
+
 namespace Net.Code.Pdf.Templating.LanguageService;
 
 /// <summary>Which text a diagnostic is about: the template or the JSON data.</summary>
@@ -19,8 +22,27 @@ internal enum DiagnosticSeverity
 /// warning's code (<c>SETEXT_HEADING</c>, ...), or <c>TEMPLATE</c> (a template error), <c>JSON</c> (data that isn't
 /// JSON or not records) or <c>DATA</c> (a record that doesn't match the template's <c>data:</c> declaration).
 /// </summary>
-internal sealed record TemplateDiagnostic(DiagnosticTarget Target, int Line, DiagnosticSeverity Severity, string Code, string Message)
+internal sealed record EditorDiagnostic(DiagnosticTarget Target, int Line, DiagnosticSeverity Severity, string Code, string Message)
 {
+    /// <summary>The exact range in the template, when known; without it the editor marks the whole line.</summary>
+    public SourceRange? Range { get; init; }
+
+    /// <summary>The fixes the editor offers as quick actions.</summary>
+    public IReadOnlyList<TemplateFix> Fixes { get; init; } = [];
+
+    /// <summary>A template diagnostic for the editor.</summary>
+    public static EditorDiagnostic From(TemplateDiagnostic diagnostic) =>
+        new(
+            DiagnosticTarget.Template,
+            diagnostic.Line,
+            diagnostic.Severity == TemplateDiagnosticSeverity.Error ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+            diagnostic.Code,
+            diagnostic.Message)
+        {
+            Range = new SourceRange(diagnostic.Line, diagnostic.Column, diagnostic.EndLine, diagnostic.EndColumn),
+            Fixes = diagnostic.Fixes,
+        };
+
     public const string TemplateError = "TEMPLATE";
     public const string JsonError = "JSON";
     public const string DataError = "DATA";

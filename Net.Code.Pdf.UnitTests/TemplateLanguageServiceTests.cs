@@ -32,7 +32,7 @@ public sealed class TemplateLanguageServiceTests
 
         Assert.Equal(DiagnosticTarget.Template, diagnostic.Target);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Equal(TemplateDiagnostic.TemplateError, diagnostic.Code);
+        Assert.Equal(EditorDiagnostic.TemplateError, diagnostic.Code);
         Assert.Equal(3, diagnostic.Line);
         Assert.Contains("Did you mean 'rowsFrom'?", diagnostic.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("failed", diagnostic.Message, StringComparison.Ordinal);
@@ -67,7 +67,7 @@ public sealed class TemplateLanguageServiceTests
         var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose("# {{ name }}\n", "[\n  { \"name\": \"a\" },\n  { \"name\": \"b\" }\n"));
 
         Assert.Equal(DiagnosticTarget.Data, diagnostic.Target);
-        Assert.Equal(TemplateDiagnostic.JsonError, diagnostic.Code);
+        Assert.Equal(EditorDiagnostic.JsonError, diagnostic.Code);
         Assert.Equal(4, diagnostic.Line);
         Assert.StartsWith("The data stops being valid JSON at line 4", diagnostic.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("LineNumber", diagnostic.Message, StringComparison.Ordinal);
@@ -116,7 +116,7 @@ public sealed class TemplateLanguageServiceTests
         var diagnostics = new TemplateLanguageService().Diagnose(template, data.ReplaceLineEndings("\n"));
 
         Assert.Equal(2, diagnostics.Count);
-        Assert.All(diagnostics, diagnostic => Assert.Equal((DiagnosticTarget.Data, TemplateDiagnostic.DataError), (diagnostic.Target, diagnostic.Code)));
+        Assert.All(diagnostics, diagnostic => Assert.Equal((DiagnosticTarget.Data, EditorDiagnostic.DataError), (diagnostic.Target, diagnostic.Code)));
         var wrongType = diagnostics[0];
         Assert.Equal(7, wrongType.Line);
         Assert.StartsWith("Record 2: 'items[1].amount' should be a number", wrongType.Message, StringComparison.Ordinal);

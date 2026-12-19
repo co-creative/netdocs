@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Markdown;
 
 namespace Net.Code.Pdf.Templating.Services;
@@ -24,6 +25,7 @@ internal static partial class MarkdownBodyCompiler
         var context = new Context(new MdPlaceholders(), firstLine, templateName, settings ?? MarkdownSettings.Default)
         {
             Diagnostics = diagnostics ?? new BodyDiagnostics(),
+            Source = new BodySource(body.Split('\n'), firstLine),
         };
         var reserved = MdPlaceholders.IndexOfReserved(body);
         if (reserved >= 0)
@@ -75,7 +77,8 @@ internal static partial class MarkdownBodyCompiler
                 context.Line(reference.Line),
                 $"'{text}' prints as text: it reads as {what} reference, but the template defines no link " +
                 $"'[label]: url' for it. Escape the brackets ('{text.Replace("[", "\\[", StringComparison.Ordinal)}') to print it " +
-                "without this warning, or add the definition.");
+                "without this warning, or add the definition.",
+                WarningFixes.UndefinedReference(context.Source, reference.Line, context.Placeholders.Restore(reference.Text)!));
         }
     }
 
@@ -157,7 +160,8 @@ internal static partial class MarkdownBodyCompiler
                 TemplateWarningCodes.CollapsedBlankLines,
                 context.Line(longestStart + 1),
                 $"{longest} blank lines in a row count as one with 'markdown.blankLines: collapse'. Remove the extra " +
-                "lines, or set 'blankLines: space' to make each extra blank line add a line of space.");
+                "lines, or set 'blankLines: space' to make each extra blank line add a line of space.",
+                WarningFixes.CollapsedBlankLines(context.Source, longestStart, longest));
         }
 
         return 0;
@@ -265,7 +269,8 @@ internal static partial class MarkdownBodyCompiler
                     TemplateWarningCodes.SetextHeading,
                     context.Line(block.SetextLine),
                     $"The '{underline}' line directly under '{text}' makes it a level-{block.Level} heading; {instead}, " +
-                    $"or write '{new string('#', block.Level)} {text}' if a heading is meant.");
+                    $"or write '{new string('#', block.Level)} {text}' if a heading is meant.",
+                    WarningFixes.SetextHeading(context.Source, block.StartLine, block.SetextLine, block.Level));
                 break;
             }
 
@@ -277,7 +282,8 @@ internal static partial class MarkdownBodyCompiler
                     TemplateWarningCodes.OrderedListStart,
                     context.Line(block.StartLine),
                     $"'{marker}' at the start of the line starts an ordered list numbered from {data.Start}. Write " +
-                    $"'{data.Start}\\{data.Delimiter}' to print the text as written.");
+                    $"'{data.Start}\\{data.Delimiter}' to print the text as written.",
+                    WarningFixes.OrderedListStart(context.Source, block.StartLine, data.Start, data.Delimiter));
                 break;
             }
 
@@ -287,7 +293,8 @@ internal static partial class MarkdownBodyCompiler
                     TemplateWarningCodes.IndentedCode,
                     context.Line(block.StartLine),
                     "Text indented by four spaces or more is a code block (printed in the code font as typed). Remove " +
-                    "the indentation to make it a paragraph, or fence it with ``` lines if a code block is meant.");
+                    "the indentation to make it a paragraph, or fence it with ``` lines if a code block is meant.",
+                    WarningFixes.IndentedCode(context.Source, block.StartLine, block.EndLine));
                 break;
         }
     }
@@ -589,6 +596,9 @@ internal static partial class MarkdownBodyCompiler
     {
         /// <summary>Where warnings and the outline go.</summary>
         public required BodyDiagnostics Diagnostics { get; init; }
+
+        /// <summary>The body as written, for the ranges and fixes of warnings.</summary>
+        public required BodySource Source { get; init; }
 
         /// <summary>The body's lines after the placeholder layer (same line count as the body).</summary>
         public string[] BodyLines { get; set; } = [];

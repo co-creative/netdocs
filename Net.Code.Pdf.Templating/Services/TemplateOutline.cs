@@ -1,4 +1,5 @@
 using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating.Diagnostics;
 
 namespace Net.Code.Pdf.Templating.Services;
 
@@ -43,10 +44,11 @@ internal sealed class BodyDiagnostics
     }
 
     /// <summary>Adds a warning about <paramref name="entry"/>'s block; without it, about the last block at or before its line.</summary>
-    internal void Warn(Entry? entry, string code, int line, string message)
+    internal void Warn(Entry? entry, string code, int line, string message, WarningLocation? location = null)
     {
         entry ??= _entries.LastOrDefault(candidate => candidate.Line <= line);
-        _warnings.Add((new TemplateWarning(code, line, message), entry));
+        var warning = new TemplateWarning(code, line, message);
+        _warnings.Add((location?.Apply(warning) ?? warning, entry));
     }
 
     internal sealed class Entry(int line, int depth, string kind, string detail)

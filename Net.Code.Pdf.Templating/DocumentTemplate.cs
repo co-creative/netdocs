@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Checks;
+using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
@@ -417,6 +418,22 @@ public sealed partial class DocumentTemplate
     internal static DocumentTemplate Create(string markdown, string name, IAssetProvider assets)
     {
         ArgumentNullException.ThrowIfNull(assets);
+
+        // The names looked up while parsing give the did-you-mean fixes of the errors.
+        using var names = NameSuggestion.Recorder.Start();
+        try
+        {
+            return CreateChecked(markdown, name, assets);
+        }
+        catch (DocumentTemplateException ex) when (ex.Diagnostics.Count == 0 && markdown is not null)
+        {
+            ex.Diagnostics = TemplateErrorDiagnostics.From(new SourceText(markdown), ex, names.Names);
+            throw;
+        }
+    }
+
+    private static DocumentTemplate CreateChecked(string markdown, string name, IAssetProvider assets)
+    {
 
         var compiler = new MarkdownTemplateDocumentCompiler(markdown, name);
         var definition = compiler.Definition;
