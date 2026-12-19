@@ -64,6 +64,19 @@ group and a shape with one opacity over its fill and outline. CI validates its P
   [data](https://github.com/jhgbrt/netpdf/blob/master/example/letterhead/data/letter.json)
 - Try it: [open the letter in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=letterhead)
 
+## Aurora Studio: a proposal and an invoice
+
+A design agency's two documents sharing one [brand file](https://github.com/jhgbrt/netpdf/blob/master/example/aurora-studio/aurora-studio.yml).
+The brand's font family pairs Source Sans 3 for the text with DM Serif Display as its bold face, so headings and
+table headers are serif. The proposal opens with a cover: positioned text over ribbons of light drawn as an SVG with
+gradients and opacity; then a pull quote, a timeline, the team, the scope and the investment. The invoice shares the
+mark, the type and the deep teal accent.
+
+- PDFs: [proposal.pdf](https://jhgbrt.github.io/netpdf/examples/aurora-studio/proposal.pdf), [invoice.pdf](https://jhgbrt.github.io/netpdf/examples/aurora-studio/invoice.pdf)
+- Source: [templates](https://github.com/jhgbrt/netpdf/tree/master/example/aurora-studio/templates),
+  [data](https://github.com/jhgbrt/netpdf/tree/master/example/aurora-studio/data)
+- Try it: [open the proposal in the playground](https://jhgbrt.github.io/netpdf/playground/?sample=aurora)
+
 ## Helix Labs: release notes and a quote
 
 A software start-up's two documents sharing one [brand file](https://github.com/jhgbrt/netpdf/blob/master/example/helix-labs/helix-labs.yml):

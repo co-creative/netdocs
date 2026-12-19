@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="595.28" height="380" viewBox="0 0 595.28 380">
+  <!-- Aurora Studio (fictional): the cover of its proposals, 21 cm wide. Ribbons of light across the page, each a
+       band between two curves with a linear gradient, some faded with an opacity, and thin gold lines along them. -->
+  <defs>
+    <linearGradient id="deep" x1="0" y1="0" x2="595.28" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0A3440"/>
+      <stop offset="1" stop-color="#16697A"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="595.28" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#16697A"/>
+      <stop offset="0.5" stop-color="#2A9D8F"/>
+      <stop offset="1" stop-color="#7FE0C4"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="595.28" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7FE0C4"/>
+      <stop offset="0.7" stop-color="#B9E8A8"/>
+      <stop offset="1" stop-color="#F2C46D"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 150 C140 60 300 230 595.28 90 L595.28 190 C320 330 150 150 0 250 Z" fill="url(#deep)"/>
+  <path d="M0 210 C170 120 340 290 595.28 160 L595.28 220 C350 340 170 190 0 270 Z" fill="url(#teal)" fill-opacity="0.85"/>
+  <path d="M0 120 C130 50 310 200 595.28 50 L595.28 85 C310 230 140 90 0 160 Z" fill="url(#mint)" fill-opacity="0.55"/>
+  <path d="M0 268 C180 200 360 330 595.28 250 L595.28 268 C360 350 180 222 0 290 Z" fill="url(#mint)" fill-opacity="0.35"/>
+  <g fill="none" stroke="#F2C46D" stroke-linecap="round">
+    <path d="M0 140 C140 52 300 222 595.28 78" stroke-width="1.1"/>
+    <path d="M0 262 C175 175 345 315 595.28 205" stroke-width="0.7" opacity="0.7"/>
+  </g>
+  <g fill="#F7E7B4">
+    <circle cx="470" cy="30" r="1.6"/>
+    <circle cx="520" cy="12" r="1.1"/>
+    <circle cx="410" cy="18" r="0.9"/>
+    <circle cx="560" cy="40" r="1.3"/>
+  </g>
+</svg>

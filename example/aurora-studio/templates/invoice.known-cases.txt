@@ -1,0 +1,50 @@
+# Known limits of invoice.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/invoice.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must be
+# fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken number | no layout problems
+unbroken proposal | no layout problems
+unbroken client.name | no layout problems
+unbroken client.street | no layout problems
+unbroken client.city | no layout problems
+unbroken client.vatNumber | no layout problems
+unbroken lines[].description | no layout problems
+unbroken lines[].period | no layout problems
+unbroken totals[].label | no layout problems
+unbroken iban | no layout problems
+unbroken bic | no layout problems
+
+# Amounts from a billion up, and negative or many-decimal numbers, don't fit the narrow number columns; widening them
+# would narrow the text column of every document.
+large lines[].amount | no layout problems
+large totals[].amount | no layout problems
+large total | no layout problems
+
+# An invoice has a few totals lines: 200 of them, or two labels of 250 characters in the 4.2 cm column, run onto a
+# second page, and the closing thanks with them.
+many totals | fits one page
+long totals[].label | fits one page
+long totals[].label | total and payment details on the last page
+
+# These fields are what the document is for: an empty one is bad data, and the checks say so.
+empty client.name | billed
+empty lines[].description | billed
+empty iban | total and payment details on the last page
+
+# The value is the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
+empty number | invalid
+
+# Source Sans 3 has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'); DM Serif Display, the family's
+# bold face (headings, table headers, bold text), has Latin glyphs only, so Greek fails there too.
+non-ASCII number | invalid
+non-ASCII proposal | invalid
+non-ASCII client.name | invalid
+non-ASCII client.street | invalid
+non-ASCII client.city | invalid
+non-ASCII client.vatNumber | invalid
+non-ASCII lines[].description | invalid
+non-ASCII lines[].period | invalid
+non-ASCII totals[].label | invalid
+non-ASCII iban | invalid
+non-ASCII bic | invalid

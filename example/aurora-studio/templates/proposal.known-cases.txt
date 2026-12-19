@@ -1,0 +1,70 @@
+# Known limits of proposal.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/proposal.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must be
+# fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken reference | no overflow
+unbroken title | no overflow
+unbroken client.name | no overflow
+unbroken client.contact | no overflow
+unbroken context | no overflow
+unbroken promise | no overflow
+unbroken goals[].title | no overflow
+unbroken goals[].text | no overflow
+unbroken approach | no overflow
+unbroken scope[].deliverable | no overflow
+unbroken scope[].description | no overflow
+unbroken phases[].phase | no overflow
+unbroken phases[].milestone | no overflow
+unbroken team[].name | no overflow
+unbroken team[].role | no overflow
+unbroken totals[].label | no overflow
+unbroken author.name | no overflow
+unbroken author.role | no overflow
+unbroken author.email | no overflow
+
+# Amounts from a billion up, and negative or many-decimal numbers, don't fit the narrow number columns; widening them
+# would narrow the text column of every document.
+negative scope[].days | no overflow
+large scope[].days | no overflow
+decimals scope[].days | no overflow
+large scope[].amount | no overflow
+large totals[].amount | no overflow
+large total | no overflow
+
+# A proposal has a few goals, phases, team members and totals lines: 200 of any of them run over many more pages
+# than the cover and three pages of body.
+many goals | cover and body
+many phases | cover and body
+many team | cover and body
+many totals | cover and body
+
+# These fields are what the document is for: an empty one is bad data, and the checks say so.
+empty client.name | the cover names the client
+empty scope[].deliverable | scoped and planned
+empty phases[].phase | scoped and planned
+
+# The value is the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
+empty title | invalid
+
+# Source Sans 3 has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'); DM Serif Display, the family's
+# bold face (headings, table headers, bold text), has Latin glyphs only, so Greek fails there too.
+non-ASCII reference | invalid
+non-ASCII title | invalid
+non-ASCII client.name | invalid
+non-ASCII client.contact | invalid
+non-ASCII context | invalid
+non-ASCII promise | invalid
+non-ASCII goals[].title | invalid
+non-ASCII goals[].text | invalid
+non-ASCII approach | invalid
+non-ASCII scope[].deliverable | invalid
+non-ASCII scope[].description | invalid
+non-ASCII phases[].phase | invalid
+non-ASCII phases[].milestone | invalid
+non-ASCII team[].name | invalid
+non-ASCII team[].role | invalid
+non-ASCII totals[].label | invalid
+non-ASCII author.name | invalid
+non-ASCII author.role | invalid
+non-ASCII author.email | invalid

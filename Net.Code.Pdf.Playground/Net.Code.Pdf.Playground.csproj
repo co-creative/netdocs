@@ -52,6 +52,15 @@
     <EmbeddedResource Include="..\example\fonts\IBMPlexMono\IBMPlexMono-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\example\fonts\IBMPlexSans\OFL.txt" LogicalName="licences/IBMPlexSans-OFL.txt" Link="Assets\IBMPlexSans-OFL.txt" />
     <EmbeddedResource Include="..\example\fonts\IBMPlexMono\OFL.txt" LogicalName="licences/IBMPlexMono-OFL.txt" Link="Assets\IBMPlexMono-OFL.txt" />
+    <!-- Aurora Studio (example/aurora-studio): the proposal, with the brand, mark, cover and Source Sans 3 / DM Serif Display. -->
+    <EmbeddedResource Include="..\example\aurora-studio\templates\proposal.md" LogicalName="samples/aurora/template.md" Link="Samples\aurora.md" />
+    <EmbeddedResource Include="..\example\aurora-studio\data\proposal.json" LogicalName="samples/aurora/data.json" Link="Samples\aurora.json" />
+    <EmbeddedResource Include="..\example\aurora-studio\aurora-studio.yml" LogicalName="assets/aurora-studio.yml" Link="Assets\aurora-studio.yml" />
+    <EmbeddedResource Include="..\example\aurora-studio\assets\aurora-*.svg" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\fonts\SourceSans3\SourceSans3-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\fonts\DMSerifDisplay\DMSerifDisplay-*.ttf" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\example\fonts\SourceSans3\OFL.txt" LogicalName="licences/SourceSans3-OFL.txt" Link="Assets\SourceSans3-OFL.txt" />
+    <EmbeddedResource Include="..\example\fonts\DMSerifDisplay\OFL.txt" LogicalName="licences/DMSerifDisplay-OFL.txt" Link="Assets\DMSerifDisplay-OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

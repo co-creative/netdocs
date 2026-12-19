@@ -1,0 +1,22 @@
+# Aurora Studio's look, shared by its proposal and its invoice. Font paths are relative to this file.
+# One family, two typefaces: Source Sans 3 for the text and its italics, and DM Serif Display as the family's bold
+# face. Headings are set in the bold face of the text's family, so they (and table headers and **bold** text) come out
+# in the serif: a brand file has no separate heading font.
+culture: en-IE
+fonts:
+  Aurora:
+    regular: ../fonts/SourceSans3/SourceSans3-Regular.ttf
+    italic: ../fonts/SourceSans3/SourceSans3-It.ttf
+    bold: ../fonts/DMSerifDisplay/DMSerifDisplay-Regular.ttf
+page:
+  size: A4
+  marginsCm: [2.8, 2.8, 2.6, 2.8]
+theme:
+  fontName: Aurora
+  fontSize: 10.5
+  accentColor: "#0F4C5C"
+  footerText: "Aurora Studio · Prinsengracht 400, 1016 HX Amsterdam · aurora-studio.example"
+  pageNumberText: "{page} of {pages}"
+defaults:
+  paragraph:
+    alignment: justify

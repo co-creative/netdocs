@@ -23,6 +23,8 @@ examples=(
   "example/typography/templates/typography-courier.md|example/typography/data/sample.json|example/typography/snapshots/courier|"
   "example/helix-labs/templates/release-notes.md|example/helix-labs/data/release-notes.json|example/helix-labs/snapshots/release-notes|"
   "example/helix-labs/templates/quote.md|example/helix-labs/data/quote.json|example/helix-labs/snapshots/quote|"
+  "example/aurora-studio/templates/proposal.md|example/aurora-studio/data/proposal.json|example/aurora-studio/snapshots/proposal|"
+  "example/aurora-studio/templates/invoice.md|example/aurora-studio/data/invoice.json|example/aurora-studio/snapshots/invoice|"
 )
 
 status=0

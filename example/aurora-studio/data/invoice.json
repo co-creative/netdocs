@@ -1,0 +1,20 @@
+[
+  {
+    "number": "AS-INV-2027-014",
+    "issued": "2027-03-01",
+    "due": "2027-03-31",
+    "proposal": "AS-2026-031",
+    "client": { "name": "Example Ferries", "street": "Havenkade 12", "city": "1781 AA Den Helder", "vatNumber": "NL001234567B01" },
+    "lines": [
+      { "description": "Discovery: interviews, call-centre listening, analytics review", "period": "1-12 February", "amount": 9500 },
+      { "description": "Booking flow, first half: prototypes and weekly tests", "period": "15 Feb - 5 Mar", "amount": 11400 }
+    ],
+    "totals": [
+      { "label": "Subtotal", "amount": 20900 },
+      { "label": "VAT 21%", "amount": 4389 }
+    ],
+    "total": 25289,
+    "iban": "NL00 EXMP 0123 4567 89",
+    "bic": "EXMPNL2A"
+  }
+]

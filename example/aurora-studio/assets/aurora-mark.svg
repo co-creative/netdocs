@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Aurora Studio (fictional): the mark. A night sky in a radial gradient, three arcs of light in a linear gradient
+       from mint to gold, a horizon line and one star. -->
+  <defs>
+    <radialGradient id="sky" cx="32" cy="18" r="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1B7A8C"/>
+      <stop offset="1" stop-color="#0A3440"/>
+    </radialGradient>
+    <linearGradient id="light" x1="10" y1="0" x2="54" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7FE0C4"/>
+      <stop offset="0.6" stop-color="#B9E8A8"/>
+      <stop offset="1" stop-color="#F2C46D"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#sky)"/>
+  <g fill="none" stroke="url(#light)" stroke-linecap="round">
+    <path d="M12 42 Q32 6 52 42" stroke-width="3.2"/>
+    <path d="M17 45 Q32 18 47 45" stroke-width="2.4" opacity="0.8"/>
+    <path d="M22 48 Q32 30 42 48" stroke-width="1.8" opacity="0.6"/>
+  </g>
+  <path d="M8 51 H56" stroke="#F2C46D" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="45" cy="16" r="1.7" fill="#F7E7B4"/>
+</svg>

@@ -28,6 +28,10 @@ netpdf template render --template example/helix-labs/templates/release-notes.md 
   --data example/helix-labs/data/release-notes.json --output "$examples/helix-labs/release-notes.pdf"
 netpdf template render --template example/helix-labs/templates/quote.md \
   --data example/helix-labs/data/quote.json --output "$examples/helix-labs/quote.pdf"
+netpdf template render --template example/aurora-studio/templates/proposal.md \
+  --data example/aurora-studio/data/proposal.json --output "$examples/aurora-studio/proposal.pdf"
+netpdf template render --template example/aurora-studio/templates/invoice.md \
+  --data example/aurora-studio/data/invoice.json --output "$examples/aurora-studio/invoice.pdf"
 for font in lato helvetica times courier; do
   netpdf template render --template "example/typography/templates/typography-$font.md" \
     --data example/typography/data/sample.json --output "$examples/typography/typography-$font.pdf"

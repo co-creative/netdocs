@@ -19,6 +19,7 @@ internal static class Samples
         ("letterhead", "Letterhead: an SVG logo with gradients"),
         ("markdown", "Markdown: lists, quotes, code, links"),
         ("helix", "Helix Labs: release notes, PDF/A and PDF/UA"),
+        ("aurora", "Aurora Studio: a proposal with a cover"),
     ];
 
     private static readonly Lazy<IReadOnlyList<Sample>> Loaded = new(() =>

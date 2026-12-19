@@ -1,0 +1,39 @@
+[
+  {
+    "reference": "AS-2026-031",
+    "title": "A calmer way to book a ferry",
+    "date": "2026-11-30",
+    "validUntil": "2027-01-15",
+    "client": { "name": "Example Ferries", "contact": "Noor Bakker" },
+    "context": "Most of your passengers book on their phone, often on the day they travel, and many give up halfway: the booking flow asks for the vehicle, the cabin and the meals before it shows a price. Your call centre takes the bookings that the app loses, at six times the cost. You asked us how to make booking as calm as the crossing itself.",
+    "promise": "A passenger who knows where they're going should hold a ticket within a minute, and know what it costs from the first screen.",
+    "goals": [
+      { "title": "Price first", "text": "Show the fare on the first screen, and update it with every choice, so nobody is surprised at the end." },
+      { "title": "Half the steps", "text": "Ask only what the crossing needs; vehicle, cabin and meals become optional extras after booking." },
+      { "title": "One identity", "text": "A visual language for app, web and terminal that feels like the sea: open, unhurried and clear." }
+    ],
+    "approach": "We start where your passengers are: on the quay, in the car queue, at home the evening before. Two weeks of research give us the moments that matter; we then sketch, prototype and test with real passengers every week, so each decision is one we've seen work. Your team works with ours throughout, and owns the design system when we leave.",
+    "scope": [
+      { "deliverable": "Discovery", "description": "interviews on board and on the quay, call-centre listening, analytics review", "days": 10, "amount": 9500 },
+      { "deliverable": "Booking flow", "description": "prototypes for app and web, tested weekly with passengers", "days": 24, "amount": 22800 },
+      { "deliverable": "Visual identity", "description": "logo refinement, colour, type and iconography", "days": 12, "amount": 11400 },
+      { "deliverable": "Design system", "description": "components and guidelines, handed over to your team", "days": 14, "amount": 13300 }
+    ],
+    "phases": [
+      { "phase": "Discovery", "start": "2027-02-01", "end": "2027-02-12", "milestone": "Research findings and journey map" },
+      { "phase": "Design", "start": "2027-02-15", "end": "2027-03-26", "milestone": "Tested booking flow, identity direction" },
+      { "phase": "System", "start": "2027-03-29", "end": "2027-04-23", "milestone": "Design system handed over" }
+    ],
+    "team": [
+      { "name": "Ilse Vermeer", "role": "Design director, your main contact" },
+      { "name": "Tomás Ruiz", "role": "Service designer and researcher" },
+      { "name": "Ana Lindqvist", "role": "Visual and brand designer" }
+    ],
+    "totals": [
+      { "label": "Subtotal", "amount": 57000 },
+      { "label": "VAT 21%", "amount": 11970 }
+    ],
+    "total": 68970,
+    "author": { "name": "Ilse Vermeer", "role": "Design director", "email": "ilse@aurora-studio.example" }
+  }
+]
