@@ -1,5 +1,8 @@
-## ADDED Requirements
+# page-snapshots Specification
 
+## Purpose
+TBD - created by archiving change add-page-snapshots. Update Purpose after archive.
+## Requirements
 ### Requirement: SVG pages
 The library SHALL write each laid-out page of a record as a self-contained SVG document of the page's size in points,
 from the same layout as the PDF: text runs as `<text>` at their positions with their font, size and colour; declared
@@ -18,7 +21,8 @@ reference no external file and be byte-deterministic.
 
 ### Requirement: Snapshot comparison
 `template snapshot --template <t> --data <d> --approved <dir>` SHALL render every record's pages as SVG, name them
-`<name>.page-<n>.svg` (name from `--name`, as for `render`), and compare each with the file of that name in `<dir>`.
+`<name>.page-<n>.svg` (name from `--name`, as for `render`; for a single record without `--name` the template's file
+name), and compare each with the file of that name in `<dir>`.
 Each page SHALL be unchanged (identical bytes), changed, added (no approved file) or removed (an approved file of
 that record with no page). For changed and added pages it SHALL write `<name>.page-<n>.received.svg` in `<dir>`,
 replacing an earlier one; it SHALL write no other file there except `review.html`, and SHALL delete received files
@@ -46,9 +50,11 @@ when `add-layout-report` is available.
 
 ### Requirement: Approval
 `template snapshot ... --approve` SHALL replace each approved page with its received page, add added pages, delete
-removed pages and delete every `.received.svg` and `review.html`, then return 0. Without `--approve` the command SHALL
-never change an approved file.
+removed pages and delete every `.received.svg` of the rendered records and `review.html`, then return 0. Without
+`--approve` the command SHALL never change an approved file. The command SHALL change no file of a name it doesn't
+render, so other runs' pages in the same folder stay.
 
 #### Scenario: Approve a change
 - **WHEN** a change is reviewed and `--approve` is given
 - **THEN** the approved folder holds the new pages only, and a second run without `--approve` returns 0
+

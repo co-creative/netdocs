@@ -27,8 +27,9 @@ Diagnostics also only reach a caller as text (`validate` prints lines). Agents n
 - **Playground:** markers offer the fixes as quick actions.
 
 **Output safety:** `template fix` rewrites the template it is given: that is its purpose. It prints every change, and
-`--dry-run` writes nothing. Recorded as an exception in `output-safety` by `add-page-snapshots`; if this change is
-applied first, it adds that requirement change itself.
+`--dry-run` writes nothing. `add-page-snapshots` added the exceptions for its own working files and approval to the
+`output-safety` spec but not this one: this change must add the `template fix` exception to the "No overwrite without
+force" requirement itself (a MODIFIED delta of `output-safety`).
 
 **CLI surface:** one new command, one new option. **Template format:** unchanged. **API:** additive (new members on a
 public record). **Non-breaking.**
