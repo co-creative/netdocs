@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Examples: four fictional companies, each with a brand file shared by two documents, rendered on the site and
+  available in the playground: Aurora Studio (a proposal with a cover, and an invoice; Source Sans 3 with DM Serif
+  Display as the bold face), Helix Labs (release notes as PDF/A-2b and PDF/UA-1, validated by veraPDF in CI, and a
+  quote; IBM Plex Sans and Mono), Maison Verte (a menu and personal invitations in `fr-BE`; Fraunces) and Van Dam
+  Advocaten (a letter and a fee note in `nl-BE` with Times and a locked brand). All fonts are under the SIL Open Font
+  License, with their licence next to them.
 - Tagged PDF and PDF/UA-1: `tagged: true` (front matter), `RenderSettings.Tagged` or `--tagged` write a tagged PDF
   whose structure tree follows the template: headings `H1`-`H3`, paragraphs `P`, lists `L`/`LI`/`Lbl`/`LBody`,
   `BlockQuote`, `Code`, tables `Table`/`THead`/`TBody`/`TR`/`TH`/`TD` (one table over several pages), links `Link`

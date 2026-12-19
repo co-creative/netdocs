@@ -69,6 +69,8 @@ playground (`Net.Code.Pdf.Playground`).
 - [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers),
   the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), a notice as tagged PDF/UA-1
   (`example/accessible`), and a lorem ipsum text in four fonts
-  showing paragraphs, headings and page breaks (`example/typography`)
+  showing paragraphs, headings and page breaks (`example/typography`); four fictional companies, each with a brand file
+  shared by two documents: Aurora Studio's proposal and invoice, Helix Labs' release notes (PDF/A-2b and PDF/UA-1) and
+  quote, Maison Verte's menu and invitations (fr-BE) and Van Dam Advocaten's letter and fee note (a locked brand)
 - [OpenSpec changes](openspec/): current proposals and specs
 - [Releasing](RELEASING.md): publishing a version to nuget.org with a `v*` tag

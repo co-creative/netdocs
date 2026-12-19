@@ -259,7 +259,10 @@ brand: brand/acme.yml
 - `template explain --effective` prints every look key in effect with its value and where it comes from: the template,
   the brand or the default (see the [CLI reference](../CLI.md)).
 
-The typography samples share `example/typography/brand.yml`; the letter and the release note share Northwind
+The [examples](../EXAMPLES.md) of four fictional companies each share a brand file between two documents: Aurora
+Studio (a family of two typefaces), Helix Labs (IBM Plex Sans and Mono, PDF/A and PDF/UA), Maison Verte (Fraunces,
+centred paragraphs, `fr-BE`) and Van Dam Advocaten (Times and `locked: true`). The typography samples share
+`example/typography/brand.yml`; the letter and the release note share Northwind
 Atelier's `example/brands/northwind.yml`.
 
 ## Markdown
