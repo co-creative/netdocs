@@ -40,6 +40,11 @@ jobs:
               exit 1
             fi
           done
+      # specs/edge-case-records: the edge cases of every example with checks fail only where the example records a
+      # known limit (<template>.known-cases.txt next to the template).
+      - name: Check the examples' edge cases
+        shell: bash
+        run: tools/check-example-cases.sh -c Release --no-build
       # specs/page-snapshots: every example's pages, as SVG, are byte-identical to its approved snapshots in
       # example/<name>/snapshots/ (exit code 1 on a changed, added or removed page). CI never approves.
       - name: Compare the examples with their approved snapshots

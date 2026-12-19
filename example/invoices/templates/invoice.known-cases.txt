@@ -1,0 +1,43 @@
+# Known limits of invoice.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/invoices.single.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to
+# fail must be fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken invoiceNo | no layout problems
+unbroken reference | no layout problems
+unbroken customer.name | no layout problems
+unbroken customer.address1 | no layout problems
+unbroken customer.city | no layout problems
+unbroken items[].description | no layout problems
+unbroken totals[].label | no layout problems
+unbroken notes | no layout problems
+unbroken paymentTerms | no layout problems
+
+# Amounts from a billion up, and quantities with many decimals ('number' prints them all), don't fit the 2-3 cm
+# number columns; widening them would narrow the description column of every invoice.
+large items[].quantity | no layout problems
+decimals items[].quantity | no layout problems
+large items[].unitPrice | no layout problems
+large items[].taxRate | no layout problems
+large items[].amount | no layout problems
+large totals[].amount | no layout problems
+
+# An invoice needs its number, customer and line descriptions: an empty one is bad data, and 'key fields shown' says so.
+empty invoiceNo | key fields shown
+empty customer.name | key fields shown
+empty items[].description | key fields shown
+
+# Lato has Latin, Greek and Cyrillic glyphs but no CJK ones: the case's '漢' can't be written.
+non-ASCII invoiceNo | invalid
+non-ASCII reference | invalid
+non-ASCII customer.name | invalid
+non-ASCII customer.address1 | invalid
+non-ASCII customer.city | invalid
+non-ASCII items[].description | invalid
+non-ASCII totals[].label | invalid
+non-ASCII notes | invalid
+non-ASCII paymentTerms | invalid
+
+# The totals are a few lines (subtotal, tax, total): 200 of them run over several pages.
+many totals | fits one page
+many totals | totals on the last page

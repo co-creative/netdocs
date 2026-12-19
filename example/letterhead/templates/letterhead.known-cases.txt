@@ -1,0 +1,30 @@
+# Known limits of letterhead.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI
+# with data/letter.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to
+# fail must be fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line is broken (an OVERFLOW event): a 120-character word fits no line of this page.
+unbroken sender.name | no layout problems
+unbroken sender.role | no layout problems
+unbroken recipient.name | no layout problems
+unbroken recipient.company | no layout problems
+unbroken recipient.address | no layout problems
+unbroken subject | no layout problems
+unbroken body | no layout problems
+
+# A letter needs an addressee, a subject and a body: an empty one is bad data, and 'addressed' says so.
+empty recipient.address | addressed
+empty subject | addressed
+empty body | addressed
+
+# The names are the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
+empty recipient.name | invalid
+empty sender.name | invalid
+
+# Lato has Latin, Greek and Cyrillic glyphs but no CJK ones: the case's '漢' can't be written.
+non-ASCII sender.name | invalid
+non-ASCII sender.role | invalid
+non-ASCII recipient.name | invalid
+non-ASCII recipient.company | invalid
+non-ASCII recipient.address | invalid
+non-ASCII subject | invalid
+non-ASCII body | invalid
