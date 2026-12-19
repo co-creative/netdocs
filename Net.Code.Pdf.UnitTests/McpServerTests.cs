@@ -392,6 +392,38 @@ public sealed class McpServerTests
     }
 
     [Fact]
+    public void Explain_TemplateTextWithABrand_ResolvesItInTheRoot_AndListsTheEffectiveLook()
+    {
+        using var scope = new TempDirectory();
+        File.WriteAllText(Path.Combine(scope.Path, "acme.yml"), "theme:\n  accentColor: \"#C8102E\"\n");
+        var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: false);
+
+        var outcome = tools.Call("explain", Arguments(new JsonObject { ["template"] = "---\nbrand: acme.yml\n---\n# Quote\n" }), CancellationToken.None);
+
+        Assert.False(outcome.IsError, outcome.Json);
+        var json = JsonNode.Parse(outcome.Json)!;
+        Assert.Equal("acme.yml", json["brand"]!.GetValue<string>());
+        Assert.Contains(json["effective"]!.AsArray(), value =>
+            value!["key"]!.GetValue<string>() == "theme.accentColor" &&
+            value["value"]!.GetValue<string>() == "#C8102E" &&
+            value["source"]!.GetValue<string>() == "brand acme.yml");
+    }
+
+    [Fact]
+    public void Validate_BrandOutsideTheRoot_IsNotRead()
+    {
+        using var scope = new TempDirectory();
+        var rootPath = Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName;
+        File.WriteAllText(Path.Combine(scope.Path, "acme.yml"), "theme:\n  fontSize: 10\n");
+        var tools = new NetPdfTools(new McpRoot(rootPath), allowWrite: false);
+
+        var outcome = tools.Call("validate", Arguments(new JsonObject { ["template"] = "---\nbrand: ../acme.yml\n---\n# Quote\n" }), CancellationToken.None);
+
+        Assert.Contains("'../acme.yml'", outcome.Json, StringComparison.Ordinal);
+        Assert.Contains("\"valid\": false", outcome.Json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Complete_AtAFilterPosition_OffersTheFilters_AndSnippetsListsTheCatalogue()
     {
         using var scope = new TempDirectory();

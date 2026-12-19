@@ -203,9 +203,22 @@ internal sealed class NetPdfTools
             });
         }
 
+        var effective = new JsonArray();
+        foreach (var value in explanation.Effective)
+        {
+            effective.Add(new JsonObject
+            {
+                ["key"] = value.Key,
+                ["value"] = value.Value,
+                ["source"] = EffectiveLook.Describe(value, explanation.Brand),
+            });
+        }
+
         return Write(new JsonObject
         {
             ["template"] = Path.GetFileName(template.Name),
+            ["brand"] = explanation.Brand?.Path,
+            ["effective"] = effective,
             ["outline"] = outline,
             ["warnings"] = DiagnosticsArray(template.Name, explanation.Warnings.Select(warning => warning.ToDiagnostic()).ToList()),
         });

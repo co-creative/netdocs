@@ -21,7 +21,7 @@ public sealed class CommandLineParserTests
     [InlineData("template check", "--template,--data,--cases,--format,--conformance,--assets")]
     [InlineData("template cases", "--template,--sample,--output,--many,--force")]
     [InlineData("template validate", "--template,--data,--conformance,--assets,--warnings-as-errors,--format")]
-    [InlineData("template explain", "--template")]
+    [InlineData("template explain", "--template,--effective")]
     [InlineData("template fix", "--template,--unsafe,--dry-run")]
     public void Command_HasExactlyTheDocumentedOptions(string path, string options)
     {
@@ -83,6 +83,7 @@ public sealed class CommandLineParserTests
     [InlineData("template validate", "--warnings-as-errors", false)]
     [InlineData("template validate", "--format", false)]
     [InlineData("template explain", "--template", true)]
+    [InlineData("template explain", "--effective", false)]
     [InlineData("template fix", "--template", true)]
     [InlineData("template fix", "--unsafe", false)]
     [InlineData("template fix", "--dry-run", false)]

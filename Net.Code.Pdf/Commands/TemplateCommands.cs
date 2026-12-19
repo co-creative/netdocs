@@ -142,6 +142,11 @@ public sealed class TemplateCommands
             if (success)
             {
                 Output.WriteLine("Template is valid.");
+                if (result.Brand is not null)
+                {
+                    Output.WriteLine($"Brand: {result.Brand}");
+                }
+
                 WriteWarnings(Output, result.Warnings);
                 return 0;
             }
@@ -250,14 +255,26 @@ public sealed class TemplateCommands
 
     /// <summary>
     /// Prints how the template's body was read, one line per block (template line, kind indented by nesting, detail
-    /// and the codes of its warnings), then the warnings.
+    /// and the codes of its warnings), then the warnings. With <paramref name="effective"/>, first the brand and every
+    /// look key in effect with its value and source (<c>theme.fontSize = 11 (template)</c>).
     /// </summary>
-    public int Explain(string template)
+    public int Explain(string template, bool effective = false)
     {
         try
         {
             var templatePath = NormalizeExistingPath(template, nameof(template));
             var explanation = _templateService.Explain(File.ReadAllText(templatePath), templatePath);
+
+            if (effective)
+            {
+                Output.WriteLine($"Brand: {explanation.Brand?.Path ?? "none"}");
+                foreach (var value in explanation.Effective)
+                {
+                    Output.WriteLine($"{value.Key} = {value.Value} ({EffectiveLook.Describe(value, explanation.Brand)})");
+                }
+
+                Output.WriteLine();
+            }
 
             var lineWidth = explanation.Outline.Count == 0 ? 1 : explanation.Outline.Max(entry => entry.Line).ToString(CultureInfo.InvariantCulture).Length;
             var kindWidth = explanation.Outline.Count == 0 ? 0 : explanation.Outline.Max(entry => (2 * entry.Depth) + entry.Kind.Length);

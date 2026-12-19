@@ -591,12 +591,20 @@ public static class NetPdfCommandLine
             Required = true,
         };
 
+        var effective = new Option<bool>("--effective")
+        {
+            Description = "First print the brand and every look key in effect (page, fonts, theme, defaults, culture) with its value and source: template, brand or default.",
+        };
+
         var command = new Command("explain", "Show how a template's body was read, one line per block, and its warnings.")
         {
             template,
+            effective,
         };
 
-        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Explain(parseResult.GetRequiredValue(template)));
+        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Explain(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetValue(effective)));
 
         return command;
     }
