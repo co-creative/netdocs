@@ -193,6 +193,7 @@ Supported keys:
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
 - `defaults.paragraph.alignment`
 - `data`: the fields of a record (see [Data declaration](#data-declaration))
+- `checks`: what must be true of every rendered document (see [Checks](#checks))
 - `markdown.breaks`: `true` (the default) prints every newline inside a paragraph as a line break; `false` joins the
   lines with a space, as CommonMark does (see [Line breaks and blank lines](#line-breaks-and-blank-lines))
 - `markdown.blankLines`: `space` (the default) adds a line of space for every blank line beyond the first between two
@@ -682,6 +683,96 @@ usage](library-usage.md#assets)).
   creation date, document ID derived from the content), on any operating system with Microsoft's .NET builds (see
   the compression note in [library usage](library-usage.md#output)).
 
+## Checks
+
+The `checks` section states what must be true of every document the template renders: the number of pages, a field
+on the first or last page, fields that must be shown, no overflow. `netpdf template check` (see the
+[CLI reference](../CLI.md#template-check)) and `DocumentTemplate.CheckAsync` (see
+[library usage](library-usage.md#checks)) verify them on the layout of each record, without writing a PDF; a person
+reviews a short list of checks instead of every PDF. Checks never change the rendered PDF, and `template render` only
+runs them with `--check`.
+
+```md
+---
+data:
+  invoiceNo: string
+  customer:
+    name: string
+  lines[]:
+    description: string
+    amount: number
+  total: number
+checks:
+  - name: fits one page
+    pages: { max: 1 }
+    when: { count: lines, max: 15 }
+  - name: total on the last page
+    onPage: { field: total, page: last }
+  - shown: [invoiceNo, customer.name, "lines[].amount"]
+  - name: no layout problems
+    noEvents: all
+  - allFieldsShown: true
+---
+# Invoice {{ invoiceNo }}
+
+{{ customer.name }}
+
+:::table rowsFrom=lines
+| Description | Amount |
+|---|---:|
+| {{ description }} | {{ amount | number }} |
+:::
+
+Total: {{ total | number }}
+```
+
+Each check starts with `- ` and has exactly one kind, from a fixed list (not an expression language):
+
+| Kind | Passes when |
+|---|---|
+| `pages: { max: n }` | the record lays out on at most `n` pages |
+| `pages: { exactly: n }` | the record lays out on exactly `n` pages |
+| `onPage: { field: path, page: first }` | the field's value is printed on that page: `first`, `last` or a page number |
+| `shown: [path, ...]` | every field's value is printed somewhere in the document |
+| `noEvents: [OVERFLOW, ...]` | the layout has none of these [layout events](layout-report.md#events): `OVERFLOW`, `PAGE_BREAK`, `HEADER_REPEATED`, `WIDOW`, `ORPHAN`; `noEvents: all` means every event but `PAGE_BREAK` and `HEADER_REPEATED` |
+| `allFieldsShown: true` | every field of the data shape is used by a placeholder, a `:::if` condition or a `rowsFrom` |
+
+A check may also have:
+
+- `name:`, the name results show (without it, the kind: `pages`, `onPage`, ...);
+- `when:`, so it only applies to some records: `when: field` and `when: not field` are true as
+  `:::if condition="field"` is (a field the record doesn't have is false); `when: { count: lines, max: 15 }` and
+  `when: { count: lines, min: 2 }` compare an array's number of items. No other forms: a value that needs computing
+  belongs in the data. A check whose `when` is false is skipped for that record.
+
+Values are written on the key's line: a map `{ key: value, ... }` or a list `[a, b]`. Kinds, keys and event codes are
+case-sensitive. Quote a path with `[]` in a list or map (`"lines[].amount"`).
+
+**Field paths** are names separated by `.` (`customer.name`); `lines[].amount` means the amount of every item of
+`lines`, and `lines[2].amount` (or `lines.2.amount`) one item. A path may name an object or an item
+(`customer`, `lines[0]`): it is then shown when any field under it is. With a [data declaration](#data-declaration)
+every path must name a declared field, and an array's items need `[]` or `[n]`; without one, any path is accepted.
+
+**How fields are found:** `onPage` and `shown` look for text bound from the field's data path, not for its formatted
+text, so `1.250,00` versus `1250` and a value that appears twice never mislead them. A field is shown when its
+placeholder printed some text: a missing or `null` value prints nothing, so it is not shown (unless a `default`
+filter prints its text). With `[]` every item the record has must be shown; an empty or missing array passes.
+
+**`allFieldsShown`** is a template-level check: it compares the data shape (declared, or inferred when there is no
+`data` section, in which case it always passes) with the paths the template uses, so it gives the same result for
+every record. A field used only under a `:::if` that is false for a record still counts. Fields a record has but the
+shape doesn't (`$case`, `internalId`) don't count. A `:::if` on an object, or the `rowsFrom` of an array of objects,
+doesn't use the fields under it.
+
+**Results:** each check passes, fails or is skipped. A failure is an error, never a warning, and names the record,
+the check (its name or its kind) and, where it applies, the page, the template line and the data path: `record 17,
+check "fits one page": 2 pages, max 1 (page 2, line 34)`. A failure of `allFieldsShown` gives the field's line in the
+data declaration.
+
+**Errors when parsing:** an unknown kind or key, a missing argument, an unknown event code, a malformed `when` and a
+field path the data declaration doesn't have fail parsing, naming the line and suggesting the closest name
+(`Unknown check 'onpage' ... Did you mean 'onPage'?`).
+
 ## Full Examples
 
 The [examples](../EXAMPLES.md) show complete templates and the PDFs they render: an invoice (culture, formatting
@@ -715,6 +806,8 @@ and table rows, images, characters the standard fonts can show) are checked for 
   (a link destination from the data is checked per record).
 - With a `data` section, every path the template uses must name a declared field of a type that suits its filter,
   and every record must match the declaration (see [Data declaration](#data-declaration)).
+- Every check in `checks` has one known kind with valid arguments, and with a `data` section its field paths name
+  declared fields (see [Checks](#checks)).
 - Lists, quotes and `:::if` blocks nest at most 64 levels deep, and leave at least 1 cm of width for the text.
 - A pipe table has at least one row and no empty header cell (unless `:::table header=false`); with `rowsFrom` it
   has exactly one row, which an empty array repeats no times. The body of `:::table` is one pipe table.

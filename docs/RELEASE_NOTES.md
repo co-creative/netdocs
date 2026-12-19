@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Template checks: a `checks:` section in the front matter states what must be true of every rendered document,
+  from a fixed vocabulary: `pages: { max: n }` or `{ exactly: n }`, `onPage: { field: total, page: last }`,
+  `shown: [customer.name, "lines[].amount"]`, `noEvents: [OVERFLOW, WIDOW, ORPHAN]` (or `all`) and
+  `allFieldsShown: true` (every field of the data shape is used by the template), each with an optional `name:` and
+  `when:` (`field`, `not field`, `{ count: lines, max: 15 }`). Checks are evaluated on the record's layout, finding
+  fields by data path rather than by text, and are validated when the template is parsed (unknown kind, unknown
+  field, did-you-mean). Library: `DocumentTemplate.CheckAsync` returns a `CheckReport` without writing a PDF. CLI: the
+  new `template check --template <t> --data <d> [--format text|json]` prints one line per failed check and a summary
+  (exit code 1 when one fails), and `template render --check` runs the checks first and renders nothing when one
+  fails. Templates without `checks:` and the PDFs are unchanged. The invoice and letterhead examples have checks,
+  and CI runs them. See [Checks](templating/template-format.md#checks).
 - Layout report: a JSON description of the laid-out pages of a record, for agents and reviewers to read instead of
   the PDF. Per page the blocks with their kind, box, template line, data paths and text; every text run with the
   ranges that came from a placeholder and their data paths (`lines[2].description`); and the layout events

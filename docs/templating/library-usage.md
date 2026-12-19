@@ -121,6 +121,34 @@ with or without the report. `ToJson()` (or `ToJsonUtf8()`) writes the report in 
 [layout report](layout-report.md) page describes the format and every event. Errors are the same
 `DocumentTemplateException`s as for rendering.
 
+## Checks
+
+```csharp
+CheckReport checks = await template.CheckAsync(record, settings, cancellationToken);   // no PDF
+if (!checks.Passed)
+{
+    foreach (var failed in checks.Failures)
+    {
+        Console.WriteLine($"check \"{failed.Name}\": {failed.Message}");
+    }
+}
+```
+
+`CheckAsync` lays out one record as `LayoutAsync` does and evaluates the template's
+[checks](template-format.md#checks) (its `checks:` front matter) on that layout. The `CheckReport` has the template
+name, the `Record` identifier (`RenderSettings.RecordId`), the `PageCount` and one `CheckResult` per check in
+template order: `Name` (its `name:` or its kind), `Kind` (`CheckKind.Pages`, `OnPage`, `Shown`, `NoEvents`,
+`AllFieldsShown`), `Line`, `Outcome` (`CheckOutcome.Passed`, `Failed` or `Skipped`), `Message` (the first failure with
+its page, line and data path, or why the check was skipped) and `Failures` (`CheckFailure`: `Page`, `Line`,
+`DataPath`, `Message`; each may be `null` where it doesn't apply). `Passed` is true when no check failed; `Failures`
+lists the failed checks. `ToJson()` writes the report as JSON (`checkVersion: 1`), in the shape of one record of
+[`template check --format json`](../CLI.md#template-check). `HasChecks` tells whether the template declares any; a
+template without checks gives a report without results.
+
+Check errors in the template (an unknown kind, a field the data declaration doesn't have) fail `Parse` and `Load`
+like other template errors. A record that doesn't bind throws the same `DocumentTemplateException` as rendering.
+For checks the fixed vocabulary can't express, evaluate the public `LayoutReport` yourself.
+
 ## Assets
 
 Images and fonts are read through an `IAssetProvider`, chosen when the template is parsed:
@@ -300,7 +328,8 @@ The package's public types are the ones above: `DocumentTemplate` and `DocumentT
 `Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `TemplateWarning`, `PdfConformance`,
 `PdfAttachment`, `AttachmentRelationship`, `RenderedDocument` and the layout report types (`LayoutReport`,
 `LayoutReportPage`, `LayoutReportBlock`, `LayoutTextRun`, `SourceSegment`, `LayoutBox`, `LayoutBlockKind`,
-`LayoutEvent`, `LayoutEventType`, `PageBreakCause`) (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
+`LayoutEvent`, `LayoutEventType`, `PageBreakCause`) and the check types (`CheckReport`, `CheckResult`,
+`CheckFailure`, `CheckKind`, `CheckOutcome`) (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
 `DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`
 (`Net.Code.Pdf.Templating.Assets`). Everything else is internal and may change between versions.
 

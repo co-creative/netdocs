@@ -7,7 +7,7 @@ commands, see the [CLI examples](templating/cli-examples.md).
 The CLI isn't published as a package yet: run it from a clone of the repository with
 `dotnet run --project Net.Code.Pdf -- <command>` (see [install](INSTALL.md#the-command-line-tool)).
 
-## Template render, validate, explain, schema and layout
+## Template render, validate, explain, schema, layout and check
 
 `netpdf template render` renders one PDF per record:
 
@@ -21,6 +21,7 @@ The CLI isn't published as a package yet: run it from a clone of the repository 
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
 | `--force` | Replace output files that already exist. |
 | `--report <path>` | Also write each PDF's [layout report](templating/layout-report.md) (JSON): the report file for one record, or a directory for several, with one `<name>.layout.json` per PDF (`INV-1.pdf` gives `INV-1.layout.json`). |
+| `--check` | First run the template's [checks](templating/template-format.md#checks) on every record (see [Template check](#template-check)); when one fails, render nothing and return 1 with the failures on stderr. |
 
 The reports are outputs like the PDFs: an existing report is replaced only with `--force` (otherwise nothing is
 written), and they are written all or nothing together with the PDFs. The PDFs are the same with or without
@@ -115,6 +116,71 @@ netpdf template layout --template invoice.md --data invoices.json --index 1 > in
 ```
 
 An index outside the data, or a record that doesn't render, returns 1 with the message on stderr.
+
+### Template check
+
+`netpdf template check` runs the template's [checks](templating/template-format.md#checks) (its `checks:` front
+matter) on every record of the data, on the record's layout, without writing a PDF or any file.
+
+| Option | Meaning |
+| --- | --- |
+| `--template <file>` | The template. Required. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Required. |
+| `--format <format>` | `text` (the default): one line per failed check, then a summary; `json`: the results as JSON. |
+| `--assets <dir>` | As for `render`. |
+| `--conformance <level>` | As for `render`: lays out for that level. |
+
+The results are the command's output, on stdout; it returns 0 when no check fails and 1 when one does. Errors that
+stop it (a file it can't read, a template or record that doesn't parse or bind) go to stderr and return 1 too. A
+template without checks prints so and returns 0. Records are numbered from 1, as in other messages; a failure names
+the page, template line and data path where they apply:
+
+```text
+netpdf template check --template invoice.md --data invoices.json
+record 3, check "fits one page": 2 pages, max 1 (page 2, line 46)
+record 5, check "no layout problems": OVERFLOW: A word is broken because it doesn't fit its table column (page 1, line 52, customer.name); and 1 more
+12 record(s): 57 check(s) passed, 2 failed, 1 skipped.
+```
+
+With `--format json` it prints one object (`checkVersion` rises with every breaking change of this format; new
+properties may be added without one):
+
+```json
+{
+  "checkVersion": 1,
+  "template": "invoice.md",
+  "records": [
+    {
+      "index": 2,
+      "record": null,
+      "pages": 2,
+      "passed": false,
+      "results": [
+        {
+          "name": "fits one page",
+          "kind": "pages",
+          "line": 41,
+          "outcome": "failed",
+          "message": "2 pages, max 1 (page 2, line 46)",
+          "failures": [
+            { "page": 2, "line": 46, "dataPath": null, "message": "2 pages, max 1" }
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": { "records": 12, "checks": 60, "passed": 57, "failed": 2, "skipped": 1 }
+}
+```
+
+Each record has its `index` in the data (from 0, as `template layout --index` takes it), its `record` identifier
+(`null` from the CLI), its number of `pages`, whether it `passed`, and one result per check in template order:
+`name` (its `name:` or its kind), `kind` (`pages`, `onPage`, `shown`, `noEvents`, `allFieldsShown`), the check's
+`line`, `outcome` (`passed`, `failed` or `skipped`), `message` (for a failed check the first failure with where it
+is, for a skipped one why; `null` when passed) and `failures`, each with `page`, `line` and `dataPath` (`null` where
+they don't apply) and `message`. The summary counts records and the checks over all of them.
+
+`template render` doesn't run the checks, so rendering stays as fast as it was; `render --check` runs them first.
 
 ## Outputs
 
