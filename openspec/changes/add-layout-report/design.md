@@ -2,8 +2,16 @@
 
 The pipeline is Markdown → `DocumentTemplateSpec` (blocks, spans) → layout blocks (`LayoutBlocks.cs`) →
 `LaidOutDocument` (pages of `TextRun`, `LinkItem`, `ImageItem`, `LineItem`, `RectangleItem`) → `PdfPainter`. Errors
-already name template lines, but the block specs and layout blocks don't keep them (`DocumentBlockSpec` has no
-line), and placeholders are resolved to plain text before layout, so the data path is lost too.
+already name template lines (the binder keeps a list of block lines next to the blocks), but the block specs and
+layout blocks don't keep them (`DocumentBlockSpec` has no line), and placeholders are resolved to plain text before
+layout, so the data path is lost too.
+
+How placeholders are bound (checked in the code): the placeholder layer (`MdPlaceholders`) replaces every
+placeholder with one private-use character before Markdown is parsed and puts the source back afterwards, so a
+placeholder reaches the template as a span of its own (`TemplateSpan` of kind `Placeholder`). The template is parsed
+once; per record, `MarkdownTemplateDocumentCompiler.BindSpans` binds each placeholder span and merges neighbouring
+pieces of the same style into one `DocumentSpanSpec`. So `Dear {{ customer.name }},` reaches layout as one span and
+one `TextRun`, and the binder knows exactly which characters of a span each placeholder produced.
 
 ## Goals / Non-Goals
 
@@ -24,20 +32,47 @@ would change the content streams. Instead each run carries `SourceSegment(Offset
 of its text that came from a placeholder. Alternative considered: a side table from item index to source. Rejected:
 indexes shift as layout splits blocks over pages.
 
-### From substitution to segments
+### From binding to segments
 
-Substitution records, per placeholder, the range it produced in the substituted text and the path it walked
-(`lines[2].description`, the record's JSON names, `.` for members and `[n]` for indexes, as in
-`template-data-schema`'s diagnostics). The Markdown parser keeps source offsets on inline nodes; when the compiler
-builds spans it intersects their offsets with the placeholder ranges, and `TextLayouter` carries the segments through
-line breaking (a segment split over two lines becomes two segments). A placeholder whose value Markdown turns into
-syntax (an `*` in a name) keeps the range of the text that remains.
+Segments come straight from binding; no offset map through the Markdown parser is needed. When `BindSpans` binds a
+placeholder span, the whole bound value is one segment with the path the placeholder resolved
+(`lines[2].description`: the record's own JSON names, `.` for members and `[n]` for indexes, scoped as binding scopes
+it: `record.` the record, else the row's item, then the record). A `:::table rowsFrom` row carries its item's path
+(`lines[2]`) in the binding context. When pieces merge into one span, the segments of the later piece shift by the
+length before it. A value is never Markdown, so an `*` in a name stays text inside its segment; Markdown around a
+placeholder (emphasis, escapes, entities) only changes the fixed text and the span the value lands in.
+
+`LayoutBlockMapper` copies the segments onto `StyledText`, and `TextLayouter` keeps them in step with every change
+it makes to the text (line ends and tabs normalised, words split at spaces, soft hyphens removed, a hyphen added at
+a break, a word broken at a character, pieces joined into runs); a segment split over two lines becomes two
+segments, and neighbouring segments with the same path merge. `TextSegment` and `TextRun` carry them to the report.
+Code blocks carry the segments of their bound text through `BreakCodeLines` (tabs expanded take the tab's path).
 
 ### Events where the decision is made
 
-`TextLayouter` reports overflow and broken words when it measures a line; `LayoutEngine` reports page breaks with
-their cause, repeated headers, keep-with-next, widows and orphans when it places blocks. Events are collected in a
-list passed in, never by re-analysing the output.
+`TextLayouter` marks a line that ends in a broken word, or is wider than its width, on the `TextLine` it returns
+(it also runs to measure, for keep-with-next and table starts, so it can't report events itself without reporting
+them twice); `LayoutEngine` turns the marks into `OVERFLOW` events where it places the lines, with the line's or the
+cell's box, and reports page breaks with their cause, repeated headers, keep-with-next, widows and orphans when it
+places blocks. Events are collected while placing, never by re-analysing the output.
+
+`FONT_FALLBACK` (a font name neither declared nor standard) can't happen today: such a name is a validation error
+(`DocumentTemplateSpecValidator`, `DocumentResources`) before layout. The event type exists so the JSON vocabulary is
+stable; it is never emitted until a font fallback exists.
+
+### Blocks in the layout
+
+`LaidOutDocument` is flat items. `LayoutEngine` records, as it places them, each block's part on each page
+(`PlacedBlock`: kind, line, box, the items it placed, and the table row) on `LaidOutPage.Blocks`, and the events on
+`LaidOutDocument.Events`; every `LaidOutItem` gets its block's `Line`. A table gives a `table` part per page and a
+`tableRow` part per row (the header row again on every page). Bands (header, footer) are placed last. The painter
+ignores all of it. The report (`LayoutReportBuilder`) reads these parts; it never re-derives blocks from items.
+
+### Library API
+
+`Render` returns `byte[]`, so `RenderSettings.IncludeLayoutReport` needs a result type: `RenderDocument` returns a
+`RenderedDocument` (`Pdf`, `LayoutReport`), the report only when the flag is set. `LayoutAsync` returns the report
+without painting.
 
 ### The report is a public model, the JSON is the contract
 

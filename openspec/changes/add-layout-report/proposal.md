@@ -45,10 +45,11 @@ for split and merge; reading layout back from an existing PDF.
 
 ## Impact
 
-- `Net.Code.Pdf.Templating`: a `Line` on `DocumentBlockSpec` and the spans (set by `MarkdownBodyCompiler`), an offset
-  map from the substituted text back to placeholder ranges (placeholders are replaced before Markdown is parsed), source
-  segments carried on spans, `StyledText`, line segments and `TextRun`, a line on `LayoutBlock` and `LaidOutItem`, layout events collected in `LayoutEngine`/`TextLayouter`, a
-  public `LayoutReport` model and its JSON writer (`System.Text.Json`, already in the BCL).
+- `Net.Code.Pdf.Templating`: a `Line` on `DocumentBlockSpec` (set by the binder), source segments recorded where
+  placeholders are bound (they survive Markdown parsing as spans of their own) and carried on spans, `StyledText`,
+  line segments and `TextRun`, a line on `LayoutBlock` and `LaidOutItem`, block parts and layout events collected in
+  `LayoutEngine` (overflow marks from `TextLayouter`), a public `LayoutReport` model, `RenderedDocument`, and its JSON
+  writer (`System.Text.Json`, already in the BCL).
 - `Net.Code.Pdf`: `template render --report`, `template layout`.
 - Docs: `CLI.md`, `docs/templating/library-usage.md`, a new `docs/templating/layout-report.md` (the JSON format),
   release notes.
