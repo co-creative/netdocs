@@ -17,13 +17,14 @@ internal sealed class SvgImage : IPaintedXObject
     private readonly byte[] _content;
     private readonly Converter _converter;
 
-    private SvgImage(string contentHash, double width, double height, byte[] content, Converter converter)
+    private SvgImage(string contentHash, double width, double height, byte[] content, Converter converter, SvgDocument document)
     {
         ContentHash = contentHash;
         BoxWidth = width;
         BoxHeight = height;
         _content = content;
         _converter = converter;
+        Document = document;
     }
 
     public string ContentHash { get; }
@@ -31,6 +32,9 @@ internal sealed class SvgImage : IPaintedXObject
     public double BoxWidth { get; }
 
     public double BoxHeight { get; }
+
+    /// <summary>The parsed drawing (only the supported elements), for the SVG pages.</summary>
+    public SvgDocument Document { get; }
 
     /// <summary>Parses and converts an SVG file; throws <see cref="InvalidOperationException"/> naming <paramref name="label"/>.</summary>
     public static SvgImage Create(byte[] svg, string label)
@@ -42,7 +46,7 @@ internal sealed class SvgImage : IPaintedXObject
             var converter = new Converter(document, viewport);
             var content = new PdfContentBuilder();
             converter.RenderRoot(content);
-            return new SvgImage(PdfImage.HashOf(svg), viewport.WidthPoints, viewport.HeightPoints, content.ToArray(), converter);
+            return new SvgImage(PdfImage.HashOf(svg), viewport.WidthPoints, viewport.HeightPoints, content.ToArray(), converter, document);
         }
         catch (SvgException ex)
         {

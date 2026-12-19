@@ -237,6 +237,51 @@ public sealed partial class DocumentTemplate
     }
 
     /// <summary>
+    /// Lays out one record and returns its pages as SVG documents, one string per page in page order: a review format
+    /// from the same layout as the PDF (<see cref="Render"/> with the same settings). Text runs are
+    /// <c>&lt;text&gt;</c> elements at their positions; declared fonts are embedded as <c>@font-face</c> data of the
+    /// characters each page uses; standard fonts are named by a generic family (<c>sans-serif</c>, <c>serif</c>,
+    /// <c>monospace</c>), so their glyphs differ from a PDF viewer's while positions and widths stay exact; images are
+    /// embedded. A page references no external file, and the same record gives the same strings on every platform.
+    /// </summary>
+    /// <param name="record">A <see cref="JsonElement"/> object, or any object (serialised with camelCase names).</param>
+    /// <param name="settings">
+    /// Culture, record identifier and conformance level, as for <see cref="LayoutAsync"/>; <see langword="null"/> uses
+    /// the defaults.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the render; the call then throws <see cref="OperationCanceledException"/>.</param>
+    /// <exception cref="DocumentTemplateException">The record doesn't bind, the document is invalid or an asset is missing.</exception>
+    public Task<IReadOnlyList<string>> RenderSvgPagesAsync(
+        object record,
+        RenderSettings? settings = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<IReadOnlyList<string>>(cancellationToken);
+        }
+
+        // Like layout, painting reads assets that are already loaded or in memory: it runs synchronously.
+        try
+        {
+            settings ??= RenderSettings.Default;
+            var recordReference = new RecordReference(0, settings.RecordId);
+            var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
+            var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance);
+            return Task.FromResult(RenderSvgBound(bound, settings, archive.Conformance, recordReference, cancellationToken).Pages);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<IReadOnlyList<string>>(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<IReadOnlyList<string>>(ex);
+        }
+    }
+
+    /// <summary>
     /// Runs the template's checks (its <c>checks:</c> front matter) on one record: lays it out without writing a PDF
     /// and evaluates every check on the layout. A template without checks gives a report without results.
     /// </summary>
@@ -551,6 +596,21 @@ public sealed partial class DocumentTemplate
                 DocumentTemplateRenderer.Layout(bound.Spec, _assets, conformance, cancellationToken),
                 ReportName,
                 settings.RecordId));
+    }
+
+    /// <summary>Lays out a bound record once and returns its SVG pages and the layout report of the same layout.</summary>
+    internal (IReadOnlyList<string> Pages, LayoutReport Report) RenderSvgBound(
+        BoundDocument bound,
+        RenderSettings settings,
+        PdfConformance conformance,
+        RecordReference recordReference,
+        CancellationToken cancellationToken)
+    {
+        return Located(bound, recordReference, () =>
+        {
+            var (pages, layout) = DocumentTemplateRenderer.RenderSvg(bound.Spec, _assets, conformance, cancellationToken);
+            return (pages, LayoutReportBuilder.Build(layout, ReportName, settings.RecordId));
+        });
     }
 
     // The template in a layout report: its file name, so a report doesn't depend on where the template lies.

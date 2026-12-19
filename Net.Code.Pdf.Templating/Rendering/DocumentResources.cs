@@ -56,6 +56,13 @@ internal sealed class DocumentResources : ILayoutResources
     /// <summary>The image prepared for the PDF writer.</summary>
     public IPaintedXObject GetPdfImage(string imagePath) => LoadImage(imagePath).Image;
 
+    /// <summary>The image's file and what was read from it, for the SVG pages.</summary>
+    public (ImageInfo Info, byte[] Bytes) GetImageData(string imagePath)
+    {
+        var image = LoadImage(imagePath);
+        return (image.Info, image.Bytes);
+    }
+
     // A standard font used by the body and the code family alike is one font in the PDF.
     private IFontMetrics GetStandardFont(StandardFont font)
     {
@@ -104,11 +111,11 @@ internal sealed class DocumentResources : ILayoutResources
             ImageFormat.Png => PngImage.Create(bytes, label),
             _ => JpegImage.Create(bytes, label),
         };
-        var image = new LoadedImage(pdfImage, info);
+        var image = new LoadedImage(pdfImage, info, bytes);
 
         _images[imagePath] = image;
         return image;
     }
 
-    private sealed record LoadedImage(IPaintedXObject Image, ImageInfo Info);
+    private sealed record LoadedImage(IPaintedXObject Image, ImageInfo Info, byte[] Bytes);
 }

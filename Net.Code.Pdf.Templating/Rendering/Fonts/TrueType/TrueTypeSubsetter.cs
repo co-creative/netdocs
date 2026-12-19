@@ -179,7 +179,7 @@ internal static class TrueTypeSubsetter
         return sum;
     }
 
-    private static byte[] WriteFont(SortedDictionary<string, byte[]> tables)
+    internal static byte[] WriteFont(SortedDictionary<string, byte[]> tables)
     {
         var count = tables.Count;
         var header = 12 + (16 * count);
@@ -210,7 +210,7 @@ internal static class TrueTypeSubsetter
         return output;
     }
 
-    private static int TableOffset(byte[] font, string tag)
+    internal static int TableOffset(byte[] font, string tag)
     {
         var count = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
         for (var i = 0; i < count; i++)

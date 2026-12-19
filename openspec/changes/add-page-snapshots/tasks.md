@@ -1,9 +1,9 @@
 ## 1. SVG painter
 
-- [ ] 1.1 `SvgPainter` over `LaidOutDocument`: text runs with `textLength`, lines, rectangles, links
-- [ ] 1.2 Declared fonts as subset `@font-face` data; standard fonts as generic families
-- [ ] 1.3 Images inline (PNG, JPEG as data URIs; SVG images inline after sanitising)
-- [ ] 1.4 Public `RenderSvgPagesAsync`; tests: text per page equals PdfPig's, determinism
+- [x] 1.1 `SvgPainter` over `LaidOutDocument`: text runs with `textLength`, lines, rectangles, links
+- [x] 1.2 Declared fonts as subset `@font-face` data; standard fonts as generic families
+- [x] 1.3 Images inline (PNG, JPEG as data URIs; SVG images inline after sanitising)
+- [x] 1.4 Public `RenderSvgPagesAsync`; tests: text per page equals PdfPig's, determinism
 
 ## 2. Snapshot command
 
