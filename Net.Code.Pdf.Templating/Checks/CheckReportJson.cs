@@ -61,6 +61,7 @@ internal static class CheckReportJson
             writer.WriteNumber("passed", summary.Passed);
             writer.WriteNumber("failed", summary.Failed);
             writer.WriteNumber("skipped", summary.Skipped);
+            writer.WriteNumber("errors", summary.Errors);
             writer.WriteEndObject();
             writer.WriteEndObject();
         });
@@ -76,6 +77,7 @@ internal static class CheckReportJson
         writer.WriteString("record", report.Record);
         writer.WriteNumber("pages", report.PageCount);
         writer.WriteBoolean("passed", report.Passed);
+        writer.WriteString("error", report.Error);
         writer.WriteStartArray("results");
         foreach (var result in report.Results)
         {
@@ -136,9 +138,15 @@ internal static class CheckReportJson
     }
 }
 
-/// <summary>The totals over a batch of check reports: records, and checks passed, failed and skipped over all of them.</summary>
-internal readonly record struct CheckSummary(int Records, int Checks, int Passed, int Failed, int Skipped)
+/// <summary>
+/// The totals over a batch of check reports: records, checks passed, failed and skipped over all of them, and records
+/// that couldn't be checked (<see cref="CheckReport.Error"/>).
+/// </summary>
+internal readonly record struct CheckSummary(int Records, int Checks, int Passed, int Failed, int Skipped, int Errors)
 {
+    /// <summary>Whether every record was checked and no check failed.</summary>
+    public bool Success => Failed == 0 && Errors == 0;
+
     public static CheckSummary Of(IReadOnlyList<CheckReport> reports)
     {
         var results = reports.SelectMany(report => report.Results).ToList();
@@ -147,6 +155,7 @@ internal readonly record struct CheckSummary(int Records, int Checks, int Passed
             results.Count,
             results.Count(result => result.Outcome == CheckOutcome.Passed),
             results.Count(result => result.Outcome == CheckOutcome.Failed),
-            results.Count(result => result.Outcome == CheckOutcome.Skipped));
+            results.Count(result => result.Outcome == CheckOutcome.Skipped),
+            reports.Count(report => report.Error is not null));
     }
 }

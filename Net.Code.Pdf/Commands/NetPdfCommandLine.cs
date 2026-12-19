@@ -6,7 +6,8 @@ namespace Net.Code.Pdf.Commands;
 
 /// <summary>
 /// The <c>netpdf</c> command line (System.CommandLine): <c>merge</c>, <c>split</c>, <c>template render</c>,
-/// <c>template validate</c>, <c>template explain</c>, <c>template schema</c>, <c>template layout</c> and <c>template check</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
+/// <c>template validate</c>, <c>template explain</c>, <c>template schema</c>, <c>template cases</c>, <c>template layout</c>,
+/// <c>template check</c> and <c>template snapshot</c>. Each action hands its parsed values to <see cref="PdfCommands"/> or
 /// <see cref="TemplateCommands"/> and writes to the <see cref="InvocationConfiguration"/>'s output and error writers.
 /// Exit codes: 0 on success, 1 on failure (including parse errors), with the message on stderr. <c>merge</c>,
 /// <c>split</c> and <c>template render</c> take a cancellation token: cancelled (Ctrl+C or SIGTERM in
@@ -177,6 +178,7 @@ public static class NetPdfCommandLine
             CreateValidateCommand(stdin),
             CreateExplainCommand(stdin),
             CreateSchemaCommand(stdin),
+            CreateCasesCommand(stdin),
             CreateLayoutCommand(stdin),
             CreateCheckCommand(stdin),
             CreateSnapshotCommand(stdin),
@@ -301,11 +303,11 @@ public static class NetPdfCommandLine
             Description = "Template file path.",
             Required = true,
         };
-        var data = new Option<string>("--data")
+        var data = new Option<string?>("--data")
         {
-            Description = "Data JSON array file path or '-' for STDIN.",
-            Required = true,
+            Description = "Data JSON array file path or '-' for STDIN; with --cases, optional, and its first record is the base of the cases.",
         };
+        var cases = CreateCasesOption("Check the template's edge cases (generated from its data shape) instead of the data's records.");
         var format = new Option<string>("--format")
         {
             Description = "Output format: text (one line per failed check and a summary) or json.",
@@ -322,18 +324,21 @@ public static class NetPdfCommandLine
         {
             template,
             data,
+            cases,
             format,
             conformance,
             assets,
         };
+        RequireDataUnlessCases(command, data, cases);
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Check(
             parseResult.GetRequiredValue(template),
-            parseResult.GetRequiredValue(data),
+            parseResult.GetValue(data),
             parseResult.GetValue(format),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
-            cancellationToken)));
+            cancellationToken,
+            parseResult.GetValue(cases))));
 
         return command;
     }
@@ -345,11 +350,11 @@ public static class NetPdfCommandLine
             Description = "Template file path.",
             Required = true,
         };
-        var data = new Option<string>("--data")
+        var data = new Option<string?>("--data")
         {
-            Description = "Data JSON array file path or '-' for STDIN.",
-            Required = true,
+            Description = "Data JSON array file path or '-' for STDIN; with --cases, optional, and its first record is the base of the cases.",
         };
+        var cases = CreateCasesOption("Snapshot the template's edge cases (generated from its data shape) instead of the data's records; each case's pages are named '<template>.<case>'.");
         var approved = new Option<string>("--approved")
         {
             Description = "Folder of the approved pages ('<name>.page-<n>.svg'); the received pages and review.html are written there too.",
@@ -373,6 +378,7 @@ public static class NetPdfCommandLine
         {
             template,
             data,
+            cases,
             approved,
             name,
             approve,
@@ -380,17 +386,86 @@ public static class NetPdfCommandLine
             assets,
         };
 
+        RequireDataUnlessCases(command, data, cases);
+
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Snapshot(
             parseResult.GetRequiredValue(template),
-            parseResult.GetRequiredValue(data),
+            parseResult.GetValue(data),
             parseResult.GetRequiredValue(approved),
             parseResult.GetValue(name),
             parseResult.GetValue(approve),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
-            cancellationToken)));
+            cancellationToken,
+            parseResult.GetValue(cases))));
 
         return command;
+    }
+
+    private static Command CreateCasesCommand(TextReader? stdin)
+    {
+        var template = new Option<string>("--template")
+        {
+            Description = "Template file path.",
+            Required = true,
+        };
+        var sample = new Option<string?>("--sample")
+        {
+            Description = "Data JSON array file path or '-' for STDIN; its first record is the base of every case. Default: the minimal record of the data shape.",
+        };
+        var output = new Option<string>("--output")
+        {
+            Description = "Output JSON file path: the cases as a JSON array, the input of render, check and snapshot.",
+            Required = true,
+        };
+        var many = new Option<int>("--many")
+        {
+            Description = "Number of items of the 'many' cases (at least 2).",
+            DefaultValueFactory = _ => Templating.Abstractions.EdgeCaseOptions.DefaultManyItems,
+        };
+        many.Validators.Add(result =>
+        {
+            if (result.GetValueOrDefault<int>() < 2)
+            {
+                result.AddError("--many must be at least 2.");
+            }
+        });
+        var force = new Option<bool>("--force")
+        {
+            Description = "Overwrite the output file when it already exists.",
+        };
+
+        var command = new Command("cases", "Write edge-case records generated from a template's data shape (long, empty and non-ASCII strings, empty and many items, missing fields, extreme numbers and dates), one variation per record, named in '$case'.")
+        {
+            template,
+            sample,
+            output,
+            many,
+            force,
+        };
+
+        command.SetAction(parseResult => TemplateCommandsFor(parseResult, stdin).Cases(
+            parseResult.GetRequiredValue(template),
+            parseResult.GetRequiredValue(output),
+            parseResult.GetValue(sample),
+            parseResult.GetValue(many),
+            parseResult.GetValue(force)));
+
+        return command;
+    }
+
+    private static Option<bool> CreateCasesOption(string description) => new("--cases") { Description = description };
+
+    // --data is required unless --cases generates the records (then it is the optional sample).
+    private static void RequireDataUnlessCases(Command command, Option<string?> data, Option<bool> cases)
+    {
+        command.Validators.Add(result =>
+        {
+            if (result.GetValue(data) is null && !result.GetValue(cases))
+            {
+                result.AddError("Option '--data' is required (or use --cases).");
+            }
+        });
     }
 
     private static Option<string?> CreateAssetsOption()

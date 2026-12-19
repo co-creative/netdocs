@@ -39,8 +39,17 @@ internal interface ITemplateRenderService
     LayoutReport Layout(LayoutOptions options, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Parses a template and returns its edge-case records as a JSON array (<see cref="DocumentTemplate.GenerateEdgeCases"/>),
+    /// with the first record of <paramref name="sample"/> (a JSON array of records) as the base when given. An invalid
+    /// template or sample throws a <see cref="DocumentTemplateException"/>.
+    /// </summary>
+    string Cases(string templateContent, string templateName, JsonElement? sample, EdgeCaseOptions options);
+
+    /// <summary>
     /// Runs the template's checks on every record of the data payload, laid out without writing a PDF, and returns one
     /// report per record, in order. An invalid template, payload or record throws a <see cref="DocumentTemplateException"/>.
+    /// With <see cref="CheckOptions.Cases"/>, the records are the template's edge cases and a case that doesn't bind or
+    /// lay out gets a report with its <see cref="CheckReport.Error"/>.
     /// </summary>
     IReadOnlyList<CheckReport> Check(CheckOptions options, CancellationToken cancellationToken = default);
 
@@ -242,6 +251,16 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         return template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
     }
 
+    public string Cases(string templateContent, string templateName, JsonElement? sample, EdgeCaseOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        EnsureMarkdownTemplateName(templateName);
+        var templateBaseDirectory = ResolveTemplateBaseDirectory(templateName, _fileSystem);
+        var baseRecord = sample is { } payload ? ResolveRecords(payload, templateName)[0] : (JsonElement?)null;
+        var template = CreateTemplate(templateContent, templateName, templateBaseDirectory, assetRoot: null);
+        return template.GenerateEdgeCases(baseRecord, options);
+    }
+
     public IReadOnlyList<CheckReport> Check(CheckOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -249,18 +268,27 @@ internal sealed class TemplateRenderService : ITemplateRenderService
 
         EnsureMarkdownTemplateName(options.TemplateName);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
-        var records = ResolveRecords(options.Records, options.TemplateName!);
         var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
+        var (records, caseNames) = ResolveRecordsOrCases(template, options.Records, options.Cases);
         var settings = new RenderSettings { Conformance = options.Conformance };
         var archive = template.ResolveArchiving(settings, recordLabel: null);
         var reports = new List<CheckReport>(records.Count);
         for (var i = 0; i < records.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var record = new RecordReference(i, null);
-            var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
-            var layout = template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
-            reports.Add(template.CheckLaidOut(records[i], record, layout));
+            var record = new RecordReference(i, caseNames?[i]);
+            var recordSettings = caseNames is null ? settings : settings with { RecordId = caseNames[i] };
+            try
+            {
+                var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
+                var layout = template.LayoutBound(bound, recordSettings, archive.Conformance, record, cancellationToken);
+                reports.Add(template.CheckLaidOut(records[i], record, layout));
+            }
+            catch (DocumentTemplateException ex) when (caseNames is not null)
+            {
+                // specs/edge-case-records: a case that doesn't bind is a finding of that case; the run goes on.
+                reports.Add(new CheckReport(template.Name, caseNames[i], 0, []) { Error = CaseError(ex) });
+            }
         }
 
         return reports;
@@ -273,29 +301,119 @@ internal sealed class TemplateRenderService : ITemplateRenderService
 
         EnsureMarkdownTemplateName(options.TemplateName);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
-        var records = ResolveRecords(options.Records, options.TemplateName!);
-        var names = OutputPathPlanner.PlanNames(records, options.NamePattern, Path.GetFileNameWithoutExtension(options.TemplateName!));
         var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
+        var (records, caseNames) = ResolveRecordsOrCases(template, options.Records, options.Cases);
+        var templateStem = Path.GetFileNameWithoutExtension(options.TemplateName!);
+        var names = caseNames is not null && string.IsNullOrWhiteSpace(options.NamePattern)
+            ? CaseFileNames(templateStem, caseNames)
+            : OutputPathPlanner.PlanNames(records, options.NamePattern, templateStem);
         var settings = new RenderSettings { Conformance = options.Conformance };
         var archive = template.ResolveArchiving(settings, recordLabel: null);
 
         // Every record is rendered before anything is compared or written.
-        var rendered = new SnapshotRecord[records.Count];
+        var rendered = new List<SnapshotRecord>(records.Count);
+        var caseErrors = new List<(string Case, string Error)>();
         for (var i = 0; i < records.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var record = new RecordReference(i, null);
-            var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
-            var (pages, report) = template.RenderSvgBound(bound, settings, archive.Conformance, record, cancellationToken);
-            rendered[i] = new SnapshotRecord(names[i], pages, report);
+            var record = new RecordReference(i, caseNames?[i]);
+            var recordSettings = caseNames is null ? settings : settings with { RecordId = caseNames[i] };
+            try
+            {
+                var bound = template.Bind(records[i], record, culture: null, archive.Conformance);
+                var (pages, report) = template.RenderSvgBound(bound, recordSettings, archive.Conformance, record, cancellationToken);
+                rendered.Add(new SnapshotRecord(names[i], pages, report));
+            }
+            catch (DocumentTemplateException ex) when (caseNames is not null)
+            {
+                // A case that doesn't bind has no pages; its approved pages, if any, are left alone.
+                caseErrors.Add((caseNames[i], CaseError(ex)));
+            }
         }
 
-        return SnapshotFolder.Apply(_fileSystem, options.ApprovedDirectory, rendered, options.Approve, cancellationToken);
+        var result = SnapshotFolder.Apply(_fileSystem, options.ApprovedDirectory, rendered, options.Approve, cancellationToken);
+        return result with { CaseErrors = caseErrors };
     }
+
+    /// <summary>
+    /// The page names of edge cases: <c>&lt;template&gt;.&lt;case&gt;</c> with the case name lower-cased, <c>[]</c>
+    /// dropped and every run of other characters than letters, digits and dots made one <c>-</c>
+    /// (<c>invoice.negative-items.amount</c>); a name that is already taken gets <c>-2</c>, <c>-3</c>, ...
+    /// </summary>
+    internal static IReadOnlyList<string> CaseFileNames(string templateStem, IReadOnlyList<string> caseNames)
+    {
+        var stem = FileNameSanitizer.Sanitize(templateStem);
+        stem = string.IsNullOrWhiteSpace(stem) ? "document" : stem;
+        var names = new List<string>(caseNames.Count);
+        var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var caseName in caseNames)
+        {
+            var slug = new System.Text.StringBuilder();
+            foreach (var c in caseName.Replace("[]", string.Empty, StringComparison.Ordinal).ToLowerInvariant())
+            {
+                if (char.IsAsciiLetterOrDigit(c) || c == '.')
+                {
+                    slug.Append(c);
+                }
+                else if (slug.Length != 0 && slug[^1] != '-')
+                {
+                    slug.Append('-');
+                }
+            }
+
+            var name = $"{stem}.{slug.ToString().Trim('-')}";
+            var candidate = name;
+            for (var n = 2; !unique.Add(candidate); n++)
+            {
+                candidate = $"{name}-{n}";
+            }
+
+            names.Add(candidate);
+        }
+
+        return names;
+    }
+
+    // The payload's records, or the template's edge cases (with the payload's first record as the base) and their names.
+    private static (IReadOnlyList<JsonElement> Records, IReadOnlyList<string>? CaseNames) ResolveRecordsOrCases(
+        DocumentTemplate template,
+        JsonElement? payload,
+        bool cases)
+    {
+        if (!cases)
+        {
+            return payload is { } records
+                ? (ResolveRecords(records, template.Name), null)
+                : throw DataError("Data payload is required", template.Name, record: null);
+        }
+
+        var sample = payload is { } data ? ResolveRecords(data, template.Name)[0] : (JsonElement?)null;
+        using var document = JsonDocument.Parse(template.GenerateEdgeCases(sample));
+        var generated = document.RootElement.EnumerateArray().Select(record => record.Clone()).ToList();
+        if (generated.Count == 0)
+        {
+            throw DataError("The template's data shape has no fields to vary, so there are no edge cases", template.Name, record: null);
+        }
+
+        var names = generated.Select(record => record.GetProperty(EdgeCaseGenerator.CaseField).GetString()!).ToList();
+        return (generated, names);
+    }
+
+    // A case's problem as one text: every located error, else the message.
+    private static string CaseError(DocumentTemplateException exception) =>
+        exception.Errors.Count != 0 ? string.Join("\n", exception.Errors) : exception.Message;
 
     /// <summary>A failed check as one line: <c>record 17, check "fits one page": 2 pages, max 1 (page 2, line 34)</c>.</summary>
     internal static string CheckFailureLine(RecordReference record, CheckResult result) =>
         $"record {record}, check \"{result.Name}\": {result.Message}";
+
+    /// <summary>A failed check of an edge case: <c>case "unbroken customer.name", check "no overflow": OVERFLOW ...</c>.</summary>
+    internal static string CaseFailureLine(string caseName, CheckResult result) =>
+        $"case \"{caseName}\", check \"{result.Name}\": {result.Message}";
+
+    /// <summary>An edge case that doesn't bind: <c>case "non-ASCII customer.name": invalid: ...</c>, one problem per line.</summary>
+    internal static string CaseErrorLine(string caseName, string error) =>
+        $"case \"{caseName}\": invalid: {error.Replace("\n", Environment.NewLine + "  ", StringComparison.Ordinal)}";
 
     private DocumentTemplate CreateTemplate(
         string content,

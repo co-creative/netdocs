@@ -19,8 +19,16 @@ public sealed record CheckReport(
     /// <summary>The version of the JSON form (<c>checkVersion</c>); it rises with every breaking change of the JSON.</summary>
     public const int Version = 1;
 
-    /// <summary>Whether no check failed (passed and skipped checks don't fail).</summary>
-    public bool Passed => Results.All(result => result.Outcome != CheckOutcome.Failed);
+    /// <summary>
+    /// Why the record couldn't be laid out and checked (it doesn't match the data declaration, a standard font can't
+    /// write one of its characters, a declared font has no glyph for one), or <see langword="null"/>. Only set for an
+    /// edge case (<c>template check --cases</c>), which is reported instead of stopping the run; the report then has
+    /// no results and 0 pages.
+    /// </summary>
+    public string? Error { get; init; }
+
+    /// <summary>Whether the record was checked (<see cref="Error"/> is <see langword="null"/>) and no check failed (passed and skipped checks don't fail).</summary>
+    public bool Passed => Error is null && Results.All(result => result.Outcome != CheckOutcome.Failed);
 
     /// <summary>The checks that failed, in template order.</summary>
     public IEnumerable<CheckResult> Failures => Results.Where(result => result.Outcome == CheckOutcome.Failed);

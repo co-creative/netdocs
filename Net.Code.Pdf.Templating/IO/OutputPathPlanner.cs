@@ -272,6 +272,6 @@ internal static partial class OutputPathPlanner
         return false;
     }
 
-    [GeneratedRegex("\\{([A-Za-z0-9_.-]+)\\}", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("\\{([A-Za-z0-9_.$-]+)\\}", RegexOptions.CultureInvariant)]
     private static partial Regex TokenPattern();
 }
