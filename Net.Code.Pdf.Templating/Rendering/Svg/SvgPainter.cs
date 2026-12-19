@@ -21,34 +21,56 @@ namespace Net.Code.Pdf.Templating.Rendering.Svg;
 /// <remarks>
 /// The output is byte-deterministic: numbers are written with the invariant culture and at most two decimals,
 /// fonts and images in first-use order, line ends are <c>\n</c>, and nothing depends on the time or the machine.
+/// <para>
+/// <see cref="SvgPaintOptions"/> changes two things for the playground's live preview, both off by default so the
+/// approved snapshots keep their bytes: <see cref="SvgPaintOptions.SourceAttributes"/> writes each text's template
+/// line and data paths as attributes, and <see cref="SvgPaintOptions.SharedFonts"/> writes the <c>@font-face</c> rules
+/// once for the whole document (<see cref="SvgDocument.FontFaces"/>) instead of in every page.
+/// </para>
 /// </remarks>
 internal static class SvgPainter
 {
-    public static IReadOnlyList<string> Paint(LaidOutDocument document, DocumentResources resources, CancellationToken cancellationToken = default)
+    public static IReadOnlyList<string> Paint(LaidOutDocument document, DocumentResources resources, CancellationToken cancellationToken = default) =>
+        Paint(document, resources, SvgPaintOptions.Default, cancellationToken).Pages;
+
+    public static SvgDocument Paint(LaidOutDocument document, DocumentResources resources, SvgPaintOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(resources);
+        ArgumentNullException.ThrowIfNull(options);
 
+        // Shared fonts: one collector for every page, the faces written once after the last page.
+        var shared = options.SharedFonts ? new PageFonts(resources, options) : null;
+        var usesStandardFonts = false;
         var pages = new List<string>(document.Pages.Count);
         foreach (var page in document.Pages)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            pages.Add(PaintPage(page, document.PageWidth, document.PageHeight, resources));
+            var fonts = shared ?? new PageFonts(resources, options);
+            pages.Add(PaintPage(page, document.PageWidth, document.PageHeight, resources, fonts, options));
+            usesStandardFonts |= fonts.UsesStandardFonts;
         }
 
-        return pages;
+        var faces = new StringBuilder();
+        shared?.WriteFaces(faces);
+        return new SvgDocument(pages, faces.ToString(), usesStandardFonts);
     }
 
-    private static string PaintPage(LaidOutPage page, double pageWidth, double pageHeight, DocumentResources resources)
+    private static string PaintPage(
+        LaidOutPage page,
+        double pageWidth,
+        double pageHeight,
+        DocumentResources resources,
+        PageFonts fonts,
+        SvgPaintOptions options)
     {
-        var fonts = new PageFonts(resources);
         var body = new StringBuilder();
         foreach (var item in page.Items)
         {
             switch (item)
             {
                 case TextRun text:
-                    PaintText(body, text, fonts);
+                    PaintText(body, text, fonts, options);
                     break;
                 case ImageItem image:
                     PaintImage(body, image, resources);
@@ -80,7 +102,11 @@ internal static class SvgPainter
             .Append("\" viewBox=\"0 0 ").Append(width).Append(' ').Append(height)
             .Append("\" xml:space=\"preserve\">\n");
         svg.Append("<style>\n");
-        fonts.WriteFaces(svg);
+        if (!options.SharedFonts)
+        {
+            fonts.WriteFaces(svg);
+        }
+
         svg.Append("text{white-space:pre}\n</style>\n");
         svg.Append("<rect width=\"").Append(width).Append("\" height=\"").Append(height).Append("\" fill=\"#ffffff\"/>\n");
         svg.Append(body);
@@ -88,7 +114,7 @@ internal static class SvgPainter
         return svg.ToString();
     }
 
-    private static void PaintText(StringBuilder svg, TextRun text, PageFonts fonts)
+    private static void PaintText(StringBuilder svg, TextRun text, PageFonts fonts, SvgPaintOptions options)
     {
         if (text.Text.Length == 0)
         {
@@ -105,9 +131,73 @@ internal static class SvgPainter
             svg.Append(" textLength=\"").Append(Number(text.Width)).Append("\" lengthAdjust=\"spacingAndGlyphs\"");
         }
 
-        svg.Append(" fill=\"").Append(Color(text.Color)).Append("\">");
+        svg.Append(" fill=\"").Append(Color(text.Color)).Append('"');
+        if (options.SourceAttributes)
+        {
+            AppendSource(svg, text);
+        }
+
+        svg.Append('>');
         AppendEscaped(svg, text.Text);
         svg.Append("</text>\n");
+    }
+
+    // data-line: the template line of the run's block. data-segments: the ranges of the text bound from placeholders,
+    // as a JSON array of [offset, length, "data path"] (UTF-16 offsets into the text), so a click can find the path of
+    // the character under the pointer; one attribute keeps any character a data path may hold.
+    private static void AppendSource(StringBuilder svg, TextRun text)
+    {
+        if (text.Line is { } line)
+        {
+            svg.Append(" data-line=\"").Append(line.ToString(CultureInfo.InvariantCulture)).Append('"');
+        }
+
+        if (text.Segments.Count == 0)
+        {
+            return;
+        }
+
+        var json = new StringBuilder("[");
+        foreach (var segment in text.Segments)
+        {
+            if (json.Length > 1)
+            {
+                json.Append(',');
+            }
+
+            json.Append('[').Append(segment.Offset.ToString(CultureInfo.InvariantCulture))
+                .Append(',').Append(segment.Length.ToString(CultureInfo.InvariantCulture))
+                .Append(',');
+            AppendJsonString(json, segment.DataPath);
+            json.Append(']');
+        }
+
+        json.Append(']');
+        svg.Append(" data-segments=\"");
+        AppendEscaped(svg, json.ToString());
+        svg.Append('"');
+    }
+
+    private static void AppendJsonString(StringBuilder json, string text)
+    {
+        json.Append('"');
+        foreach (var c in text)
+        {
+            switch (c)
+            {
+                case '"' or '\\':
+                    json.Append('\\').Append(c);
+                    break;
+                case < ' ':
+                    json.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                    break;
+                default:
+                    json.Append(c);
+                    break;
+            }
+        }
+
+        json.Append('"');
     }
 
     private static void PaintImage(StringBuilder svg, ImageItem item, DocumentResources resources)
@@ -208,12 +298,18 @@ internal static class SvgPainter
         }
     }
 
-    /// <summary>The fonts of one page: declared faces with the characters they write on it, in first-use order.</summary>
-    private sealed class PageFonts(DocumentResources resources)
+    /// <summary>
+    /// The fonts of one page (or of the whole document, with shared fonts): declared faces with the characters they
+    /// write, in first-use order.
+    /// </summary>
+    private sealed class PageFonts(DocumentResources resources, SvgPaintOptions options)
     {
         private readonly Dictionary<TrueTypeFontMetrics, (string Family, SortedSet<int> CodePoints)> _faces =
             new(ReferenceEqualityComparer.Instance);
         private readonly List<TrueTypeFontMetrics> _order = [];
+
+        /// <summary>Whether a standard font wrote text (its glyphs are a browser's substitute).</summary>
+        public bool UsesStandardFonts { get; private set; }
 
         public void AppendFont(StringBuilder svg, FontStyle style, string text)
         {
@@ -222,7 +318,9 @@ internal static class SvgPainter
                 case TrueTypeFontMetrics trueType:
                     if (!_faces.TryGetValue(trueType, out var face))
                     {
-                        face = ($"f{_faces.Count + 1}", []);
+                        // Shared faces are named after the font, not their order, so an edit that changes which font
+                        // comes first doesn't rename (and redraw) every page.
+                        face = (options.SharedFonts ? StableFamily(trueType) : $"f{_faces.Count + 1}", []);
                         _faces[trueType] = face;
                         _order.Add(trueType);
                     }
@@ -235,6 +333,7 @@ internal static class SvgPainter
                     svg.Append("font-family=\"").Append(face.Family).Append('"');
                     break;
                 case StandardFontMetrics standard:
+                    UsesStandardFonts = true;
                     var (family, bold, italic) = Generic(standard.Font);
                     svg.Append("font-family=\"").Append(family).Append('"');
                     if (bold)
@@ -258,23 +357,42 @@ internal static class SvgPainter
             foreach (var metrics in _order)
             {
                 var (family, codePoints) = _faces[metrics];
-                byte[] program;
-                try
+                if (options.FontCache is { } cache)
                 {
-                    // A font whose licence forbids subsetting is embedded whole, as in the PDF.
-                    program = metrics.Font.AllowsSubsetting
-                        ? WebFontSubsetter.Subset(metrics.Font, codePoints, family)
-                        : metrics.Font.Data.ToArray();
+                    svg.Append(cache.GetOrAdd(family, metrics.Font.Data.Length, codePoints, () => FaceRule(metrics, family, codePoints)));
                 }
-                catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
+                else
                 {
-                    throw new InvalidOperationException($"Font {metrics.DisplayName} is not a readable TrueType font: {ex.Message}", ex);
+                    svg.Append(FaceRule(metrics, family, codePoints));
                 }
-
-                svg.Append("@font-face{font-family:\"").Append(family)
-                    .Append("\";src:url(data:font/ttf;base64,").Append(Convert.ToBase64String(program))
-                    .Append(") format(\"truetype\")}\n");
             }
+        }
+
+        private static string FaceRule(TrueTypeFontMetrics metrics, string family, SortedSet<int> codePoints)
+        {
+            byte[] program;
+            try
+            {
+                // A font whose licence forbids subsetting is embedded whole, as in the PDF.
+                program = metrics.Font.AllowsSubsetting
+                    ? WebFontSubsetter.Subset(metrics.Font, codePoints, family)
+                    : metrics.Font.Data.ToArray();
+            }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
+            {
+                throw new InvalidOperationException($"Font {metrics.DisplayName} is not a readable TrueType font: {ex.Message}", ex);
+            }
+
+            return "@font-face{font-family:\"" + family + "\";src:url(data:font/ttf;base64," + Convert.ToBase64String(program) +
+                ") format(\"truetype\")}\n";
+        }
+
+        // "np-" and 8 hex digits of the MD5 of the font's display name (family and file name): the same font gets the
+        // same family in every render.
+        private static string StableFamily(TrueTypeFontMetrics metrics)
+        {
+            var hash = Pdf.Md5.HashData(Encoding.UTF8.GetBytes(metrics.DisplayName));
+            return "np-" + Convert.ToHexStringLower(hash.AsSpan(0, 4));
         }
 
         private static (string Family, bool Bold, bool Italic) Generic(StandardFont font) => font switch

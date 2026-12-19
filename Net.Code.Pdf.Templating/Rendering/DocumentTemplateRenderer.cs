@@ -70,16 +70,17 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
     }
 
     /// <summary>Lays out one bound document and writes its pages as SVG, and returns the layout with them.</summary>
-    internal static (IReadOnlyList<string> Pages, LaidOutDocument Layout) RenderSvg(
+    internal static (Svg.SvgDocument Svg, LaidOutDocument Layout) RenderSvg(
         DocumentTemplateSpec spec,
         AssetLoader assets,
         PdfConformance conformance,
+        Svg.SvgPaintOptions options,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var resources = new DocumentResources(spec, assets, conformance);
         var document = LayoutEngine.Layout(spec, resources, cancellationToken);
-        return (Svg.SvgPainter.Paint(document, resources, cancellationToken), document);
+        return (Svg.SvgPainter.Paint(document, resources, options, cancellationToken), document);
     }
 
     /// <summary>Lays out one bound document without painting it.</summary>

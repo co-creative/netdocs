@@ -717,11 +717,48 @@ public sealed partial class DocumentTemplate
         RecordReference recordReference,
         CancellationToken cancellationToken)
     {
+        var (svg, report) = RenderSvgBound(bound, settings, conformance, recordReference, Rendering.Svg.SvgPaintOptions.Default, cancellationToken);
+        return (svg.Pages, report);
+    }
+
+    /// <summary>
+    /// Lays out a bound record once and returns its SVG pages, written with <paramref name="options"/>, and the layout
+    /// report of the same layout.
+    /// </summary>
+    internal (Rendering.Svg.SvgDocument Svg, LayoutReport Report) RenderSvgBound(
+        BoundDocument bound,
+        RenderSettings settings,
+        PdfConformance conformance,
+        RecordReference recordReference,
+        Rendering.Svg.SvgPaintOptions options,
+        CancellationToken cancellationToken)
+    {
         return Located(bound, recordReference, () =>
         {
-            var (pages, layout) = DocumentTemplateRenderer.RenderSvg(bound.Spec, _assets, conformance, cancellationToken);
-            return (pages, LayoutReportBuilder.Build(layout, ReportName, settings.RecordId));
+            var (svg, layout) = DocumentTemplateRenderer.RenderSvg(bound.Spec, _assets, conformance, options, cancellationToken);
+            return (svg, LayoutReportBuilder.Build(layout, ReportName, settings.RecordId));
         });
+    }
+
+    /// <summary>
+    /// The playground's live preview of one record from one layout: the SVG pages written with
+    /// <paramref name="options"/>, the layout report and, when the template has checks, their results on that report.
+    /// </summary>
+    /// <exception cref="DocumentTemplateException">The record doesn't bind, the document is invalid or an asset is missing.</exception>
+    internal Rendering.Svg.SvgPreview Preview(
+        JsonElement record,
+        RenderSettings settings,
+        Rendering.Svg.SvgPaintOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var recordReference = new RecordReference(0, settings.RecordId);
+        var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
+        var bound = Bind(record, recordReference, settings.Culture, archive.Conformance, archive.Accessibility);
+        var (svg, report) = RenderSvgBound(bound, settings, archive.Conformance, recordReference, options, cancellationToken);
+        return new Rendering.Svg.SvgPreview(svg, report, HasChecks ? CheckLaidOut(record, recordReference, report) : null);
     }
 
     // The template in a layout report: its file name, so a report doesn't depend on where the template lies.
