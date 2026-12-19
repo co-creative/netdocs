@@ -77,3 +77,6 @@ approves. This repository does that for its own [examples](../EXAMPLES.md) (`too
 - **Not a pixel comparison.** The comparison is of the SVG, not of an image: a change that moves text by a hundredth
   of a point is a change. The PDF itself isn't compared; it is painted from the same layout.
 - **Size.** Each page embeds the declared fonts it uses, subset to its characters: a typical page is 20 to 80 KB.
+- **In the playground.** The [playground](playground.md) shows the same SVG pages as you type, with each text linked to
+  its template line and data path, and lets you pin comments to a region of a page and hand them to an agent as a
+  Markdown list or `review.json`.

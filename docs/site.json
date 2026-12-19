@@ -35,6 +35,7 @@
         { "path": "templating/library-usage.md", "title": "Library usage" },
         { "path": "templating/layout-report.md", "title": "Layout report" },
         { "path": "templating/reviewing.md", "title": "Reviewing changes" },
+        { "path": "templating/playground.md", "title": "Using the playground" },
         { "path": "CLI.md", "title": "CLI reference" },
         { "path": "templating/cli-examples.md", "title": "CLI examples" },
         { "path": "agents.md", "title": "Agents (MCP)" }

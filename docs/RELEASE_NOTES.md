@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Playground: the live preview is now the record's pages as SVG, from the same layout as the PDF, updated in place
+  (only the pages that changed, scroll position kept) with the declared fonts loaded once; a note says when standard
+  fonts are drawn with a browser font. The PDF is rendered only for the new PDF tab and Download. Click a text to move
+  the editor to its template line and data path; the cursor's block is highlighted on the pages. A "Layout and
+  checks" panel lists the layout events and failed checks, each linked to its box and line. Comments pinned to a box
+  on a page record the page, box, template lines and data paths, travel in the share link and go to an agent with
+  "Copy for agent" (Markdown) or "Download review.json" (`reviewVersion` 1). See
+  [Using the playground](templating/playground.md).
 - Examples: four fictional companies, each with a brand file shared by two documents, rendered on the site and
   available in the playground: Aurora Studio (a proposal with a cover, and an invoice; Source Sans 3 with DM Serif
   Display as the bold face), Helix Labs (release notes as PDF/A-2b and PDF/UA-1, validated by veraPDF in CI, and a
