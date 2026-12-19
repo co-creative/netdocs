@@ -73,8 +73,9 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
   library knows no invoice formats: what is attached is the application's business.
 - Verifiable: `LayoutAsync` returns a layout report (pages, blocks, the template line and data path of every text,
   and events such as overflow), `CheckAsync` evaluates the `checks:` declared in the template (page count, fields on
-  a page, no overflow, every field used), and `RenderSvgPagesAsync` draws each page as SVG for visual review; none of
-  them writes a PDF.
+  a page, no overflow, every field used), `GenerateEdgeCases` makes records that each vary one field (long and
+  non-ASCII text, empty and long lists, missing fields, extreme numbers and dates) to check them on, and
+  `RenderSvgPagesAsync` draws each page as SVG for visual review; none of them writes a PDF.
 - Deterministic: the same template, record, assets and settings give byte-identical PDFs.
 - Errors: `DocumentTemplateException` naming the template, line, record and field.
 - Small API: `DocumentTemplate`, its options and settings records, the asset providers and the archiving types;

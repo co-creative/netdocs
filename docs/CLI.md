@@ -129,6 +129,9 @@ input). Per field of the shape, in shape order:
 | optional field | `missing`, `null` |
 | `any` | as a number when the template formats it with `number`, `currency` or `percent`, as a date with `date`, not at all with both, else as a string |
 
+A field the template only uses in a `:::if` condition or an image path prints no text, so it gets no value cases (an
+optional one still gets `missing` and `null`).
+
 A field of an array's items is named with `[]` and varied in every item: `negative items[].amount`. A case that would
 equal the base is left out (`missing reference` when the base has no `reference`, `single items` when it has one
 item). The same template and sample always give the same file.
@@ -192,6 +195,7 @@ properties may be added without one):
       "record": null,
       "pages": 2,
       "passed": false,
+      "error": null,
       "results": [
         {
           "name": "fits one page",
@@ -206,7 +210,7 @@ properties may be added without one):
       ]
     }
   ],
-  "summary": { "records": 12, "checks": 60, "passed": 57, "failed": 2, "skipped": 1 }
+  "summary": { "records": 12, "checks": 60, "passed": 57, "failed": 2, "skipped": 1, "errors": 0 }
 }
 ```
 
@@ -228,7 +232,7 @@ in JSON. The command returns 1 when a check fails or a case is invalid:
 ```text
 netpdf template check --template invoice.md --data one-invoice.json --cases
 case "unbroken customer.name", check "no layout problems": OVERFLOW: A word is broken because it doesn't fit the line (page 1, line 59, customer.name)
-case "non-ASCII customer.name": invalid: Font Lato (Lato-Regular.ttf) has no glyph for '漢' (U+6F22). (in 'invoice.md' for record 'non-ASCII customer.name')
+case "non-ASCII customer.name": invalid: Font Lato (Lato-Regular.ttf) has no glyph for '漢' (U+6F22). (in '/home/me/invoices/invoice.md' for record 'non-ASCII customer.name')
 case "many totals", check "fits one page": 6 pages, max 1 (page 2, line 69)
 70 case(s): 284 check(s) passed, 20 failed, 1 skipped, 9 case(s) invalid.
 ```

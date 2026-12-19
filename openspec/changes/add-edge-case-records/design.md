@@ -47,7 +47,10 @@ tested in `EdgeCaseGeneratorTests`:
   number filter, as a date under `date`, not at all under both, else as a string;
 - a variation below an array applies to every item (an empty or missing array first gets the minimal item), and one
   below a missing object creates it with its required fields;
-- booleans and objects have no value variations (only `missing` and `null` when optional).
+- booleans and objects have no value variations (only `missing` and `null` when optional);
+- a field only used as a `:::if` condition or an image path (`DataUse.ImagePath`) gets no value variations: it prints
+  no text, and a long or non-ASCII image path is only a missing image. Without a sample, an image path field's minimal
+  value `"A"` names no image, so such templates need `--data` as the sample.
 
 Case names are `<variation> <path>`, with `[]` for an array's items: `long`, `unbroken`, `empty`, `non-ASCII`;
 `empty`, `single`, `many`; `missing`, `null`; `zero`, `negative`, `large`, `decimals`; `year start`, `year end`,
