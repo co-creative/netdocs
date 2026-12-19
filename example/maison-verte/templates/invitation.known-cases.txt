@@ -8,11 +8,8 @@ unbroken event | no layout problems
 unbroken winemaker.name | no layout problems
 unbroken winemaker.domain | no layout problems
 unbroken winemaker.region | no layout problems
-unbroken courses[].course | one page
 unbroken courses[].course | no layout problems
-unbroken courses[].dish | one page
 unbroken courses[].dish | no layout problems
-unbroken courses[].wine | one page
 unbroken courses[].wine | no layout problems
 unbroken rsvpEmail | no layout problems
 
@@ -42,3 +39,9 @@ non-ASCII courses[].course | invalid
 non-ASCII courses[].dish | invalid
 non-ASCII courses[].wine | invalid
 non-ASCII rsvpEmail | invalid
+
+# A 120-character word in the narrow course, dish or wine column is broken over several lines, and the invitation
+# runs onto a second page.
+unbroken courses[].course | one page
+unbroken courses[].dish | one page
+unbroken courses[].wine | one page

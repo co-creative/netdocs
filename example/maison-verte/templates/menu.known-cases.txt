@@ -6,17 +6,11 @@
 unbroken title | no overflow
 unbroken suggestions[].name | no overflow
 unbroken suggestions[].description | no overflow
-unbroken starters[].name | one page
 unbroken starters[].name | no overflow
-unbroken starters[].description | one page
 unbroken starters[].description | no overflow
-unbroken mains[].name | one page
 unbroken mains[].name | no overflow
-unbroken mains[].description | one page
 unbroken mains[].description | no overflow
-unbroken desserts[].name | one page
 unbroken desserts[].name | no overflow
-unbroken desserts[].description | one page
 unbroken desserts[].description | no overflow
 unbroken chef | no overflow
 
@@ -51,3 +45,12 @@ non-ASCII mains[].description | invalid
 non-ASCII desserts[].name | invalid
 non-ASCII desserts[].description | invalid
 non-ASCII chef | invalid
+
+# A 120-character word in a dish's name or description is broken over several lines in every row, and the menu runs
+# onto a second page.
+unbroken starters[].name | one page
+unbroken starters[].description | one page
+unbroken mains[].name | one page
+unbroken mains[].description | one page
+unbroken desserts[].name | one page
+unbroken desserts[].description | one page

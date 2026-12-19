@@ -3,7 +3,6 @@
 # fixed in the template or recorded here with why; a line that no longer fails must be removed.
 
 # A word longer than its line or column is broken (an OVERFLOW event): a 120-character word fits no line of this page.
-unbroken number | balance on the last page
 unbroken number | no layout problems
 unbroken lawyer.name | no layout problems
 unbroken lawyer.title | no layout problems
@@ -56,3 +55,7 @@ non-ASCII services[].description | invalid
 non-ASCII costs[].description | invalid
 non-ASCII totals[].label | invalid
 non-ASCII iban | invalid
+
+# A 120-character note number takes several lines in the title and the payment paragraph, which moves to page 2, away
+# from the balance in the table above.
+unbroken number | balance on the last page
