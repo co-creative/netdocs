@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Agent tools: the new `netpdf mcp [--root <dir>] [--allow-write]` runs a Model Context Protocol server over stdio
+  for agents (Claude Code, VS Code and other MCP clients). Its tools mirror the template commands with JSON in and
+  out: `validate` (diagnostics with ranges and fixes), `explain`, `fix` (returns the fixed text; writes nothing),
+  `schema`, `cases`, `layout` (with `pages` and `eventsOnly` to keep the report small), `check` (also on the edge
+  cases), `render`, `snapshot` (compares in memory and returns the changed pages as SVG; writes nothing and never
+  approves), `snippets` and `complete`. Templates come as text or a path, data as JSON or a path; where the CLI
+  prints JSON, the tool returns the same JSON. The server offers the template format, its checks section and the
+  layout report as resources, and a prompt `author-template` with the authoring loop. Every path, including a
+  template's fonts and images, is confined to `--root`; the server writes nothing without `--allow-write`, and
+  `render` never overwrites without `force`. The CLI depends on the official MCP C# SDK (`ModelContextProtocol.Core`
+  2.5.0, Apache-2.0); the templating package is unchanged and has no dependency. See [Agents](agents.md).
 - Diagnostic fixes: errors and warnings name a range in the template (line and column to end line and column) and
   carry fixes as text edits. A fix is safe only when it is a did-you-mean with one candidate; equally close
   candidates and every warning fix are unsafe (`SETEXT_HEADING`: an `##` heading or a blank line before the

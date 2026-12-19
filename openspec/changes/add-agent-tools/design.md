@@ -24,6 +24,28 @@ check the licence and its dependency tree first (task 1.1). Fallback: implement 
 `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get` over `System.Text.Json` ourselves
 (a few hundred lines; the protocol subset is small and stable).
 
+**Decision (task 1.1): the SDK, `ModelContextProtocol.Core` 2.5.0, pinned.** Checked on 2026-12-19:
+
+- **Licence.** The nuspec declares `Apache-2.0`. The repository's LICENSE at the package's commit (`4e4544d`) is
+  Apache-2.0, with a note that contributions not yet relicensed stay MIT. Both are permissive.
+- **Maturity.** It is a stable release (2.x), not a prerelease.
+- **Core package only.** `ModelContextProtocol` (the meta package) adds the hosting and dependency-injection
+  extensions (`Microsoft.Extensions.Hosting.Abstractions`, `Caching.Abstractions`); the CLI doesn't need them and
+  uses `McpServer.Create` with its own handlers over `StreamServerTransport`.
+- **Dependencies for net11.0** (`project.assets.json` of a probe project): `Microsoft.Extensions.AI.Abstractions`
+  11.1.0 (MIT, no further dependencies on net11.0). `Microsoft.Extensions.Logging.Abstractions` is pruned: it ships in
+  the shared framework (`Microsoft.NETCore.App` 11). No `runtimes/` or native assets; the package carries a Roslyn
+  analyzer (build time only).
+- **Behaviour checked in a spike.** `initialize` advertises tools, resources and prompts when only their handlers
+  are set; `RunAsync` returns when the input ends; an exception in a tool handler becomes a generic
+  `isError` result ("An error occurred invoking ..."), so our dispatcher catches every exception itself and returns
+  the real message. The SDK ends the session as soon as the input ends, dropping requests in progress, so the server
+  holds back the input's end until every request read has its response (`DrainingStreams`, 30 s at most).
+
+The templating library gains no dependency: it got an internal constructor `TemplateRenderService(ITemplateFileSystem)`
+(the server passes its `ConfinedFileSystem`) and a compare-only snapshot (`SnapshotOptions.CompareOnly`, the received
+pages in `SnapshotPage.Received`), both internal.
+
 ### Text or path
 
 Agents often hold the template in memory while editing; accepting text avoids writing temporary files. Assets are
@@ -46,4 +68,6 @@ Additive.
 
 ## Open Questions
 
-- Ship a `.mcp.json` example in `example/` for Claude Code? Proposed: yes, in `docs/agents.md` and the example.
+- Ship a `.mcp.json` example in `example/` for Claude Code? Decided: in `docs/agents.md` only (Claude Code and VS Code
+  configurations). An `example/` folder would be rendered by `tools/build-site.sh` and listed in `docs/EXAMPLES.md`,
+  and there is nothing to render.

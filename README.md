@@ -4,7 +4,8 @@ A .NET command-line tool (`netpdf`) and library to split and merge PDFs, and to 
 plus JSON data.
 
 - **CLI** (`Net.Code.Pdf/`, assembly `netpdf`): `split`, `merge`, `template validate` (`--format json` for agents), `template fix` (apply the safe fixes), `template render`, `template explain`, `template schema`, `template cases` (edge-case records), `template layout` (layout report),
-  `template check` (checks declared in the template, `--cases` for edge cases) and `template snapshot` (compare pages with approved ones).
+  `template check` (checks declared in the template, `--cases` for edge cases), `template snapshot` (compare pages with approved ones)
+  and `mcp` (an MCP server over stdio for agents: the template commands as tools, confined to a root, read-only unless `--allow-write`).
 - **Library** (`Net.Code.Pdf.Templating/`, package `Net.Code.Pdf.Templating`, preview): parse a Markdown template
   once and render records in-process to a byte array or a stream, with culture-aware formatting, embedded fonts and
   images from disk, memory, embedded resources or `data:` URIs, PDF/A-2b/3b output and file attachments (for

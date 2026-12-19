@@ -10,12 +10,15 @@ standalone library, **not yet onboarded** as a co-creative library (see "Pending
 co-creative rules so that onboarding later is a small step.
 
 - **Stack:** .NET (SDK pinned in `global.json`, shared properties in `Directory.Build.props`), System.CommandLine (CLI),
-  PdfPig (only in the CLI for split/merge, and in the tests as an independent reader), xUnit (tests). The templating
+  PdfPig (only in the CLI for split/merge, and in the tests as an independent reader), `ModelContextProtocol.Core`
+  (only in the CLI, for the `netpdf mcp` server), xUnit (tests). The templating
   library has no package dependencies: it writes PDFs with its own writer.
 - **Solution `Net.Code.Pdf.slnx`:**
   - `Net.Code.Pdf/`: the CLI (assembly `netpdf`): `Commands/` (`NetPdfCommandLine` builds the System.CommandLine
-    commands and calls `PdfCommands`/`TemplateCommands`), `Services/` (split, merge), `Parsing/`, `Validation/`,
-    `IO/`, `Models/`.
+    commands and calls `PdfCommands`/`TemplateCommands`/`McpCommand`), `Mcp/` (the MCP server for agents: tools over
+    the library confined to `--root` by `ConfinedFileSystem`, read-only unless `--allow-write`; resources and the
+    `author-template` prompt embedded from `docs/`), `Services/` (split, merge), `Parsing/`, `Validation/`, `IO/`,
+    `Models/`.
   - `Net.Code.Pdf.Templating/`: the templating library: Markdown template, then `DocumentTemplateSpec`
     (`Services/`, `Models/`; `Markdown/`: an own CommonMark 0.31.2 parser with GitHub pipe tables and the
     placeholder layer, checked by the spec's examples in `Net.Code.Pdf.UnitTests/CommonMark/`; `MarkdownBodyCompiler`
