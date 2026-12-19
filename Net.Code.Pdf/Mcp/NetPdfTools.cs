@@ -143,7 +143,7 @@ internal sealed class NetPdfTools
                     ("line", """{"type":"integer","minimum":1,"description":"The 1-based line of the position."}"""),
                     ("column", """{"type":"integer","minimum":1,"description":"The 1-based column of the position (in UTF-16 code units)."}"""),
                     ("offset", """{"type":"integer","minimum":0,"description":"The position as an offset in the text; instead of line and column."}"""),
-                    ("data", """{"type":["array","string"],"description":"Sample data, for field names when the template declares none."}""")),
+                    ("data", """{"type":["array","string"],"description":"Sample data (a JSON array of records, or its JSON text), for field names when the template declares none. Give this or dataPath."}""")),
                 ReadOnly: true,
                 Complete),
         ];
@@ -411,9 +411,11 @@ internal sealed class NetPdfTools
     {
         var template = LoadTemplate(arguments);
         var offset = Offset(template.Content, arguments);
+        var dataPath = arguments.String("dataPath");
         var data = arguments.Raw("data") switch
         {
-            null => null,
+            null => dataPath is null ? null : ReadText(_root.Resolve(dataPath, "dataPath"), dataPath),
+            _ when dataPath is not null => throw new ToolArgumentException("Give 'data' or 'dataPath', not both."),
             { ValueKind: JsonValueKind.String } text => text.GetString(),
             { } value => value.GetRawText(),
         };
@@ -599,7 +601,7 @@ internal sealed class NetPdfTools
     {
         if (exception is not DocumentTemplateException templateError)
         {
-            return Write(new JsonObject { ["error"] = exception.Message });
+            return Write(new JsonObject { ["error"] = ToolWording(exception.Message) });
         }
 
         var diagnostics = templateError.Diagnostics.Count != 0
@@ -617,6 +619,11 @@ internal sealed class NetPdfTools
             ["diagnostics"] = DiagnosticsArray(templateError.TemplateName ?? DefaultTemplateName, diagnostics),
         });
     }
+
+    // The service's messages name CLI options; a tool has arguments.
+    private static string ToolWording(string message) => message
+        .Replace("Use --force to overwrite.", "Pass force: true to overwrite.", StringComparison.Ordinal)
+        .Replace("--index ", "index ", StringComparison.Ordinal);
 
     private static string Write(JsonNode node) => node.ToJsonString(JsonOptions) + "\n";
 

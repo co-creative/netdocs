@@ -214,6 +214,38 @@ public sealed class McpServerTests
         Assert.Contains("outside the root", outcome.Json, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("relative image")]
+    [InlineData("absolute image")]
+    [InlineData("image from the data")]
+    [InlineData("font")]
+    public void TemplateAssets_OutsideTheRoot_AreRefused(string kind)
+    {
+        using var scope = new TempDirectory();
+        var outside = Directory.CreateDirectory(Path.Combine(scope.Path, "outside")).FullName;
+        var rootPath = Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName;
+        var logo = Path.Combine(RepositoryRoot(), "example", "invoices", "assets", "logo.png");
+        File.Copy(logo, Path.Combine(outside, "logo.png"));
+        File.Copy(logo, Path.Combine(rootPath, "logo.png"));
+        File.Copy(Path.Combine(RepositoryRoot(), "example", "fonts", "Lato-Regular.ttf"), Path.Combine(outside, "font.ttf"));
+        var tools = new NetPdfTools(new McpRoot(rootPath), allowWrite: false);
+        var absolute = Path.Combine(outside, "logo.png").Replace('\\', '/');
+        var (template, record) = kind switch
+        {
+            "relative image" => ("![](../outside/logo.png)\n", new JsonObject()),
+            "absolute image" => ($"![]({absolute})\n", new JsonObject()),
+            "image from the data" => ("---\ndata:\n  logo: string\n---\n![]({{ logo }})\n", new JsonObject { ["logo"] = "../outside/logo.png" }),
+            _ => ("---\nfonts:\n  Outside:\n    regular: ../outside/font.ttf\ntheme:\n  fontName: \"Outside\"\n---\n# Hi\n", new JsonObject()),
+        };
+        JsonObject Layout(string text, JsonObject data) => new() { ["template"] = text, ["data"] = new JsonArray(data) };
+
+        var outcome = tools.Call("layout", Arguments(Layout(template, record)), CancellationToken.None);
+        var inside = tools.Call("layout", Arguments(Layout("![](logo.png)\n", new JsonObject())), CancellationToken.None);
+
+        Assert.True(outcome.IsError, outcome.Json);
+        Assert.False(inside.IsError, inside.Json);
+    }
+
     [Fact]
     public void Render_WithAllowWrite_WritesThePdf_AndOverwritesOnlyWithForce()
     {
@@ -236,6 +268,7 @@ public sealed class McpServerTests
         var again = tools.Call("render", Arguments(Render(force: false)), CancellationToken.None);
         Assert.True(again.IsError);
         Assert.Contains("already exists", again.Json, StringComparison.Ordinal);
+        Assert.Contains("force: true", again.Json, StringComparison.Ordinal);
 
         Assert.False(tools.Call("render", Arguments(Render(force: true)), CancellationToken.None).IsError);
     }
@@ -372,6 +405,22 @@ public sealed class McpServerTests
         Assert.Contains("currency", labels);
         Assert.Equal(18, JsonNode.Parse(outcome.Json)!["offset"]!.GetValue<int>());
         Assert.NotEmpty(JsonNode.Parse(snippets.Json)!["snippets"]!.AsArray());
+    }
+
+    [Fact]
+    public void Complete_TakesSampleDataFromDataPath()
+    {
+        using var scope = new TempDirectory();
+        File.WriteAllText(Path.Combine(scope.Path, "sample.json"), """[{ "customer": { "name": "Ada" } }]""");
+        var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: false);
+
+        var outcome = tools.Call("complete", Arguments(new JsonObject { ["template"] = "Dear {{ cus\n", ["line"] = 1, ["column"] = 12, ["dataPath"] = "sample.json" }), CancellationToken.None);
+        var outside = tools.Call("complete", Arguments(new JsonObject { ["template"] = "{{ \n", ["offset"] = 3, ["dataPath"] = "../sample.json" }), CancellationToken.None);
+
+        Assert.False(outcome.IsError, outcome.Json);
+        Assert.Contains(JsonNode.Parse(outcome.Json)!["completions"]!.AsArray(), item => item!["label"]!.GetValue<string>().StartsWith("customer", StringComparison.Ordinal));
+        Assert.True(outside.IsError);
+        Assert.Contains("outside the root", outside.Json, StringComparison.Ordinal);
     }
 
     // ---- contract: the same JSON as the CLI ----
