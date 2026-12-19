@@ -160,26 +160,29 @@ internal static class CheckShape
     {
         if (use.Path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
         {
-            return ResolveChain(root, use.Path["record.".Length..]);
+            return ResolveChain(root, use.Path["record.".Length..]).Chain;
         }
 
+        var inRecord = ResolveChain(root, use.Path);
         if (use.Rows is { } rows)
         {
+            // As binding: the whole path on the row's item, else on the record.
             var rowChain = ResolveUse(root, rows);
             if (rowChain.Count != 0 && rowChain[^1] is { Kind: DataFieldKind.Array, ItemKind: DataFieldKind.Object } array)
             {
                 var inItem = ResolveChain(array.Children, use.Path);
-                if (inItem.Count != 0)
+                if (inItem.Complete || (!inRecord.Complete && inItem.Chain.Count != 0))
                 {
-                    return inItem;
+                    return inItem.Chain;
                 }
             }
         }
 
-        return ResolveChain(root, use.Path);
+        return inRecord.Chain;
     }
 
-    private static List<DataField> ResolveChain(IReadOnlyList<DataField> scope, string path)
+    // The fields along the path, and whether the whole path resolved (a path below an 'any' field does).
+    private static (List<DataField> Chain, bool Complete) ResolveChain(IReadOnlyList<DataField> scope, string path)
     {
         var chain = new List<DataField>();
         var children = scope;
@@ -192,9 +195,14 @@ internal static class CheckShape
                 continue; // an item of the array: its fields are the array's children
             }
 
-            if (current is { Kind: DataFieldKind.Any } || DataField.Find(children, segment) is not { } field)
+            if (current is { Kind: DataFieldKind.Any })
             {
-                break;
+                return (chain, true);
+            }
+
+            if (DataField.Find(children, segment) is not { } field)
+            {
+                return (chain, false);
             }
 
             chain.Add(field);
@@ -202,6 +210,6 @@ internal static class CheckShape
             children = field.Children;
         }
 
-        return chain;
+        return (chain, chain.Count != 0);
     }
 }

@@ -59,11 +59,12 @@ public sealed class TemplateChecksTests
     // ---- Parsing ----
 
     [Fact]
-    public void Parse_ValidChecks_GivesTwoChecks()
+    public async Task Parse_ValidChecks_GivesTwoChecks()
     {
         var template = Parse(LinesTemplate);
 
         Assert.True(template.HasChecks);
+        Assert.Equal(2, (await template.CheckAsync(Record(1), cancellationToken: TestContext.Current.CancellationToken)).Results.Count);
     }
 
     [Fact]
@@ -509,6 +510,37 @@ public sealed class TemplateChecksTests
         var report = await template.CheckAsync(Record(1, ", \"urgent\": false"), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(CheckOutcome.Passed, report.Results[1].Outcome);
+    }
+
+    [Fact]
+    public async Task AllFieldsShown_RowPathThatOnlyTheRecordHas_UsesTheRecordsField()
+    {
+        // The item has 'customer' without 'name', so the row's {{ customer.name }} binds to the record's customer.name.
+        var template = Parse("""
+            ---
+            data:
+              customer:
+                name: string
+              lines[]:
+                customer:
+                  code: string
+            checks:
+              - allFieldsShown: true
+            ---
+            # Lines
+
+            :::table rowsFrom=lines
+            | Customer | Code |
+            |---|---|
+            | {{ customer.name }} | {{ customer.code }} |
+            :::
+            """);
+
+        var report = await template.CheckAsync(
+            JsonDocument.Parse("""{ "customer": { "name": "A" }, "lines": [{ "customer": { "code": "X" } }] }""").RootElement,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(CheckOutcome.Passed, report.Results[0].Outcome);
     }
 
     [Fact]
