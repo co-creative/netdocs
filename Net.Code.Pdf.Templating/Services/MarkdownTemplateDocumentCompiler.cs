@@ -75,13 +75,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     public IReadOnlyList<(string Path, int Line)> UnusedFields { get; }
 
     /// <summary>
-    /// A check's <c>when: field</c> on the record, true as <c>:::if condition="field"</c> would be; a field the record
-    /// doesn't have is false.
+    /// A check's <c>when:</c> on the record, as <c>:::if</c> would evaluate it; a field the record doesn't have is null.
     /// </summary>
-    public bool IsConditionTrue(JsonElement record, string path, RecordReference recordReference, int line)
+    public bool IsConditionTrue(JsonElement record, ConditionExpression condition)
     {
-        var context = new BindingContext(record, null, recordReference, CultureInfo.InvariantCulture);
-        return TryResolvePath(path, context, out var resolved) && ConvertToBoolean(resolved, line, recordReference, path);
+        var context = new BindingContext(record, null, default, CultureInfo.InvariantCulture);
+        return condition.Evaluate(TryResolvePath(condition.Path, context, out var resolved) ? resolved : null);
     }
 
     /// <summary>The number of items of a check's <c>when: { count: array }</c>; 0 when the record has none (or null).</summary>
@@ -1151,101 +1150,26 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private bool EvaluateCondition(string conditionExpression, BindingContext context, int lineNumber)
     {
-        var (path, negate) = ParseConditionExpression(conditionExpression, lineNumber);
-        if (!TryResolvePath(path, context, out var resolved))
+        var condition = ParseConditionExpression(conditionExpression, lineNumber);
+        if (!TryResolvePath(condition.Path, context, out var resolved))
         {
             throw CreateBindingException(
                 lineNumber,
                 context.Record,
-                $"Condition path '{path}' could not be resolved." + SuggestField(path, context));
+                $"Condition path '{condition.Path}' could not be resolved." + SuggestField(condition.Path, context));
         }
 
-        var result = ConvertToBoolean(resolved, lineNumber, context.Record, path);
-        return negate ? !result : result;
+        return condition.Evaluate(resolved);
     }
 
-    private (string Path, bool Negate) ParseConditionExpression(string expression, int lineNumber)
-    {
-        var trimmed = expression.Trim();
-        if (trimmed.Length == 0)
-        {
-            throw CreateBindingException(lineNumber, "Condition is empty.");
-        }
-
-        if (trimmed.StartsWith("not ", StringComparison.OrdinalIgnoreCase))
-        {
-            var path = trimmed[4..].Trim();
-            if (path.Length == 0)
-            {
-                throw CreateBindingException(lineNumber, "Condition path is empty.");
-            }
-
-            return (path, true);
-        }
-
-        if (trimmed.StartsWith('!'))
-        {
-            var path = trimmed[1..].Trim();
-            if (path.Length == 0)
-            {
-                throw CreateBindingException(lineNumber, "Condition path is empty.");
-            }
-
-            return (path, true);
-        }
-
-        return (trimmed, false);
-    }
+    private ConditionExpression ParseConditionExpression(string expression, int lineNumber) =>
+        ConditionExpression.TryParse(expression, out var condition, out var error)
+            ? condition!
+            : throw CreateBindingException(lineNumber, error!);
 
     private void ValidateConditionExpression(string conditionExpression, int lineNumber)
     {
         _ = ParseConditionExpression(conditionExpression, lineNumber);
-    }
-
-    private bool ConvertToBoolean(
-        JsonElement resolved,
-        int lineNumber,
-        RecordReference? recordIndex,
-        string sourcePath)
-    {
-        switch (resolved.ValueKind)
-        {
-            case JsonValueKind.True:
-                return true;
-            case JsonValueKind.False:
-                return false;
-            case JsonValueKind.Null:
-            case JsonValueKind.Undefined:
-                return false;
-            case JsonValueKind.String:
-            {
-                var raw = resolved.GetString();
-                if (bool.TryParse(raw, out var parsed))
-                {
-                    return parsed;
-                }
-
-                throw CreateBindingException(
-                    lineNumber,
-                    recordIndex,
-                    $"Condition path '{sourcePath}' must resolve to a boolean value.");
-            }
-            case JsonValueKind.Number:
-                if (resolved.TryGetDecimal(out var decimalValue))
-                {
-                    return decimalValue != 0;
-                }
-
-                return true;
-            case JsonValueKind.Array:
-                // "if items": a list is true when it has at least one element.
-                return resolved.GetArrayLength() > 0;
-            default:
-                throw CreateBindingException(
-                    lineNumber,
-                    recordIndex,
-                    $"Condition path '{sourcePath}' must resolve to a boolean, number, null or array, not {resolved.ValueKind}.");
-        }
     }
 
     /// <summary>

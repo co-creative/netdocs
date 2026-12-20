@@ -131,17 +131,46 @@ public sealed class TemplateStrictnessTests
     }
 
     [Theory]
-    [InlineData("\"yes\"")]
-    [InlineData("\"\"")]
-    [InlineData("{ \"amount\": 1 }")]
-    public void Condition_OtherValues_StayErrors(string value)
+    [InlineData("\"yes\"", true)]
+    [InlineData("\"\"", false)]
+    [InlineData("\"false\"", false)]
+    [InlineData("{ \"amount\": 1 }", true)]
+    [InlineData("{}", true)]
+    public void Condition_StringsAndObjects_HaveATruthValue(string value, bool shown)
     {
         var template = DocumentTemplate.Parse(ConditionTemplate);
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(Json($$"""{ "discount": {{value}} }""")));
+        var text = DocumentTemplateTests.PdfText(template.Render(Json($$"""{ "discount": {{value}} }""")));
 
-        Assert.Contains("'discount'", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(shown, text.Contains("Discount applies.", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("status == 'paid'", "\"paid\"", true)]
+    [InlineData("status == \"paid\"", "\"open\"", false)]
+    [InlineData("status != 'paid'", "\"open\"", true)]
+    [InlineData("status == 3", "3.0", true)]
+    [InlineData("status == true", "\"true\"", false)]
+    [InlineData("status == null", "null", true)]
+    [InlineData("status != null", "\"x\"", true)]
+    public void Condition_ComparesWithALiteral(string condition, string value, bool shown)
+    {
+        var template = DocumentTemplate.Parse($"Intro\n\n:::if condition=\"{condition.Replace("\"", "'", StringComparison.Ordinal)}\"\nShown.\n:::\n");
+
+        var text = DocumentTemplateTests.PdfText(template.Render(Json($$"""{ "status": {{value}} }""")));
+
+        Assert.Equal(shown, text.Contains("Shown.", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("status == paid")]
+    [InlineData("status ==")]
+    [InlineData("a b")]
+    public void Condition_NotAnExpression_FailsParsingAtItsLine(string condition)
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse($"Intro\n\n:::if condition=\"{condition}\"\nShown.\n:::\n"));
+
         Assert.Equal(3, exception.Line);
     }
 

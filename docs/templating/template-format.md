@@ -578,20 +578,30 @@ Paragraph shown when `has_rrn` is false.
 ```
 
 Supported condition forms:
-- `field.path`
-- `not field.path`
-- `!field.path`
+- `field.path`: the field's truth (below)
+- `not field.path` or `!field.path`: its opposite
+- `field.path == value` and `field.path != value`: compare with a value, which is text in quotes (`'paid'` or
+  `"paid"`; inside `condition="..."` write single quotes), a number (`3`, `0.5`), `true`, `false` or `null`. Text
+  compares exactly (case matters); a number equals the same number (`3` and `3.0`); `null` equals `null` and a missing
+  optional field. Values of another kind are never equal: the text `"3"` isn't the number `3`.
+
+```md
+:::if condition="status == 'paid'"
+Thank you for your payment.
+:::
+```
 
 Conditions are strict:
 - A field that is missing from the record is an error naming the template, the line, the record and the field.
   Add the field (`"discount": null` or `false`) to the data when it is optional, or declare it optional in a
   [data section](#data-declaration) (`discount: number?`): a missing optional field is false.
 - `true` and `false` (also the strings `"true"` and `"false"`, case-insensitive) are themselves.
+- Other text is true unless it is empty (`""`), so `:::if condition="note"` shows a block only when there is a note.
 - A number is true unless it is `0`.
 - `null` is false.
 - An array is true when it has at least one element, so `:::if condition="items"` shows a block only when there are
   items and `not items` only when the list is empty.
-- Any other value (another string, an empty string, an object) is an error naming the field.
+- An object is true.
 
 `:::if` blocks can be nested up to 64 levels deep; deeper nesting fails parsing, naming the line.
 
@@ -861,8 +871,9 @@ Each check starts with `- ` and has exactly one kind, from a fixed list (not an 
 A check may also have:
 
 - `name:`, the name results show (without it, the kind: `pages`, `onPage`, ...);
-- `when:`, so it only applies to some records: `when: field` and `when: not field` are true as
-  `:::if condition="field"` is (a field the record doesn't have is false); `when: { count: lines, max: 15 }` and
+- `when:`, so it only applies to some records: `when: field`, `when: not field`, `when: field == value` and
+  `when: field != value` are true as the same [condition](#conditional) of `:::if` is (a field the record doesn't
+  have is false, and equals `null`); `when: { count: lines, max: 15 }` and
   `when: { count: lines, min: 2 }` compare an array's number of items. No other forms: a value that needs computing
   belongs in the data. A check whose `when` is false is skipped for that record.
 

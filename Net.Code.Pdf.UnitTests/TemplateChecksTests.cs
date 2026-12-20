@@ -165,7 +165,7 @@ public sealed class TemplateChecksTests
         var error = ParseFails(WithChecks("  - pages: { max: 1 }\n    when: lines.count * 2 > 10\n"));
 
         Assert.Equal(7, error.Line);
-        Assert.Contains("'when: field', 'when: not field', 'when: { count: array, max: n }'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("'when: field', 'when: not field', 'when: field == value'", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -264,6 +264,10 @@ public sealed class TemplateChecksTests
     [InlineData("urgent", "", CheckOutcome.Skipped)]
     [InlineData("not urgent", "", CheckOutcome.Passed)]
     [InlineData("not urgent", ", \"urgent\": true", CheckOutcome.Skipped)]
+    [InlineData("note == 'paid'", ", \"note\": \"paid\"", CheckOutcome.Passed)]
+    [InlineData("note == 'paid'", ", \"note\": \"open\"", CheckOutcome.Skipped)]
+    [InlineData("note != 'paid'", "", CheckOutcome.Passed)]
+    [InlineData("note", ", \"note\": \"\"", CheckOutcome.Skipped)]
     public async Task When_Field_IsTrueAsTheTemplatesConditions(string when, string extra, CheckOutcome expected)
     {
         var template = Parse(LinesTemplate.Replace("when: { count: lines, max: 15 }", $"when: {when}", StringComparison.Ordinal));

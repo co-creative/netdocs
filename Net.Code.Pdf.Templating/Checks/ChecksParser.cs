@@ -25,7 +25,7 @@ internal static partial class ChecksParser
     public static readonly LayoutEventType[] AllProblemEvents =
         [.. Enum.GetValues<LayoutEventType>().Where(type => type is not (LayoutEventType.PageBreak or LayoutEventType.HeaderRepeated))];
 
-    public const string WhenForms = "'when: field', 'when: not field', 'when: { count: array, max: n }' or 'when: { count: array, min: n }'";
+    public const string WhenForms = "'when: field', 'when: not field', 'when: field == value', 'when: field != value', 'when: { count: array, max: n }' or 'when: { count: array, min: n }'";
 
     /// <summary>The checks of the <c>checks:</c> section, from the lines under it.</summary>
     public static IReadOnlyList<TemplateCheck> Parse(
@@ -294,25 +294,14 @@ internal static partial class ChecksParser
         }
 
         var text = MarkdownTemplateParser.ParseYamlScalar(value).Trim();
-        var negate = false;
-        if (text.StartsWith("not ", StringComparison.Ordinal))
-        {
-            negate = true;
-            text = text[4..].Trim();
-        }
-        else if (text.StartsWith('!'))
-        {
-            negate = true;
-            text = text[1..].Trim();
-        }
-
-        if (!PathPattern().IsMatch(text) || text.Contains("[]", StringComparison.Ordinal))
+        if (!Services.ConditionExpression.TryParse(text, out var condition, out _) ||
+            !PathPattern().IsMatch(condition!.Path) || condition.Path.Contains("[]", StringComparison.Ordinal))
         {
             throw Error(templateName, line,
                 $"when '{value}' isn't a condition; when takes {WhenForms}. Values that need computing belong in the data.");
         }
 
-        return new FieldCondition(ParsePath(text, line, templateName), negate);
+        return new FieldCondition(ParsePath(condition.Path, line, templateName), condition with { Path = ParsePath(condition.Path, line, templateName).ToDottedPath() });
     }
 
     /// <summary>A check path: <c>customer.name</c>, <c>lines[].amount</c>, <c>lines[0].amount</c>, <c>lines.0.amount</c>.</summary>

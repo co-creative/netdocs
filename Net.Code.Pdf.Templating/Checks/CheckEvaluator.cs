@@ -57,8 +57,7 @@ internal static class CheckEvaluator
         switch (check.When)
         {
             case FieldCondition field:
-                var value = compiler.IsConditionTrue(record, field.Field.ToDottedPath(), recordReference, check.Line);
-                return value != field.Negate ? null : $"when '{field}' is false";
+                return compiler.IsConditionTrue(record, field.Condition) ? null : $"when '{field}' is false";
             case CountCondition count:
                 var items = compiler.CountItems(record, count.Array.ToDottedPath(), recordReference, check.Line);
                 if (count.Max is { } max && items > max)

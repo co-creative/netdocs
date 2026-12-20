@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Conditions (`:::if`, checks' `when:`) compare with a value: `status == 'paid'`, `count != 0`, `note == null`.
+  Breaking: a string is now true when it isn't empty, and an object is true, instead of failing the record.
 - Playground: fonts are no longer part of the app's download (about 2.7 MB less). They are served as files with
   their licences and fetched the first time a template uses one.
 - MCP: `complete` on a brand file (`.yml`, `.yaml`) offers the keys a brand takes (`page`, `fonts`, `theme`,

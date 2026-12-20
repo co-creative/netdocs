@@ -71,12 +71,14 @@ internal abstract record CheckCondition
     public abstract IEnumerable<CheckPath> Paths { get; }
 }
 
-/// <summary><c>when: field</c> or <c>when: not field</c>: true as <c>:::if condition="field"</c> would be.</summary>
-internal sealed record FieldCondition(CheckPath Field, bool Negate) : CheckCondition
+/// <summary>
+/// <c>when: field</c>, <c>when: not field</c> or <c>when: field == value</c>: true as <c>:::if</c> would evaluate it.
+/// </summary>
+internal sealed record FieldCondition(CheckPath Field, Services.ConditionExpression Condition) : CheckCondition
 {
     public override IEnumerable<CheckPath> Paths => [Field];
 
-    public override string ToString() => Negate ? $"not {Field}" : Field.ToString();
+    public override string ToString() => Condition.ToString();
 }
 
 /// <summary><c>when: { count: array, max: n }</c> or <c>min: n</c>: the array's number of items.</summary>

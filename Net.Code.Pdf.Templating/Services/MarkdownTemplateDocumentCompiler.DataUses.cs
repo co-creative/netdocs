@@ -70,7 +70,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 case MarkdownIfNode ifNode:
                 {
-                    var (path, _) = ParseConditionExpression(ifNode.Condition, ifNode.LineNumber);
+                    var path = ParseConditionExpression(ifNode.Condition, ifNode.LineNumber).Path;
                     uses.Add(new DataUse(path, DataUseKind.Condition, null, null, ifNode.LineNumber, conditional, null));
                     CollectNodeUses(ifNode.Children, conditional: true, uses);
                     break;
