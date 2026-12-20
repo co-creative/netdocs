@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Breaking: `template snapshot` reports the approved pages of records no longer in the data as `removed`, and
+  `--approve` deletes them. The approved folder now belongs to one template and data file (it used to leave pages of
+  other names alone). In the library's result and the MCP `snapshot` tool, such a page has `record: null`.
 - `netpdf mcp` stops as soon as every request it read is answered or cancelled; a request without a valid id (which
   isn't answered) no longer holds it for 30 seconds after its input ends.
 - `:::paragraph border=true padding=...` without a position draws its frame in the flow (it was ignored).

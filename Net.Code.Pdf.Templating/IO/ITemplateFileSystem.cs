@@ -12,6 +12,9 @@ internal interface ITemplateFileSystem
 
     bool DirectoryExists(string path);
 
+    /// <summary>The full paths of the files directly in <paramref name="path"/>; none when it doesn't exist.</summary>
+    IEnumerable<string> EnumerateFiles(string path);
+
     void CreateDirectory(string path);
 
     Stream OpenRead(string path);

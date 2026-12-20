@@ -22,6 +22,12 @@ internal sealed class TemplateFileSystem : ITemplateFileSystem
         return File.Exists(path);
     }
 
+    public IEnumerable<string> EnumerateFiles(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return Directory.Exists(path) ? Directory.EnumerateFiles(path) : [];
+    }
+
     public bool DirectoryExists(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

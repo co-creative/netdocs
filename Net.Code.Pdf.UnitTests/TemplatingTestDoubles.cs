@@ -74,6 +74,12 @@ internal sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
 
     public bool DirectoryExists(string path) => _directories.Contains(NormalizePath(path));
 
+    public IEnumerable<string> EnumerateFiles(string path)
+    {
+        var directory = NormalizePath(path);
+        return _files.Keys.Where(file => string.Equals(Path.GetDirectoryName(file), directory, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
     public void CreateDirectory(string path)
     {
         var normalized = NormalizePath(path);
@@ -191,6 +197,8 @@ internal sealed class FailingMoveFileSystem(InMemoryTemplateFileSystem inner, st
     public bool FileExists(string path) => inner.FileExists(path);
 
     public bool DirectoryExists(string path) => inner.DirectoryExists(path);
+
+    public IEnumerable<string> EnumerateFiles(string path) => inner.EnumerateFiles(path);
 
     public void CreateDirectory(string path) => inner.CreateDirectory(path);
 

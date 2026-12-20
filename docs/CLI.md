@@ -353,7 +353,7 @@ pages in a folder (see [Reviewing changes](templating/reviewing.md)). Each page 
 | `--conformance <level>` | As for `render`: renders for that level. |
 
 Each page is `unchanged` (the same bytes as its approved page), `changed`, `added` (no approved page of that name)
-or `removed` (an approved page of the record past its last page). The command prints one line per page that is not
+or `removed` (an approved page of the record past its last page, or of a record no longer in the data). The command prints one line per page that is not
 unchanged, then a summary, on stdout:
 
 ```text
@@ -374,8 +374,9 @@ With `--approve` the command writes the changed and added pages as the approved 
 deletes the received pages and `review.html`, and returns 0. It renders the pages again for that, so it approves
 what the template renders now.
 
-`snapshot` only touches files of the names it renders, so one folder can hold the pages of several runs, but each
-run then writes the same `review.html`: give each template and data file its own folder.
+The approved folder belongs to one template and data file: an approved page of a name the run doesn't render is a
+record that left the data, so it is `removed`, and `--approve` deletes it. Give each template and data file (and
+`--cases`) its own folder. Other files in the folder (not `<name>.page-<n>.svg` or `.received.svg`) are left alone.
 
 With `--cases`, the pages of each case are named after it unless `--name` is given: `<template>.<case>`, with the
 case name in lower case, `[]` dropped and anything other than letters, digits and dots made a `-`

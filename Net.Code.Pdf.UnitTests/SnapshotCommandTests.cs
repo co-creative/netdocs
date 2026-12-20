@@ -156,17 +156,23 @@ public sealed class SnapshotCommandTests
     }
 
     [Fact]
-    public void OtherRunsFiles_InTheFolder_AreLeftAlone()
+    public void RecordThatLeftTheData_IsReportedRemoved_AndApprovalDeletesItsPages()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
-        Directory.CreateDirectory(approved);
-        File.WriteAllText(Path.Combine(approved, "other.page-1.svg"), "x");
-        File.WriteAllText(Path.Combine(approved, "other.page-1.received.svg"), "y");
-
         Snapshot(template, data, approved, "--approve");
+        File.WriteAllText(Path.Combine(approved, "R2.page-1.received.svg"), "left from an earlier run");
+        File.WriteAllText(Path.Combine(approved, "README.md"), "not a page");
+        File.WriteAllText(data, JsonSerializer.Serialize(new[] { new { name = "R1", lines = new[] { new { amount = 1 } } } }));
 
-        Assert.Equal(["R1.page-1.svg", "R2.page-1.svg", "other.page-1.received.svg", "other.page-1.svg"], Files(approved));
+        var run = Snapshot(template, data, approved);
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("removed   R2.page-1.svg", run.Output, StringComparison.Ordinal);
+        Assert.Contains("R2.page-1.svg", Files(approved));
+
+        Assert.Equal(0, Snapshot(template, data, approved, "--approve").ExitCode);
+        Assert.Equal(["R1.page-1.svg", "README.md"], Files(approved));
+        Assert.Equal(0, Snapshot(template, data, approved).ExitCode);
     }
 
     [Fact]

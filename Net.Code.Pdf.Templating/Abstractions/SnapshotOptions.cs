@@ -34,12 +34,15 @@ internal enum SnapshotState
     /// <summary>No approved page of that name.</summary>
     Added,
 
-    /// <summary>An approved page of a record that no longer has that page.</summary>
+    /// <summary>An approved page of a record that no longer has that page, or of a record no longer in the data.</summary>
     Removed,
 }
 
-/// <summary>One page of a snapshot run: its approved file name (<c>&lt;name&gt;.page-&lt;n&gt;.svg</c>) and state.</summary>
-internal sealed record SnapshotPage(string FileName, SnapshotState State, int Record, int Page)
+/// <summary>
+/// One page of a snapshot run: its approved file name (<c>&lt;name&gt;.page-&lt;n&gt;.svg</c>) and state.
+/// <see cref="Record"/> is the record's index in the data, or null for a page of a record no longer in it.
+/// </summary>
+internal sealed record SnapshotPage(string FileName, SnapshotState State, int? Record, int Page)
 {
     /// <summary>The received page (SVG) of a changed or added page in a compare-only run; null otherwise.</summary>
     public string? Received { get; init; }

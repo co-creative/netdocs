@@ -15,9 +15,10 @@ internal sealed record SnapshotRecord(string Name, IReadOnlyList<string> Pages, 
 /// names that are left from an earlier run; it never changes an approved page. Compare only, it writes and deletes
 /// nothing and returns the received pages in <see cref="SnapshotPage.Received"/>. With approval it writes the changed
 /// and added pages as approved, deletes the removed ones, every received file of the run's names and
-/// <c>review.html</c>. Only files of the run's names are touched, so one folder can't lose another run's pages.
+/// <c>review.html</c>. The folder belongs to one run (one template and data): approved pages of names the run no longer
+/// has, records that left the data, are removed pages too, and their received files are left-overs.
 /// </summary>
-internal static class SnapshotFolder
+internal static partial class SnapshotFolder
 {
     public const string ReviewFileName = "review.html";
 
@@ -117,6 +118,37 @@ internal static class SnapshotFolder
             }
         }
 
+        // Records that left the data: every page of a name the run doesn't have is removed, in name and page order.
+        var names = records.Select(record => record.Name).ToHashSet(StringComparer.Ordinal);
+        var leftovers = fileSystem.EnumerateFiles(directory)
+            .Select(path => (Path: path, Match: SnapshotFileName().Match(Path.GetFileName(path))))
+            .Where(file => file.Match.Success && !names.Contains(file.Match.Groups["name"].Value))
+            .Select(file => (
+                file.Path,
+                Name: file.Match.Groups["name"].Value,
+                Page: int.Parse(file.Match.Groups["page"].Value, CultureInfo.InvariantCulture),
+                Received: file.Match.Groups["received"].Success))
+            .OrderBy(file => file.Name, StringComparer.Ordinal)
+            .ThenBy(file => file.Page)
+            .ToArray();
+        foreach (var file in leftovers)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (file.Received)
+            {
+                deletions.Add(file.Path);
+                continue;
+            }
+
+            var fileName = ApprovedFileName(file.Name, file.Page);
+            pages.Add(new SnapshotPage(fileName, SnapshotState.Removed, Record: null, file.Page));
+            reviewPages.Add(new ReviewPage(fileName, SnapshotState.Removed, ReadAll(fileSystem, file.Path), null, []));
+            if (approve)
+            {
+                deletions.Add(file.Path);
+            }
+        }
+
         if (compareOnly)
         {
             return new SnapshotResult(pages, directory, Approved: false, ReviewPath: null);
@@ -157,6 +189,9 @@ internal static class SnapshotFolder
 
         return new SnapshotResult(pages, directory, approve, writtenReview);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<name>.+)\.page-(?<page>[1-9][0-9]{0,8})(?<received>\.received)?\.svg$")]
+    private static partial System.Text.RegularExpressions.Regex SnapshotFileName();
 
     private static IReadOnlyList<LayoutEvent> Events(LayoutReport report, int page) =>
         report.Events.Where(layoutEvent => layoutEvent.Page == page).ToArray();

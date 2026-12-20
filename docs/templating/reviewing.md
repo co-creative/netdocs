@@ -67,8 +67,8 @@ approves. This repository does that for its own [examples](../EXAMPLES.md) (`too
 
   Give the cases their own folder. `template check --cases` finds the same records' layout problems without looking
   at a page; see [Template cases](../CLI.md#template-cases).
-- **One folder per template and data file.** `snapshot` only touches the files of the names it renders, but each run
-  writes `review.html` in its folder.
+- **One folder per template and data file.** The folder belongs to one run: the pages of a record that left the data
+  are reported as removed and deleted on approval, so another run's pages in the same folder would be too.
 - **Line endings.** The comparison is byte for byte. Make Git check the pages out unchanged on every OS, for example
   with `snapshots/** text eol=lf` in `.gitattributes`, and ignore the working files (`*.received.svg`, `review.html`).
 - **Standard fonts are approximate.** The PDF standard fonts (Helvetica, Times, Courier) come without glyph data, so

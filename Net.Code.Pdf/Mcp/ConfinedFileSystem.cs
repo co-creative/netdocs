@@ -36,6 +36,12 @@ internal sealed class ConfinedFileSystem(McpRoot root, bool allowWrite) : ITempl
         return root.Contains(fullPath) && _inner.DirectoryExists(fullPath);
     }
 
+    public IEnumerable<string> EnumerateFiles(string path)
+    {
+        var fullPath = GetFullPath(path);
+        return root.Contains(fullPath) ? _inner.EnumerateFiles(fullPath).Where(root.Contains) : [];
+    }
+
     public void CreateDirectory(string path) => _inner.CreateDirectory(Writable(path));
 
     public Stream OpenRead(string path) => _inner.OpenRead(Inside(path));
