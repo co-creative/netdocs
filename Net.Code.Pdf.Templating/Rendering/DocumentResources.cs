@@ -16,7 +16,8 @@ internal sealed class DocumentResources : ILayoutResources
 {
     private readonly ResolvedFontFamily _family;
     private readonly ResolvedFontFamily _codeFamily;
-    private readonly ResolvedFontFamily _headingFamily;
+    private readonly IReadOnlyList<DocumentFontFamilySpec> _declared;
+    private readonly Dictionary<string, ResolvedFontFamily> _families = new(StringComparer.OrdinalIgnoreCase);
     private readonly AssetLoader _assets;
     private readonly PdfConformance _conformance;
     private readonly Dictionary<FontStyle, IFontMetrics> _fontsByStyle = [];
@@ -32,11 +33,7 @@ internal sealed class DocumentResources : ILayoutResources
         _codeFamily = FontRegistry.TryResolveCode(spec.Theme?.CodeFontName, spec.Fonts, out var code)
             ? code
             : throw new InvalidOperationException(FontRegistry.UnknownFontMessage(spec.Theme!.CodeFontName!, "theme.codeFontName"));
-        _headingFamily = string.IsNullOrWhiteSpace(spec.Theme?.HeadingFontName)
-            ? _family
-            : FontRegistry.TryResolve(spec.Theme.HeadingFontName, spec.Fonts, out var heading)
-                ? heading
-                : throw new InvalidOperationException(FontRegistry.UnknownFontMessage(spec.Theme.HeadingFontName, "theme.headingFontName"));
+        _declared = spec.Fonts;
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
         _conformance = conformance;
     }
@@ -48,13 +45,25 @@ internal sealed class DocumentResources : ILayoutResources
             return cached;
         }
 
-        var family = style.Code ? _codeFamily : style.Heading ? _headingFamily : _family;
+        var family = style.Code ? _codeFamily : style.Family is { } name ? Family(name) : _family;
         var metrics = family.Declared is { } declared
             ? LoadTrueType(declared, style)
             : GetStandardFont(FontRegistry.GetStandardFont(family.Standard, style));
 
         _fontsByStyle[style] = metrics;
         return metrics;
+    }
+
+    // A family a style names (validated with the template, so it resolves).
+    private ResolvedFontFamily Family(string name)
+    {
+        if (!_families.TryGetValue(name, out var family))
+        {
+            family = FontRegistry.Resolve(name, _declared);
+            _families[name] = family;
+        }
+
+        return family;
     }
 
     public ImageInfo GetImage(string imagePath) => LoadImage(imagePath).Info;

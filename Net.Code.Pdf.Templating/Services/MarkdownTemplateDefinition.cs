@@ -29,9 +29,9 @@ internal sealed class MarkdownTemplateDefinition
     /// <summary>The front matter <c>accessibility</c>; <see langword="null"/> means none.</summary>
     public PdfAccessibility? Accessibility { get; init; }
 
-    public string? DefaultParagraphAlignment { get; init; }
-
-    public string? DefaultHeadingAlignment { get; init; }
+    /// <summary>The <c>styles</c> section (with the brand's), by element name, case-insensitive.</summary>
+    public IReadOnlyDictionary<string, DocumentStyleSpec> Styles { get; init; } =
+        new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The front matter <c>markdown</c> section: how newlines and blank lines render.</summary>
     public MarkdownSettings Markdown { get; init; } = MarkdownSettings.Default;

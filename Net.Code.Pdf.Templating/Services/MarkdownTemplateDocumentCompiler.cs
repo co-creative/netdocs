@@ -134,6 +134,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             Page = _definition.Page,
             Theme = _definition.Theme,
             Fonts = _definition.Fonts,
+            Styles = _definition.Styles,
             Blocks = blocks
         };
 
@@ -573,7 +574,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     Type = DocumentBlockTypes.Paragraph,
                     Text = text,
                     Spans = spans,
-                    Alignment = _definition.DefaultParagraphAlignment,
                     Containers = containers
                 });
                 blockLines.Add(paragraphNode.LineNumber);
@@ -594,7 +594,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     Text = text,
                     Spans = spans,
                     Level = headingNode.Level,
-                    Alignment = _definition.DefaultHeadingAlignment,
                     Containers = containers
                 });
                 blockLines.Add(headingNode.LineNumber);
@@ -988,7 +987,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 FontSize = options.FontSize,
                 Bold = options.Bold,
                 Italic = options.Italic,
-                Alignment = options.Alignment ?? _definition.DefaultParagraphAlignment,
+                Alignment = options.Alignment,
                 Pages = options.Pages
             };
         }

@@ -163,7 +163,7 @@ public sealed class BrandFileTests
 
         Assert.Equal(3, error.Line);
         Assert.Contains($"in brand file 'acme.yml' at line {line}: A brand file can't set '{key}'", error.Message, StringComparison.Ordinal);
-        Assert.Contains("page, fonts, theme, defaults, culture, locked", error.Message, StringComparison.Ordinal);
+        Assert.Contains("page, fonts, theme, styles, culture, locked", error.Message, StringComparison.Ordinal);
 
         // The diagnostic is on the template's brand line, without fixes: they would edit the wrong file.
         var diagnostic = Assert.Single(error.Diagnostics);

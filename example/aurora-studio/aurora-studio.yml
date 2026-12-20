@@ -1,7 +1,7 @@
 # Aurora Studio's look, shared by its proposal and its invoice. Font paths are relative to this file.
 # One family, two typefaces: Source Sans 3 for the text and its italics, and DM Serif Display as the family's bold
 # face. Headings are set in the bold face of the text's family, so they, table headers and **bold** text all come out
-# in the serif. (theme.headingFontName would set the serif for headings only.)
+# in the serif. (styles.heading.fontName would set the serif for headings only.)
 culture: en-IE
 fonts:
   Aurora:
@@ -17,6 +17,6 @@ theme:
   accentColor: "#0F4C5C"
   footerText: "Aurora Studio · Prinsengracht 400, 1016 HX Amsterdam · aurora-studio.example"
   pageNumberText: "{page} of {pages}"
-defaults:
+styles:
   paragraph:
     alignment: justify

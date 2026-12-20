@@ -1,0 +1,91 @@
+using Net.Code.Pdf.Templating.Models;
+
+namespace Net.Code.Pdf.Templating.Rendering.Layout;
+
+/// <summary>
+/// The effective style of a block: the built-in look, then the template's <c>styles</c>. For a heading:
+/// <c>heading</c>, then its level. For a paragraph: <c>paragraph</c>, then the <c>quote</c> or <c>list</c> of every
+/// container it is in, outermost first. A directive's own attributes (on the block) win over all of it; callers apply
+/// them.
+/// </summary>
+internal static class ElementStyles
+{
+    /// <summary>The highest heading level the format renders.</summary>
+    public const int MaxHeadingLevel = 5;
+
+    private static readonly double[] HeadingSizes = [18, 14, 12, 11, 10];
+
+    // Spacing after flow blocks, as with the previous (MigraDoc) renderer.
+    private const double HeadingSpaceAfterCm = 0.25;
+    private const double ParagraphSpaceAfterCm = 0.15;
+
+    public static DocumentStyleSpec Heading(int level, double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles)
+    {
+        var builtIn = new DocumentStyleSpec
+        {
+            FontSize = HeadingSizes[Math.Clamp(level, 1, MaxHeadingLevel) - 1],
+            Bold = true,
+            Italic = false,
+            SpaceBeforeCm = 0,
+            SpaceAfterCm = HeadingSpaceAfterCm,
+        };
+        return Of(styles, $"h{Math.Clamp(level, 1, MaxHeadingLevel)}").Over(Of(styles, "heading").Over(builtIn));
+    }
+
+    public static DocumentStyleSpec Paragraph(
+        IReadOnlyList<DocumentContainerSpec>? containers,
+        double baseFontSize,
+        IReadOnlyDictionary<string, DocumentStyleSpec> styles)
+    {
+        var style = Of(styles, "paragraph").Over(BodyText(baseFontSize));
+        foreach (var container in containers ?? [])
+        {
+            style = Of(styles, container.Kind == DocumentContainerKind.Quote ? "quote" : "list").Over(style);
+        }
+
+        return style;
+    }
+
+    /// <summary>The style of a list's markers: the list's own, over the paragraph style.</summary>
+    public static DocumentStyleSpec ListMarker(double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        Of(styles, "list").Over(Of(styles, "paragraph").Over(BodyText(baseFontSize)));
+
+    public static DocumentStyleSpec Code(double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        Of(styles, "code").Over(new DocumentStyleSpec { FontSize = baseFontSize, SpaceBeforeCm = 0, SpaceAfterCm = ParagraphSpaceAfterCm });
+
+    public static DocumentStyleSpec TableHeader(double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        Of(styles, "table.header").Over(new DocumentStyleSpec { FontSize = baseFontSize, Bold = true, Italic = false });
+
+    public static DocumentStyleSpec TableBody(double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        Of(styles, "table.body").Over(new DocumentStyleSpec { FontSize = baseFontSize, Bold = false, Italic = false });
+
+    /// <summary>The style of a heading, paragraph or code block; null for other blocks.</summary>
+    public static DocumentStyleSpec? Of(DocumentBlockSpec block, double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles)
+    {
+        if (Is(block, DocumentBlockTypes.Heading))
+        {
+            return Heading(block.Level ?? 1, baseFontSize, styles);
+        }
+
+        if (Is(block, DocumentBlockTypes.Paragraph) || Is(block, DocumentBlockTypes.EmptyItem))
+        {
+            return Paragraph(block.Containers, baseFontSize, styles);
+        }
+
+        return Is(block, DocumentBlockTypes.Code) ? Code(baseFontSize, styles) : null;
+    }
+
+    private static bool Is(DocumentBlockSpec block, string type) => block.Type.Equals(type, StringComparison.OrdinalIgnoreCase);
+
+    private static DocumentStyleSpec BodyText(double baseFontSize) => new()
+    {
+        FontSize = baseFontSize,
+        Bold = false,
+        Italic = false,
+        SpaceBeforeCm = 0,
+        SpaceAfterCm = ParagraphSpaceAfterCm,
+    };
+
+    private static DocumentStyleSpec Of(IReadOnlyDictionary<string, DocumentStyleSpec> styles, string element) =>
+        styles.TryGetValue(element, out var style) ? style : DocumentStyleSpec.Empty;
+}

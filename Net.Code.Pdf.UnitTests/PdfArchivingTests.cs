@@ -535,7 +535,9 @@ public sealed class PdfArchivingTests
                 regular: ../fonts/Lato-Regular.ttf
             theme:
               fontName: Lato
-              headingFontName: Times
+            styles:
+              heading:
+                fontName: Times
             ---
 
             # Quote
@@ -545,7 +547,7 @@ public sealed class PdfArchivingTests
         var ex = Assert.Throws<DocumentTemplateException>(
             () => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
 
-        Assert.Contains("theme.headingFontName 'Times' is the standard font", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("styles.heading.fontName 'Times' is the standard font", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

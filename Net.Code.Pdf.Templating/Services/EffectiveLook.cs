@@ -21,18 +21,14 @@ internal static class EffectiveLook
         ("page.marginRightCm", Number(LayoutEngine.DefaultMarginCm)),
         ("theme.fontName", FontRegistry.DefaultFontName),
         ("theme.codeFontName", FontRegistry.DefaultCodeFontName),
-        ("theme.headingFontName", "(theme.fontName)"),
         ("theme.fontSize", Number(LayoutEngine.DefaultFontSize)),
         ("theme.textColor", Hex(RgbColor.Black)),
-        ("theme.headingColor", "(theme.textColor)"),
         ("theme.accentColor", Hex(RgbColor.DefaultAccent)),
         ("theme.headerText", "(none)"),
         ("theme.footerText", "(none)"),
         ("theme.firstPageHeaderText", "(theme.headerText)"),
         ("theme.firstPageFooterText", "(theme.footerText)"),
         ("theme.pageNumberText", LayoutEngine.DefaultPageNumberText),
-        ("defaults.paragraph.alignment", "left"),
-        ("defaults.heading.alignment", "left"),
     ];
 
     /// <summary>
@@ -47,6 +43,7 @@ internal static class EffectiveLook
         var values = Keys
             .Select(key => set.TryGetValue(key.Key, out var value) ? value : new LookValue(key.Key, key.Default, LookSource.Default, 0))
             .ToList();
+        values.AddRange(definition.Look.Where(value => value.Key.StartsWith("styles.", StringComparison.Ordinal)));
         values.AddRange(definition.Look.Where(value => value.Key.StartsWith("fonts.", StringComparison.Ordinal)));
         return values;
     }

@@ -17,13 +17,33 @@ internal static partial class MarkdownTemplateParser
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
-        [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
+        [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
-        ["theme"] = ["fontName", "codeFontName", "headingFontName", "fontSize", "textColor", "headingColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"],
+        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
-        ["defaults"] = ["paragraph", "heading"],
-        ["defaults.paragraph"] = ["alignment"],
-        ["defaults.heading"] = ["alignment"],
+        ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"],
+        ["styles.table"] = ["header", "body"],
+        ["styles.heading"] = DocumentStyles.PropertiesOf("heading")!,
+        ["styles.h1"] = DocumentStyles.PropertiesOf("h1")!,
+        ["styles.h2"] = DocumentStyles.PropertiesOf("h2")!,
+        ["styles.h3"] = DocumentStyles.PropertiesOf("h3")!,
+        ["styles.h4"] = DocumentStyles.PropertiesOf("h4")!,
+        ["styles.h5"] = DocumentStyles.PropertiesOf("h5")!,
+        ["styles.paragraph"] = DocumentStyles.PropertiesOf("paragraph")!,
+        ["styles.list"] = DocumentStyles.PropertiesOf("list")!,
+        ["styles.quote"] = DocumentStyles.PropertiesOf("quote")!,
+        ["styles.code"] = DocumentStyles.PropertiesOf("code")!,
+        ["styles.table.header"] = DocumentStyles.PropertiesOf("table.header")!,
+        ["styles.table.body"] = DocumentStyles.PropertiesOf("table.body")!,
+    };
+
+    // Keys that moved into the styles section, with their new place.
+    private static readonly Dictionary<string, string> MovedKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["theme.headingFontName"] = "styles.heading.fontName",
+        ["theme.headingColor"] = "styles.heading.color",
+        ["defaults.paragraph.alignment"] = "styles.paragraph.alignment",
+        ["defaults.heading.alignment"] = "styles.heading.alignment",
     };
 
     internal static readonly string[] FontStyles = ["regular", "bold", "italic", "boldItalic"];
@@ -103,8 +123,7 @@ internal static partial class MarkdownTemplateParser
             Conformance = frontMatter.Conformance,
             Tagged = frontMatter.Tagged,
             Accessibility = frontMatter.Accessibility,
-            DefaultParagraphAlignment = look.FrontMatter.DefaultParagraphAlignment,
-            DefaultHeadingAlignment = look.FrontMatter.DefaultHeadingAlignment,
+            Styles = look.FrontMatter.Styles,
             Markdown = frontMatter.Markdown,
             Data = frontMatter.Data,
             Checks = frontMatter.Checks,
@@ -122,7 +141,7 @@ internal static partial class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
+            return new FrontMatter(null, null, null, [], null, null, null, null, NoStyles, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
         }
 
         var closingIndex = -1;
@@ -164,8 +183,7 @@ internal static partial class MarkdownTemplateParser
         PageDraft? page = null;
         ThemeDraft? theme = null;
         var fonts = new List<FontFamilyDraft>();
-        string? defaultParagraphAlignment = null;
-        string? defaultHeadingAlignment = null;
+        var styles = new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
         CultureInfo? culture = null;
         PdfConformance? conformance = null;
         bool? tagged = null;
@@ -400,8 +418,7 @@ internal static partial class MarkdownTemplateParser
                 ref documentTitleTemplate,
                 ref page,
                 ref theme,
-                ref defaultParagraphAlignment,
-                ref defaultHeadingAlignment);
+                styles);
         }
 
         var pageSpec = page?.ToSpec();
@@ -417,8 +434,7 @@ internal static partial class MarkdownTemplateParser
             conformance,
             tagged,
             accessibility,
-            defaultParagraphAlignment,
-            defaultHeadingAlignment,
+            styles,
             markdown,
             data,
             checks ?? [],
@@ -800,11 +816,20 @@ internal static partial class MarkdownTemplateParser
         if (path.Equals("page", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("theme", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("markdown", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("defaults", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("defaults.paragraph", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("defaults.heading", StringComparison.OrdinalIgnoreCase))
+            path.Equals("styles", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("styles.table", StringComparison.OrdinalIgnoreCase) ||
+            (path.StartsWith("styles.", StringComparison.OrdinalIgnoreCase) && DocumentStyles.PropertiesOf(path["styles.".Length..]) is not null))
         {
             return;
+        }
+
+        if (MovedKeys.Keys.FirstOrDefault(key => key.StartsWith(path + ".", StringComparison.OrdinalIgnoreCase)) is { } movedKey &&
+            path.StartsWith("defaults", StringComparison.OrdinalIgnoreCase))
+        {
+            throw CreateParseException(
+                templateName,
+                lineNumber,
+                $"The defaults section moved into styles: {movedKey} is now {MovedKeys[movedKey]}.");
         }
 
         throw CreateParseException(
@@ -822,10 +847,19 @@ internal static partial class MarkdownTemplateParser
         ref string? documentTitleTemplate,
         ref PageDraft? page,
         ref ThemeDraft? theme,
-        ref string? defaultParagraphAlignment,
-        ref string? defaultHeadingAlignment)
+        Dictionary<string, DocumentStyleSpec> styles)
     {
         var fullPath = string.Join(".", fullPathSegments);
+        if (MovedKeys.TryGetValue(fullPath, out var moved))
+        {
+            throw CreateParseException(templateName, lineNumber, $"{fullPath} moved to {moved}.");
+        }
+
+        if (fullPathSegments[0].Equals("styles", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyStyleValue(fullPathSegments, rawValue, lineNumber, templateName, styles);
+            return;
+        }
 
         switch (fullPath.ToLowerInvariant())
         {
@@ -879,19 +913,9 @@ internal static partial class MarkdownTemplateParser
                 theme.CodeFontName = ParseYamlScalar(rawValue);
                 return;
 
-            case "theme.headingfontname":
-                theme ??= new ThemeDraft();
-                theme.HeadingFontName = ParseYamlScalar(rawValue);
-                return;
-
             case "theme.textcolor":
                 theme ??= new ThemeDraft();
                 theme.TextColor = ParseYamlScalar(rawValue);
-                return;
-
-            case "theme.headingcolor":
-                theme ??= new ThemeDraft();
-                theme.HeadingColor = ParseYamlScalar(rawValue);
                 return;
 
             case "theme.fontsize":
@@ -927,14 +951,6 @@ internal static partial class MarkdownTemplateParser
             case "theme.pagenumbertext":
                 theme ??= new ThemeDraft();
                 theme.PageNumberText = ParseYamlScalar(rawValue);
-                return;
-
-            case "defaults.paragraph.alignment":
-                defaultParagraphAlignment = ParseYamlScalar(rawValue);
-                return;
-
-            case "defaults.heading.alignment":
-                defaultHeadingAlignment = ParseYamlScalar(rawValue);
                 return;
 
             default:
@@ -988,6 +1004,136 @@ internal static partial class MarkdownTemplateParser
         }
 
         return values;
+    }
+
+    private static readonly IReadOnlyDictionary<string, DocumentStyleSpec> NoStyles =
+        new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
+
+    // styles.<element>.<property>: value, or styles.<element>: { property: value, ... } (an inline entry).
+    private static void ApplyStyleValue(
+        IReadOnlyList<string> fullPathSegments,
+        string rawValue,
+        int lineNumber,
+        string? templateName,
+        Dictionary<string, DocumentStyleSpec> styles)
+    {
+        var rest = string.Join(".", fullPathSegments.Skip(1));
+        var trimmed = rawValue.Trim();
+        if (DocumentStyles.PropertiesOf(rest) is not null && trimmed.StartsWith('{'))
+        {
+            foreach (var (property, value) in ParseInlineMap(trimmed, $"styles.{rest}", lineNumber, templateName))
+            {
+                ApplyStyleProperty(rest, property, value, lineNumber, templateName, styles);
+            }
+
+            return;
+        }
+
+        var element = string.Join(".", fullPathSegments.Skip(1).SkipLast(1));
+        if (fullPathSegments.Count < 3 || DocumentStyles.PropertiesOf(element) is null)
+        {
+            throw CreateParseException(
+                templateName,
+                lineNumber,
+                $"Unsupported front matter key 'styles.{rest}'; the styles section takes " +
+                $"{string.Join(", ", DocumentStyles.Elements.Select(entry => entry.Element))}." +
+                NameSuggestion.DidYouMean(rest, DocumentStyles.Elements.Select(entry => entry.Element).ToArray()));
+        }
+
+        ApplyStyleProperty(element, fullPathSegments[^1], rawValue, lineNumber, templateName, styles);
+    }
+
+    private static void ApplyStyleProperty(
+        string element,
+        string property,
+        string rawValue,
+        int lineNumber,
+        string? templateName,
+        Dictionary<string, DocumentStyleSpec> styles)
+    {
+        element = DocumentStyles.NameOf(element);
+        var properties = DocumentStyles.PropertiesOf(element)!;
+        var name = properties.FirstOrDefault(candidate => candidate.Equals(property, StringComparison.OrdinalIgnoreCase));
+        var key = $"styles.{element}.{name ?? property}";
+        if (name is null)
+        {
+            throw CreateParseException(
+                templateName,
+                lineNumber,
+                $"styles.{element} doesn't take '{property}'; it takes {string.Join(", ", properties)}." +
+                NameSuggestion.DidYouMean(property, properties));
+        }
+
+        bool ParseBoolean() => ParseYamlScalar(rawValue).ToLowerInvariant() switch
+        {
+            "true" => true,
+            "false" => false,
+            var other => throw CreateParseException(templateName, lineNumber, $"{key} takes 'true' or 'false', not '{other}'."),
+        };
+
+        var value = name switch
+        {
+            "fontName" => new DocumentStyleSpec { FontName = ParseYamlScalar(rawValue) },
+            "fontSize" => new DocumentStyleSpec { FontSize = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
+            "bold" => new DocumentStyleSpec { Bold = ParseBoolean() },
+            "italic" => new DocumentStyleSpec { Italic = ParseBoolean() },
+            "color" => new DocumentStyleSpec { Color = ParseYamlScalar(rawValue) },
+            "alignment" => new DocumentStyleSpec { Alignment = ParseYamlScalar(rawValue) },
+            "spaceBefore" => new DocumentStyleSpec { SpaceBeforeCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
+            "spaceAfter" => new DocumentStyleSpec { SpaceAfterCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
+            _ => new DocumentStyleSpec { Background = ParseYamlScalar(rawValue) },
+        };
+        styles[element] = value.Over(styles.GetValueOrDefault(element));
+    }
+
+    // '{ a: 1, b: "x, y" }': the pairs in order, values as written (quotes kept for ParseYamlScalar).
+    private static List<(string Key, string Value)> ParseInlineMap(string text, string label, int lineNumber, string? templateName)
+    {
+        if (!text.EndsWith('}'))
+        {
+            throw CreateParseException(templateName, lineNumber, $"{label}: an inline entry ends with '}}'.");
+        }
+
+        var pairs = new List<(string, string)>();
+        var body = text[1..^1];
+        var start = 0;
+        char? quote = null;
+        for (var i = 0; i <= body.Length; i++)
+        {
+            if (i < body.Length && quote is { } open)
+            {
+                quote = body[i] == open ? null : quote;
+                continue;
+            }
+
+            if (i < body.Length && body[i] is '"' or '\'')
+            {
+                quote = body[i];
+                continue;
+            }
+
+            if (i < body.Length && body[i] != ',')
+            {
+                continue;
+            }
+
+            var pair = body[start..i].Trim();
+            start = i + 1;
+            if (pair.Length == 0)
+            {
+                continue;
+            }
+
+            var colon = pair.IndexOf(':');
+            if (colon <= 0)
+            {
+                throw CreateParseException(templateName, lineNumber, $"{label}: '{pair}' is not a 'key: value' pair.");
+            }
+
+            pairs.Add((pair[..colon].Trim(), pair[(colon + 1)..].Trim()));
+        }
+
+        return pairs;
     }
 
     private static double ParseYamlDouble(string rawValue, int lineNumber, string? templateName, string keyName)
@@ -1062,8 +1208,7 @@ internal static partial class MarkdownTemplateParser
         PdfConformance? Conformance,
         bool? Tagged,
         PdfAccessibility? Accessibility,
-        string? DefaultParagraphAlignment,
-        string? DefaultHeadingAlignment,
+        IReadOnlyDictionary<string, DocumentStyleSpec> Styles,
         MarkdownSettings Markdown,
         DataShape? Data,
         IReadOnlyList<TemplateCheck> Checks,
@@ -1128,11 +1273,7 @@ internal static partial class MarkdownTemplateParser
 
         public string? CodeFontName { get; set; }
 
-        public string? HeadingFontName { get; set; }
-
         public string? TextColor { get; set; }
-
-        public string? HeadingColor { get; set; }
 
         public double? FontSize { get; set; }
 
@@ -1154,9 +1295,7 @@ internal static partial class MarkdownTemplateParser
             {
                 FontName = FontName,
                 CodeFontName = CodeFontName,
-                HeadingFontName = HeadingFontName,
                 TextColor = TextColor,
-                HeadingColor = HeadingColor,
                 FontSize = FontSize,
                 AccentColor = AccentColor,
                 HeaderText = HeaderText,

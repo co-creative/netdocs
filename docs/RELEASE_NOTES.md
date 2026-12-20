@@ -5,8 +5,14 @@
 - `pages=all|following` repeats a positioned `:::paragraph` or `:::image` on later pages (a letterhead, a logo, a
   "continued" note); `theme.firstPageHeaderText` and `theme.firstPageFooterText` give page 1 its own header and
   footer, or none with `""`.
-- `theme.headingFontName` sets the font of headings, `theme.textColor` and `theme.headingColor` the colour of text and
-  headings, and `defaults.heading.alignment` the alignment of every heading. Brand files can set them all.
+- `styles` sets the look of each Markdown element: `heading` and `h1` to `h5`, `paragraph`, `list`, `quote`, `code`,
+  `table.header` and `table.body`, each with `fontName`, `fontSize`, `bold`, `italic`, `color`, `alignment`,
+  `spaceBefore` and `spaceAfter` (and `background` for the table header), indented or inline
+  (`h1: { fontSize: 26 }`). Brand files can hold styles; a template overrides them property by property.
+  `theme.textColor` sets the colour of all text.
+- `####` and `#####` render as headings of levels 4 and 5 (11 and 10 pt, bold; `H4`, `H5` in a tagged PDF).
+- Breaking: the `defaults` section moved into `styles`: `defaults.paragraph.alignment` is now
+  `styles.paragraph.alignment`. The old key fails parsing, naming the new one.
 - `:::each from=items` repeats blocks for every item of an array: a list from data, a section per service, a table per
   order (`rowsFrom` inside it takes the item's own array). Paths resolve in the item, then the enclosing items, then
   the record.
@@ -16,7 +22,7 @@
 - Playground: fonts are no longer part of the app's download (about 2.7 MB less). They are served as files with
   their licences and fetched the first time a template uses one.
 - MCP: `complete` on a brand file (`.yml`, `.yaml`) offers the keys a brand takes (`page`, `fonts`, `theme`,
-  `defaults`, `culture`, `locked`) and their values.
+  `styles`, `culture`, `locked`) and their values.
 - Breaking: `template snapshot` reports the approved pages of records no longer in the data as `removed`, and
   `--approve` deletes them. The approved folder now belongs to one template and data file (it used to leave pages of
   other names alone). In the library's result and the MCP `snapshot` tool, such a page has `record: null`.

@@ -7,14 +7,10 @@ internal sealed class DocumentThemeSpec
     /// <summary>The font family of code spans and code blocks; <see langword="null"/> means Courier.</summary>
     public string? CodeFontName { get; init; }
 
-    /// <summary>The font family of headings; without it, <see cref="FontName"/>.</summary>
-    public string? HeadingFontName { get; init; }
-
     /// <summary>The colour of body text (<c>#RRGGBB</c>); black without it.</summary>
     public string? TextColor { get; init; }
 
-    /// <summary>The colour of headings (<c>#RRGGBB</c>); without it, <see cref="TextColor"/>.</summary>
-    public string? HeadingColor { get; init; }
+
 
     public double? FontSize { get; init; }
 

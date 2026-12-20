@@ -55,14 +55,13 @@ with the literal (a missing field equals `null`). `when:` of checks SHALL take t
 - **WHEN** `:::if condition="note"` and `note` is `""`
 - **THEN** the content is left out, without an error
 
-### Requirement: Heading font, colours and alignment
-`theme.headingFontName` SHALL set the font of headings (a declared family or a standard font; default the body font).
-`theme.textColor` SHALL set the colour of body text and `theme.headingColor` that of headings (`#RRGGBB`; default
-black and the text colour). `defaults.heading.alignment` SHALL align headings (`left`, `center`, `right`, `justify`).
+### Requirement: Text colour
+`theme.textColor` SHALL set the colour of all text (`#RRGGBB`; default black), except links, the header and footer
+bands and the table header. The heading font, colour and alignment are element styles (change `add-element-styles`).
 
-#### Scenario: Branded headings
-- **WHEN** a template sets `headingFontName: Fraunces`, `headingColor: "#2F5D3A"` and `defaults.heading.alignment: center`
-- **THEN** its headings are set in Fraunces, in that colour, centred
+#### Scenario: Coloured text
+- **WHEN** a template sets `theme.textColor: "#1F2937"`
+- **THEN** its headings, paragraphs, lists, code and table cells are set in that colour
 
 ### Requirement: Repeated page furniture
 A positioned `:::paragraph` or `:::image` SHALL take `pages=this` (the page it is placed on; the default), `pages=all`

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Layout;
 
 namespace Net.Code.Pdf.Templating.Validation;
 
@@ -10,24 +11,57 @@ internal static partial class DocumentTemplateSpecValidator
 
     /// <summary>
     /// Template-level checks, which don't depend on a data record: theme, page, font declarations,
-    /// <c>theme.fontName</c> and <c>defaults.paragraph.alignment</c>. Run once per template, when it is parsed.
+    /// <c>theme.fontName</c> and the <c>styles</c> section. Run once per template, when it is parsed.
     /// </summary>
     public static IReadOnlyList<string> ValidateTemplate(
         DocumentThemeSpec? theme,
         DocumentPageSpec? page,
         IReadOnlyList<DocumentFontFamilySpec> fonts,
-        string? defaultParagraphAlignment = null,
-        string? defaultHeadingAlignment = null)
+        IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
         var errors = new List<string>();
         ValidateTheme(theme, errors);
-        ValidateFonts(theme, fonts, errors);
+        ValidateFonts(theme, fonts, styles, errors);
         ValidatePage(page, errors);
-        ValidateAlignment(defaultParagraphAlignment, "defaults.paragraph.alignment", errors);
-        ValidateAlignment(defaultHeadingAlignment, "defaults.heading.alignment", errors);
+        ValidateStyles(styles, errors);
         return errors;
+    }
+
+    // The values of the styles section; their fonts are checked with the other fonts.
+    private static void ValidateStyles(IReadOnlyDictionary<string, DocumentStyleSpec>? styles, ICollection<string> errors)
+    {
+        foreach (var (element, _) in DocumentStyles.Elements)
+        {
+            if (styles?.GetValueOrDefault(element) is not { } style)
+            {
+                continue;
+            }
+
+            var key = $"styles.{element}";
+            if (style.FontSize is <= 0)
+            {
+                errors.Add($"{key}.fontSize must be greater than zero.");
+            }
+
+            foreach (var (value, property) in new[] { (style.Color, "color"), (style.Background, "background") })
+            {
+                if (value is not null && !HexColorPattern().IsMatch(value))
+                {
+                    errors.Add($"{key}.{property} must be in #RRGGBB format.");
+                }
+            }
+
+            ValidateAlignment(style.Alignment, $"{key}.alignment", errors);
+            foreach (var (value, property) in new[] { (style.SpaceBeforeCm, "spaceBefore"), (style.SpaceAfterCm, "spaceAfter") })
+            {
+                if (value is < 0)
+                {
+                    errors.Add($"{key}.{property} can't be negative.");
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -60,18 +94,22 @@ internal static partial class DocumentTemplateSpecValidator
     }
 
     /// <summary>The font checks of <see cref="ValidateTemplate"/> alone: declarations and <c>theme.fontName</c>.</summary>
-    public static IReadOnlyList<string> ValidateFonts(DocumentThemeSpec? theme, IReadOnlyList<DocumentFontFamilySpec> fonts)
+    public static IReadOnlyList<string> ValidateFonts(
+        DocumentThemeSpec? theme,
+        IReadOnlyList<DocumentFontFamilySpec> fonts,
+        IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
         var errors = new List<string>();
-        ValidateFonts(theme, fonts, errors);
+        ValidateFonts(theme, fonts, styles, errors);
         return errors;
     }
 
     private static void ValidateFonts(
         DocumentThemeSpec? theme,
         IReadOnlyList<DocumentFontFamilySpec> fonts,
+        IReadOnlyDictionary<string, DocumentStyleSpec>? styles,
         ICollection<string> errors)
     {
         foreach (var font in fonts)
@@ -98,9 +136,12 @@ internal static partial class DocumentTemplateSpecValidator
             errors.Add(FontRegistry.UnknownFontMessage(theme?.CodeFontName ?? string.Empty, "theme.codeFontName"));
         }
 
-        if (!string.IsNullOrWhiteSpace(theme?.HeadingFontName) && !FontRegistry.TryResolve(theme.HeadingFontName, fonts, out _))
+        foreach (var (element, _) in DocumentStyles.Elements)
         {
-            errors.Add(FontRegistry.UnknownFontMessage(theme.HeadingFontName, "theme.headingFontName"));
+            if (styles?.GetValueOrDefault(element)?.FontName is { } name && !FontRegistry.TryResolve(name, fonts, out _))
+            {
+                errors.Add(FontRegistry.UnknownFontMessage(name, $"styles.{element}.fontName"));
+            }
         }
     }
 
@@ -118,74 +159,83 @@ internal static partial class DocumentTemplateSpecValidator
     }
 
     // Standard fonts are not embedded and are written with WinAnsiEncoding: only its characters can be shown. Code
-    // spans are checked against the code family, everything else against the body family.
+    // spans are checked against the code family; everything else against the font of its element's style, else the
+    // body family.
     private static void ValidateStandardFontText(DocumentTemplateSpec spec, ICollection<string> errors)
     {
-        var body = FontRegistry.TryResolve(spec.Theme?.FontName, spec.Fonts, out var bodyFamily) && bodyFamily.IsStandard
-            ? bodyFamily
-            : null;
-        var code = FontRegistry.TryResolveCode(spec.Theme?.CodeFontName, spec.Fonts, out var codeFamily) && codeFamily.IsStandard
-            ? codeFamily
-            : null;
-
-        if (code is not null)
+        // The family of the first element (by precedence) whose style names a font, else of the theme's key; null
+        // when it is embedded (any character can be shown).
+        (ResolvedFontFamily? Family, string Key) FontOf(IEnumerable<string> elements, bool code = false)
         {
-            for (var index = 0; index < spec.Blocks.Count; index++)
+            foreach (var element in elements)
             {
-                foreach (var span in spec.Blocks[index].Spans?.Where(span => span.Code) ?? [])
+                if (spec.Styles.TryGetValue(element, out var style) && style.FontName is { } name)
                 {
-                    CheckStandardFontText(span.Text, $"blocks[{index}].text", code, errors, "theme.codeFontName");
+                    return (FontRegistry.TryResolve(name, spec.Fonts, out var styled) && styled.IsStandard ? styled : null, $"styles.{element}.fontName");
                 }
+            }
 
-                foreach (var (text, label) in TableTexts(spec.Blocks[index], $"blocks[{index}]", code: true))
-                {
-                    CheckStandardFontText(text, label, code, errors, "theme.codeFontName");
-                }
+            return code
+                ? (FontRegistry.TryResolveCode(spec.Theme?.CodeFontName, spec.Fonts, out var codeFamily) && codeFamily.IsStandard ? codeFamily : null, "theme.codeFontName")
+                : (FontRegistry.TryResolve(spec.Theme?.FontName, spec.Fonts, out var body) && body.IsStandard ? body : null, "theme.fontName");
+        }
 
-                if (Is(spec.Blocks[index], DocumentBlockTypes.Code))
-                {
-                    CheckStandardFontText(spec.Blocks[index].Text, $"blocks[{index}].text", code, errors, "theme.codeFontName");
-                }
+        void Check(string? text, string label, (ResolvedFontFamily? Family, string Key) font)
+        {
+            if (font.Family is { } family)
+            {
+                CheckStandardFontText(text, label, family, errors, font.Key);
             }
         }
 
-        // Headings take theme.headingFontName when it is set, the body family otherwise.
-        var heading = string.IsNullOrWhiteSpace(spec.Theme?.HeadingFontName)
-            ? body
-            : FontRegistry.TryResolve(spec.Theme.HeadingFontName, spec.Fonts, out var headingFamily) && headingFamily.IsStandard
-                ? headingFamily
-                : null;
-        var headingKey = string.IsNullOrWhiteSpace(spec.Theme?.HeadingFontName) ? "theme.fontName" : "theme.headingFontName";
-
-        if (body is { } bands)
-        {
-            CheckStandardFontText(spec.Theme?.HeaderText, "theme.headerText", bands, errors);
-            CheckStandardFontText(spec.Theme?.FooterText, "theme.footerText", bands, errors);
-            CheckStandardFontText(spec.Theme?.FirstPageHeaderText, "theme.firstPageHeaderText", bands, errors);
-            CheckStandardFontText(spec.Theme?.FirstPageFooterText, "theme.firstPageFooterText", bands, errors);
-            CheckStandardFontText(spec.Theme?.PageNumberText, "theme.pageNumberText", bands, errors);
-        }
+        var codeSpans = FontOf([], code: true);
+        var bands = FontOf([]);
+        Check(spec.Theme?.HeaderText, "theme.headerText", bands);
+        Check(spec.Theme?.FooterText, "theme.footerText", bands);
+        Check(spec.Theme?.FirstPageHeaderText, "theme.firstPageHeaderText", bands);
+        Check(spec.Theme?.FirstPageFooterText, "theme.firstPageFooterText", bands);
+        Check(spec.Theme?.PageNumberText, "theme.pageNumberText", bands);
 
         for (var index = 0; index < spec.Blocks.Count; index++)
         {
             var block = spec.Blocks[index];
-            var isHeading = Is(block, DocumentBlockTypes.Heading);
-            if (Is(block, DocumentBlockTypes.Code) || (isHeading ? heading : body) is not { } family)
+            var label = $"blocks[{index}]";
+            foreach (var span in block.Spans?.Where(span => span.Code) ?? [])
             {
+                Check(span.Text, $"{label}.text", codeSpans);
+            }
+
+            foreach (var (text, cellLabel) in TableTexts(block, label, code: true))
+            {
+                Check(text, cellLabel, codeSpans);
+            }
+
+            if (Is(block, DocumentBlockTypes.Code))
+            {
+                Check(block.Text, $"{label}.text", FontOf(["code"], code: true));
                 continue;
             }
 
-            var key = isHeading ? headingKey : "theme.fontName";
-            var label = $"blocks[{index}]";
-            var text = block.Spans is { } spans
+            if (Is(block, DocumentBlockTypes.Table))
+            {
+                var header = FontOf(["table.header"]);
+                var body = FontOf(["table.body"]);
+                foreach (var (text, cellLabel) in TableTexts(block, label, code: false))
+                {
+                    Check(text, cellLabel, cellLabel.Contains(".columns[", StringComparison.Ordinal) ? header : body);
+                }
+
+                continue;
+            }
+
+            // A heading: its level, then heading. A paragraph: its innermost container's style first, then paragraph.
+            string[] elements = Is(block, DocumentBlockTypes.Heading)
+                ? [$"h{block.Level ?? 1}", "heading"]
+                : [.. (block.Containers ?? []).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list"), "paragraph"];
+            var plain = block.Spans is { } spans
                 ? string.Concat(spans.Where(span => !span.Code).Select(span => span.Text))
                 : block.Text;
-            CheckStandardFontText(text, $"{label}.text", family, errors, key);
-
-            foreach (var (cellText, cellLabel) in TableTexts(block, label, code: false))
-            {
-                CheckStandardFontText(cellText, cellLabel, family, errors);
-            }
+            Check(plain, $"{label}.text", FontOf(elements));
         }
     }
 
@@ -252,7 +302,7 @@ internal static partial class DocumentTemplateSpecValidator
             errors.Add("theme.fontSize must be greater than zero when specified.");
         }
 
-        foreach (var (color, key) in new[] { (theme.AccentColor, "accentColor"), (theme.TextColor, "textColor"), (theme.HeadingColor, "headingColor") })
+        foreach (var (color, key) in new[] { (theme.AccentColor, "accentColor"), (theme.TextColor, "textColor") })
         {
             if (!string.IsNullOrWhiteSpace(color) && !HexColorPattern().IsMatch(color))
             {
@@ -364,9 +414,9 @@ internal static partial class DocumentTemplateSpecValidator
         if (Is(block, DocumentBlockTypes.Heading) || Is(block, DocumentBlockTypes.Paragraph))
         {
             var kind = Is(block, DocumentBlockTypes.Heading) ? "heading" : "paragraph";
-            if (kind == "heading" && block.Level is < 1 or > 3)
+            if (kind == "heading" && block.Level is < 1 or > ElementStyles.MaxHeadingLevel)
             {
-                errors.Add($"{label}.level must be between 1 and 3 when specified.");
+                errors.Add($"{label}.level must be between 1 and {ElementStyles.MaxHeadingLevel} when specified.");
             }
 
             if (IsPositioned(block) && block.WidthCm is not > 0)

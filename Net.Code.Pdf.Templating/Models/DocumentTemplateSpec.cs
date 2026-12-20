@@ -11,5 +11,9 @@ internal sealed class DocumentTemplateSpec
     /// <summary>Font families declared in the template, in declaration order.</summary>
     public IReadOnlyList<DocumentFontFamilySpec> Fonts { get; init; } = [];
 
+    /// <summary>The <c>styles</c> section, by element name (<c>h1</c>, <c>table.body</c>), case-insensitive.</summary>
+    public IReadOnlyDictionary<string, DocumentStyleSpec> Styles { get; init; } =
+        new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
+
     public List<DocumentBlockSpec> Blocks { get; init; } = [];
 }

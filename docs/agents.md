@@ -93,7 +93,7 @@ resources `netpdf://docs/template-format` and `netpdf://docs/checks` first. Then
    (types, optional fields, arrays of items), and the `checks:` the document must pass (page count, no overflow, no
    widowed table rows). Call `schema` to see the data shape as JSON Schema; `snippets` lists ready-made pieces.
    When there is a brand file, name it with `brand:` and leave the look to it: don't set `page`, `fonts`, `theme`,
-   `defaults` or `culture` in the template (a `BRAND_OVERRIDE` warning means you did; its fix removes the key).
+   `styles` or `culture` in the template (a `BRAND_OVERRIDE` warning means you did; its fix removes the key).
    `explain` shows the look in effect.
 2. Write the body: headings, paragraphs, tables and directives with `{{ placeholders }}` for the data. Call
    `complete` at a position when unsure what fits there.

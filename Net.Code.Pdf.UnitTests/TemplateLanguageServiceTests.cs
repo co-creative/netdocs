@@ -369,11 +369,14 @@ public sealed class TemplateLanguageServiceTests
         Assert.Contains(top, completion => completion is { Label: "data", Kind: CompletionKind.Key, Insert: "data:" });
         Assert.Contains(top, completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
-        Assert.Equal(["fontName", "codeFontName", "headingFontName", "fontSize", "textColor", "headingColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
-        Assert.Equal(["alignment"], Labels("---\ndefaults:\n  paragraph:\n    |^|"));
-        Assert.Equal(["alignment"], Labels("---\ndefaults:\n  heading:\n    |^|"));
-        Assert.Equal(["left", "center", "right", "justify"], Labels("---\ndefaults:\n  heading:\n    alignment: |^|"));
-        Assert.Contains("Times", Labels("---\ntheme:\n  headingFontName: |^|"));
+        Assert.Equal(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
+        Assert.Equal(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"], Labels("---\nstyles:\n  |^|"));
+        Assert.Equal(["header", "body"], Labels("---\nstyles:\n  table:\n    |^|"));
+        Assert.Equal(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter"], Labels("---\nstyles:\n  h2:\n    |^|"));
+        Assert.Equal(["fontName", "fontSize", "bold", "italic", "color", "background"], Labels("---\nstyles:\n  table:\n    header:\n      |^|"));
+        Assert.Equal(["left", "center", "right", "justify"], Labels("---\nstyles:\n  heading:\n    alignment: |^|"));
+        Assert.Equal(["true", "false"], Labels("---\nstyles:\n  quote:\n    italic: |^|"));
+        Assert.Contains("Times", Labels("---\nstyles:\n  h1:\n    fontName: |^|"));
         Assert.Equal(["none", "pdfa-2b", "pdfa-3b"], Labels("---\nconformance: |^|"));
         Assert.Equal(["none", "pdfua-1"], Labels("---\naccessibility: |^|"));
         Assert.Equal(["true", "false"], Labels("---\ntagged: |^|"));
@@ -493,7 +496,7 @@ public sealed class TemplateLanguageServiceTests
         var service = new TemplateLanguageService(assetNames: ["Lato-Regular.ttf"]);
 
         var top = service.CompleteBrand("", 0, requested: true);
-        Assert.Equal(["culture", "page", "theme", "fonts", "defaults", "locked"], top.Select(completion => completion.Label));
+        Assert.Equal(["culture", "page", "theme", "fonts", "styles", "locked"], top.Select(completion => completion.Label));
         Assert.All(top, completion => Assert.Equal((0, 0), (completion.From, completion.To)));
 
         var (text, offset) = Split("theme:\n  font|^|");

@@ -20,3 +20,6 @@
 
 - [x] 4.1 Language service: keys, attributes, `:::each`, snippet
 - [x] 4.2 `docs/templating/template-format.md`, release notes; an example using the new features, snapshots approved
+
+The heading font, heading colour and `defaults.*` alignment of 3.1-3.3 moved into the `styles` section in
+`add-element-styles` before release; only `theme.textColor` stays here.

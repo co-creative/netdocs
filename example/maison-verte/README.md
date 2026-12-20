@@ -5,7 +5,7 @@ winemaker and the guests are made up.
 
 | File | What |
 |---|---|
-| `maison-verte.yml` | The brand: Fraunces in three faces, wide margins, centred paragraphs (`defaults.paragraph.alignment`), an olive accent colour, the footer, no page numbers and the `fr-BE` culture |
+| `maison-verte.yml` | The brand: Fraunces in three faces, wide margins, centred paragraphs (`styles.paragraph.alignment`), an olive accent colour, the footer, no page numbers and the `fr-BE` culture |
 | `assets/maison-verte-mark.svg` | The mark: an olive branch, with leaves in a linear gradient reused with `use`, and olives in a radial gradient with a highlight |
 | `assets/maison-verte-frame.svg` | The page frame: a double rule, the outer one in a gradient from olive to gold, and a sprig in each corner |
 | `assets/maison-verte-rule.svg` | A divider: two fine rules fading out to the ends, a leaf and an olive |

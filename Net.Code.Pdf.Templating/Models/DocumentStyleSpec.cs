@@ -1,0 +1,92 @@
+namespace Net.Code.Pdf.Templating.Models;
+
+/// <summary>
+/// The look of one Markdown element (<c>styles.h1</c>, <c>styles.table.body</c>, ...): every property is optional, and
+/// an unset one is taken from the style below it (see <see cref="Over"/>).
+/// </summary>
+internal sealed class DocumentStyleSpec
+{
+    public static DocumentStyleSpec Empty { get; } = new();
+
+    public string? FontName { get; init; }
+
+    public double? FontSize { get; init; }
+
+    public bool? Bold { get; init; }
+
+    public bool? Italic { get; init; }
+
+    /// <summary>The text colour, <c>#RRGGBB</c>.</summary>
+    public string? Color { get; init; }
+
+    public string? Alignment { get; init; }
+
+    public double? SpaceBeforeCm { get; init; }
+
+    public double? SpaceAfterCm { get; init; }
+
+    /// <summary>The fill of a table's header row, <c>#RRGGBB</c>.</summary>
+    public string? Background { get; init; }
+
+    /// <summary>This style on top of <paramref name="below"/>: what this one sets wins, the rest comes from below.</summary>
+    public DocumentStyleSpec Over(DocumentStyleSpec? below) => below is null ? this : new DocumentStyleSpec
+    {
+        FontName = FontName ?? below.FontName,
+        FontSize = FontSize ?? below.FontSize,
+        Bold = Bold ?? below.Bold,
+        Italic = Italic ?? below.Italic,
+        Color = Color ?? below.Color,
+        Alignment = Alignment ?? below.Alignment,
+        SpaceBeforeCm = SpaceBeforeCm ?? below.SpaceBeforeCm,
+        SpaceAfterCm = SpaceAfterCm ?? below.SpaceAfterCm,
+        Background = Background ?? below.Background,
+    };
+
+    /// <summary>The properties that are set, by their front matter names, in a fixed order.</summary>
+    public IEnumerable<(string Property, object Value)> SetProperties() =>
+        new (string Property, object? Value)[]
+        {
+            ("fontName", FontName),
+            ("fontSize", FontSize),
+            ("bold", Bold),
+            ("italic", Italic),
+            ("color", Color),
+            ("alignment", Alignment),
+            ("spaceBefore", SpaceBeforeCm),
+            ("spaceAfter", SpaceAfterCm),
+            ("background", Background),
+        }
+        .Where(entry => entry.Value is not null)
+        .Select(entry => (entry.Property, entry.Value!));
+}
+
+/// <summary>The elements of the <c>styles</c> section and the properties each one takes.</summary>
+internal static class DocumentStyles
+{
+    private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter"];
+
+    /// <summary>The elements in the order the docs list them, with their properties.</summary>
+    public static IReadOnlyList<(string Element, string[] Properties)> Elements { get; } =
+    [
+        ("heading", Text),
+        ("h1", Text),
+        ("h2", Text),
+        ("h3", Text),
+        ("h4", Text),
+        ("h5", Text),
+        ("paragraph", Text),
+        ("list", Text),
+        ("quote", Text),
+        ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter"]),
+        ("table.header", ["fontName", "fontSize", "bold", "italic", "color", "background"]),
+        ("table.body", ["fontName", "fontSize", "bold", "italic", "color"]),
+    ];
+
+    /// <summary>The properties of <paramref name="element"/> (case-insensitive), or null for an unknown element.</summary>
+    public static string[]? PropertiesOf(string element) =>
+        Elements.FirstOrDefault(entry => entry.Element.Equals(element, StringComparison.OrdinalIgnoreCase)).Properties;
+
+    /// <summary>The element's name as the docs write it.</summary>
+    public static string NameOf(string element) =>
+        Elements.First(entry => entry.Element.Equals(element, StringComparison.OrdinalIgnoreCase)).Element;
+}

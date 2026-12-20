@@ -24,7 +24,8 @@ internal static partial class ArchivingValidator
         DocumentThemeSpec? theme,
         IReadOnlyList<DocumentFontFamilySpec> fonts,
         bool usesCodeFont = false,
-        PdfAccessibility accessibility = PdfAccessibility.None)
+        PdfAccessibility accessibility = PdfAccessibility.None,
+        IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
@@ -56,13 +57,16 @@ internal static partial class ArchivingValidator
                 "in the fonts section and use it as theme.fontName.");
         }
 
-        if (!string.IsNullOrWhiteSpace(theme?.HeadingFontName) &&
-            FontRegistry.TryResolve(theme.HeadingFontName, fonts, out var heading) && heading.IsStandard)
+        foreach (var (element, _) in DocumentStyles.Elements)
         {
-            errors.Add(
-                $"theme.headingFontName '{theme.HeadingFontName.Trim()}' is the standard font {heading.Name}, which is not " +
-                $"embedded; {level} every font to be embedded: declare a TrueType font in the fonts section and use it as " +
-                "theme.headingFontName.");
+            if (styles?.GetValueOrDefault(element)?.FontName is { } name &&
+                FontRegistry.TryResolve(name, fonts, out var styled) && styled.IsStandard)
+            {
+                errors.Add(
+                    $"styles.{element}.fontName '{name.Trim()}' is the standard font {styled.Name}, which is not embedded; " +
+                    $"{level} every font to be embedded: declare a TrueType font in the fonts section and use it as " +
+                    $"styles.{element}.fontName.");
+            }
         }
 
         if (usesCodeFont && FontRegistry.TryResolveCode(theme?.CodeFontName, fonts, out var code) && code.IsStandard)

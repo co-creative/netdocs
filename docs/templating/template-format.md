@@ -149,7 +149,7 @@ condition itself counts as a required use, because a condition on a missing fiel
 
 ## Front Matter
 
-Front matter is optional but usually used for title/page/theme/defaults:
+Front matter is optional but usually used for title/page/theme/styles:
 
 ```md
 ---
@@ -164,7 +164,8 @@ theme:
   accentColor: "#11558F"
   footerText: "Contoso Ltd"
   pageNumberText: "Pagina {page} van {pages}"
-defaults:
+styles:
+  h1: { fontSize: 22 }
   paragraph:
     alignment: justify
 ---
@@ -172,7 +173,7 @@ defaults:
 
 Supported keys:
 
-- `brand`: the path of a brand file that holds the look (`page`, `fonts`, `theme`, `defaults`, `culture`); the
+- `brand`: the path of a brand file that holds the look (`page`, `fonts`, `theme`, `styles`, `culture`); the
   template's own values override it key by key (see [Brand files](#brand-files))
 - `documentTitle`: the PDF's title; a title longer than PDF/A's string limit (32767 bytes: 32767 ASCII
   characters, otherwise 16382 UTF-16 code units) is shortened, in the document information and the XMP alike
@@ -196,25 +197,78 @@ Supported keys:
 - `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
 - `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
 - `theme.codeFontName`: the font family of code spans, a declared family or a standard font; default `Courier`
-- `theme.headingFontName`: the font family of headings, a declared family or a standard font; default
-  `theme.fontName`. Code in a heading stays in `theme.codeFontName`. For PDF/A it must be a declared font.
-- `theme.textColor`: the colour of text (`#RRGGBB`): paragraphs, lists, tables, code; default black. Links keep
-  `theme.accentColor`, the header and footer stay grey.
-- `theme.headingColor`: the colour of headings (`#RRGGBB`); default `theme.textColor`
+- `theme.textColor`: the colour of text (`#RRGGBB`): headings, paragraphs, lists, tables, code; default black. Links
+  keep `theme.accentColor`, the header and footer stay grey. A [style](#styles) can set its own `color`.
 - `theme.firstPageHeaderText`, `theme.firstPageFooterText`: the header and footer text of page 1 instead of
   `theme.headerText` and `theme.footerText`; `""` leaves page 1 without it (a cover letter without the running footer).
   The body keeps room for the taller of the two on every page.
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
-- `defaults.paragraph.alignment`, `defaults.heading.alignment`: `left` (the default), `center`, `right` or
-  `justify`, for every paragraph or heading; a `:::paragraph` with its own `alignment` overrides the default
+- `styles.*`: the look of each Markdown element: headings per level, paragraphs, lists, quotes, code, tables (see
+  [Styles](#styles))
 - `data`: the fields of a record (see [Data declaration](#data-declaration))
 - `checks`: what must be true of every rendered document (see [Checks](#checks))
 - `markdown.breaks`: `true` (the default) prints every newline inside a paragraph as a line break; `false` joins the
   lines with a space, as CommonMark does (see [Line breaks and blank lines](#line-breaks-and-blank-lines))
 - `markdown.blankLines`: `space` (the default) adds a line of space for every blank line beyond the first between two
   blocks; `collapse` makes any number of blank lines one gap, as CommonMark does
+
+## Styles
+
+The `styles` section sets the look of each Markdown element, so a template keeps writing `#`, `-` and `>` instead of
+a `:::paragraph` with a size: the text stays a heading, a list or a quote (in a [tagged PDF](#accessibility) too).
+
+```yaml
+styles:
+  heading:                     # every heading level
+    fontName: Fraunces
+    color: "#312E81"
+  h1: { fontSize: 26, spaceAfter: 0.5 }
+  h2: { fontSize: 15, spaceBefore: 0.4 }
+  h4: { fontSize: 10.5, italic: true, bold: false }
+  paragraph: { alignment: justify }
+  quote: { italic: true, color: "#555555" }
+  list: { spaceAfter: 0.1 }
+  code: { fontSize: 8.5 }
+  table:
+    header: { background: "#E8E8F4", color: "#1E1B4B" }
+    body: { fontSize: 9 }
+```
+
+| Element | What it styles | Properties |
+|---|---|---|
+| `heading` | every heading, `#` to `#####` | all text properties |
+| `h1` ... `h5` | headings of that level, over `heading` | all text properties |
+| `paragraph` | paragraphs, `:::paragraph` included | all text properties |
+| `quote` | paragraphs in a block quote, over `paragraph` | all text properties |
+| `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties |
+| `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter` |
+| `table.header` | the header row | `fontName`, `fontSize`, `bold`, `italic`, `color`, `background` |
+| `table.body` | the body rows | `fontName`, `fontSize`, `bold`, `italic`, `color` |
+
+The text properties:
+
+- `fontName`: a family declared in `fonts` or a standard font (see [Fonts](#fonts)); default `theme.fontName` (for
+  `code`, `theme.codeFontName`). Bold and italic use that family's faces. For PDF/A it must be a declared font.
+- `fontSize`: points; default `theme.fontSize`, and 18, 14, 12, 11 and 10 for `h1` to `h5`.
+- `bold`, `italic`: `true` or `false`; headings and the table header are bold by default. Emphasis in the text adds
+  to them.
+- `color`: `#RRGGBB`; default `theme.textColor` (white in the table header).
+- `alignment`: `left` (the default), `center`, `right` or `justify`. Table cells take their column's alignment
+  (`:--:`, `--:`).
+- `spaceBefore`, `spaceAfter`: the space before and after the block in cm; defaults 0 before, 0.25 after a heading and
+  0.15 after a paragraph or code block. Space before is left out at the top of a page; blank lines add to it (see
+  [Line breaks and blank lines](#line-breaks-and-blank-lines)). In a tight list the items keep no space between them.
+- `background` (`table.header` only): the header row's fill; default `theme.accentColor`.
+
+Precedence, property by property: the built-in look, then `heading`, then the level (`h2`); for a paragraph,
+`paragraph`, then `quote` or `list` for each container it is in, the innermost last. The attributes of a
+`:::paragraph` (`fontSize`, `bold`, `italic`, `alignment`) win over every style. A [brand file](#brand-files) can hold
+`styles` too; the template's values override the brand's property by property.
+
+An entry is either indented keys or one line in braces: `h1: { fontSize: 26, color: "#312E81" }`. An unknown element
+or property, or a value of the wrong kind, fails parsing with its line.
 
 ## Brand files
 
@@ -246,7 +300,7 @@ brand: brand/acme.yml
 ```
 
 - A brand file is YAML in the front matter syntax, without the `---` lines around it (a leading `---` and a closing
-  `---` or `...` are allowed). It takes only the look keys: `page.*`, `fonts.*`, `theme.*`, `defaults.*`, `culture`,
+  `---` or `...` are allowed). It takes only the look keys: `page.*`, `fonts.*`, `theme.*`, `styles.*`, `culture`,
   and `locked`. Any other key (`data`, `checks`, `documentTitle`, `conformance`, `tagged`, `accessibility`,
   `markdown`, or another `brand`) fails
   parsing, naming the brand file, its line and the accepted keys: content keys describe the document and stay in the
@@ -259,6 +313,7 @@ brand: brand/acme.yml
 - The brand's values apply first; every value the template sets overrides the brand's, key by key: a template
   with `theme.fontSize: 11` keeps the brand's accent colour and fonts. `page.marginsCm` sets the four margins, so it
   overrides each margin the brand sets. Font styles merge per family: a template can add `italic` to the brand's Lato.
+  Styles merge per element and property: `styles.h1.fontSize` in the template keeps the brand's `styles.h1.color`.
 - Every override is a `BRAND_OVERRIDE` warning naming the key, the template's value and the brand's (see
   [Warnings](#warnings)), also when the values are equal: the look stays declared in one place. With `locked: true` in
   the brand file an override fails parsing instead, naming the key and the brand file.
@@ -289,7 +344,7 @@ inside a paragraph is a line break, and extra blank lines add space (see
 
 | Markdown | Rendering |
 |---|---|
-| `#`, `##`, `###` and setext headings | Bold, at 18, 14 and 12 pt; kept with the block after them |
+| `#` to `#####` and setext headings | Bold, at 18, 14, 12, 11 and 10 pt (see [Styles](#styles)); kept with the block after them |
 | `*em*`, `**strong**` | The italic, bold or bold-italic face of the paragraph's font family (a declared family without that face uses its regular face) |
 | `` `code` `` | `theme.codeFontName` (default Courier), at the paragraph's size |
 | Link | Accent colour, clickable: one link annotation per line the link covers. Only `http:`, `https:` and `mailto:` |
@@ -320,7 +375,7 @@ Thank you for your request.
 Each line of a paragraph starts a new line.
 ```
 
-`#`, `##` and `###` make headings of levels 1 to 3; levels 4 to 6 fail validation. Paragraphs are separated by blank
+`#` to `#####` make headings of levels 1 to 5; level 6 fails validation. Paragraphs are separated by blank
 lines. A line of `===` or `---` directly under text also makes it a heading (a setext heading, level 1 or 2), which
 is easy to do by accident when a divider is meant, so it gives a [warning](#warnings): write `##`, or put a blank line
 before `---` for a divider.
@@ -996,8 +1051,7 @@ PDF/A invoice with an XML attachment, and a text in four fonts flowing over page
 
 ## Validation Rules
 
-Template-level rules (front matter: `page`, `theme`, `fonts`, `culture`, `conformance`,
-`defaults.paragraph.alignment`, the syntax of placeholders, filters and directives, and block attributes such as
+Template-level rules (front matter: `page`, `theme`, `fonts`, `styles`, `culture`, `conformance`, the syntax of placeholders, filters and directives, and block attributes such as
 `alignment`, `fontSize`, positions, widths, `spacing`, `borders` and table `widths`) are checked once, when the
 template is parsed (`template validate` without data checks them too). Their errors name the template and the
 line, never a record, and are reported once however many records a batch has; a block attribute error starts with the

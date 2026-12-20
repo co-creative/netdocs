@@ -7,6 +7,6 @@ theme:
   accentColor: "#11558F"
   footerText: "netpdf"
   pageNumberText: "Page {page} of {pages}"
-defaults:
+styles:
   paragraph:
     alignment: justify

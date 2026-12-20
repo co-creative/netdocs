@@ -154,7 +154,7 @@ public sealed class LineLayoutTests
     public void JustifiedParagraph_LeavesTheLineBeforeANewlineUnstretched()
     {
         var long1 = string.Join(' ', Enumerable.Repeat("word", 25));
-        var document = Layout($"{long1}\nshort line", frontMatter: "defaults:\n  paragraph:\n    alignment: justify\n");
+        var document = Layout($"{long1}\nshort line", frontMatter: "styles:\n  paragraph:\n    alignment: justify\n");
 
         // The 25 words wrap to two lines: the first is stretched to the right margin, the second ends at the newline.
         var right = (21.0 - LayoutEngine.DefaultMarginCm) * LayoutEngine.Cm;

@@ -140,8 +140,8 @@ Warnings (2):
 
 With `--effective`, `explain` first prints the brand file the template uses (`none` without one) and every look key
 in effect, with its value and its source: `template`, `brand <path>` (the path as written in `brand:`) or `default`.
-The look keys come in a fixed order (`culture`, `page.*`, `theme.*`, `defaults.paragraph.alignment`), then the
-declared fonts (see [Brand files](templating/template-format.md#brand-files)):
+The look keys come in a fixed order (`culture`, `page.*`, `theme.*`), then the `styles.*` the template or brand
+sets, then the declared fonts (see [Brand files](templating/template-format.md#brand-files)):
 
 ```text
 Brand: ../brand/acme.yml

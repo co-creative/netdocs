@@ -86,7 +86,7 @@ internal static class LayoutEngine
         ArgumentNullException.ThrowIfNull(resources);
 
         var state = new LayoutState(spec, resources);
-        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular));
+        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular), spec.Styles);
         for (var index = 0; index < blocks.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -169,7 +169,6 @@ internal static class LayoutEngine
         private readonly List<List<LaidOutItem>> _pages = [];
         private readonly RgbColor _accent;
         private readonly RgbColor _text;
-        private readonly RgbColor _headingText;
         private readonly double _pageWidth;
         private readonly double _pageHeight;
         private readonly double _marginRight;
@@ -219,7 +218,6 @@ internal static class LayoutEngine
             BaseFontSize = spec.Theme?.FontSize is > 0 ? spec.Theme.FontSize.Value : DefaultFontSize;
             _accent = RgbColor.ParseOrDefault(spec.Theme?.AccentColor, RgbColor.DefaultAccent);
             _text = RgbColor.ParseOrDefault(spec.Theme?.TextColor, RgbColor.Black);
-            _headingText = RgbColor.ParseOrDefault(spec.Theme?.HeadingColor, _text);
 
             (_pageWidth, _pageHeight) = ResolvePageSize(spec.Page?.Size);
             var marginTop = (spec.Page?.MarginTopCm ?? DefaultMarginCm) * Cm;
@@ -643,12 +641,13 @@ internal static class LayoutEngine
                 if (container.Kind == DocumentContainerKind.ListItem && container.Marker is { } marker && _placedMarkers.Add(container))
                 {
                     var font = _resources.GetFont(FontStyle.Regular);
-                    var width = font.MeasureWidth(marker, BaseFontSize);
+                    var markerSize = container.MarkerFontSize > 0 ? container.MarkerFontSize : BaseFontSize;
+                    var width = font.MeasureWidth(marker, markerSize);
 
                     // The marker is the item's label, before its body whatever was placed first.
                     var content = _node;
                     _node = ContainerNode(container, ContainerParent(block.Containers, level)).AddFirst(StructureRole.Lbl);
-                    Emit(new TextRun(marker, FontStyle.Regular, BaseFontSize, left + container.MarkerColumn - width, baseline, width, _text));
+                    Emit(new TextRun(marker, FontStyle.Regular, markerSize, left + container.MarkerColumn - width, baseline, width, container.MarkerColor ?? _text));
                     _node = content;
                 }
                 else if (container.Kind == DocumentContainerKind.Quote)
@@ -696,7 +695,13 @@ internal static class LayoutEngine
 
         private static FontStyle CodeStyle => new(Bold: false, Italic: false, Code: true);
 
-        private RgbColor TextColor(TextBlock block) => block.Style.Heading ? _headingText : _text;
+        private RgbColor TextColor(TextBlock block) => block.Color ?? _text;
+
+        private static FontStyle CodeFace(CodeBlock block) => block.Family is null ? CodeStyle : new FontStyle(false, false, Family: block.Family);
+
+        private TextStyle HeaderText(TableBlock table) => table.HeaderStyle ?? new TextStyle(BaseFontSize, Bold: true, Italic: false);
+
+        private TextStyle BodyText(TableBlock table) => table.BodyStyle ?? new TextStyle(BaseFontSize, Bold: false, Italic: false);
 
         /// <summary>
         /// A code block: its source lines (tabs expanded) broken at the character that no longer fits, never justified.
@@ -704,7 +709,8 @@ internal static class LayoutEngine
         /// </summary>
         private void AddCode(CodeBlock block)
         {
-            var font = _resources.GetFont(CodeStyle);
+            var face = CodeFace(block);
+            var font = _resources.GetFont(face);
             var lineHeight = font.LineHeight(block.FontSize);
             var ascent = font.Ascent * block.FontSize;
             if ((2 * CodePadding) + lineHeight > ContentHeight + Tolerance)
@@ -734,7 +740,7 @@ internal static class LayoutEngine
                     if (text.Length != 0)
                     {
                         var lineTop = _cursor + CodePadding + (i * lineHeight);
-                        Emit(new TextRun(text, CodeStyle, block.FontSize, _frameLeft + CodePadding, lineTop + ascent, width, _text)
+                        Emit(new TextRun(text, face, block.FontSize, _frameLeft + CodePadding, lineTop + ascent, width, block.Color ?? _text)
                         {
                             Segments = segments,
                             LineTop = lineTop,
@@ -874,7 +880,7 @@ internal static class LayoutEngine
                     case EmptyItemBlock empty:
                         return total + _resources.GetFont(FontStyle.Regular).LineHeight(empty.FontSize);
                     case CodeBlock code:
-                        return total + (2 * CodePadding) + _resources.GetFont(CodeStyle).LineHeight(code.FontSize);
+                        return total + (2 * CodePadding) + _resources.GetFont(CodeFace(code)).LineHeight(code.FontSize);
                     case DividerBlock:
                         return total + DividerSpaceBefore + DividerThickness;
                     case SpacerBlock spacer:
@@ -903,11 +909,11 @@ internal static class LayoutEngine
                     table.Columns.Select(column => column.Header).ToArray(),
                     table.Columns,
                     widths,
-                    HeaderFace,
+                    HeaderText(table),
                     HeaderRowVerticalPadding).Height
                 : 0;
             var firstRow = table.Rows.Count != 0
-                ? LayoutRow(table.Rows[0], table.Columns, widths, FontStyle.Regular, BodyRowVerticalPadding).Height
+                ? LayoutRow(table.Rows[0], table.Columns, widths, BodyText(table), BodyRowVerticalPadding).Height
                 : 0;
             return header + firstRow;
         }
@@ -1160,7 +1166,7 @@ internal static class LayoutEngine
                     table.Columns.Select(column => column.Header).ToArray(),
                     table.Columns,
                     widths,
-                    HeaderFace,
+                    HeaderText(table),
                     HeaderRowVerticalPadding);
                 if (header.Height > ContentHeight + Tolerance)
                 {
@@ -1175,7 +1181,7 @@ internal static class LayoutEngine
             var rows = new List<RowLayout>(table.Rows.Count);
             for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
             {
-                var row = LayoutRow(table.Rows[rowIndex], table.Columns, widths, FontStyle.Regular, BodyRowVerticalPadding);
+                var row = LayoutRow(table.Rows[rowIndex], table.Columns, widths, BodyText(table), BodyRowVerticalPadding);
                 if (row.Height > available + Tolerance)
                 {
                     var below = header is null ? string.Empty : " below the header row";
@@ -1205,7 +1211,7 @@ internal static class LayoutEngine
             if (header is not null)
             {
                 var head = tableNode is null ? null : rows.Count > 0 ? new StructureNode(StructureRole.THead, tableNode) : tableNode;
-                PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, head);
+                PlaceRow(table, header, widths, HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, head);
                 partStart = false;
             }
 
@@ -1226,7 +1232,7 @@ internal static class LayoutEngine
                             tableOrigin.Line,
                             DataPath: null,
                             "The table's header row is repeated at the top of the page."));
-                        PlaceRow(table, header, widths, HeaderFace, _accent, RgbColor.White, RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
+                        PlaceRow(table, header, widths, HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
                         partStart = false;
                     }
                 }
@@ -1237,7 +1243,7 @@ internal static class LayoutEngine
                     body ??= new StructureNode(StructureRole.TBody, tableNode);
                 }
 
-                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, _text, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex, body);
+                PlaceRow(table, rows[rowIndex], widths, BodyText(table), fill, table.BodyColor ?? _text, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex, body);
                 partStart = false;
             }
 
@@ -1251,7 +1257,7 @@ internal static class LayoutEngine
             IReadOnlyList<IReadOnlyList<StyledText>> values,
             IReadOnlyList<TableColumn> columns,
             IReadOnlyList<double> widths,
-            FontStyle face,
+            TextStyle text,
             double verticalPadding)
         {
             var cells = new IReadOnlyList<TextLine>[columns.Count];
@@ -1261,11 +1267,11 @@ internal static class LayoutEngine
             {
                 var value = column < values.Count ? values[column] : [];
                 var cellWidth = Math.Max(1, widths[column] - (2 * CellHorizontalPadding));
-                cells[column] = TextLayouter.Layout(value, _resources.GetFont, BaseFontSize, cellWidth, columns[column].Alignment);
+                cells[column] = TextLayouter.Layout(value, _resources.GetFont, text.FontSize, cellWidth, columns[column].Alignment);
                 maxLines = Math.Max(maxLines, cells[column].Count);
             }
 
-            var metrics = LineMetrics.Of(values.SelectMany(cell => cell).Select(span => span.Style).Append(face), BaseFontSize, _resources);
+            var metrics = LineMetrics.Of(values.SelectMany(cell => cell).Select(span => span.Style).Append(text.Face), text.FontSize, _resources);
             var height = (maxLines * metrics.LineHeight) + (2 * verticalPadding);
             return new RowLayout(cells, metrics, height);
         }
@@ -1274,7 +1280,7 @@ internal static class LayoutEngine
             TableBlock table,
             RowLayout row,
             IReadOnlyList<double> widths,
-            FontStyle style,
+            TextStyle text,
             RgbColor? fill,
             RgbColor textColor,
             RgbColor linkColor,
@@ -1321,7 +1327,7 @@ internal static class LayoutEngine
                 for (var i = 0; i < lines.Count; i++)
                 {
                     var top = _cursor + verticalPadding + (i * row.Metrics.LineHeight);
-                    PlaceLine(lines[i], row.Metrics, style, BaseFontSize, x + CellHorizontalPadding, top, textColor, linkColor);
+                    PlaceLine(lines[i], row.Metrics, text.Face, text.FontSize, x + CellHorizontalPadding, top, textColor, linkColor);
                     if (lines[i].Overflow)
                     {
                         Overflow(

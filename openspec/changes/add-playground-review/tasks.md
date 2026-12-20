@@ -40,8 +40,8 @@ Found while applying the other changes of this session (not part of this change;
 - [x] F.6 Format gaps seen in the brand examples: one text font per document (no heading font), text always black,
   no letterhead repeated on later pages and no first-page-only header/footer, no centred headings or cells, no lists
   or paragraphs from data and no nested `rowsFrom`, no line breaks in table cells, `:::if` can't test a string.
-  Fixed in the OpenSpec change `extend-template-format`: `theme.headingFontName`, `textColor`, `headingColor`,
-  `defaults.heading.alignment`, `pages=all|following`, `theme.firstPageHeaderText`/`firstPageFooterText`, `:::each`
+  Fixed in the OpenSpec changes `extend-template-format` and `add-element-styles`: `theme.textColor`, element styles
+  (heading font, colour, alignment and sizes per level), `pages=all|following`, `theme.firstPageHeaderText`/`firstPageFooterText`, `:::each`
   (with nested `rowsFrom`), `<br>` in cells, and string comparisons in conditions. Cells already align with the pipe
   table's `:-:` and `-:`.
 - [x] F.7 Brand-file key completion (`CompleteBrand`) exists in the language service but no editor or MCP tool uses it.

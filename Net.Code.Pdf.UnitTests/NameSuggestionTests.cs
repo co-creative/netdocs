@@ -150,7 +150,7 @@ public sealed class NameSuggestionTests
     [InlineData("theme:\n  fontSise: 10\n", "fontSize")]
     [InlineData("thme:\n  fontSize: 10\n", "theme")]
     [InlineData("markdown:\n  brakes: false\n", "breaks")]
-    [InlineData("defaults:\n  paragraph:\n    alignmnt: left\n", "alignment")]
+    [InlineData("styles:\n  paragraph:\n    alignmnt: left\n", "alignment")]
     [InlineData("fonts:\n  Lato:\n    reguler: Lato.ttf\n", "regular")]
     public void MisspeltFrontMatterKey_IsSuggestedFromItsLevel(string frontMatter, string? expected)
     {

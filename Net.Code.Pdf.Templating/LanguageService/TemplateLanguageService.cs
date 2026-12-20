@@ -385,8 +385,11 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "page.size" => PageSizes,
             "markdown.breaks" => Booleans,
             "markdown.blanklines" => BlankLines,
-            "defaults.paragraph.alignment" or "defaults.heading.alignment" => Alignments,
-            "theme.fontname" or "theme.codefontname" or "theme.headingfontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
+            "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".fontname", StringComparison.Ordinal) =>
+                [.. DeclaredFontFamilies(template), .. StandardFonts],
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".alignment", StringComparison.Ordinal) => Alignments,
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && (key.EndsWith(".bold", StringComparison.Ordinal) || key.EndsWith(".italic", StringComparison.Ordinal)) => Booleans,
             _ => [],
         };
     }

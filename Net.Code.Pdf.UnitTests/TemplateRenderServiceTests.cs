@@ -32,7 +32,7 @@ public class TemplateRenderServiceTests
           fontSize: 10
           accentColor: "#11558F"
           footerText: "Contoso Ltd"
-        defaults:
+        styles:
           paragraph:
             alignment: justify
         ---
@@ -138,7 +138,7 @@ public class TemplateRenderServiceTests
           fontSize: 10
           accentColor: "#11558F"
           footerText: "Contoso Ltd"
-        defaults:
+        styles:
           paragraph:
             alignment: justify
         ---
@@ -720,7 +720,7 @@ public class TemplateRenderServiceTests
     {
         const string template = """
             ---
-            defaults:
+            styles:
               paragraph:
                 alignment: sideways
             ---
@@ -735,7 +735,7 @@ public class TemplateRenderServiceTests
             template, V("templates", "t.md"), ParseJson("""[{ "name": "a" }, { "name": "b" }]""")));
 
         var error = Assert.Single(validation.Errors);
-        Assert.Contains("defaults.paragraph.alignment", error, StringComparison.Ordinal);
+        Assert.Contains("styles.paragraph.alignment", error, StringComparison.Ordinal);
         Assert.Contains("at line 4", error, StringComparison.Ordinal);
     }
 
@@ -897,12 +897,12 @@ public class TemplateRenderServiceTests
         Assert.NotNull(table.Rows);
         Assert.Equal(2, table.Rows!.Count);
 
-        var flowParagraph = Assert.Single(
+        Assert.Single(
             spec.Blocks,
             block =>
                 block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase) &&
                 block.Text?.Contains("Payment terms", StringComparison.OrdinalIgnoreCase) == true);
-        Assert.Equal("justify", flowParagraph.Alignment, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("justify", spec.Styles["paragraph"].Alignment, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]

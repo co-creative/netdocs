@@ -16,6 +16,6 @@ theme:
   accentColor: "#5B6B2F"
   footerText: "Maison Verte · rue des Chartreux 12, 1000 Bruxelles · maison-verte.example"
   pageNumberText: ""
-defaults:
+styles:
   paragraph:
     alignment: center

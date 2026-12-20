@@ -14,7 +14,7 @@ namespace Net.Code.Pdf.Templating.Services;
 internal static partial class MarkdownTemplateParser
 {
     /// <summary>The top-level keys a brand file takes, as the docs write them.</summary>
-    internal static readonly string[] BrandKeys = ["page", "fonts", "theme", "defaults", "culture", "locked"];
+    internal static readonly string[] BrandKeys = ["page", "fonts", "theme", "styles", "culture", "locked"];
 
     // A key at the top of a brand file must be a look key: content keys describe the document, so they stay in the template.
     private static void EnsureBrandKey(string trimmed, int lineNumber, string? brandName)
@@ -100,8 +100,7 @@ internal static partial class MarkdownTemplateParser
             Theme = MergeTheme(brand.Theme, template.Theme),
             Fonts = MergeFonts(brand.Fonts, template.Fonts),
             Culture = template.Culture ?? brand.Culture,
-            DefaultParagraphAlignment = template.DefaultParagraphAlignment ?? brand.DefaultParagraphAlignment,
-            DefaultHeadingAlignment = template.DefaultHeadingAlignment ?? brand.DefaultHeadingAlignment,
+            Styles = MergeStyles(brand.Styles, template.Styles),
             Lines = lines,
         };
 
@@ -332,14 +331,26 @@ internal static partial class MarkdownTemplateParser
             MarginRightCm = template.MarginRightCm ?? brand.MarginRightCm,
         };
 
+    // Element by element, property by property: the template's over the brand's.
+    private static Dictionary<string, DocumentStyleSpec> MergeStyles(
+        IReadOnlyDictionary<string, DocumentStyleSpec> brand,
+        IReadOnlyDictionary<string, DocumentStyleSpec> template)
+    {
+        var merged = new Dictionary<string, DocumentStyleSpec>(brand, StringComparer.OrdinalIgnoreCase);
+        foreach (var (element, style) in template)
+        {
+            merged[element] = style.Over(merged.GetValueOrDefault(element));
+        }
+
+        return merged;
+    }
+
     private static DocumentThemeSpec? MergeTheme(DocumentThemeSpec? brand, DocumentThemeSpec? template) =>
         brand is null ? template : template is null ? brand : new DocumentThemeSpec
         {
             FontName = template.FontName ?? brand.FontName,
             CodeFontName = template.CodeFontName ?? brand.CodeFontName,
-            HeadingFontName = template.HeadingFontName ?? brand.HeadingFontName,
             TextColor = template.TextColor ?? brand.TextColor,
-            HeadingColor = template.HeadingColor ?? brand.HeadingColor,
             FontSize = template.FontSize ?? brand.FontSize,
             AccentColor = template.AccentColor ?? brand.AccentColor,
             HeaderText = template.HeaderText ?? brand.HeaderText,
@@ -370,7 +381,7 @@ internal static partial class MarkdownTemplateParser
 
     /// <summary>
     /// The look values a front matter sets, one per property in a fixed order (<c>culture</c>, <c>page.*</c>,
-    /// <c>theme.*</c>, <c>defaults.paragraph.alignment</c>, <c>fonts.*</c>), each with its line. <c>page.marginsCm</c>
+    /// <c>theme.*</c>, <c>styles.*</c>, <c>fonts.*</c>), each with its line. <c>page.marginsCm</c>
     /// sets the four margins.
     /// </summary>
     private static List<LookEntry> LookEntries(FrontMatter frontMatter)
@@ -399,18 +410,28 @@ internal static partial class MarkdownTemplateParser
         var theme = frontMatter.Theme;
         Add("theme.fontName", theme?.FontName);
         Add("theme.codeFontName", theme?.CodeFontName);
-        Add("theme.headingFontName", theme?.HeadingFontName);
         Add("theme.fontSize", Format(theme?.FontSize));
         Add("theme.textColor", theme?.TextColor);
-        Add("theme.headingColor", theme?.HeadingColor);
         Add("theme.accentColor", theme?.AccentColor);
         Add("theme.headerText", theme?.HeaderText);
         Add("theme.footerText", theme?.FooterText);
         Add("theme.firstPageHeaderText", theme?.FirstPageHeaderText);
         Add("theme.firstPageFooterText", theme?.FirstPageFooterText);
         Add("theme.pageNumberText", theme?.PageNumberText);
-        Add("defaults.paragraph.alignment", frontMatter.DefaultParagraphAlignment);
-        Add("defaults.heading.alignment", frontMatter.DefaultHeadingAlignment);
+        foreach (var (element, _) in DocumentStyles.Elements)
+        {
+            foreach (var (property, value) in frontMatter.Styles.GetValueOrDefault(element)?.SetProperties() ?? [])
+            {
+                var text = value switch
+                {
+                    double number => Format(number),
+                    bool flag => flag ? "true" : "false",
+                    _ => value.ToString(),
+                };
+                Add($"styles.{element}.{property}", text, $"styles.{element}");
+            }
+        }
+
         foreach (var font in frontMatter.Fonts)
         {
             Add($"fonts.{font.Name}.regular", font.Regular);

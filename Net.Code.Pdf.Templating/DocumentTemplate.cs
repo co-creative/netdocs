@@ -476,16 +476,16 @@ public sealed partial class DocumentTemplate
 
         // Template-level checks run once here; Bind only checks what depends on the record. Font files are only
         // checked and read when the font declarations are valid; theme and page errors don't hold that back.
-        var fontErrors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts).ToList();
+        var fontErrors = DocumentTemplateSpecValidator.ValidateFonts(definition.Theme, definition.Fonts, definition.Styles).ToList();
         var accessibility = definition.Accessibility ?? PdfAccessibility.None;
         if (fontErrors.Count == 0 && (definition.Conformance is not (null or PdfConformance.None) || accessibility != PdfAccessibility.None))
         {
             fontErrors.AddRange(ArchivingValidator.ValidateFonts(
-                definition.Conformance ?? PdfConformance.None, definition.Theme, definition.Fonts, compiler.UsesCodeFont, accessibility));
+                definition.Conformance ?? PdfConformance.None, definition.Theme, definition.Fonts, compiler.UsesCodeFont, accessibility, definition.Styles));
         }
 
         var errors = DocumentTemplateSpecValidator
-            .ValidateTemplate(definition.Theme, definition.Page, definition.Fonts, definition.DefaultParagraphAlignment, definition.DefaultHeadingAlignment)
+            .ValidateTemplate(definition.Theme, definition.Page, definition.Fonts, definition.Styles)
             .Union(fontErrors, StringComparer.Ordinal)
             .Union(AccessibilityValidator.ValidateTitle(accessibility, definition.DocumentTitleTemplate), StringComparer.Ordinal)
             .ToList();
@@ -626,7 +626,7 @@ public sealed partial class DocumentTemplate
         else
         {
             var definition = _compiler.Definition;
-            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts, _compiler.UsesCodeFont, accessibility));
+            errors.AddRange(ArchivingValidator.ValidateFonts(conformance, definition.Theme, definition.Fonts, _compiler.UsesCodeFont, accessibility, definition.Styles));
             errors.AddRange(ArchivingValidator.ValidateAttachments(conformance, attachments));
             errors.AddRange(ArchivingValidator.ValidateXmpMetadata(conformance, xmpMetadata));
             errors.AddRange(AccessibilityValidator.ValidateTitle(accessibility, definition.DocumentTitleTemplate));

@@ -12,9 +12,9 @@ internal enum TextAlignment
     Justify
 }
 
-internal readonly record struct TextStyle(double FontSize, bool Bold, bool Italic, bool Heading = false)
+internal readonly record struct TextStyle(double FontSize, bool Bold, bool Italic, string? Family = null)
 {
-    public FontStyle Face => new(Bold, Italic, Heading: Heading);
+    public FontStyle Face => new(Bold, Italic, Family: Family);
 }
 
 /// <summary>An absolute position on the page (points from the top-left corner), outside the flow.</summary>
@@ -82,6 +82,12 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
     public string? Marker { get; } = marker;
 
     public double MarkerColumn { get; } = markerColumn;
+
+    /// <summary>The marker's size (the list style's); 0 for the base font size.</summary>
+    public double MarkerFontSize { get; init; }
+
+    /// <summary>The marker's colour (the list style's); null for the text colour.</summary>
+    public RgbColor? MarkerColor { get; init; }
 }
 
 /// <summary>
@@ -105,6 +111,9 @@ internal sealed record TextBlock(
     /// <summary>The frame of a paragraph in the flow (<c>border</c>, <c>padding</c> without a position), or null.</summary>
     public FlowFrame? Frame { get; init; }
 
+    /// <summary>The text colour (the element's style); null for the theme's text colour.</summary>
+    public RgbColor? Color { get; init; }
+
     /// <summary>The frame's padding, or 0.</summary>
     public double FramePadding => Frame?.Padding ?? 0;
 }
@@ -126,7 +135,23 @@ internal sealed record TableBlock(
     IReadOnlyList<IReadOnlyList<IReadOnlyList<StyledText>>> Rows,
     bool Zebra,
     bool HeaderRow = true,
-    TableBorders Borders = TableBorders.Grid) : LayoutBlock(Index);
+    TableBorders Borders = TableBorders.Grid) : LayoutBlock(Index)
+{
+    /// <summary>The header row's text (null: the base size, bold).</summary>
+    public TextStyle? HeaderStyle { get; init; }
+
+    /// <summary>The body rows' text (null: the base size, regular).</summary>
+    public TextStyle? BodyStyle { get; init; }
+
+    /// <summary>The header text colour; null for white.</summary>
+    public RgbColor? HeaderColor { get; init; }
+
+    /// <summary>The header row's fill; null for the accent colour.</summary>
+    public RgbColor? HeaderBackground { get; init; }
+
+    /// <summary>The body text colour; null for the theme's text colour.</summary>
+    public RgbColor? BodyColor { get; init; }
+}
 
 internal sealed record ImageBlock(
     int Index,
@@ -153,6 +178,12 @@ internal sealed record PageBreakBlock(int Index) : LayoutBlock(Index);
 /// <summary>A code block: its lines in the code font, spaces kept, broken at the character that no longer fits.</summary>
 internal sealed record CodeBlock(int Index, string Text, double FontSize, double SpaceAfter) : LayoutBlock(Index)
 {
+    /// <summary>The family of the code style; null for the code font.</summary>
+    public string? Family { get; init; }
+
+    /// <summary>The text colour; null for the theme's text colour.</summary>
+    public RgbColor? Color { get; init; }
+
     /// <summary>The ranges of <see cref="Text"/> bound from placeholders.</summary>
     public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
 }
@@ -180,27 +211,33 @@ internal static class LayoutBlockMapper
     /// Maps every block; <paramref name="markerFont"/> (the regular face, at <paramref name="baseFontSize"/>) measures
     /// list markers for their column.
     /// </summary>
-    public static IReadOnlyList<LayoutBlock> Map(IReadOnlyList<DocumentBlockSpec> blocks, double baseFontSize, IFontMetrics markerFont)
+    public static IReadOnlyList<LayoutBlock> Map(
+        IReadOnlyList<DocumentBlockSpec> blocks,
+        double baseFontSize,
+        IFontMetrics markerFont,
+        IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(markerFont);
+        styles ??= new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
+        var marker = ElementStyles.ListMarker(baseFontSize, styles);
 
         var containers = new Dictionary<DocumentContainerSpec, LayoutContainer>(ReferenceEqualityComparer.Instance);
         var columns = new Dictionary<DocumentListSpec, double>(ReferenceEqualityComparer.Instance);
         var result = new List<LayoutBlock>(blocks.Count);
         for (var index = 0; index < blocks.Count; index++)
         {
-            var block = Map(blocks[index], index, baseFontSize) with { Line = blocks[index].Line };
+            var block = Map(blocks[index], index, baseFontSize, styles) with { Line = blocks[index].Line };
             if (blocks[index].ExtraLinesBefore > 0)
             {
-                block = block with { SpaceBefore = blocks[index].ExtraLinesBefore * markerFont.LineHeight(baseFontSize) };
+                block = block with { SpaceBefore = block.SpaceBefore + (blocks[index].ExtraLinesBefore * markerFont.LineHeight(baseFontSize)) };
             }
 
             if (blocks[index].Containers is { Count: > 0 } path)
             {
                 block = block with
                 {
-                    Containers = path.Select(container => MapContainer(container, containers, columns, baseFontSize, markerFont)).ToArray()
+                    Containers = path.Select(container => MapContainer(container, containers, columns, marker, markerFont)).ToArray()
                 };
             }
 
@@ -215,9 +252,10 @@ internal static class LayoutBlockMapper
         DocumentContainerSpec container,
         Dictionary<DocumentContainerSpec, LayoutContainer> containers,
         Dictionary<DocumentListSpec, double> columns,
-        double fontSize,
+        DocumentStyleSpec marker,
         IFontMetrics markerFont)
     {
+        var fontSize = marker.FontSize!.Value;
         if (containers.TryGetValue(container, out var mapped))
         {
             return mapped;
@@ -236,7 +274,12 @@ internal static class LayoutBlockMapper
                 columns[list] = column;
             }
 
-            mapped = new LayoutContainer(DocumentContainerKind.ListItem, column + MarkerGap, container.Marker, column) { List = list };
+            mapped = new LayoutContainer(DocumentContainerKind.ListItem, column + MarkerGap, container.Marker, column)
+            {
+                List = list,
+                MarkerFontSize = fontSize,
+                MarkerColor = ParseColor(marker.Color),
+            };
         }
 
         containers[container] = mapped;
@@ -271,7 +314,7 @@ internal static class LayoutBlockMapper
                 if (path[level] is { Kind: DocumentContainerKind.ListItem, List: { } list })
                 {
                     var listContinues = next.Any(container => ReferenceEquals(container.List, list));
-                    gap = listContinues && list.Tight ? 0 : ParagraphSpaceAfter;
+                    gap = listContinues && list.Tight ? 0 : ListGap(blocks[index]);
                 }
             }
 
@@ -285,50 +328,62 @@ internal static class LayoutBlockMapper
         }
     }
 
-    private static LayoutBlock Map(DocumentBlockSpec block, int index, double baseFontSize)
+    // The gap after a block where its list item or list ends: its own space after (a paragraph's, from its style),
+    // the paragraph gap for anything else.
+    private static double ListGap(LayoutBlock block) => block switch
+    {
+        TextBlock { HeadingLevel: 0 } text => text.SpaceAfter,
+        CodeBlock code => code.SpaceAfter,
+        EmptyItemBlock empty => empty.SpaceAfter,
+        _ => ParagraphSpaceAfter,
+    };
+
+    private static RgbColor? ParseColor(string? raw) => raw is null ? null : RgbColor.ParseOrDefault(raw, RgbColor.Black);
+
+    private static double Points(double? cm) => (cm ?? 0) * PointsPerCentimeter;
+
+    // A heading or paragraph: its element style, with the directive's own attributes (on the block) over it.
+    private static TextBlock MapText(DocumentBlockSpec block, int index, DocumentStyleSpec element, bool heading)
+    {
+        var style = new TextStyle(
+            block.FontSize ?? element.FontSize!.Value,
+            block.Bold ?? element.Bold!.Value,
+            block.Italic ?? element.Italic!.Value,
+            element.FontName);
+        return new TextBlock(
+            index,
+            MapSpans(block, style),
+            style,
+            ParseAlignment(block.Alignment ?? element.Alignment),
+            Points(element.SpaceAfterCm),
+            KeepTogether: heading,
+            MapPosition(block))
+        {
+            HeadingLevel = heading ? Math.Clamp(block.Level ?? 1, 1, 6) : 0,
+            Frame = heading ? null : MapFlowFrame(block),
+            Color = ParseColor(element.Color),
+            SpaceBefore = Points(element.SpaceBeforeCm),
+        };
+    }
+
+    private static LayoutBlock Map(DocumentBlockSpec block, int index, double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles)
     {
         if (Is(block, DocumentBlockTypes.Heading))
         {
-            var size = block.FontSize ?? block.Level switch
-            {
-                2 => 14,
-                3 => 12,
-                _ => 18
-            };
-            var style = new TextStyle(size, block.Bold ?? true, block.Italic ?? false, Heading: true);
-            return new TextBlock(
-                index,
-                MapSpans(block, style),
-                style,
-                ParseAlignment(block.Alignment),
-                HeadingSpaceAfter,
-                KeepTogether: true,
-                MapPosition(block))
-            {
-                HeadingLevel = Math.Clamp(block.Level ?? 1, 1, 6)
-            };
+            return MapText(block, index, ElementStyles.Heading(block.Level ?? 1, baseFontSize, styles), heading: true);
         }
 
         if (Is(block, DocumentBlockTypes.Paragraph))
         {
-            var style = new TextStyle(block.FontSize ?? baseFontSize, block.Bold ?? false, block.Italic ?? false);
-            return new TextBlock(
-                index,
-                MapSpans(block, style),
-                style,
-                ParseAlignment(block.Alignment),
-                ParagraphSpaceAfter,
-                KeepTogether: false,
-                MapPosition(block))
-            {
-                Frame = MapFlowFrame(block)
-            };
+            return MapText(block, index, ElementStyles.Paragraph(block.Containers, baseFontSize, styles), heading: false);
         }
 
         if (Is(block, DocumentBlockTypes.Table))
         {
-            var header = new TextStyle(baseFontSize, Bold: true, Italic: false);
-            var body = new TextStyle(baseFontSize, Bold: false, Italic: false);
+            var headerStyle = ElementStyles.TableHeader(baseFontSize, styles);
+            var bodyStyle = ElementStyles.TableBody(baseFontSize, styles);
+            var header = new TextStyle(headerStyle.FontSize!.Value, headerStyle.Bold!.Value, headerStyle.Italic!.Value, headerStyle.FontName);
+            var body = new TextStyle(bodyStyle.FontSize!.Value, bodyStyle.Bold!.Value, bodyStyle.Italic!.Value, bodyStyle.FontName);
             var columns = (block.Columns ?? throw new InvalidOperationException($"blocks[{index}].columns are required."))
                 .Select(column => new TableColumn(
                     MapSpans(column.HeaderSpans, column.Header, header),
@@ -349,7 +404,14 @@ internal static class LayoutBlockMapper
                 "none" => TableBorders.None,
                 _ => TableBorders.Grid
             };
-            return new TableBlock(index, columns, rows, block.Zebra == true, block.HeaderRow != false, borders);
+            return new TableBlock(index, columns, rows, block.Zebra == true, block.HeaderRow != false, borders)
+            {
+                HeaderStyle = header,
+                BodyStyle = body,
+                HeaderColor = ParseColor(headerStyle.Color),
+                HeaderBackground = ParseColor(headerStyle.Background),
+                BodyColor = ParseColor(bodyStyle.Color),
+            };
         }
 
         if (Is(block, DocumentBlockTypes.Image))
@@ -387,12 +449,20 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.Code))
         {
-            return new CodeBlock(index, block.Text ?? string.Empty, baseFontSize, ParagraphSpaceAfter) { Segments = block.TextSegments };
+            var code = ElementStyles.Code(baseFontSize, styles);
+            return new CodeBlock(index, block.Text ?? string.Empty, code.FontSize!.Value, Points(code.SpaceAfterCm))
+            {
+                Segments = block.TextSegments,
+                Family = code.FontName,
+                Color = ParseColor(code.Color),
+                SpaceBefore = Points(code.SpaceBeforeCm),
+            };
         }
 
         if (Is(block, DocumentBlockTypes.EmptyItem))
         {
-            return new EmptyItemBlock(index, baseFontSize, ParagraphSpaceAfter);
+            var item = ElementStyles.Paragraph(block.Containers, baseFontSize, styles);
+            return new EmptyItemBlock(index, item.FontSize!.Value, Points(item.SpaceAfterCm));
         }
 
         throw new InvalidOperationException($"blocks[{index}].type '{block.Type}' is unsupported.");
@@ -406,7 +476,7 @@ internal static class LayoutBlockMapper
         spans is not null
             ? spans.Select(span => new StyledText(
                 span.Text,
-                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, style.Heading && !span.Code),
+                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, span.Code ? null : style.Family),
                 span.Link) { Segments = span.Segments }).ToArray()
             : [new StyledText(text ?? string.Empty, style.Face)];
 
