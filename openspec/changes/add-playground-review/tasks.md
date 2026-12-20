@@ -40,7 +40,9 @@ Found while applying the other changes of this session (not part of this change;
 - [ ] F.6 Format gaps seen in the brand examples: one text font per document (no heading font), text always black,
   no letterhead repeated on later pages and no first-page-only header/footer, no centred headings or cells, no lists
   or paragraphs from data and no nested `rowsFrom`, no line breaks in table cells, `:::if` can't test a string.
-- [ ] F.7 Brand-file key completion (`CompleteBrand`) exists in the language service but no editor or MCP tool uses it.
+- [x] F.7 Brand-file key completion (`CompleteBrand`) exists in the language service but no editor or MCP tool uses it.
+  Fixed: the MCP `complete` tool uses it for `.yml`/`.yaml` files. The playground has no brand-file editor (brand
+  files are assets there), so it has nothing to call it from.
 - [x] F.8 `netpdf mcp` waits up to 30 s after stdin closes for requests that never get a response
   (`DrainingStreams`, a blocking read). Fixed: it tracks request ids (string or number only), settles them on a
   response or `notifications/cancelled`, and waits on a signal instead of polling; 30 s is only a safety net.

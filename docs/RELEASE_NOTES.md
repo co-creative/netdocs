@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- MCP: `complete` on a brand file (`.yml`, `.yaml`) offers the keys a brand takes (`page`, `fonts`, `theme`,
+  `defaults`, `culture`, `locked`) and their values.
 - Breaking: `template snapshot` reports the approved pages of records no longer in the data as `removed`, and
   `--approve` deletes them. The approved folder now belongs to one template and data file (it used to leave pages of
   other names alone). In the library's result and the MCP `snapshot` tool, such a page has `record: null`.

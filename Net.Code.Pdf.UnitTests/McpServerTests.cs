@@ -455,6 +455,25 @@ public sealed class McpServerTests
         Assert.Contains("outside the root", outside.Json, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Complete_InABrandFile_OffersTheLookKeysOnly()
+    {
+        using var scope = new TempDirectory();
+        File.WriteAllText(Path.Combine(scope.Path, "brand.yml"), "");
+        var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: false);
+
+        var outcome = tools.Call("complete", Arguments(new JsonObject { ["templatePath"] = "brand.yml", ["offset"] = 0 }), CancellationToken.None);
+        var withData = tools.Call("complete", Arguments(new JsonObject { ["templatePath"] = "brand.yml", ["offset"] = 0, ["data"] = "[]" }), CancellationToken.None);
+
+        Assert.False(outcome.IsError, outcome.Json);
+        var labels = JsonNode.Parse(outcome.Json)!["completions"]!.AsArray().Select(item => item!["label"]!.GetValue<string>()).ToList();
+        Assert.Contains("theme", labels);
+        Assert.Contains("locked", labels);
+        Assert.DoesNotContain("data", labels);
+        Assert.DoesNotContain("checks", labels);
+        Assert.True(withData.IsError);
+    }
+
     // ---- contract: the same JSON as the CLI ----
 
     [Fact]

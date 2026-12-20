@@ -139,7 +139,7 @@ internal sealed class NetPdfTools
                 ReadOnly: true,
                 Snippets),
             new("complete",
-                "The completions at a position of the template text (front matter keys and values, directives, attributes, fields, filters, snippets), best first.",
+                "The completions at a position of the template text (front matter keys and values, directives, attributes, fields, filters, snippets), best first. For a brand file (templatePath ending in .yml or .yaml), the look keys it takes (page, fonts, theme, defaults, culture, locked) and their values.",
                 Schema(
                     Template,
                     ("line", """{"type":"integer","minimum":1,"description":"The 1-based line of the position."}"""),
@@ -437,8 +437,18 @@ internal sealed class NetPdfTools
             { ValueKind: JsonValueKind.String } text => text.GetString(),
             { } value => value.GetRawText(),
         };
+        var service = new TemplateLanguageService();
+        var isBrand = Path.GetExtension(template.Name) is { } extension &&
+            (extension.Equals(".yml", StringComparison.OrdinalIgnoreCase) || extension.Equals(".yaml", StringComparison.OrdinalIgnoreCase));
+        if (isBrand && data is not null)
+        {
+            throw new ToolArgumentException("A brand file has no data: leave out 'data' and 'dataPath'.");
+        }
+
         var completions = new JsonArray();
-        foreach (var completion in new TemplateLanguageService().Complete(template.Content, offset, data, requested: true))
+        foreach (var completion in isBrand
+            ? service.CompleteBrand(template.Content, offset, requested: true)
+            : service.Complete(template.Content, offset, data, requested: true))
         {
             completions.Add(new JsonObject
             {

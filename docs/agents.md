@@ -71,7 +71,7 @@ folder) work as on the CLI; `render` also takes `tagged` (`true` for a tagged PD
 | `render` | template, data, `output`, `name`, `force`, `check` | The files written. Only with `--allow-write`. |
 | `snapshot` | template, data, `approved`, `name`, `cases` | Every page's state (`unchanged`, `changed`, `added`, `removed`) and the received SVG of each changed or added page. |
 | `snippets` | none | The snippet catalogue. |
-| `complete` | template, `line` and `column` (or `offset`), `data` | The completions at that position. |
+| `complete` | template, `line` and `column` (or `offset`), `data` | The completions at that position. For a brand file (`templatePath` ending in `.yml` or `.yaml`), the keys a brand takes and their values. |
 
 A problem with the template, the data, an argument or a path is a tool result marked as an error, with the message
 and, for a template, its diagnostics in the shape of `validate`.
