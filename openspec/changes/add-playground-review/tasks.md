@@ -31,8 +31,10 @@ checks are manual.
 
 Found while applying the other changes of this session (not part of this change; each needs its own fix or change):
 
-- [ ] F.4 Library bug: an empty value as the whole text of a `:::paragraph` is rejected ("blocks[n].text is required
+- [x] F.4 Library bug: an empty value as the whole text of a `:::paragraph` is rejected ("blocks[n].text is required
   for paragraph blocks"); several examples record it in `*.known-cases.txt`.
+  Fixed: such a paragraph draws nothing for that record, like a Markdown paragraph; a `:::paragraph` without text
+  fails parsing. The examples' known cases now name the checks that catch the empty values.
 - [ ] F.5 `:::paragraph border=true padding=...` without a position validates but draws nothing; draw it or warn.
 - [ ] F.6 Format gaps seen in the brand examples: one text font per document (no heading font), text always black,
   no letterhead repeated on later pages and no first-page-only header/footer, no centred headings or cells, no lists

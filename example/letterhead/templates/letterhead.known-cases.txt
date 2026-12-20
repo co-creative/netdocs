@@ -16,9 +16,9 @@ empty recipient.address | addressed
 empty subject | addressed
 empty body | addressed
 
-# The names are the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
-empty recipient.name | invalid
-empty sender.name | invalid
+# These fields are what the document is for: an empty one is bad data, and the checks say so.
+empty recipient.name | addressed
+empty sender.name | signed on the last page
 
 # Lato has Latin, Greek and Cyrillic glyphs but no CJK ones: the case's '漢' can't be written.
 non-ASCII sender.name | invalid

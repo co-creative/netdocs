@@ -25,9 +25,9 @@ empty courses[].dish | everything a guest needs
 empty courses[].wine | everything a guest needs
 empty rsvpEmail | everything a guest needs
 
-# The value is the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
-empty guest | invalid
-empty event | invalid
+# These fields are what the document is for: an empty one is bad data, and the checks say so.
+empty guest | addressed and dated
+empty event | everything a guest needs
 
 # Fraunces has Latin glyphs only: the case's Greek and CJK characters can't be written.
 non-ASCII guest | invalid

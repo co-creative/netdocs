@@ -44,9 +44,6 @@ empty client.name | the cover names the client
 empty scope[].deliverable | scoped and planned
 empty phases[].phase | scoped and planned
 
-# The value is the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
-empty title | invalid
-
 # Source Sans 3 has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'); DM Serif Display, the family's
 # bold face (headings, table headers, bold text), has Latin glyphs only, so Greek fails there too.
 non-ASCII reference | invalid

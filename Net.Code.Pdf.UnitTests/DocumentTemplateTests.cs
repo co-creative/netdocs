@@ -262,6 +262,26 @@ public sealed class DocumentTemplateTests
     }
 
     [Fact]
+    public void Render_ParagraphDirectiveWithOnlyAnEmptyValue_DrawsNothing()
+    {
+        var template = DocumentTemplate.Parse("Intro\n\n:::paragraph\n{{ note }}\n:::\n\nOutro\n");
+
+        using var pdf = PdfDocument.Open(template.Render(new { note = "" }));
+
+        Assert.StartsWith("IntroOutro", string.Concat(pdf.GetPage(1).Text.Where(c => !char.IsWhiteSpace(c))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_ParagraphDirectiveWithoutText_FailsAtItsLine()
+    {
+        var exception = Assert.Throws<DocumentTemplateException>(
+            () => DocumentTemplate.Parse("Intro\n\n:::paragraph border=true\n:::\n"));
+
+        Assert.Contains("needs text", exception.Message);
+        Assert.Equal(3, exception.Line);
+    }
+
+    [Fact]
     public void Render_MissingImage_FailsNamingPathLineAndRecord()
     {
         var template = DocumentTemplate.Parse(

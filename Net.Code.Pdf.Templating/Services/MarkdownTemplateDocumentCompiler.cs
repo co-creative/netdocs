@@ -482,6 +482,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         if (node.Name.Equals("paragraph", StringComparison.OrdinalIgnoreCase))
         {
             ParseParagraphDirectiveOptions(node);
+            if (string.IsNullOrWhiteSpace(node.Body))
+            {
+                throw CreateBindingException(node.LineNumber, "Directive 'paragraph' needs text.");
+            }
+
             return;
         }
 
@@ -589,9 +594,18 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 break;
             }
             case MarkdownDirectiveNode directiveNode:
-                blocks.Add(BindDirective(directiveNode, context));
+            {
+                var block = BindDirective(directiveNode, context);
+                // A paragraph whose values are all empty draws nothing, as a Markdown paragraph does.
+                if (block.Type == DocumentBlockTypes.Paragraph && string.IsNullOrWhiteSpace(block.Text))
+                {
+                    return;
+                }
+
+                blocks.Add(block);
                 blockLines.Add(directiveNode.LineNumber);
                 break;
+            }
             case MarkdownIfNode ifNode:
                 if (EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber))
                 {

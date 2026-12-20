@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Breaking: a `:::paragraph` whose placeholders all bind to empty text draws nothing for that record, as a Markdown
+  paragraph does, instead of failing the record ("blocks[n].text is required"). A `:::paragraph` without any text in
+  the template now fails parsing at its line.
 - Playground: the live preview is now the record's pages as SVG, from the same layout as the PDF, updated in place
   (only the pages that changed, scroll position kept) with the declared fonts loaded once; a note says when standard
   fonts are drawn with a browser font. The PDF is rendered only for the new PDF tab and Download. Click a text to move

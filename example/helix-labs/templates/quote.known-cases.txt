@@ -45,10 +45,8 @@ decimals items[].quantity | fits one page
 empty client.name | priced
 empty items[].name | priced
 
-# The intro and the quote number are the whole text of a ':::paragraph' block, and a paragraph block without text is
-# invalid.
-empty intro | invalid
-empty number | invalid
+# These fields are what the document is for: an empty one is bad data, and the checks say so.
+empty number | priced
 
 # A few totals lines (subtotal, VAT) are what the quote is for: 200 of them run over several pages. With 200 items or
 # totals a bullet of the terms can start at the bottom of a page (an ORPHAN event).

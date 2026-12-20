@@ -479,7 +479,9 @@ Text with {{ placeholders }}.
 :::
 ```
 
-The body is inline Markdown (emphasis, code, links), joined into one paragraph.
+The body is inline Markdown (emphasis, code, links), joined into one paragraph. A body without text fails parsing; a
+body whose placeholders all bind to empty text draws nothing for that record, like a Markdown paragraph (use the
+template's [checks](#checks) to require the value).
 
 Supported attributes:
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`

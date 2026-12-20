@@ -31,9 +31,7 @@ long totals[].label | total and payment details on the last page
 empty client.name | billed
 empty lines[].description | billed
 empty iban | total and payment details on the last page
-
-# The value is the whole text of a ':::paragraph' block, and a paragraph block without text is invalid.
-empty number | invalid
+empty number | billed
 
 # Source Sans 3 has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'); DM Serif Display, the family's
 # bold face (headings, table headers, bold text), has Latin glyphs only, so Greek fails there too.
