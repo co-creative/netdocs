@@ -354,6 +354,19 @@ public sealed partial class PlaygroundTests
         Assert.Contains("font-synthesis:none;", body, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("comment-badge")]
+    [InlineData("comment-number")]
+    public void CommentBadge_DoesNotTakeTheThemesIconStroke(string className)
+    {
+        var css = File.ReadAllText(TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Playground", "wwwroot", "css", "app.css"));
+
+        var rule = Regex.Match(css, $@"\.{className}\s*\{{([^}}]*)\}}");
+
+        Assert.True(rule.Success, $"app.css has no '.{className}' rule");
+        Assert.Contains("stroke:none;", WithoutWhitespace(rule.Groups[1].Value), StringComparison.Ordinal);
+    }
+
     private static string WithoutWhitespace(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
 
     [GeneratedRegex("@font-face\\{font-family:\"([^\"]+)\"")]

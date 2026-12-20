@@ -109,8 +109,9 @@ select, .preview button {
 .highlight-box { fill: color-mix(in srgb, #f5b800 30%, transparent); stroke: #c98f00; stroke-width: .6; }
 .focus-box { fill: color-mix(in srgb, #e8590c 12%, transparent); stroke: #e8590c; stroke-width: 1.5; }
 .comment-box, .draft-box { fill: color-mix(in srgb, #7048e8 8%, transparent); stroke: #7048e8; stroke-width: 1.2; stroke-dasharray: 4 2; }
-.comment-badge { fill: #7048e8; }
-.comment-number { fill: #fff; font: 700 9px system-ui, sans-serif; text-anchor: middle; }
+/* The overlay svg also gets the theme's icon stroke: the badge and its number set their own. */
+.comment-badge { fill: #7048e8; stroke: none; }
+.comment-number { fill: #fff; stroke: none; font: 700 9px system-ui, sans-serif; text-anchor: middle; }
 .pages.commenting, .pages.commenting .page svg.sheet text { cursor: crosshair; }
 .comment-form {
   position: absolute; z-index: 5; margin-top: .3rem; padding: .5rem; display: grid; gap: .4rem; grid-template-columns: 1fr auto auto;
