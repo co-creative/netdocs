@@ -24,6 +24,12 @@ internal sealed class DocumentThemeSpec
 
     public string? FooterText { get; init; }
 
+    /// <summary>The header text of page 1 instead of <see cref="HeaderText"/>; <c>""</c> leaves page 1 without one.</summary>
+    public string? FirstPageHeaderText { get; init; }
+
+    /// <summary>The footer text of page 1 instead of <see cref="FooterText"/>; <c>""</c> leaves page 1 without one.</summary>
+    public string? FirstPageFooterText { get; init; }
+
     /// <summary>
     /// The page number line in the footer, with <c>{page}</c> and <c>{pages}</c> tokens; <see langword="null"/>
     /// means <c>"{page} / {pages}"</c> and an empty text leaves the page number out.

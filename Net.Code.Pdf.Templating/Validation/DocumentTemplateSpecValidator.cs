@@ -161,6 +161,8 @@ internal static partial class DocumentTemplateSpecValidator
         {
             CheckStandardFontText(spec.Theme?.HeaderText, "theme.headerText", bands, errors);
             CheckStandardFontText(spec.Theme?.FooterText, "theme.footerText", bands, errors);
+            CheckStandardFontText(spec.Theme?.FirstPageHeaderText, "theme.firstPageHeaderText", bands, errors);
+            CheckStandardFontText(spec.Theme?.FirstPageFooterText, "theme.firstPageFooterText", bands, errors);
             CheckStandardFontText(spec.Theme?.PageNumberText, "theme.pageNumberText", bands, errors);
         }
 

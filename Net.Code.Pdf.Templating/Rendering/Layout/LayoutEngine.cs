@@ -181,6 +181,9 @@ internal static class LayoutEngine
         private readonly double _footerBottom;
         private readonly IReadOnlyList<TextLine> _headerLines;
         private readonly IReadOnlyList<TextLine> _footerTextLines;
+        private readonly IReadOnlyList<TextLine> _firstHeaderLines;
+        private readonly IReadOnlyList<TextLine> _firstFooterTextLines;
+        private readonly List<RepeatedBlock> _repeated = [];
         private readonly string _pageNumberText;
         private double _cursor;
 
@@ -230,17 +233,22 @@ internal static class LayoutEngine
             var bandFont = resources.GetFont(FontStyle.Regular);
             var bandLineHeight = bandFont.LineHeight(BandFontSize);
 
-            _headerLines = string.IsNullOrWhiteSpace(spec.Theme?.HeaderText)
+            IReadOnlyList<TextLine> Band(string? text) => string.IsNullOrWhiteSpace(text)
                 ? []
-                : TextLayouter.Layout(spec.Theme.HeaderText, bandFont, BandFontSize, _width, TextAlignment.Center);
-            _footerTextLines = string.IsNullOrWhiteSpace(spec.Theme?.FooterText)
-                ? []
-                : TextLayouter.Layout(spec.Theme.FooterText, bandFont, BandFontSize, _width, TextAlignment.Center);
+                : TextLayouter.Layout(text, bandFont, BandFontSize, _width, TextAlignment.Center);
+
+            // Page 1 has its own header and footer text when the theme sets one ("" leaves it out); the body keeps
+            // room for the taller of the two, so every page has the same body.
+            _headerLines = Band(spec.Theme?.HeaderText);
+            _footerTextLines = Band(spec.Theme?.FooterText);
+            _firstHeaderLines = spec.Theme?.FirstPageHeaderText is { } firstHeader ? Band(firstHeader) : _headerLines;
+            _firstFooterTextLines = spec.Theme?.FirstPageFooterText is { } firstFooter ? Band(firstFooter) : _footerTextLines;
+            var headerLineCount = Math.Max(_headerLines.Count, _firstHeaderLines.Count);
 
             _headerTop = Math.Min(MaxBandDistance, marginTop / 2);
-            _top = _headerLines.Count == 0
+            _top = headerLineCount == 0
                 ? marginTop
-                : Math.Max(marginTop, _headerTop + (_headerLines.Count * bandLineHeight) + BandGap);
+                : Math.Max(marginTop, _headerTop + (headerLineCount * bandLineHeight) + BandGap);
 
             // An empty pageNumberText leaves the page number out. The page count isn't known yet, so the band
             // reserves the lines of the text with the widest numbers it can show; it may wrap or contain line breaks.
@@ -255,7 +263,7 @@ internal static class LayoutEngine
                     TextAlignment.Center).Count;
 
             _footerBottom = _pageHeight - Math.Min(MaxBandDistance, marginBottom / 2);
-            var footerHeight = (_footerTextLines.Count + pageNumberLines) * bandLineHeight;
+            var footerHeight = (Math.Max(_footerTextLines.Count, _firstFooterTextLines.Count) + pageNumberLines) * bandLineHeight;
             _bottom = Math.Min(_pageHeight - marginBottom, _footerBottom - footerHeight - BandGap);
 
             if (_bottom - _top < 1)
@@ -287,7 +295,12 @@ internal static class LayoutEngine
             switch (block)
             {
                 case TextBlock { Position: { } position } text:
-                    AddPositionedText(text, position);
+                    if (position.Pages != PageRepeat.Following)
+                    {
+                        AddPositionedText(text, position);
+                    }
+
+                    RepeatOnLaterPages(text, position);
                     break;
                 case TextBlock { KeepTogether: true } heading:
                     AddFlowText(heading, KeepWithNextHeight(blocks, index));
@@ -299,7 +312,12 @@ internal static class LayoutEngine
                     AddTable(table);
                     break;
                 case ImageBlock { Position: { } position } image:
-                    AddPositionedImage(image, position);
+                    if (position.Pages != PageRepeat.Following)
+                    {
+                        AddPositionedImage(image, position);
+                    }
+
+                    RepeatOnLaterPages(image, position);
                     break;
                 case ImageBlock image:
                     AddFlowImage(image);
@@ -342,6 +360,15 @@ internal static class LayoutEngine
             _cursor += space;
         }
 
+        // pages=all|following: the block goes on every page after the current one, placed when the pages are known.
+        private void RepeatOnLaterPages(LayoutBlock block, FramePosition position)
+        {
+            if (position.Pages != PageRepeat.This)
+            {
+                _repeated.Add(new RepeatedBlock(block, position, _origin, _pages.Count));
+            }
+        }
+
         // Positioned blocks don't move the cursor, and a page break starts a page anyway.
         private static double SpaceBeforeOf(LayoutBlock block) =>
             block is PageBreakBlock or TextBlock { Position: not null } or ImageBlock { Position: not null } ? 0 : block.SpaceBefore;
@@ -355,7 +382,7 @@ internal static class LayoutEngine
 
             _quoteRules.Clear();
 
-            // The bands are page furniture.
+            // The bands and the copies of repeated blocks are page furniture.
             _node = null;
             var bandFont = _resources.GetFont(FontStyle.Regular);
             var bandLineHeight = bandFont.LineHeight(BandFontSize);
@@ -367,8 +394,22 @@ internal static class LayoutEngine
                 var items = _pages[index];
 
                 _bandPage = index;
+                foreach (var repeated in _repeated.Where(repeated => index >= repeated.FirstPage))
+                {
+                    Begin(repeated.Origin);
+                    switch (repeated.Block)
+                    {
+                        case TextBlock text:
+                            AddPositionedText(text, repeated.Position);
+                            break;
+                        case ImageBlock image:
+                            AddPositionedImage(image, repeated.Position);
+                            break;
+                    }
+                }
+
                 Begin(new Origin(LayoutBlockKind.Header, null, [], null));
-                PlaceLines(_headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
+                PlaceLines(index == 0 ? _firstHeaderLines : _headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
 
                 var pageNumber = string.IsNullOrWhiteSpace(_pageNumberText)
                     ? []
@@ -378,7 +419,7 @@ internal static class LayoutEngine
                         BandFontSize,
                         _width,
                         TextAlignment.Center);
-                var footerLines = _footerTextLines.Concat(pageNumber).ToArray();
+                var footerLines = (index == 0 ? _firstFooterTextLines : _footerTextLines).Concat(pageNumber).ToArray();
                 var footerTop = _footerBottom - (footerLines.Length * bandLineHeight);
                 Begin(new Origin(LayoutBlockKind.Footer, null, [], null));
                 PlaceLines(footerLines, bandFont, FontStyle.Regular, BandFontSize, _left, footerTop, RgbColor.Gray);
@@ -1414,6 +1455,9 @@ internal static class LayoutEngine
             lines.SelectMany(line => line.Segments).SelectMany(segment => segment.Sources).Select(source => source.DataPath).FirstOrDefault();
 
         /// <summary>What is being placed, for the report: its kind (none for a spacer), line, data paths and table row.</summary>
+        // A positioned block with pages=all|following, placed again on every page from FirstPage (0-based) on.
+        private sealed record RepeatedBlock(LayoutBlock Block, FramePosition Position, Origin Origin, int FirstPage);
+
         private sealed record Origin(LayoutBlockKind? Kind, int? Line, IReadOnlyList<string> DataPaths, int? Row)
         {
             public static Origin None { get; } = new(null, null, [], null);

@@ -988,7 +988,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 FontSize = options.FontSize,
                 Bold = options.Bold,
                 Italic = options.Italic,
-                Alignment = options.Alignment ?? _definition.DefaultParagraphAlignment
+                Alignment = options.Alignment ?? _definition.DefaultParagraphAlignment,
+                Pages = options.Pages
             };
         }
 
@@ -1008,7 +1009,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 WidthCm = options.WidthCm,
                 HeightCm = options.HeightCm,
                 KeepAspectRatio = options.KeepAspectRatio,
-                Alignment = options.Alignment
+                Alignment = options.Alignment,
+                Pages = options.Pages
             };
         }
 
@@ -1042,9 +1044,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["paragraph"]);
 
+        var left = ParseNullableDoubleAttribute(node, "left", "leftCm");
+        var top = ParseNullableDoubleAttribute(node, "top", "topCm");
         return new ParagraphDirectiveOptions(
-            ParseNullableDoubleAttribute(node, "left", "leftCm"),
-            ParseNullableDoubleAttribute(node, "top", "topCm"),
+            left,
+            top,
             ParseNullableDoubleAttribute(node, "width", "widthCm"),
             ParseNullableDoubleAttribute(node, "height", "heightCm"),
             ParseNullableBooleanAttribute(node, "border"),
@@ -1052,7 +1056,36 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableDoubleAttribute(node, "fontSize"),
             ParseNullableBooleanAttribute(node, "bold"),
             ParseNullableBooleanAttribute(node, "italic"),
-            ParseNullableStringAttribute(node, "alignment"));
+            ParseNullableStringAttribute(node, "alignment"),
+            ParsePagesAttribute(node, positioned: left is not null && top is not null));
+    }
+
+    private static readonly string[] PagesValues = ["this", "all", "following"];
+
+    // pages=this|all|following: only a block at a fixed position can repeat on later pages.
+    private string? ParsePagesAttribute(MarkdownDirectiveNode node, bool positioned)
+    {
+        var pages = ParseNullableStringAttribute(node, "pages");
+        if (pages is null)
+        {
+            return null;
+        }
+
+        if (!PagesValues.Contains(pages, StringComparer.OrdinalIgnoreCase))
+        {
+            throw CreateBindingException(
+                node.LineNumber,
+                $"Directive '{node.Name}' attribute 'pages' must be one of {string.Join(", ", PagesValues)}, not '{pages}'.");
+        }
+
+        if (!positioned)
+        {
+            throw CreateBindingException(
+                node.LineNumber,
+                $"Directive '{node.Name}' attribute 'pages' needs a fixed position: set left and top.");
+        }
+
+        return pages.ToLowerInvariant();
     }
 
     private ImageDirectiveOptions ParseImageDirectiveOptions(MarkdownDirectiveNode node)
@@ -1069,15 +1102,18 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             throw CreateBindingException(node.LineNumber, "Directive 'image' does not accept body content.");
         }
 
+        var left = ParseNullableDoubleAttribute(node, "left", "leftCm");
+        var top = ParseNullableDoubleAttribute(node, "top", "topCm");
         return new ImageDirectiveOptions(
             path,
-            ParseNullableDoubleAttribute(node, "left", "leftCm"),
-            ParseNullableDoubleAttribute(node, "top", "topCm"),
+            left,
+            top,
             ParseNullableDoubleAttribute(node, "width", "widthCm"),
             ParseNullableDoubleAttribute(node, "height", "heightCm"),
             ParseNullableBooleanAttribute(node, "keepAspectRatio"),
             ParseNullableStringAttribute(node, "alignment"),
-            ParseNullableStringAttribute(node, "alt"));
+            ParseNullableStringAttribute(node, "alt"),
+            ParsePagesAttribute(node, positioned: left is not null && top is not null));
     }
 
     private SpacerDirectiveOptions ParseSpacerDirectiveOptions(MarkdownDirectiveNode node)
@@ -1754,7 +1790,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         double? FontSize,
         bool? Bold,
         bool? Italic,
-        string? Alignment);
+        string? Alignment,
+        string? Pages);
 
     private readonly record struct ImageDirectiveOptions(
         string Path,
@@ -1764,7 +1801,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         double? HeightCm,
         bool? KeepAspectRatio,
         string? Alignment,
-        string? Alt);
+        string? Alt,
+        string? Pages);
 
     private readonly record struct SpacerDirectiveOptions(double SpacingCm);
 

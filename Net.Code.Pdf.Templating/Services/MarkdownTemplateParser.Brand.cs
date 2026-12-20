@@ -344,6 +344,8 @@ internal static partial class MarkdownTemplateParser
             AccentColor = template.AccentColor ?? brand.AccentColor,
             HeaderText = template.HeaderText ?? brand.HeaderText,
             FooterText = template.FooterText ?? brand.FooterText,
+            FirstPageHeaderText = template.FirstPageHeaderText ?? brand.FirstPageHeaderText,
+            FirstPageFooterText = template.FirstPageFooterText ?? brand.FirstPageFooterText,
             PageNumberText = template.PageNumberText ?? brand.PageNumberText,
         };
 
@@ -404,6 +406,8 @@ internal static partial class MarkdownTemplateParser
         Add("theme.accentColor", theme?.AccentColor);
         Add("theme.headerText", theme?.HeaderText);
         Add("theme.footerText", theme?.FooterText);
+        Add("theme.firstPageHeaderText", theme?.FirstPageHeaderText);
+        Add("theme.firstPageFooterText", theme?.FirstPageFooterText);
         Add("theme.pageNumberText", theme?.PageNumberText);
         Add("defaults.paragraph.alignment", frontMatter.DefaultParagraphAlignment);
         Add("defaults.heading.alignment", frontMatter.DefaultHeadingAlignment);

@@ -19,7 +19,7 @@ internal static partial class MarkdownTemplateParser
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
-        ["theme"] = ["fontName", "codeFontName", "headingFontName", "fontSize", "textColor", "headingColor", "accentColor", "headerText", "footerText", "pageNumberText"],
+        ["theme"] = ["fontName", "codeFontName", "headingFontName", "fontSize", "textColor", "headingColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
         ["defaults"] = ["paragraph", "heading"],
         ["defaults.paragraph"] = ["alignment"],
@@ -31,8 +31,8 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The attributes of each directive (lowercased name), as the docs write them; names are case-sensitive.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment"],
-        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt"],
+        ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment", "pages"],
+        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt", "pages"],
         ["spacer"] = ["spacingCm", "spacing"],
         ["pagebreak"] = [],
         ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths"],
@@ -911,6 +911,16 @@ internal static partial class MarkdownTemplateParser
                 theme.FooterText = ParseYamlScalar(rawValue);
                 return;
 
+            case "theme.firstpageheadertext":
+                theme ??= new ThemeDraft();
+                theme.FirstPageHeaderText = ParseYamlScalar(rawValue);
+                return;
+
+            case "theme.firstpagefootertext":
+                theme ??= new ThemeDraft();
+                theme.FirstPageFooterText = ParseYamlScalar(rawValue);
+                return;
+
             case "theme.pagenumbertext":
                 theme ??= new ThemeDraft();
                 theme.PageNumberText = ParseYamlScalar(rawValue);
@@ -1129,6 +1139,10 @@ internal static partial class MarkdownTemplateParser
 
         public string? FooterText { get; set; }
 
+        public string? FirstPageHeaderText { get; set; }
+
+        public string? FirstPageFooterText { get; set; }
+
         public string? PageNumberText { get; set; }
 
         public DocumentThemeSpec ToSpec()
@@ -1144,6 +1158,8 @@ internal static partial class MarkdownTemplateParser
                 AccentColor = AccentColor,
                 HeaderText = HeaderText,
                 FooterText = FooterText,
+                FirstPageHeaderText = FirstPageHeaderText,
+                FirstPageFooterText = FirstPageFooterText,
                 PageNumberText = PageNumberText
             };
         }

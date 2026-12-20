@@ -14,7 +14,7 @@
 - [x] 3.1 `theme.headingFontName` (resources, validation, brand merge, effective look, PDF/A embedding check)
 - [x] 3.2 `theme.textColor`, `theme.headingColor`
 - [x] 3.3 `defaults.heading.alignment`
-- [ ] 3.4 `pages=this|all|following` on positioned blocks; `theme.firstPageHeaderText`/`firstPageFooterText`
+- [x] 3.4 `pages=this|all|following` on positioned blocks; `theme.firstPageHeaderText`/`firstPageFooterText`
 
 ## 4. Editors, docs, examples
 

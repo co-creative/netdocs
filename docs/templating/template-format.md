@@ -201,6 +201,9 @@ Supported keys:
 - `theme.textColor`: the colour of text (`#RRGGBB`): paragraphs, lists, tables, code; default black. Links keep
   `theme.accentColor`, the header and footer stay grey.
 - `theme.headingColor`: the colour of headings (`#RRGGBB`); default `theme.textColor`
+- `theme.firstPageHeaderText`, `theme.firstPageFooterText`: the header and footer text of page 1 instead of
+  `theme.headerText` and `theme.footerText`; `""` leaves page 1 without it (a cover letter without the running footer).
+  The body keeps room for the taller of the two on every page.
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
@@ -497,6 +500,7 @@ Supported attributes:
   them the paragraph stays in the flow, at the full width, with the padding on every side and the border around it
   (a paragraph split across pages is framed on each page).
 - `fontSize`, `bold`, `italic`, `alignment`
+- `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
 ### Image
 
@@ -525,11 +529,34 @@ Supported attributes:
   image is decorative (see [Accessibility](#accessibility)).
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
 - `keepAspectRatio` (default `true`), `alignment`
+- `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
 Sizing: with only a width or a height the other follows the image's aspect ratio; with both and
 `keepAspectRatio=true` the image is scaled to fit inside that box; with `keepAspectRatio=false` it is stretched to
 it. Without a size, a PNG or JPEG is one point per pixel (72 dpi) and an SVG has its own size (below), scaled down
 to the content width if needed.
+
+#### Repeated on later pages
+
+A `:::paragraph` or `:::image` at a fixed position (`left` and `top`) is drawn on the page the flow has reached.
+`pages` places it on later pages too, at the same position: a letterhead, a logo, a "continued" note.
+
+```md
+:::image path="../assets/logo.png" left=16.5 top=1.0 width=2.8 pages=all alt="Northwind"
+:::
+
+:::paragraph left=2 top=1.2 width=10 fontSize=8 pages=following
+Northwind, invoice {{ invoiceNo }} (continued)
+:::
+```
+
+- `this` (the default): only the page it is placed on.
+- `all`: that page and every later page.
+- `following`: every later page, not the one it is placed on.
+
+`pages` without `left` and `top` fails parsing. The copies on later pages are page furniture (artifacts) in a tagged
+PDF; the block itself, on its own page, is read as usual. For a different header or footer on the first page, see
+`theme.firstPageHeaderText` and `theme.firstPageFooterText` in [Front Matter](#front-matter).
 
 #### SVG images
 

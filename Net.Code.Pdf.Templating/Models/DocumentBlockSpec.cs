@@ -48,6 +48,12 @@ internal sealed class DocumentBlockSpec
 
     public double? PaddingCm { get; init; }
 
+    /// <summary>
+    /// Where a positioned block appears: <c>this</c> (the page it is placed on; null means the same), <c>all</c> (that
+    /// page and every later one) or <c>following</c> (every later page only).
+    /// </summary>
+    public string? Pages { get; init; }
+
     public List<DocumentTableColumnSpec>? Columns { get; init; }
 
     public List<List<string>>? Rows { get; init; }

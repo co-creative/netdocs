@@ -28,6 +28,8 @@ internal static class EffectiveLook
         ("theme.accentColor", Hex(RgbColor.DefaultAccent)),
         ("theme.headerText", "(none)"),
         ("theme.footerText", "(none)"),
+        ("theme.firstPageHeaderText", "(theme.headerText)"),
+        ("theme.firstPageFooterText", "(theme.footerText)"),
         ("theme.pageNumberText", LayoutEngine.DefaultPageNumberText),
         ("defaults.paragraph.alignment", "left"),
         ("defaults.heading.alignment", "left"),

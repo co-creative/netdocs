@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `pages=all|following` repeats a positioned `:::paragraph` or `:::image` on later pages (a letterhead, a logo, a
+  "continued" note); `theme.firstPageHeaderText` and `theme.firstPageFooterText` give page 1 its own header and
+  footer, or none with `""`.
 - `theme.headingFontName` sets the font of headings, `theme.textColor` and `theme.headingColor` the colour of text and
   headings, and `defaults.heading.alignment` the alignment of every heading. Brand files can set them all.
 - `:::each from=items` repeats blocks for every item of an array: a list from data, a section per service, a table per

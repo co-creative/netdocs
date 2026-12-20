@@ -18,7 +18,24 @@ internal readonly record struct TextStyle(double FontSize, bool Bold, bool Itali
 }
 
 /// <summary>An absolute position on the page (points from the top-left corner), outside the flow.</summary>
-internal sealed record FramePosition(double Left, double Top, double? Width, double? Height, bool Border, double Padding);
+internal sealed record FramePosition(double Left, double Top, double? Width, double? Height, bool Border, double Padding)
+{
+    /// <summary>The pages the block is on: the page it is placed on, and with <c>pages=all</c> or <c>following</c> every later one.</summary>
+    public PageRepeat Pages { get; init; }
+}
+
+/// <summary><c>pages=</c> of a positioned block.</summary>
+internal enum PageRepeat
+{
+    /// <summary>Only the page it is placed on.</summary>
+    This,
+
+    /// <summary>That page and every later page.</summary>
+    All,
+
+    /// <summary>Every later page, not the one it is placed on.</summary>
+    Following,
+}
 
 /// <summary>
 /// A frame around a paragraph in the flow (points): padding on every side and an optional border, drawn once per page
@@ -414,7 +431,15 @@ internal static class LayoutBlockMapper
             block.WidthCm is > 0 ? block.WidthCm.Value * PointsPerCentimeter : null,
             block.HeightCm is > 0 ? block.HeightCm.Value * PointsPerCentimeter : null,
             block.Border == true,
-            (block.PaddingCm ?? 0) * PointsPerCentimeter);
+            (block.PaddingCm ?? 0) * PointsPerCentimeter)
+        {
+            Pages = block.Pages switch
+            {
+                "all" => PageRepeat.All,
+                "following" => PageRepeat.Following,
+                _ => PageRepeat.This,
+            }
+        };
     }
 
     public static TextAlignment ParseAlignment(string? raw)
