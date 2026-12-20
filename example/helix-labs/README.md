@@ -5,9 +5,9 @@ the people are made up.
 
 | File | What |
 |---|---|
-| `helix-labs.yml` | The brand: IBM Plex Sans (SemiBold as its bold face) for text and IBM Plex Mono for code, both declared and embedded; margins, font size, a dark indigo accent colour, the footer, page numbers and the `en-GB` culture |
+| `helix-labs.yml` | The brand: IBM Plex Sans (SemiBold as its bold face) for text and IBM Plex Mono for code, both declared and embedded; margins, font size, a dark indigo accent and heading colour, the footer, page numbers and the `en-GB` culture |
 | `assets/helix-header.svg` | The page header, 21 cm wide: a gradient bar along the top edge, a faint gradient wedge in the corner and the mark, two helix strands with gradient strokes. The wordmark next to it is text, set by the templates |
-| `templates/release-notes.md` | Release notes: highlights and changes as tables from the data, settings in code spans, an ordered list with code blocks, a quote and a link from the data. Rendered as **PDF/A-2b and PDF/UA-1** at once |
+| `templates/release-notes.md` | Release notes: the letterhead on every page (`pages=all`) and the release's name on later pages (`pages=following`), a section per highlight (`:::each`), the breaking changes and all changes as tables from the data, settings in code spans, an ordered list with code blocks, a quote and a link from the data. Rendered as **PDF/A-2b and PDF/UA-1** at once |
 | `templates/quote.md` | A quote: a summary row, the items with zebra rows, totals without borders, a total under a rule, terms with a `mailto:` link and an acceptance table |
 | `data/*.json` | One record each |
 

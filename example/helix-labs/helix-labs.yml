@@ -17,5 +17,6 @@ theme:
   codeFontName: IBM Plex Mono
   fontSize: 9.5
   accentColor: "#312E81"
+  headingColor: "#312E81"
   footerText: "Helix Labs BV · Dok Noord 7, 9000 Ghent · helixlabs.example"
   pageNumberText: "{page} / {pages}"

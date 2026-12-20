@@ -10,94 +10,75 @@ text{white-space:pre}
 <text x="96.38" y="50.81" font-family="f1" font-size="15" textLength="72.09" lengthAdjust="spacingAndGlyphs" fill="#000000">Helix Labs</text>
 <text x="96.38" y="63.48" font-family="f2" font-size="8" textLength="72.72" lengthAdjust="spacingAndGlyphs" fill="#000000">Release engineering</text>
 <text x="432.26" y="46.98" font-family="f2" font-size="8.5" textLength="106.33" lengthAdjust="spacingAndGlyphs" fill="#000000">Released 8 December 2026</text>
-<text x="56.69" y="120.5" font-family="f1" font-size="18" textLength="94.16" lengthAdjust="spacingAndGlyphs" fill="#000000">Relay 3.4.0</text>
+<text x="56.69" y="120.5" font-family="f1" font-size="18" textLength="94.16" lengthAdjust="spacingAndGlyphs" fill="#312e81">Relay 3.4.0</text>
 <text x="56.69" y="144.32" font-family="f2" font-size="11.5" textLength="479.06" lengthAdjust="spacingAndGlyphs" fill="#000000">Relay 3.4 runs jobs closer to the data: workers pick up jobs by region, retries back off on their</text>
 <text x="56.69" y="159.27" font-family="f2" font-size="11.5" textLength="448.36" lengthAdjust="spacingAndGlyphs" fill="#000000">own, and a failed job can be replayed from the step that failed instead of from the start.</text>
-<text x="56.69" y="193.39" font-family="f1" font-size="14" textLength="65.86" lengthAdjust="spacingAndGlyphs" fill="#000000">Highlights</text>
-<line x1="56.69" y1="204.32" x2="538.58" y2="204.32" stroke="#000000" stroke-width="0.5"/>
-<line x1="56.69" y1="234.69" x2="538.58" y2="234.69" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="216.89" font-family="f1" font-size="9.5" textLength="76.66" lengthAdjust="spacingAndGlyphs" fill="#000000">Regional workers</text>
-<text x="190.49" y="216.89" font-family="f2" font-size="9.5" textLength="316.97" lengthAdjust="spacingAndGlyphs" fill="#000000">A worker only picks up jobs tagged with its own region, so data stays in the</text>
-<text x="190.49" y="229.24" font-family="f2" font-size="9.5" textLength="96.33" lengthAdjust="spacingAndGlyphs" fill="#000000">region it was stored in.</text>
-<line x1="56.69" y1="265.06" x2="538.58" y2="265.06" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="247.26" font-family="f1" font-size="9.5" textLength="82.56" lengthAdjust="spacingAndGlyphs" fill="#000000">Replay from a step</text>
-<text x="190.49" y="247.26" font-family="f2" font-size="9.5" textLength="325.53" lengthAdjust="spacingAndGlyphs" fill="#000000">relay replay --from-step reruns a failed job from the step that failed, with the</text>
-<text x="190.49" y="259.61" font-family="f2" font-size="9.5" textLength="76.98" lengthAdjust="spacingAndGlyphs" fill="#000000">inputs it had then.</text>
-<line x1="56.69" y1="295.43" x2="538.58" y2="295.43" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="277.63" font-family="f1" font-size="9.5" textLength="78.83" lengthAdjust="spacingAndGlyphs" fill="#000000">Adaptive back-off</text>
-<text x="190.49" y="277.63" font-family="f2" font-size="9.5" textLength="310.87" lengthAdjust="spacingAndGlyphs" fill="#000000">Retries wait longer when a dependency keeps failing, and shorter when it</text>
-<text x="190.49" y="289.98" font-family="f2" font-size="9.5" textLength="134.11" lengthAdjust="spacingAndGlyphs" fill="#000000">recovers: no more retry storms.</text>
-<line x1="56.69" y1="313.45" x2="538.58" y2="313.45" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="308" font-family="f1" font-size="9.5" textLength="72.39" lengthAdjust="spacingAndGlyphs" fill="#000000">Smaller workers</text>
-<text x="190.49" y="308" font-family="f2" font-size="9.5" textLength="267.3" lengthAdjust="spacingAndGlyphs" fill="#000000">The worker image is 38% smaller and starts in under a second.</text>
-<text x="56.69" y="345.82" font-family="f1" font-size="14" textLength="115.22" lengthAdjust="spacingAndGlyphs" fill="#000000">Breaking changes</text>
-<text x="56.69" y="366.49" font-family="f2" font-size="9.5" textLength="181.78" lengthAdjust="spacingAndGlyphs" fill="#000000">These settings changed name or meaning. </text>
-<text x="238.48" y="366.49" font-family="f3" font-size="9.5" textLength="114" lengthAdjust="spacingAndGlyphs" fill="#000000">relay config migrate</text>
-<text x="352.48" y="366.49" font-family="f2" font-size="9.5" textLength="175.07" lengthAdjust="spacingAndGlyphs" fill="#000000"> rewrites them for you; the old names are</text>
-<text x="56.69" y="378.84" font-family="f2" font-size="9.5" textLength="140.51" lengthAdjust="spacingAndGlyphs" fill="#000000">read until the next major version.</text>
-<rect x="56.69" y="385.71" width="481.89" height="19.15" fill="#312e81"/>
-<line x1="56.69" y1="385.71" x2="538.58" y2="385.71" stroke="#000000" stroke-width="0.5"/>
-<line x1="56.69" y1="404.86" x2="538.58" y2="404.86" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="398.85" font-family="f1" font-size="9.5" textLength="31.6" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Setting</text>
-<text x="156.47" y="398.85" font-family="f1" font-size="9.5" textLength="29.31" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Before</text>
-<text x="349.23" y="398.85" font-family="f1" font-size="9.5" textLength="19.96" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Now</text>
-<line x1="56.69" y1="422.88" x2="538.58" y2="422.88" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="417.43" font-family="f3" font-size="9.5" textLength="62.7" lengthAdjust="spacingAndGlyphs" fill="#000000">retry.delay</text>
-<text x="156.47" y="417.43" font-family="f3" font-size="9.5" textLength="102.6" lengthAdjust="spacingAndGlyphs" fill="#000000">retry.delay = &quot;5s&quot;</text>
-<text x="349.23" y="417.43" font-family="f3" font-size="9.5" textLength="148.2" lengthAdjust="spacingAndGlyphs" fill="#000000">retry.backoff = &quot;adaptive&quot;</text>
-<line x1="56.69" y1="440.9" x2="538.58" y2="440.9" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="435.45" font-family="f3" font-size="9.5" textLength="68.4" lengthAdjust="spacingAndGlyphs" fill="#000000">worker.queue</text>
-<text x="156.47" y="435.45" font-family="f3" font-size="9.5" textLength="136.8" lengthAdjust="spacingAndGlyphs" fill="#000000">worker.queue = &quot;default&quot;</text>
-<text x="349.23" y="435.45" font-family="f3" font-size="9.5" textLength="142.5" lengthAdjust="spacingAndGlyphs" fill="#000000">worker.region = &quot;eu-west&quot;</text>
-<line x1="56.69" y1="458.92" x2="538.58" y2="458.92" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="453.47" font-family="f3" font-size="9.5" textLength="45.6" lengthAdjust="spacingAndGlyphs" fill="#000000">log.json</text>
-<text x="156.47" y="453.47" font-family="f3" font-size="9.5" textLength="85.5" lengthAdjust="spacingAndGlyphs" fill="#000000">log.json = true</text>
-<text x="349.23" y="453.47" font-family="f3" font-size="9.5" textLength="108.3" lengthAdjust="spacingAndGlyphs" fill="#000000">log.format = &quot;json&quot;</text>
-<text x="56.69" y="491.29" font-family="f1" font-size="14" textLength="55.23" lengthAdjust="spacingAndGlyphs" fill="#000000">Upgrade</text>
-<text x="56.69" y="511.96" font-family="f2" font-size="9.5" textLength="8.28" lengthAdjust="spacingAndGlyphs" fill="#000000">1.</text>
-<text x="72.06" y="511.96" font-family="f2" font-size="9.5" textLength="112.81" lengthAdjust="spacingAndGlyphs" fill="#000000">Check the version you run:</text>
-<rect x="72.06" y="518.83" width="466.52" height="20.85" fill="#f2f2f2"/>
-<text x="76.32" y="532.82" font-family="f3" font-size="9.5" textLength="85.5" lengthAdjust="spacingAndGlyphs" fill="#000000">relay --version</text>
-<text x="56.69" y="553.67" font-family="f2" font-size="9.5" textLength="8.28" lengthAdjust="spacingAndGlyphs" fill="#000000">2.</text>
-<text x="72.06" y="553.67" font-family="f2" font-size="9.5" textLength="186.23" lengthAdjust="spacingAndGlyphs" fill="#000000">Install Relay 3.4.0 and migrate the settings:</text>
-<rect x="72.06" y="560.53" width="466.52" height="45.55" fill="#f2f2f2"/>
-<text x="76.32" y="574.52" font-family="f3" font-size="9.5" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#000000">relay self-update --to 3.4.0</text>
-<text x="76.32" y="586.87" font-family="f3" font-size="9.5" textLength="171" lengthAdjust="spacingAndGlyphs" fill="#000000">relay config migrate --dry-run</text>
-<text x="76.32" y="599.22" font-family="f3" font-size="9.5" textLength="114" lengthAdjust="spacingAndGlyphs" fill="#000000">relay config migrate</text>
-<text x="56.69" y="620.08" font-family="f2" font-size="9.5" textLength="8.28" lengthAdjust="spacingAndGlyphs" fill="#000000">3.</text>
-<text x="72.06" y="620.08" font-family="f2" font-size="9.5" textLength="413.72" lengthAdjust="spacingAndGlyphs" fill="#000000">Restart the workers. A worker on an older version keeps running jobs, but can't pick up new ones.</text>
-<text x="73.7" y="636.68" font-family="f1" font-size="9.5" textLength="58.78" lengthAdjust="spacingAndGlyphs" fill="#000000">Rolling back?</text>
-<text x="132.48" y="636.68" font-family="f2" font-size="9.5" textLength="150.77" lengthAdjust="spacingAndGlyphs" fill="#000000"> Reinstall the previous version with </text>
-<text x="283.24" y="636.68" font-family="f3" font-size="9.5" textLength="182.4" lengthAdjust="spacingAndGlyphs" fill="#000000">relay self-update --to &lt;version&gt;</text>
-<text x="465.64" y="636.68" font-family="f2" font-size="9.5" textLength="61.42" lengthAdjust="spacingAndGlyphs" fill="#000000">. The migrated</text>
-<text x="73.7" y="649.03" font-family="f2" font-size="9.5" textLength="181.98" lengthAdjust="spacingAndGlyphs" fill="#000000">settings file keeps a copy of the old one as </text>
-<text x="255.68" y="649.03" font-family="f3" font-size="9.5" textLength="79.8" lengthAdjust="spacingAndGlyphs" fill="#000000">relay.toml.bak</text>
-<text x="335.48" y="649.03" font-family="f2" font-size="9.5" textLength="2.58" lengthAdjust="spacingAndGlyphs" fill="#000000">.</text>
-<line x1="57.44" y1="626.94" x2="57.44" y2="651.64" stroke="#312e81" stroke-width="1.5"/>
-<text x="56.69" y="682.59" font-family="f1" font-size="14" textLength="74.84" lengthAdjust="spacingAndGlyphs" fill="#000000">All changes</text>
-<rect x="56.69" y="693.53" width="481.89" height="19.15" fill="#312e81"/>
-<line x1="56.69" y1="693.53" x2="538.58" y2="693.53" stroke="#000000" stroke-width="0.5"/>
-<line x1="56.69" y1="712.68" x2="538.58" y2="712.68" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="706.67" font-family="f1" font-size="9.5" textLength="20.35" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Kind</text>
-<text x="133.8" y="706.67" font-family="f1" font-size="9.5" textLength="20.73" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Area</text>
-<text x="207.5" y="706.67" font-family="f1" font-size="9.5" textLength="33.06" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Change</text>
-<text x="522.78" y="706.67" font-family="f1" font-size="9.5" textLength="12.4" lengthAdjust="spacingAndGlyphs" fill="#ffffff">PR</text>
-<line x1="56.69" y1="730.7" x2="538.58" y2="730.7" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="725.26" font-family="f2" font-size="9.5" textLength="33.03" lengthAdjust="spacingAndGlyphs" fill="#000000">Feature</text>
-<text x="133.8" y="725.26" font-family="f3" font-size="9.5" textLength="51.3" lengthAdjust="spacingAndGlyphs" fill="#000000">scheduler</text>
-<text x="207.5" y="725.26" font-family="f2" font-size="9.5" textLength="264.81" lengthAdjust="spacingAndGlyphs" fill="#000000">Jobs and workers carry a region; the scheduler matches them.</text>
-<text x="505.61" y="725.26" font-family="f2" font-size="9.5" textLength="29.57" lengthAdjust="spacingAndGlyphs" fill="#000000">#2214</text>
-<rect x="56.69" y="730.7" width="481.89" height="18.02" fill="#f8f8f8"/>
-<line x1="56.69" y1="748.72" x2="538.58" y2="748.72" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="743.28" font-family="f2" font-size="9.5" textLength="33.03" lengthAdjust="spacingAndGlyphs" fill="#000000">Feature</text>
-<text x="133.8" y="743.28" font-family="f3" font-size="9.5" textLength="17.1" lengthAdjust="spacingAndGlyphs" fill="#000000">cli</text>
-<text x="207.5" y="743.28" font-family="f2" font-size="9.5" textLength="246.87" lengthAdjust="spacingAndGlyphs" fill="#000000">relay replay --from-step replays a job from the failed step.</text>
-<text x="505.61" y="743.28" font-family="f2" font-size="9.5" textLength="29.57" lengthAdjust="spacingAndGlyphs" fill="#000000">#2230</text>
-<line x1="56.69" y1="766.74" x2="538.58" y2="766.74" stroke="#000000" stroke-width="0.5"/>
-<text x="60.09" y="761.29" font-family="f2" font-size="9.5" textLength="33.03" lengthAdjust="spacingAndGlyphs" fill="#000000">Feature</text>
-<text x="133.8" y="761.29" font-family="f3" font-size="9.5" textLength="28.5" lengthAdjust="spacingAndGlyphs" fill="#000000">retry</text>
-<text x="207.5" y="761.29" font-family="f2" font-size="9.5" textLength="268.51" lengthAdjust="spacingAndGlyphs" fill="#000000">Adaptive back-off, based on the failure rate of the dependency.</text>
-<text x="505.61" y="761.29" font-family="f2" font-size="9.5" textLength="29.57" lengthAdjust="spacingAndGlyphs" fill="#000000">#2187</text>
+<text x="56.69" y="193.39" font-family="f1" font-size="14" textLength="65.86" lengthAdjust="spacingAndGlyphs" fill="#312e81">Highlights</text>
+<text x="56.69" y="216.62" font-family="f1" font-size="12" textLength="96.84" lengthAdjust="spacingAndGlyphs" fill="#312e81">Regional workers</text>
+<text x="56.69" y="236.75" font-family="f2" font-size="9.5" textLength="415.54" lengthAdjust="spacingAndGlyphs" fill="#000000">A worker only picks up jobs tagged with its own region, so data stays in the region it was stored in.</text>
+<text x="56.69" y="255.91" font-family="f1" font-size="12" textLength="104.29" lengthAdjust="spacingAndGlyphs" fill="#312e81">Replay from a step</text>
+<text x="56.69" y="276.04" font-family="f2" font-size="9.5" textLength="404.75" lengthAdjust="spacingAndGlyphs" fill="#000000">relay replay --from-step reruns a failed job from the step that failed, with the inputs it had then.</text>
+<text x="56.69" y="295.2" font-family="f1" font-size="12" textLength="99.58" lengthAdjust="spacingAndGlyphs" fill="#312e81">Adaptive back-off</text>
+<text x="56.69" y="315.32" font-family="f2" font-size="9.5" textLength="447.22" lengthAdjust="spacingAndGlyphs" fill="#000000">Retries wait longer when a dependency keeps failing, and shorter when it recovers: no more retry storms.</text>
+<text x="56.69" y="334.49" font-family="f1" font-size="12" textLength="91.44" lengthAdjust="spacingAndGlyphs" fill="#312e81">Smaller workers</text>
+<text x="56.69" y="354.61" font-family="f2" font-size="9.5" textLength="267.3" lengthAdjust="spacingAndGlyphs" fill="#000000">The worker image is 38% smaller and starts in under a second.</text>
+<text x="56.69" y="388.18" font-family="f1" font-size="14" textLength="115.22" lengthAdjust="spacingAndGlyphs" fill="#312e81">Breaking changes</text>
+<text x="56.69" y="408.85" font-family="f2" font-size="9.5" textLength="181.78" lengthAdjust="spacingAndGlyphs" fill="#000000">These settings changed name or meaning. </text>
+<text x="238.48" y="408.85" font-family="f3" font-size="9.5" textLength="114" lengthAdjust="spacingAndGlyphs" fill="#000000">relay config migrate</text>
+<text x="352.48" y="408.85" font-family="f2" font-size="9.5" textLength="175.07" lengthAdjust="spacingAndGlyphs" fill="#000000"> rewrites them for you; the old names are</text>
+<text x="56.69" y="421.2" font-family="f2" font-size="9.5" textLength="140.51" lengthAdjust="spacingAndGlyphs" fill="#000000">read until the next major version.</text>
+<rect x="56.69" y="428.07" width="481.89" height="19.15" fill="#312e81"/>
+<line x1="56.69" y1="428.07" x2="538.58" y2="428.07" stroke="#000000" stroke-width="0.5"/>
+<line x1="56.69" y1="447.22" x2="538.58" y2="447.22" stroke="#000000" stroke-width="0.5"/>
+<text x="60.09" y="441.2" font-family="f1" font-size="9.5" textLength="31.6" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Setting</text>
+<text x="156.47" y="441.2" font-family="f1" font-size="9.5" textLength="29.31" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Before</text>
+<text x="349.23" y="441.2" font-family="f1" font-size="9.5" textLength="19.96" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Now</text>
+<line x1="56.69" y1="465.24" x2="538.58" y2="465.24" stroke="#000000" stroke-width="0.5"/>
+<text x="60.09" y="459.79" font-family="f3" font-size="9.5" textLength="62.7" lengthAdjust="spacingAndGlyphs" fill="#000000">retry.delay</text>
+<text x="156.47" y="459.79" font-family="f3" font-size="9.5" textLength="102.6" lengthAdjust="spacingAndGlyphs" fill="#000000">retry.delay = &quot;5s&quot;</text>
+<text x="349.23" y="459.79" font-family="f3" font-size="9.5" textLength="148.2" lengthAdjust="spacingAndGlyphs" fill="#000000">retry.backoff = &quot;adaptive&quot;</text>
+<line x1="56.69" y1="483.26" x2="538.58" y2="483.26" stroke="#000000" stroke-width="0.5"/>
+<text x="60.09" y="477.81" font-family="f3" font-size="9.5" textLength="68.4" lengthAdjust="spacingAndGlyphs" fill="#000000">worker.queue</text>
+<text x="156.47" y="477.81" font-family="f3" font-size="9.5" textLength="136.8" lengthAdjust="spacingAndGlyphs" fill="#000000">worker.queue = &quot;default&quot;</text>
+<text x="349.23" y="477.81" font-family="f3" font-size="9.5" textLength="142.5" lengthAdjust="spacingAndGlyphs" fill="#000000">worker.region = &quot;eu-west&quot;</text>
+<line x1="56.69" y1="501.28" x2="538.58" y2="501.28" stroke="#000000" stroke-width="0.5"/>
+<text x="60.09" y="495.83" font-family="f3" font-size="9.5" textLength="45.6" lengthAdjust="spacingAndGlyphs" fill="#000000">log.json</text>
+<text x="156.47" y="495.83" font-family="f3" font-size="9.5" textLength="85.5" lengthAdjust="spacingAndGlyphs" fill="#000000">log.json = true</text>
+<text x="349.23" y="495.83" font-family="f3" font-size="9.5" textLength="108.3" lengthAdjust="spacingAndGlyphs" fill="#000000">log.format = &quot;json&quot;</text>
+<text x="56.69" y="533.65" font-family="f1" font-size="14" textLength="55.23" lengthAdjust="spacingAndGlyphs" fill="#312e81">Upgrade</text>
+<text x="56.69" y="554.32" font-family="f2" font-size="9.5" textLength="8.28" lengthAdjust="spacingAndGlyphs" fill="#000000">1.</text>
+<text x="72.06" y="554.32" font-family="f2" font-size="9.5" textLength="112.81" lengthAdjust="spacingAndGlyphs" fill="#000000">Check the version you run:</text>
+<rect x="72.06" y="561.18" width="466.52" height="20.85" fill="#f2f2f2"/>
+<text x="76.32" y="575.17" font-family="f3" font-size="9.5" textLength="85.5" lengthAdjust="spacingAndGlyphs" fill="#000000">relay --version</text>
+<text x="56.69" y="596.03" font-family="f2" font-size="9.5" textLength="8.28" lengthAdjust="spacingAndGlyphs" fill="#000000">2.</text>
+<text x="72.06" y="596.03" font-family="f2" font-size="9.5" textLength="186.23" lengthAdjust="spacingAndGlyphs" fill="#000000">Install Relay 3.4.0 and migrate the settings:</text>
+<rect x="72.06" y="602.89" width="466.52" height="45.55" fill="#f2f2f2"/>
+<text x="76.32" y="616.88" font-family="f3" font-size="9.5" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#000000">relay self-update --to 3.4.0</text>
+<text x="76.32" y="629.23" font-family="f3" font-size="9.5" textLength="171" lengthAdjust="spacingAndGlyphs" fill="#000000">relay config migrate --dry-run</text>
+<text x="76.32" y="641.58" font-family="f3" font-size="9.5" textLength="114" lengthAdjust="spacingAndGlyphs" fill="#000000">relay config migrate</text>
+<text x="56.69" y="662.44" font-family="f2" font-size="9.5" textLength="8.28" lengthAdjust="spacingAndGlyphs" fill="#000000">3.</text>
+<text x="72.06" y="662.44" font-family="f2" font-size="9.5" textLength="413.72" lengthAdjust="spacingAndGlyphs" fill="#000000">Restart the workers. A worker on an older version keeps running jobs, but can't pick up new ones.</text>
+<text x="73.7" y="679.04" font-family="f1" font-size="9.5" textLength="58.78" lengthAdjust="spacingAndGlyphs" fill="#000000">Rolling back?</text>
+<text x="132.48" y="679.04" font-family="f2" font-size="9.5" textLength="150.77" lengthAdjust="spacingAndGlyphs" fill="#000000"> Reinstall the previous version with </text>
+<text x="283.24" y="679.04" font-family="f3" font-size="9.5" textLength="182.4" lengthAdjust="spacingAndGlyphs" fill="#000000">relay self-update --to &lt;version&gt;</text>
+<text x="465.64" y="679.04" font-family="f2" font-size="9.5" textLength="61.42" lengthAdjust="spacingAndGlyphs" fill="#000000">. The migrated</text>
+<text x="73.7" y="691.39" font-family="f2" font-size="9.5" textLength="181.98" lengthAdjust="spacingAndGlyphs" fill="#000000">settings file keeps a copy of the old one as </text>
+<text x="255.68" y="691.39" font-family="f3" font-size="9.5" textLength="79.8" lengthAdjust="spacingAndGlyphs" fill="#000000">relay.toml.bak</text>
+<text x="335.48" y="691.39" font-family="f2" font-size="9.5" textLength="2.58" lengthAdjust="spacingAndGlyphs" fill="#000000">.</text>
+<line x1="57.44" y1="669.3" x2="57.44" y2="694" stroke="#312e81" stroke-width="1.5"/>
+<text x="56.69" y="724.95" font-family="f1" font-size="14" textLength="74.84" lengthAdjust="spacingAndGlyphs" fill="#312e81">All changes</text>
+<rect x="56.69" y="735.89" width="481.89" height="19.15" fill="#312e81"/>
+<line x1="56.69" y1="735.89" x2="538.58" y2="735.89" stroke="#000000" stroke-width="0.5"/>
+<line x1="56.69" y1="755.04" x2="538.58" y2="755.04" stroke="#000000" stroke-width="0.5"/>
+<text x="60.09" y="749.03" font-family="f1" font-size="9.5" textLength="20.35" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Kind</text>
+<text x="133.8" y="749.03" font-family="f1" font-size="9.5" textLength="20.73" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Area</text>
+<text x="207.5" y="749.03" font-family="f1" font-size="9.5" textLength="33.06" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Change</text>
+<text x="522.78" y="749.03" font-family="f1" font-size="9.5" textLength="12.4" lengthAdjust="spacingAndGlyphs" fill="#ffffff">PR</text>
+<line x1="56.69" y1="773.06" x2="538.58" y2="773.06" stroke="#000000" stroke-width="0.5"/>
+<text x="60.09" y="767.61" font-family="f2" font-size="9.5" textLength="33.03" lengthAdjust="spacingAndGlyphs" fill="#000000">Feature</text>
+<text x="133.8" y="767.61" font-family="f3" font-size="9.5" textLength="51.3" lengthAdjust="spacingAndGlyphs" fill="#000000">scheduler</text>
+<text x="207.5" y="767.61" font-family="f2" font-size="9.5" textLength="264.81" lengthAdjust="spacingAndGlyphs" fill="#000000">Jobs and workers carry a region; the scheduler matches them.</text>
+<text x="505.61" y="767.61" font-family="f2" font-size="9.5" textLength="29.57" lengthAdjust="spacingAndGlyphs" fill="#000000">#2214</text>
 <text x="174.56" y="796.53" font-family="f2" font-size="9" textLength="246.16" lengthAdjust="spacingAndGlyphs" fill="#808080">Helix Labs BV · Dok Noord 7, 9000 Ghent · helixlabs.example</text>
 <text x="288.39" y="808.23" font-family="f2" font-size="9" textLength="18.49" lengthAdjust="spacingAndGlyphs" fill="#808080">1 / 2</text>
 </svg>
