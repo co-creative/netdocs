@@ -39,8 +39,12 @@ internal static class Samples
     public static Sample? Matching(string template, string data) =>
         All.FirstOrDefault(sample => sample.Template == template && sample.Data == data);
 
-    /// <summary>The embedded fonts and images, by file name.</summary>
+    /// <summary>The embedded images and brand files, by file name.</summary>
     public static IReadOnlyDictionary<string, byte[]> Assets { get; } = LoadAssets();
+
+    /// <summary>The fonts the playground serves as files (<c>fonts/&lt;name&gt;</c>), fetched when a template uses one.</summary>
+    public static IReadOnlyList<string> FontNames { get; } =
+        [.. ReadText("fonts.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
     private static Dictionary<string, byte[]> LoadAssets()
     {

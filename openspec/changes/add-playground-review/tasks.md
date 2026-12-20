@@ -46,7 +46,9 @@ Found while applying the other changes of this session (not part of this change;
 - [x] F.8 `netpdf mcp` waits up to 30 s after stdin closes for requests that never get a response
   (`DrainingStreams`, a blocking read). Fixed: it tracks request ids (string or number only), settles them on a
   response or `notifications/cancelled`, and waits on a signal instead of polling; 30 s is only a safety net.
-- [ ] F.9 The playground download grew by about 2 MB with the brand examples' embedded fonts.
+- [x] F.9 The playground download grew by about 2 MB with the brand examples' embedded fonts. Fixed: fonts (and their
+  OFL licences) are served in `fonts/` and fetched on first use (`PlaygroundAssets.WithFontsAsync`); the app's
+  assembly went from about 2.9 MB to 182 KB.
 - [x] F.10 `template snapshot` doesn't report or clean up pages of records that left the data (only the current
   run's names are compared). Fixed: the approved folder belongs to one run; pages of other names are removed
   (`record: null`), deleted on approval (delta spec `page-snapshots`).

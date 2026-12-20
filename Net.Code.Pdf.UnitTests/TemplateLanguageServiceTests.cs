@@ -142,7 +142,7 @@ public sealed class TemplateLanguageServiceTests
     [Fact]
     public void Diagnose_EveryPlaygroundSample_HasNoErrors()
     {
-        var service = new TemplateLanguageService(new TemplateOptions { Name = PlaygroundRenderer.TemplateName, Assets = new FileNameAssetProvider(Samples.Assets) });
+        var service = new TemplateLanguageService(new TemplateOptions { Name = PlaygroundRenderer.TemplateName, Assets = PlaygroundTestAssets.All });
 
         Assert.All(Samples.All, sample =>
             Assert.DoesNotContain(service.Diagnose(sample.Template, sample.Data), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));

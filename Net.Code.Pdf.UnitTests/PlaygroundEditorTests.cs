@@ -15,7 +15,7 @@ public sealed partial class PlaygroundEditorTests
     [Fact]
     public void Complete_GivesTheCompletionsAsJson()
     {
-        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        var bridge = new EditorBridge(PlaygroundTestAssets.All, (_, _) => Task.CompletedTask);
 
         using var json = JsonDocument.Parse(bridge.Complete("# Hi\n\n:::", 9, "[{}]", false));
 
@@ -32,7 +32,7 @@ public sealed partial class PlaygroundEditorTests
     [Fact]
     public void Complete_OnRequest_OffersDirectiveNamesOnAClosingLine()
     {
-        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        var bridge = new EditorBridge(PlaygroundTestAssets.All, (_, _) => Task.CompletedTask);
         const string Template = ":::if condition=x\nText\n:::";
 
         using var typing = JsonDocument.Parse(bridge.Complete(Template, Template.Length, "[{}]", false));
@@ -53,7 +53,7 @@ public sealed partial class PlaygroundEditorTests
     [Fact]
     public void Complete_FieldsComeFromTheEditorsData()
     {
-        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        var bridge = new EditorBridge(PlaygroundTestAssets.All, (_, _) => Task.CompletedTask);
 
         using var json = JsonDocument.Parse(bridge.Complete("Dear {{ customer.", 17, """[{ "customer": { "name": "Ada" } }]""", false));
 
@@ -62,11 +62,11 @@ public sealed partial class PlaygroundEditorTests
     }
 
     [Fact]
-    public void Diagnose_GivesTemplateAndDataDiagnosticsAsJson()
+    public async Task Diagnose_GivesTemplateAndDataDiagnosticsAsJson()
     {
-        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        var bridge = new EditorBridge(PlaygroundTestAssets.All, (_, _) => Task.CompletedTask);
 
-        using var json = JsonDocument.Parse(bridge.Diagnose("# Quote\n\n:::table rowsfrom=lines\n| A |\n|---|\n| {{ a }} |\n:::\n", "[\n  { \"a\": 1 }\n"));
+        using var json = JsonDocument.Parse(await bridge.Diagnose("# Quote\n\n:::table rowsfrom=lines\n| A |\n|---|\n| {{ a }} |\n:::\n", "[\n  { \"a\": 1 }\n"));
 
         var items = json.RootElement.EnumerateArray().ToList();
         Assert.Equal(2, items.Count);
@@ -76,11 +76,11 @@ public sealed partial class PlaygroundEditorTests
     }
 
     [Fact]
-    public void Diagnose_GivesRangesAndFixes_ForQuickActions()
+    public async Task Diagnose_GivesRangesAndFixes_ForQuickActions()
     {
-        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        var bridge = new EditorBridge(PlaygroundTestAssets.All, (_, _) => Task.CompletedTask);
 
-        using var json = JsonDocument.Parse(bridge.Diagnose("Total: {{ total | currncy:EUR }}\n", "[{}]"));
+        using var json = JsonDocument.Parse(await bridge.Diagnose("Total: {{ total | currncy:EUR }}\n", "[{}]"));
 
         var item = Assert.Single(json.RootElement.EnumerateArray());
         var range = item.GetProperty("range");
@@ -93,11 +93,11 @@ public sealed partial class PlaygroundEditorTests
     }
 
     [Fact]
-    public void Diagnose_DataDiagnostics_HaveNoRange()
+    public async Task Diagnose_DataDiagnostics_HaveNoRange()
     {
-        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        var bridge = new EditorBridge(PlaygroundTestAssets.All, (_, _) => Task.CompletedTask);
 
-        using var json = JsonDocument.Parse(bridge.Diagnose("# T\n", "[\n  { \"a\": 1 }\n"));
+        using var json = JsonDocument.Parse(await bridge.Diagnose("# T\n", "[\n  { \"a\": 1 }\n"));
 
         var item = Assert.Single(json.RootElement.EnumerateArray());
         Assert.Equal(JsonValueKind.Null, item.GetProperty("range").ValueKind);
@@ -105,22 +105,27 @@ public sealed partial class PlaygroundEditorTests
     }
 
     [Fact]
-    public void Diagnose_EverySample_HasNoErrors()
+    public async Task Diagnose_EverySample_HasNoErrors()
     {
-        var bridge = new EditorBridge((_, _) => Task.CompletedTask);
+        // No font is fetched yet: Diagnose fetches the template's fonts before it reports, as in the browser.
+        var fetched = new List<string>();
+        var bridge = new EditorBridge(PlaygroundTestAssets.Fetching(fetched), (_, _) => Task.CompletedTask);
 
-        Assert.All(Samples.All, sample =>
+        foreach (var sample in Samples.All)
         {
-            using var json = JsonDocument.Parse(bridge.Diagnose(sample.Template, sample.Data));
+            using var json = JsonDocument.Parse(await bridge.Diagnose(sample.Template, sample.Data));
             Assert.DoesNotContain(json.RootElement.EnumerateArray(), item => item.GetProperty("severity").GetString() == "error");
-        });
+        }
+
+        Assert.Contains("Lato-Regular.ttf", fetched);
+        Assert.Equal(fetched.Distinct().Count(), fetched.Count);
     }
 
     [Fact]
     public async Task TextChanged_PassesTheTextOn()
     {
         (string, string)? received = null;
-        var bridge = new EditorBridge((template, data) =>
+        var bridge = new EditorBridge(PlaygroundTestAssets.All, (template, data) =>
         {
             received = (template, data);
             return Task.CompletedTask;

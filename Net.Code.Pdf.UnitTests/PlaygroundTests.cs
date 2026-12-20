@@ -43,7 +43,7 @@ public sealed partial class PlaygroundTests
 
         for (var record = 0; record < records; record++)
         {
-            var result = PlaygroundRenderer.Render(sample.Template, sample.Data, record, conformance);
+            var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, sample.Template, sample.Data, record, conformance);
 
             Assert.True(result.Succeeded, result.Error);
             Assert.Equal(records, result.RecordCount);
@@ -55,8 +55,9 @@ public sealed partial class PlaygroundTests
     public void Samples_IncludeTheQuoteInvoiceAndTypography_WithTheirAssets()
     {
         Assert.Equal(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison", "vandam"], Samples.All.Select(sample => sample.Name));
-        Assert.Contains("Lato-Regular.ttf", Samples.Assets.Keys);
-        Assert.Contains("JetBrainsMono-Regular.ttf", Samples.Assets.Keys);
+        Assert.Contains("Lato-Regular.ttf", Samples.FontNames);
+        Assert.Contains("JetBrainsMono-Regular.ttf", Samples.FontNames);
+        Assert.DoesNotContain(Samples.Assets.Keys, name => name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("mark.svg", Samples.Assets.Keys);
         Assert.Contains("logo.png", Samples.Assets.Keys);
         Assert.All(Samples.All, sample => Assert.DoesNotContain('\r', sample.Template + sample.Data));
@@ -67,7 +68,7 @@ public sealed partial class PlaygroundTests
     {
         var quote = Samples.Find("quote")!;
 
-        var result = PlaygroundRenderer.Render(quote.Template, quote.Data, 0, PdfConformance.PdfA3B);
+        var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, quote.Template, quote.Data, 0, PdfConformance.PdfA3B);
 
         Assert.False(result.Succeeded);
         Assert.Contains("embedded", result.Error, StringComparison.Ordinal);
@@ -76,7 +77,7 @@ public sealed partial class PlaygroundTests
     [Fact]
     public void Render_ObjectData_IsOneRecord()
     {
-        var result = PlaygroundRenderer.Render("# Hello {{ name }}", """{ "name": "World" }""", 0, PdfConformance.None);
+        var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# Hello {{ name }}", """{ "name": "World" }""", 0, PdfConformance.None);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(1, result.RecordCount);
@@ -89,7 +90,7 @@ public sealed partial class PlaygroundTests
     [InlineData("[1, 2]")]
     public void Render_InvalidData_GivesADataMessage(string data)
     {
-        var result = PlaygroundRenderer.Render("# Hello", data, 0, PdfConformance.None);
+        var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# Hello", data, 0, PdfConformance.None);
 
         Assert.False(result.Succeeded);
         Assert.StartsWith("Data:", result.Error, StringComparison.Ordinal);
@@ -98,7 +99,7 @@ public sealed partial class PlaygroundTests
     [Fact]
     public void Render_TemplateError_GivesTheLibraryMessageWithTheLine()
     {
-        var result = PlaygroundRenderer.Render("# Hello\n\n{{ missing }}", "[{}]", 0, PdfConformance.None);
+        var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# Hello\n\n{{ missing }}", "[{}]", 0, PdfConformance.None);
 
         Assert.False(result.Succeeded);
         Assert.Contains("line 3", result.Error, StringComparison.Ordinal);
@@ -108,7 +109,7 @@ public sealed partial class PlaygroundTests
     [Fact]
     public void Render_RecordIndexOutOfRange_IsClamped()
     {
-        var result = PlaygroundRenderer.Render("# {{ n }}", """[{ "n": 1 }, { "n": 2 }]""", 9, PdfConformance.None);
+        var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# {{ n }}", """[{ "n": 1 }, { "n": 2 }]""", 9, PdfConformance.None);
 
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(2, result.RecordCount);
@@ -158,6 +159,45 @@ public sealed partial class PlaygroundTests
         Assert.Equal(new PlaygroundLink(), PlaygroundLink.Parse(query));
     }
 
+    [Fact]
+    public async Task Preview_FetchesTheTemplatesFontsOnce_AndOnlyThose()
+    {
+        var fetched = new List<string>();
+        var assets = PlaygroundTestAssets.Fetching(fetched);
+        var invoice = Samples.Find("invoice")!;
+
+        var first = await PlaygroundRenderer.PreviewAsync(assets, invoice.Template, invoice.Data, 0, PdfConformance.None);
+        var again = await PlaygroundRenderer.PreviewAsync(assets, invoice.Template, invoice.Data, 0, PdfConformance.None);
+
+        Assert.Null(first.Error);
+        Assert.Null(again.Error);
+        Assert.NotEmpty(fetched);
+        Assert.All(fetched, name => Assert.StartsWith("Lato-", name, StringComparison.Ordinal));
+        Assert.Equal(fetched.Distinct().Count(), fetched.Count);
+    }
+
+    [Fact]
+    public async Task Preview_AFontThatCantBeFetched_IsReportedMissing_AndNotAskedForAgain()
+    {
+        var fetched = new List<string>();
+        var assets = new PlaygroundAssets(
+            Samples.Assets,
+            ["Lato-Regular.ttf"],
+            (name, _) =>
+            {
+                fetched.Add(name);
+                return Task.FromException<byte[]>(new HttpRequestException("offline"));
+            });
+        const string Template = "---\nfonts:\n  Lato:\n    regular: Lato-Regular.ttf\ntheme:\n  fontName: Lato\n---\n# Hello\n";
+
+        var first = await PlaygroundRenderer.PreviewAsync(assets, Template, "[{}]", 0, PdfConformance.None);
+        var again = await PlaygroundRenderer.PreviewAsync(assets, Template, "[{}]", 0, PdfConformance.None);
+
+        Assert.Contains("Lato-Regular.ttf", first.Error, StringComparison.Ordinal);
+        Assert.NotNull(again.Error);
+        Assert.Equal(["Lato-Regular.ttf"], fetched);
+    }
+
     [Theory]
     [InlineData("../fonts/Lato-Regular.ttf", true)]
     [InlineData("..\\..\\fonts\\Lato-Bold.ttf", true)]
@@ -165,7 +205,7 @@ public sealed partial class PlaygroundTests
     [InlineData("assets/unknown.png", false)]
     public void Assets_ResolveByFileName(string path, bool found)
     {
-        var provider = new FileNameAssetProvider(Samples.Assets);
+        var provider = PlaygroundTestAssets.All;
 
         Assert.Equal(found, provider.TryOpen(path, out var stream));
         stream?.Dispose();
@@ -181,8 +221,8 @@ public sealed partial class PlaygroundTests
 
         for (var record = 0; record < records; record++)
         {
-            var preview = PlaygroundRenderer.Preview(sample.Template, sample.Data, record, conformance, cache);
-            var pdf = PlaygroundRenderer.Render(sample.Template, sample.Data, record, conformance);
+            var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, sample.Template, sample.Data, record, conformance, cache);
+            var pdf = PlaygroundRenderer.Render(PlaygroundTestAssets.All, sample.Template, sample.Data, record, conformance);
 
             Assert.True(preview.Succeeded, preview.Error);
             Assert.Equal(records, preview.RecordCount);
@@ -216,7 +256,7 @@ public sealed partial class PlaygroundTests
     public void Preview_TextsCarryTheirTemplateLineAndDataPaths()
     {
         var sample = Samples.Find("invoice")!;
-        var preview = PlaygroundRenderer.Preview(sample.Template, sample.Data, 0, PdfConformance.None);
+        var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, sample.Template, sample.Data, 0, PdfConformance.None);
 
         var texts = XDocument.Parse(preview.Preview!.Svg.Pages[0]).Descendants(Svg + "text").ToArray();
         var customerLine = sample.Template.Split('\n').ToList().FindIndex(line => line.StartsWith("{{ customer.name }}", StringComparison.Ordinal)) + 1;
@@ -229,7 +269,7 @@ public sealed partial class PlaygroundTests
     {
         const string Template = "---\nchecks:\n  - pages: { max: 1 }\n---\n| Name |\n| --- |\n| {{ name }} |\n";
 
-        var preview = PlaygroundRenderer.Preview(Template, """[{ "name": "Averyveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryverylongname" }]""", 0, PdfConformance.None);
+        var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, Template, """[{ "name": "Averyveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryverylongname" }]""", 0, PdfConformance.None);
 
         Assert.True(preview.Succeeded, preview.Error);
         var overflow = Assert.Single(preview.Preview!.Report.Events, e => e.Type == LayoutEventType.Overflow);
@@ -241,7 +281,7 @@ public sealed partial class PlaygroundTests
     [Fact]
     public void Preview_TemplateError_GivesTheLibraryMessage()
     {
-        var preview = PlaygroundRenderer.Preview(":::columns\n", "[{}]", 0, PdfConformance.None);
+        var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, ":::columns\n", "[{}]", 0, PdfConformance.None);
 
         Assert.False(preview.Succeeded);
         Assert.Contains("line 1", preview.Error, StringComparison.Ordinal);

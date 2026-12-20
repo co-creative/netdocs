@@ -25,16 +25,18 @@ internal static class PlaygroundRenderer
 {
     public const string TemplateName = "template.md";
 
-    private static readonly FileNameAssetProvider Assets = new(Samples.Assets);
-
     /// <summary>
     /// Renders record <paramref name="recordIndex"/> (counted from 0) of <paramref name="data"/> as a PDF: a JSON
     /// array of records, or a single object. Never throws for bad input: the result carries the message. The playground
     /// calls it only on demand (the PDF tab, Download).
     /// </summary>
-    public static PlaygroundResult Render(string template, string data, int recordIndex, PdfConformance conformance)
+    public static Task<PlaygroundResult> RenderAsync(PlaygroundAssets assets, string template, string data, int recordIndex, PdfConformance conformance) =>
+        assets.WithFontsAsync(() => Render(assets, template, data, recordIndex, conformance));
+
+    /// <summary>As <see cref="RenderAsync"/>, with the fonts <paramref name="assets"/> has now.</summary>
+    public static PlaygroundResult Render(PlaygroundAssets assets, string template, string data, int recordIndex, PdfConformance conformance)
     {
-        var (pdf, error, count) = WithRecord(template, data, recordIndex, (parsed, record) =>
+        var (pdf, error, count) = WithRecord(assets, template, data, recordIndex, (parsed, record) =>
             parsed.Render(record, new RenderSettings { Conformance = conformance }));
         return new PlaygroundResult(pdf, error, count);
     }
@@ -44,15 +46,20 @@ internal static class PlaygroundRenderer
     /// every text, the declared fonts' faces written once, kept in <paramref name="fontCache"/> between previews), the
     /// layout events and the check results. Never throws for bad input: the result carries the message.
     /// </summary>
-    public static PlaygroundPreview Preview(string template, string data, int recordIndex, PdfConformance conformance, SvgFontFaceCache? fontCache = null)
+    public static Task<PlaygroundPreview> PreviewAsync(PlaygroundAssets assets, string template, string data, int recordIndex, PdfConformance conformance, SvgFontFaceCache? fontCache = null) =>
+        assets.WithFontsAsync(() => Preview(assets, template, data, recordIndex, conformance, fontCache));
+
+    /// <summary>As <see cref="PreviewAsync"/>, with the fonts <paramref name="assets"/> has now.</summary>
+    public static PlaygroundPreview Preview(PlaygroundAssets assets, string template, string data, int recordIndex, PdfConformance conformance, SvgFontFaceCache? fontCache = null)
     {
         var options = new SvgPaintOptions { SourceAttributes = true, SharedFonts = true, FontCache = fontCache };
-        var (preview, error, count) = WithRecord(template, data, recordIndex, (parsed, record) =>
+        var (preview, error, count) = WithRecord(assets, template, data, recordIndex, (parsed, record) =>
             parsed.Preview(record, new RenderSettings { Conformance = conformance }, options));
         return new PlaygroundPreview(preview, error, count);
     }
 
     private static (T? Result, string? Error, int RecordCount) WithRecord<T>(
+        PlaygroundAssets assets,
         string template,
         string data,
         int recordIndex,
@@ -87,7 +94,7 @@ internal static class PlaygroundRenderer
             var index = Math.Clamp(recordIndex, 0, records.Length - 1);
             try
             {
-                var parsed = DocumentTemplate.Parse(template, new TemplateOptions { Name = TemplateName, Assets = Assets });
+                var parsed = DocumentTemplate.Parse(template, new TemplateOptions { Name = TemplateName, Assets = assets });
                 return (render(parsed, records[index]), null, records.Length);
             }
             catch (DocumentTemplateException e)

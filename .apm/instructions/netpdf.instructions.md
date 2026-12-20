@@ -38,7 +38,8 @@ co-creative rules so that onboarding later is a small step.
     `docs/` into `_site/`, failing on pages missing from `docs/site.json` and on broken links. Not packable.
   - `Net.Code.Pdf.Playground/`: the Blazor WebAssembly playground on the site (`/playground/`), modelled on graph's:
     template and JSON editors (CodeMirror 6 with completion, markers and an Insert menu; `wwwroot/js/editors.js`),
-    samples embedded from `example/` (assets resolved by file name), PDF preview, share links. Not packable; styled
+    samples embedded from `example/` (assets resolved by file name; fonts served as files in `fonts/` with their
+    licences, fetched the first time a template uses one: `PlaygroundAssets`), PDF preview, share links. Not packable; styled
     by the site's `assets/site.css`. Every sample must render (`PlaygroundTests`). The editor bundle
     `wwwroot/lib/codemirror/editor.js` (with `LICENSES.txt`) is committed and built by `tools/playground-editor/`
     (`build.sh`: pinned npm packages, MIT only; rebuild and commit it after changing the versions).

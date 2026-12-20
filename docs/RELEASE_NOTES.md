@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Playground: fonts are no longer part of the app's download (about 2.7 MB less). They are served as files with
+  their licences and fetched the first time a template uses one.
 - MCP: `complete` on a brand file (`.yml`, `.yaml`) offers the keys a brand takes (`page`, `fonts`, `theme`,
   `defaults`, `culture`, `locked`) and their values.
 - Breaking: `template snapshot` reports the approved pages of records no longer in the data as `removed`, and

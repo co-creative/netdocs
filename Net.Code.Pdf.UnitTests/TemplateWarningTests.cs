@@ -262,7 +262,7 @@ public sealed class TemplateWarningTests
         {
             var parsed = DocumentTemplate.Parse(
                 sample.Template,
-                new TemplateOptions { Name = sample.Name, Assets = new Net.Code.Pdf.Playground.FileNameAssetProvider(Net.Code.Pdf.Playground.Samples.Assets) });
+                new TemplateOptions { Name = sample.Name, Assets = PlaygroundTestAssets.All });
             Assert.True(parsed.Warnings.Count == 0, $"{sample.Name}: {string.Join("\n", parsed.Warnings)}");
         });
     }

@@ -6,6 +6,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject PlaygroundAssets PlaygroundAssets
 
 <PageTitle>Playground · Net.Code.Pdf</PageTitle>
 
@@ -88,7 +89,7 @@
 
     <p class="assets">
       Ctrl+Space completes keys, directives, attributes, fields and filters; Insert adds a block, Tab moves through its
-      fields. Fonts and images you can use: @string.Join(", ", Samples.Assets.Keys) (any path ending in one of these
+      fields. Fonts and images you can use: @string.Join(", ", PlaygroundAssets.Names) (any path ending in one of these
       names), the standard fonts Helvetica, Times and Courier, and <code>data:</code> URI images.
       <a href="../templating/template-format.html">Template format</a>
     </p>
@@ -236,7 +237,7 @@
     private bool _insertOpen;
     private ElementReference _insertButton;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         var link = PlaygroundLink.Parse(new Uri(Navigation.Uri).Query);
         if (link.Template is not null)
@@ -252,7 +253,7 @@
         _record = link.Record;
         _conformance = link.Conformance;
         _comments = [.. link.Comments ?? []];
-        Preview();
+        await PreviewAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -276,12 +277,17 @@
 
     // One layout per change: the SVG pages, the layout events and the check results. The PDF is rendered only for the
     // PDF tab and Download.
-    private void Preview()
+    private async Task PreviewAsync()
     {
-        _version++;
+        var version = ++_version;
         var watch = Stopwatch.StartNew();
-        var result = PlaygroundRenderer.Preview(_template, _data, _record - 1, _conformance, _fontCache);
+        var result = await PlaygroundRenderer.PreviewAsync(PlaygroundAssets, _template, _data, _record - 1, _conformance, _fontCache);
         watch.Stop();
+        if (version != _version)
+        {
+            // A newer edit started its own preview while this one waited for fonts.
+            return;
+        }
 
         _recordCount = result.RecordCount;
         _record = Math.Clamp(_record, 1, Math.Max(1, _recordCount));
@@ -469,7 +475,7 @@
 
     private async Task PreviewAndRemember()
     {
-        Preview();
+        await PreviewAsync();
         StateHasChanged();
         await Js("playground.setQuery", Query());
     }
@@ -494,7 +500,7 @@
     // The PDF tab renders the PDF of the current text once; an edit marks it out of date instead of rendering again.
     private async Task RefreshPdf()
     {
-        var result = PlaygroundRenderer.Render(_template, _data, _record - 1, _conformance);
+        var result = await PlaygroundRenderer.RenderAsync(PlaygroundAssets, _template, _data, _record - 1, _conformance);
         if (result.Pdf is { } pdf)
         {
             _pdfVersion = _version;
@@ -510,7 +516,7 @@
     // Renders the PDF of the text the preview shows, when the user asks for it.
     private async Task Download()
     {
-        var result = PlaygroundRenderer.Render(_template, _data, _record - 1, _conformance);
+        var result = await PlaygroundRenderer.RenderAsync(PlaygroundAssets, _template, _data, _record - 1, _conformance);
         if (result.Pdf is { } pdf)
         {
             await Js("playground.save", (_sample ?? "document") + ".pdf", pdf, "application/pdf");
@@ -616,7 +622,7 @@
     // the page loads.
     private async Task CreateEditors()
     {
-        _bridge = DotNetObjectReference.Create(new EditorBridge(EditorTextChanged));
+        _bridge = DotNetObjectReference.Create(new EditorBridge(PlaygroundAssets, EditorTextChanged));
         _previewBridge = DotNetObjectReference.Create(new PreviewBridge(CommentAdded));
         try
         {

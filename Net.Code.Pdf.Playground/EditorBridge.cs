@@ -11,15 +11,24 @@ namespace Net.Code.Pdf.Playground;
 /// language service, and the edited text. Results go to JavaScript as JSON text written here, so publishing with
 /// trimming can't drop a property.
 /// </summary>
-public sealed class EditorBridge(Func<string, string, Task> textChanged)
+public sealed class EditorBridge
 {
-    private readonly TemplateLanguageService _service = new(
-        new TemplateOptions { Name = PlaygroundRenderer.TemplateName, Assets = new FileNameAssetProvider(Samples.Assets) },
-        Samples.Assets.Keys);
+    private readonly PlaygroundAssets _assets;
+    private readonly Func<string, string, Task> _textChanged;
+    private readonly TemplateLanguageService _service;
+
+    internal EditorBridge(PlaygroundAssets assets, Func<string, string, Task> textChanged)
+    {
+        _assets = assets;
+        _textChanged = textChanged;
+        _service = new TemplateLanguageService(
+            new TemplateOptions { Name = PlaygroundRenderer.TemplateName, Assets = assets },
+            assets.Names);
+    }
 
     /// <summary>The editors' text changed (typed, pasted, a snippet).</summary>
     [JSInvokable]
-    public Task TextChanged(string template, string data) => textChanged(template, data);
+    public Task TextChanged(string template, string data) => _textChanged(template, data);
 
     /// <summary>
     /// The completions at <paramref name="offset"/> (UTF-16, as CodeMirror counts) of the template, as a JSON array of
@@ -58,9 +67,10 @@ public sealed class EditorBridge(Func<string, string, Task> textChanged)
     /// offered as quick actions.
     /// </summary>
     [JSInvokable]
-    public string Diagnose(string template, string data)
+    public async Task<string> Diagnose(string template, string data)
     {
-        var diagnostics = _service.Diagnose(template, data);
+        // The template's fonts are fetched first, so a font that is only not here yet isn't reported missing.
+        var diagnostics = await _assets.WithFontsAsync(() => _service.Diagnose(template, data));
         return Write(writer =>
         {
             writer.WriteStartArray();
