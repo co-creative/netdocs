@@ -5,25 +5,28 @@
 ## 2. SVG preview and source navigation
 
 - [x] 2.0 SVG painter option for shared `@font-face` rules; the live preview shows SVG pages updated in place (scroll kept); PDF tab and Download render on demand; standard-font note (`SvgPaintOptions.SharedFonts` with stable `np-` family names and `SvgFontFaceCache`; `DocumentTemplate.Preview` gives pages, layout report and checks from one layout)
-- [ ] 2.1 Click to line, line to highlight in the preview (`preview.js`)
-- [ ] 2.2 Events and checks panel with navigation
-- [ ] 2.3 Pinned comments (draw box, capture lines and paths), in share links
+- [x] 2.1 Click to line, line to highlight in the preview (`preview.js`)
+- [x] 2.2 Events and checks panel with navigation
+- [x] 2.3 Pinned comments (draw box, capture lines and paths), in share links
 - [x] 2.4 "Copy for agent" and "Download review.json" (owner supplied both; downloaded JSON matches the copied comment)
 - [x] 2.5 `PlaygroundTests`: every sample renders in the SVG preview with the same page count and text per page as its PDF; comment round-trip through a share link
 
 Checked by hand in Edge on Windows on the published playground (2026-12-19): in-place update with the scroll kept,
-click to line, the PDF tab and Download, and "Copy for agent" work (2.0 done). Still to check: the cursor-line
-highlight (2.1), the events and checks panel (2.2). The owner confirmed pinning works;
+click to line, the PDF tab and Download, and "Copy for agent" work (2.0 done). The owner checked the rest on
+2026-12-20: the cursor-line highlight (2.1), the events and checks panel (2.2), pinned comments with two clicks,
+Escape and dragging, and the share-link round trip (2.3, F.1), and the preview latency (F.2). The comment badges'
+numbers were drawn with the site theme's icon stroke; `app.css` now sets `stroke: none` on them
+(`CommentBadge_DoesNotTakeTheThemesIconStroke`). The owner confirmed pinning works;
 the earlier report that it was broken was mistaken. The Claude in Chrome extension can't reach `localhost` or the Pages site (organization policy), so these
 checks are manual.
 
 ## Follow-ups
 
-- [ ] F.1 Two-click selection, Escape and dragging are implemented and covered by `preview.test.cjs`; verify them in a
+- [x] F.1 Two-click selection, Escape and dragging are implemented and covered by `preview.test.cjs`; verify them in a
   browser and check the share-link round trip (2.3). The owner supplied a matching `review.json` and copied comment.
-- [ ] F.2 Preview latency: reduced the fixed wait after typing from 400 ms to 150 ms. Measure the "N pages in X ms"
+- [x] F.2 Preview latency: reduced the fixed wait after typing from 400 ms to 150 ms. Measure the "N pages in X ms"
   status and re-check the perceived latency in the browser; investigate render time if it remains slow.
-- [ ] F.3 Fixed: the site theme's `svg { fill: none; stroke: currentColor; stroke-width: 2 }` outlined every glyph of the
+- [x] F.3 Fixed: the site theme's `svg { fill: none; stroke: currentColor; stroke-width: 2 }` outlined every glyph of the
   preview; `app.css` resets the sheet's paint (`PreviewSheet_ResetsTheThemesIconPaint`). Listed so the history is here.
 
 Found while applying the other changes of this session (not part of this change; each needs its own fix or change):
