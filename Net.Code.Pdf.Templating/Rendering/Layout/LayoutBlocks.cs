@@ -21,6 +21,12 @@ internal readonly record struct TextStyle(double FontSize, bool Bold, bool Itali
 internal sealed record FramePosition(double Left, double Top, double? Width, double? Height, bool Border, double Padding);
 
 /// <summary>
+/// A frame around a paragraph in the flow (points): padding on every side and an optional border, drawn once per page
+/// the paragraph is on.
+/// </summary>
+internal sealed record FlowFrame(bool Border, double Padding);
+
+/// <summary>
 /// A block of the bound document with its defaults resolved and lengths in points: the typed input of the layout
 /// engine. <see cref="Index"/> is the block's position in <see cref="DocumentTemplateSpec.Blocks"/>, for errors.
 /// </summary>
@@ -78,6 +84,12 @@ internal sealed record TextBlock(
 {
     /// <summary>The heading level (1 to 6), or 0 for a paragraph.</summary>
     public int HeadingLevel { get; init; }
+
+    /// <summary>The frame of a paragraph in the flow (<c>border</c>, <c>padding</c> without a position), or null.</summary>
+    public FlowFrame? Frame { get; init; }
+
+    /// <summary>The frame's padding, or 0.</summary>
+    public double FramePadding => Frame?.Padding ?? 0;
 }
 
 /// <summary>A table column; the header cell's spans already carry the header row's bold face.</summary>
@@ -290,7 +302,10 @@ internal static class LayoutBlockMapper
                 ParseAlignment(block.Alignment),
                 ParagraphSpaceAfter,
                 KeepTogether: false,
-                MapPosition(block));
+                MapPosition(block))
+            {
+                Frame = MapFlowFrame(block)
+            };
         }
 
         if (Is(block, DocumentBlockTypes.Table))
@@ -377,6 +392,14 @@ internal static class LayoutBlockMapper
                 new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code),
                 span.Link) { Segments = span.Segments }).ToArray()
             : [new StyledText(text ?? string.Empty, style.Face)];
+
+    private static FlowFrame? MapFlowFrame(DocumentBlockSpec block)
+    {
+        var padding = Math.Max(0, block.PaddingCm ?? 0) * PointsPerCentimeter;
+        return block.LeftCm is null || block.TopCm is null
+            ? block.Border == true || padding > 0 ? new FlowFrame(block.Border == true, padding) : null
+            : null;
+    }
 
     private static FramePosition? MapPosition(DocumentBlockSpec block)
     {

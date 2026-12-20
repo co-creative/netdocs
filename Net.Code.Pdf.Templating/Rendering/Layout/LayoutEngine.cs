@@ -816,8 +816,9 @@ internal static class LayoutEngine
                     }
                     case TextBlock paragraph:
                     {
-                        var (lines, metrics) = MeasureText(paragraph, FrameOf(paragraph).Width);
-                        return lines.Count == 0 ? null : total + metrics.LineHeight;
+                        var padding = paragraph.FramePadding;
+                        var (lines, metrics) = MeasureText(paragraph, Math.Max(1, FrameOf(paragraph).Width - (2 * padding)));
+                        return lines.Count == 0 ? null : total + padding + metrics.LineHeight;
                     }
                     case TableBlock table:
                         return total + MeasureTableStart(table, FrameOf(table).Width);
@@ -866,10 +867,11 @@ internal static class LayoutEngine
 
         private void AddFlowText(TextBlock block, double? keepWithNext)
         {
-            var (lines, metrics) = MeasureText(block, _frameWidth);
+            var padding = block.FramePadding;
+            var (lines, metrics) = MeasureText(block, Math.Max(1, _frameWidth - (2 * padding)));
             var lineHeight = metrics.LineHeight;
 
-            if (lines.Count != 0 && lineHeight > ContentHeight + Tolerance)
+            if (lines.Count != 0 && lineHeight + (2 * padding) > ContentHeight + Tolerance)
             {
                 throw new InvalidOperationException(
                     $"blocks[{block.Index}] text at {block.Style.FontSize:0.##} pt has lines {lineHeight / Cm:0.##} cm " +
@@ -880,7 +882,7 @@ internal static class LayoutEngine
             // an empty page (otherwise moving wouldn't help); paragraphs split between lines.
             if (block.KeepTogether && !AtPageTop)
             {
-                var alone = lines.Count * lineHeight;
+                var alone = (lines.Count * lineHeight) + (2 * padding);
                 var needed = keepWithNext is { } withNext && withNext <= ContentHeight + Tolerance
                     ? withNext
                     : alone;
@@ -895,10 +897,19 @@ internal static class LayoutEngine
             var linesOnPage = 0;
             var firstPart = true;
             var lastLineBox = default(LayoutBox);
+            // A framed paragraph: each page's part is padded and, with a border, framed on its page.
+            var partTop = _cursor;
+            var partAtPageTop = AtPageTop;
+            _cursor += padding;
             foreach (var line in lines)
             {
-                if (!AtPageTop && _cursor + lineHeight > _bottom + Tolerance)
+                if (!(partAtPageTop && linesOnPage == 0) && _cursor + lineHeight + padding > _bottom + Tolerance)
                 {
+                    if (linesOnPage > 0)
+                    {
+                        CloseFlowFramePart(block, partTop, padding);
+                    }
+
                     if (!block.KeepTogether && firstPart && linesOnPage == 1 && lines.Count > 1)
                     {
                         _events.Add(new LayoutEvent(
@@ -913,12 +924,15 @@ internal static class LayoutEngine
                     NewPage(PageBreakCause.Content);
                     firstPart = linesOnPage == 0 && firstPart;
                     linesOnPage = 0;
+                    partTop = _cursor;
+                    partAtPageTop = true;
+                    _cursor += padding;
                 }
 
-                var box = new LayoutBox(_frameLeft, _cursor, _frameWidth, lineHeight);
+                var box = new LayoutBox(_frameLeft + padding, _cursor, Math.Max(1, _frameWidth - (2 * padding)), lineHeight);
                 Extend(box.X, box.Y, box.Width, box.Height);
                 Placed(block, _cursor, _cursor + lineHeight, _cursor + metrics.Ascent);
-                PlaceLine(line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft, _cursor, RgbColor.Black, _accent);
+                PlaceLine(line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft + padding, _cursor, RgbColor.Black, _accent);
                 if (line.Overflow)
                 {
                     Overflow(box, line.OverflowPath, "A word is broken because it doesn't fit the line.");
@@ -940,7 +954,24 @@ internal static class LayoutEngine
                     "The last line of a paragraph is alone at the top of the page."));
             }
 
+            CloseFlowFramePart(block, partTop, padding);
             _cursor += block.SpaceAfter;
+        }
+
+        /// <summary>Ends the current page's part of a framed paragraph: its bottom padding, then its border.</summary>
+        private void CloseFlowFramePart(TextBlock block, double partTop, double padding)
+        {
+            if (block.Frame is null)
+            {
+                return;
+            }
+
+            _cursor += padding;
+            Extend(_frameLeft, partTop, _frameWidth, _cursor - partTop);
+            if (block.Frame.Border)
+            {
+                Emit(new RectangleItem(_frameLeft, partTop, _frameWidth, _cursor - partTop, null, RgbColor.Black, FrameBorderWidth));
+            }
         }
 
         private void AddPositionedText(TextBlock block, FramePosition position)

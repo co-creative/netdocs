@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `:::paragraph border=true padding=...` without a position draws its frame in the flow (it was ignored).
 - Breaking: a `:::paragraph` whose placeholders all bind to empty text draws nothing for that record, as a Markdown
   paragraph does, instead of failing the record ("blocks[n].text is required"). A `:::paragraph` without any text in
   the template now fails parsing at its line.

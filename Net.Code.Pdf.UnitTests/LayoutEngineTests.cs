@@ -315,6 +315,39 @@ public sealed class LayoutEngineTests
     }
 
     [Fact]
+    public void FlowParagraph_WithBorderAndPadding_IsFramedInTheFlow()
+    {
+        var plain = Layout(Paragraph("Plain"));
+        var document = Layout(
+            new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = "Boxed", Border = true, PaddingCm = 0.2 },
+            Paragraph("After"));
+
+        var left = Assert.Single(BodyRuns(plain)).X;
+        var top = Assert.Single(BodyRuns(plain)).Baseline - 8;
+        var frame = Assert.Single(document.Pages[0].Items.OfType<RectangleItem>());
+        var runs = BodyRuns(document).ToArray();
+        Assert.Equal(left, frame.X, 6);
+        Assert.Equal(top, frame.Top, 6);
+        Assert.Equal(left + (0.2 * Cm), runs[0].X, 6);
+        Assert.Equal(top + (0.2 * Cm) + 8, runs[0].Baseline, 6);
+        Assert.True(runs[1].Baseline - 8 >= frame.Top + frame.Height, "the next paragraph starts below the frame");
+    }
+
+    [Fact]
+    public void FlowParagraph_WithBorder_SplitAcrossPages_IsFramedOnEachPage()
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 120).Select(i => $"line {i}"));
+        var document = Layout(new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = text, Border = true });
+
+        Assert.True(document.Pages.Count > 1);
+        foreach (var page in document.Pages)
+        {
+            var frame = Assert.Single(page.Items.OfType<RectangleItem>());
+            Assert.All(BodyRuns(page), run => Assert.InRange(run.Baseline, frame.Top, frame.Top + frame.Height));
+        }
+    }
+
+    [Fact]
     public void PositionedFrame_DrawsBorderAndInsetsTextByThePadding()
     {
         var document = Layout(new DocumentBlockSpec

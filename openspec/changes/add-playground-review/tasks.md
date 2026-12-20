@@ -35,7 +35,8 @@ Found while applying the other changes of this session (not part of this change;
   for paragraph blocks"); several examples record it in `*.known-cases.txt`.
   Fixed: such a paragraph draws nothing for that record, like a Markdown paragraph; a `:::paragraph` without text
   fails parsing. The examples' known cases now name the checks that catch the empty values.
-- [ ] F.5 `:::paragraph border=true padding=...` without a position validates but draws nothing; draw it or warn.
+- [x] F.5 `:::paragraph border=true padding=...` without a position validates but draws nothing; draw it or warn.
+  Fixed: drawn in the flow at the full width, padded, framed on every page it spans.
 - [ ] F.6 Format gaps seen in the brand examples: one text font per document (no heading font), text always black,
   no letterhead repeated on later pages and no first-page-only header/footer, no centred headings or cells, no lists
   or paragraphs from data and no nested `rowsFrom`, no line breaks in table cells, `:::if` can't test a string.

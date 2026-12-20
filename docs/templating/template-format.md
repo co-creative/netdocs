@@ -485,7 +485,9 @@ template's [checks](#checks) to require the value).
 
 Supported attributes:
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
-- `border`, `padding`/`paddingCm`
+- `border`, `padding`/`paddingCm`: a frame around the text. With `left` and `top` it is the positioned frame; without
+  them the paragraph stays in the flow, at the full width, with the padding on every side and the border around it
+  (a paragraph split across pages is framed on each page).
 - `fontSize`, `bold`, `italic`, `alignment`
 
 ### Image
