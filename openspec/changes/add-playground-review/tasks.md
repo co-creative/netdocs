@@ -37,9 +37,13 @@ Found while applying the other changes of this session (not part of this change;
   fails parsing. The examples' known cases now name the checks that catch the empty values.
 - [x] F.5 `:::paragraph border=true padding=...` without a position validates but draws nothing; draw it or warn.
   Fixed: drawn in the flow at the full width, padded, framed on every page it spans.
-- [ ] F.6 Format gaps seen in the brand examples: one text font per document (no heading font), text always black,
+- [x] F.6 Format gaps seen in the brand examples: one text font per document (no heading font), text always black,
   no letterhead repeated on later pages and no first-page-only header/footer, no centred headings or cells, no lists
   or paragraphs from data and no nested `rowsFrom`, no line breaks in table cells, `:::if` can't test a string.
+  Fixed in the OpenSpec change `extend-template-format`: `theme.headingFontName`, `textColor`, `headingColor`,
+  `defaults.heading.alignment`, `pages=all|following`, `theme.firstPageHeaderText`/`firstPageFooterText`, `:::each`
+  (with nested `rowsFrom`), `<br>` in cells, and string comparisons in conditions. Cells already align with the pipe
+  table's `:-:` and `-:`.
 - [x] F.7 Brand-file key completion (`CompleteBrand`) exists in the language service but no editor or MCP tool uses it.
   Fixed: the MCP `complete` tool uses it for `.yml`/`.yaml` files. The playground has no brand-file editor (brand
   files are assets there), so it has nothing to call it from.
