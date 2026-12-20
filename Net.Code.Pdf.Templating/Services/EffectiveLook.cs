@@ -21,12 +21,16 @@ internal static class EffectiveLook
         ("page.marginRightCm", Number(LayoutEngine.DefaultMarginCm)),
         ("theme.fontName", FontRegistry.DefaultFontName),
         ("theme.codeFontName", FontRegistry.DefaultCodeFontName),
+        ("theme.headingFontName", "(theme.fontName)"),
         ("theme.fontSize", Number(LayoutEngine.DefaultFontSize)),
+        ("theme.textColor", Hex(RgbColor.Black)),
+        ("theme.headingColor", "(theme.textColor)"),
         ("theme.accentColor", Hex(RgbColor.DefaultAccent)),
         ("theme.headerText", "(none)"),
         ("theme.footerText", "(none)"),
         ("theme.pageNumberText", LayoutEngine.DefaultPageNumberText),
         ("defaults.paragraph.alignment", "left"),
+        ("defaults.heading.alignment", "left"),
     ];
 
     /// <summary>

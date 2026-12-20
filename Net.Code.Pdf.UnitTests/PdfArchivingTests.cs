@@ -525,6 +525,30 @@ public sealed class PdfArchivingTests
     }
 
     [Fact]
+    public void StandardHeadingFont_AsPdfA2b_FailsNamingTheKey()
+    {
+        var template = DocumentTemplate.Parse(
+            """
+            ---
+            fonts:
+              Lato:
+                regular: ../fonts/Lato-Regular.ttf
+            theme:
+              fontName: Lato
+              headingFontName: Times
+            ---
+
+            # Quote
+            """,
+            InvoiceOptions());
+
+        var ex = Assert.Throws<DocumentTemplateException>(
+            () => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
+
+        Assert.Contains("theme.headingFontName 'Times' is the standard font", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LongTitleAndDescription_AreShortenedToThePdfAStringLimit()
     {
         var template = DocumentTemplate.Parse(

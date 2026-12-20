@@ -168,6 +168,8 @@ internal static class LayoutEngine
         private readonly ILayoutResources _resources;
         private readonly List<List<LaidOutItem>> _pages = [];
         private readonly RgbColor _accent;
+        private readonly RgbColor _text;
+        private readonly RgbColor _headingText;
         private readonly double _pageWidth;
         private readonly double _pageHeight;
         private readonly double _marginRight;
@@ -213,6 +215,8 @@ internal static class LayoutEngine
             _resources = resources;
             BaseFontSize = spec.Theme?.FontSize is > 0 ? spec.Theme.FontSize.Value : DefaultFontSize;
             _accent = RgbColor.ParseOrDefault(spec.Theme?.AccentColor, RgbColor.DefaultAccent);
+            _text = RgbColor.ParseOrDefault(spec.Theme?.TextColor, RgbColor.Black);
+            _headingText = RgbColor.ParseOrDefault(spec.Theme?.HeadingColor, _text);
 
             (_pageWidth, _pageHeight) = ResolvePageSize(spec.Page?.Size);
             var marginTop = (spec.Page?.MarginTopCm ?? DefaultMarginCm) * Cm;
@@ -603,7 +607,7 @@ internal static class LayoutEngine
                     // The marker is the item's label, before its body whatever was placed first.
                     var content = _node;
                     _node = ContainerNode(container, ContainerParent(block.Containers, level)).AddFirst(StructureRole.Lbl);
-                    Emit(new TextRun(marker, FontStyle.Regular, BaseFontSize, left + container.MarkerColumn - width, baseline, width, RgbColor.Black));
+                    Emit(new TextRun(marker, FontStyle.Regular, BaseFontSize, left + container.MarkerColumn - width, baseline, width, _text));
                     _node = content;
                 }
                 else if (container.Kind == DocumentContainerKind.Quote)
@@ -651,6 +655,8 @@ internal static class LayoutEngine
 
         private static FontStyle CodeStyle => new(Bold: false, Italic: false, Code: true);
 
+        private RgbColor TextColor(TextBlock block) => block.Style.Heading ? _headingText : _text;
+
         /// <summary>
         /// A code block: its source lines (tabs expanded) broken at the character that no longer fits, never justified.
         /// Each page's part gets the background, drawn before its text, and splits between lines.
@@ -687,7 +693,7 @@ internal static class LayoutEngine
                     if (text.Length != 0)
                     {
                         var lineTop = _cursor + CodePadding + (i * lineHeight);
-                        Emit(new TextRun(text, CodeStyle, block.FontSize, _frameLeft + CodePadding, lineTop + ascent, width, RgbColor.Black)
+                        Emit(new TextRun(text, CodeStyle, block.FontSize, _frameLeft + CodePadding, lineTop + ascent, width, _text)
                         {
                             Segments = segments,
                             LineTop = lineTop,
@@ -932,7 +938,7 @@ internal static class LayoutEngine
                 var box = new LayoutBox(_frameLeft + padding, _cursor, Math.Max(1, _frameWidth - (2 * padding)), lineHeight);
                 Extend(box.X, box.Y, box.Width, box.Height);
                 Placed(block, _cursor, _cursor + lineHeight, _cursor + metrics.Ascent);
-                PlaceLine(line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft + padding, _cursor, RgbColor.Black, _accent);
+                PlaceLine(line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft + padding, _cursor, TextColor(block), _accent);
                 if (line.Overflow)
                 {
                     Overflow(box, line.OverflowPath, "A word is broken because it doesn't fit the line.");
@@ -1015,7 +1021,7 @@ internal static class LayoutEngine
                     block.Style.FontSize,
                     position.Left + position.Padding,
                     top,
-                    RgbColor.Black,
+                    TextColor(block),
                     _accent);
                 if (lines[i].Overflow)
                 {
@@ -1190,7 +1196,7 @@ internal static class LayoutEngine
                     body ??= new StructureNode(StructureRole.TBody, tableNode);
                 }
 
-                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, RgbColor.Black, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex, body);
+                PlaceRow(table, rows[rowIndex], widths, FontStyle.Regular, fill, _text, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex, body);
                 partStart = false;
             }
 

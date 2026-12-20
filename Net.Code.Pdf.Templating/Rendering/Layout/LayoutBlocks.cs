@@ -12,9 +12,9 @@ internal enum TextAlignment
     Justify
 }
 
-internal readonly record struct TextStyle(double FontSize, bool Bold, bool Italic)
+internal readonly record struct TextStyle(double FontSize, bool Bold, bool Italic, bool Heading = false)
 {
-    public FontStyle Face => new(Bold, Italic);
+    public FontStyle Face => new(Bold, Italic, Heading: Heading);
 }
 
 /// <summary>An absolute position on the page (points from the top-left corner), outside the flow.</summary>
@@ -278,7 +278,7 @@ internal static class LayoutBlockMapper
                 3 => 12,
                 _ => 18
             };
-            var style = new TextStyle(size, block.Bold ?? true, block.Italic ?? false);
+            var style = new TextStyle(size, block.Bold ?? true, block.Italic ?? false, Heading: true);
             return new TextBlock(
                 index,
                 MapSpans(block, style),
@@ -389,7 +389,7 @@ internal static class LayoutBlockMapper
         spans is not null
             ? spans.Select(span => new StyledText(
                 span.Text,
-                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code),
+                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, style.Heading && !span.Code),
                 span.Link) { Segments = span.Segments }).ToArray()
             : [new StyledText(text ?? string.Empty, style.Face)];
 

@@ -31,6 +31,8 @@ internal sealed class MarkdownTemplateDefinition
 
     public string? DefaultParagraphAlignment { get; init; }
 
+    public string? DefaultHeadingAlignment { get; init; }
+
     /// <summary>The front matter <c>markdown</c> section: how newlines and blank lines render.</summary>
     public MarkdownSettings Markdown { get; init; } = MarkdownSettings.Default;
 

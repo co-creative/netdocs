@@ -594,6 +594,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     Text = text,
                     Spans = spans,
                     Level = headingNode.Level,
+                    Alignment = _definition.DefaultHeadingAlignment,
                     Containers = containers
                 });
                 blockLines.Add(headingNode.LineNumber);

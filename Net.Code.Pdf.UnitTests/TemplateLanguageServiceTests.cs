@@ -352,7 +352,7 @@ public sealed class TemplateLanguageServiceTests
         Assert.Contains(top, completion => completion is { Label: "data", Kind: CompletionKind.Key, Insert: "data:" });
         Assert.Contains(top, completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
-        Assert.Equal(["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
+        Assert.Equal(["fontName", "codeFontName", "headingFontName", "fontSize", "textColor", "headingColor", "accentColor", "headerText", "footerText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
         Assert.Equal(["alignment"], Labels("---\ndefaults:\n  paragraph:\n    |^|"));
         Assert.Equal(["none", "pdfa-2b", "pdfa-3b"], Labels("---\nconformance: |^|"));
         Assert.Equal(["none", "pdfua-1"], Labels("---\naccessibility: |^|"));

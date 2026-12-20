@@ -58,7 +58,7 @@ with the literal (a missing field equals `null`). `when:` of checks SHALL take t
 ### Requirement: Heading font, colours and alignment
 `theme.headingFontName` SHALL set the font of headings (a declared family or a standard font; default the body font).
 `theme.textColor` SHALL set the colour of body text and `theme.headingColor` that of headings (`#RRGGBB`; default
-black and the text colour). `defaults.heading.alignment` SHALL align headings (`left`, `center`, `right`).
+black and the text colour). `defaults.heading.alignment` SHALL align headings (`left`, `center`, `right`, `justify`).
 
 #### Scenario: Branded headings
 - **WHEN** a template sets `headingFontName: Fraunces`, `headingColor: "#2F5D3A"` and `defaults.heading.alignment: center`

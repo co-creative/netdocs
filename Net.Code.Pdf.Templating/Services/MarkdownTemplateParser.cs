@@ -19,10 +19,11 @@ internal static partial class MarkdownTemplateParser
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "page", "theme", "fonts", "markdown", "defaults", "data", "checks"],
         ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
-        ["theme"] = ["fontName", "codeFontName", "fontSize", "accentColor", "headerText", "footerText", "pageNumberText"],
+        ["theme"] = ["fontName", "codeFontName", "headingFontName", "fontSize", "textColor", "headingColor", "accentColor", "headerText", "footerText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
-        ["defaults"] = ["paragraph"],
+        ["defaults"] = ["paragraph", "heading"],
         ["defaults.paragraph"] = ["alignment"],
+        ["defaults.heading"] = ["alignment"],
     };
 
     internal static readonly string[] FontStyles = ["regular", "bold", "italic", "boldItalic"];
@@ -100,6 +101,7 @@ internal static partial class MarkdownTemplateParser
             Tagged = frontMatter.Tagged,
             Accessibility = frontMatter.Accessibility,
             DefaultParagraphAlignment = look.FrontMatter.DefaultParagraphAlignment,
+            DefaultHeadingAlignment = look.FrontMatter.DefaultHeadingAlignment,
             Markdown = frontMatter.Markdown,
             Data = frontMatter.Data,
             Checks = frontMatter.Checks,
@@ -117,7 +119,7 @@ internal static partial class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
+            return new FrontMatter(null, null, null, [], null, null, null, null, null, null, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
         }
 
         var closingIndex = -1;
@@ -160,6 +162,7 @@ internal static partial class MarkdownTemplateParser
         ThemeDraft? theme = null;
         var fonts = new List<FontFamilyDraft>();
         string? defaultParagraphAlignment = null;
+        string? defaultHeadingAlignment = null;
         CultureInfo? culture = null;
         PdfConformance? conformance = null;
         bool? tagged = null;
@@ -394,7 +397,8 @@ internal static partial class MarkdownTemplateParser
                 ref documentTitleTemplate,
                 ref page,
                 ref theme,
-                ref defaultParagraphAlignment);
+                ref defaultParagraphAlignment,
+                ref defaultHeadingAlignment);
         }
 
         var pageSpec = page?.ToSpec();
@@ -411,6 +415,7 @@ internal static partial class MarkdownTemplateParser
             tagged,
             accessibility,
             defaultParagraphAlignment,
+            defaultHeadingAlignment,
             markdown,
             data,
             checks ?? [],
@@ -793,7 +798,8 @@ internal static partial class MarkdownTemplateParser
             path.Equals("theme", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("markdown", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("defaults", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("defaults.paragraph", StringComparison.OrdinalIgnoreCase))
+            path.Equals("defaults.paragraph", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("defaults.heading", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -813,7 +819,8 @@ internal static partial class MarkdownTemplateParser
         ref string? documentTitleTemplate,
         ref PageDraft? page,
         ref ThemeDraft? theme,
-        ref string? defaultParagraphAlignment)
+        ref string? defaultParagraphAlignment,
+        ref string? defaultHeadingAlignment)
     {
         var fullPath = string.Join(".", fullPathSegments);
 
@@ -869,6 +876,21 @@ internal static partial class MarkdownTemplateParser
                 theme.CodeFontName = ParseYamlScalar(rawValue);
                 return;
 
+            case "theme.headingfontname":
+                theme ??= new ThemeDraft();
+                theme.HeadingFontName = ParseYamlScalar(rawValue);
+                return;
+
+            case "theme.textcolor":
+                theme ??= new ThemeDraft();
+                theme.TextColor = ParseYamlScalar(rawValue);
+                return;
+
+            case "theme.headingcolor":
+                theme ??= new ThemeDraft();
+                theme.HeadingColor = ParseYamlScalar(rawValue);
+                return;
+
             case "theme.fontsize":
                 theme ??= new ThemeDraft();
                 theme.FontSize = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
@@ -896,6 +918,10 @@ internal static partial class MarkdownTemplateParser
 
             case "defaults.paragraph.alignment":
                 defaultParagraphAlignment = ParseYamlScalar(rawValue);
+                return;
+
+            case "defaults.heading.alignment":
+                defaultHeadingAlignment = ParseYamlScalar(rawValue);
                 return;
 
             default:
@@ -1024,6 +1050,7 @@ internal static partial class MarkdownTemplateParser
         bool? Tagged,
         PdfAccessibility? Accessibility,
         string? DefaultParagraphAlignment,
+        string? DefaultHeadingAlignment,
         MarkdownSettings Markdown,
         DataShape? Data,
         IReadOnlyList<TemplateCheck> Checks,
@@ -1088,6 +1115,12 @@ internal static partial class MarkdownTemplateParser
 
         public string? CodeFontName { get; set; }
 
+        public string? HeadingFontName { get; set; }
+
+        public string? TextColor { get; set; }
+
+        public string? HeadingColor { get; set; }
+
         public double? FontSize { get; set; }
 
         public string? AccentColor { get; set; }
@@ -1104,6 +1137,9 @@ internal static partial class MarkdownTemplateParser
             {
                 FontName = FontName,
                 CodeFontName = CodeFontName,
+                HeadingFontName = HeadingFontName,
+                TextColor = TextColor,
+                HeadingColor = HeadingColor,
                 FontSize = FontSize,
                 AccentColor = AccentColor,
                 HeaderText = HeaderText,

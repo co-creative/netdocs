@@ -196,10 +196,16 @@ Supported keys:
 - `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
 - `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
 - `theme.codeFontName`: the font family of code spans, a declared family or a standard font; default `Courier`
+- `theme.headingFontName`: the font family of headings, a declared family or a standard font; default
+  `theme.fontName`. Code in a heading stays in `theme.codeFontName`. For PDF/A it must be a declared font.
+- `theme.textColor`: the colour of text (`#RRGGBB`): paragraphs, lists, tables, code; default black. Links keep
+  `theme.accentColor`, the header and footer stay grey.
+- `theme.headingColor`: the colour of headings (`#RRGGBB`); default `theme.textColor`
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
-- `defaults.paragraph.alignment`
+- `defaults.paragraph.alignment`, `defaults.heading.alignment`: `left` (the default), `center`, `right` or
+  `justify`, for every paragraph or heading; a `:::paragraph` with its own `alignment` overrides the default
 - `data`: the fields of a record (see [Data declaration](#data-declaration))
 - `checks`: what must be true of every rendered document (see [Checks](#checks))
 - `markdown.breaks`: `true` (the default) prints every newline inside a paragraph as a line break; `false` joins the

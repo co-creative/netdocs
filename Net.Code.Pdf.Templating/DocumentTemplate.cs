@@ -485,7 +485,7 @@ public sealed partial class DocumentTemplate
         }
 
         var errors = DocumentTemplateSpecValidator
-            .ValidateTemplate(definition.Theme, definition.Page, definition.Fonts, definition.DefaultParagraphAlignment)
+            .ValidateTemplate(definition.Theme, definition.Page, definition.Fonts, definition.DefaultParagraphAlignment, definition.DefaultHeadingAlignment)
             .Union(fontErrors, StringComparer.Ordinal)
             .Union(AccessibilityValidator.ValidateTitle(accessibility, definition.DocumentTitleTemplate), StringComparer.Ordinal)
             .ToList();

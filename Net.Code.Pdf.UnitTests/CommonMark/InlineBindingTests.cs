@@ -120,7 +120,7 @@ public sealed class InlineBindingTests
 
         var heading = Assert.IsType<TextBlock>(blocks[0]);
         Assert.Equal(
-            [("Title ", new FontStyle(true, false)), ("here", new FontStyle(true, true))],
+            [("Title ", new FontStyle(true, false, Heading: true)), ("here", new FontStyle(true, true, Heading: true))],
             heading.Spans.Select(span => (span.Text, span.Style)));
         var paragraph = Assert.IsType<TextBlock>(blocks[1]);
         Assert.Equal(

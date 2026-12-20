@@ -56,6 +56,15 @@ internal static partial class ArchivingValidator
                 "in the fonts section and use it as theme.fontName.");
         }
 
+        if (!string.IsNullOrWhiteSpace(theme?.HeadingFontName) &&
+            FontRegistry.TryResolve(theme.HeadingFontName, fonts, out var heading) && heading.IsStandard)
+        {
+            errors.Add(
+                $"theme.headingFontName '{theme.HeadingFontName.Trim()}' is the standard font {heading.Name}, which is not " +
+                $"embedded; {level} every font to be embedded: declare a TrueType font in the fonts section and use it as " +
+                "theme.headingFontName.");
+        }
+
         if (usesCodeFont && FontRegistry.TryResolveCode(theme?.CodeFontName, fonts, out var code) && code.IsStandard)
         {
             var source = string.IsNullOrWhiteSpace(theme?.CodeFontName)

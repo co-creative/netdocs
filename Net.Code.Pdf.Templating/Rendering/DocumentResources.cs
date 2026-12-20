@@ -16,6 +16,7 @@ internal sealed class DocumentResources : ILayoutResources
 {
     private readonly ResolvedFontFamily _family;
     private readonly ResolvedFontFamily _codeFamily;
+    private readonly ResolvedFontFamily _headingFamily;
     private readonly AssetLoader _assets;
     private readonly PdfConformance _conformance;
     private readonly Dictionary<FontStyle, IFontMetrics> _fontsByStyle = [];
@@ -31,6 +32,11 @@ internal sealed class DocumentResources : ILayoutResources
         _codeFamily = FontRegistry.TryResolveCode(spec.Theme?.CodeFontName, spec.Fonts, out var code)
             ? code
             : throw new InvalidOperationException(FontRegistry.UnknownFontMessage(spec.Theme!.CodeFontName!, "theme.codeFontName"));
+        _headingFamily = string.IsNullOrWhiteSpace(spec.Theme?.HeadingFontName)
+            ? _family
+            : FontRegistry.TryResolve(spec.Theme.HeadingFontName, spec.Fonts, out var heading)
+                ? heading
+                : throw new InvalidOperationException(FontRegistry.UnknownFontMessage(spec.Theme.HeadingFontName, "theme.headingFontName"));
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
         _conformance = conformance;
     }
@@ -42,7 +48,7 @@ internal sealed class DocumentResources : ILayoutResources
             return cached;
         }
 
-        var family = style.Code ? _codeFamily : _family;
+        var family = style.Code ? _codeFamily : style.Heading ? _headingFamily : _family;
         var metrics = family.Declared is { } declared
             ? LoadTrueType(declared, style)
             : GetStandardFont(FontRegistry.GetStandardFont(family.Standard, style));

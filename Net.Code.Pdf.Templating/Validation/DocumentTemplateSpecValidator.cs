@@ -16,7 +16,8 @@ internal static partial class DocumentTemplateSpecValidator
         DocumentThemeSpec? theme,
         DocumentPageSpec? page,
         IReadOnlyList<DocumentFontFamilySpec> fonts,
-        string? defaultParagraphAlignment = null)
+        string? defaultParagraphAlignment = null,
+        string? defaultHeadingAlignment = null)
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
@@ -25,6 +26,7 @@ internal static partial class DocumentTemplateSpecValidator
         ValidateFonts(theme, fonts, errors);
         ValidatePage(page, errors);
         ValidateAlignment(defaultParagraphAlignment, "defaults.paragraph.alignment", errors);
+        ValidateAlignment(defaultHeadingAlignment, "defaults.heading.alignment", errors);
         return errors;
     }
 
@@ -95,6 +97,11 @@ internal static partial class DocumentTemplateSpecValidator
         {
             errors.Add(FontRegistry.UnknownFontMessage(theme?.CodeFontName ?? string.Empty, "theme.codeFontName"));
         }
+
+        if (!string.IsNullOrWhiteSpace(theme?.HeadingFontName) && !FontRegistry.TryResolve(theme.HeadingFontName, fonts, out _))
+        {
+            errors.Add(FontRegistry.UnknownFontMessage(theme.HeadingFontName, "theme.headingFontName"));
+        }
     }
 
     private static void ValidateFontFile(string? path, string label, ICollection<string> errors)
@@ -142,28 +149,36 @@ internal static partial class DocumentTemplateSpecValidator
             }
         }
 
-        if (body is not { } family)
-        {
-            return;
-        }
+        // Headings take theme.headingFontName when it is set, the body family otherwise.
+        var heading = string.IsNullOrWhiteSpace(spec.Theme?.HeadingFontName)
+            ? body
+            : FontRegistry.TryResolve(spec.Theme.HeadingFontName, spec.Fonts, out var headingFamily) && headingFamily.IsStandard
+                ? headingFamily
+                : null;
+        var headingKey = string.IsNullOrWhiteSpace(spec.Theme?.HeadingFontName) ? "theme.fontName" : "theme.headingFontName";
 
-        CheckStandardFontText(spec.Theme?.HeaderText, "theme.headerText", family, errors);
-        CheckStandardFontText(spec.Theme?.FooterText, "theme.footerText", family, errors);
-        CheckStandardFontText(spec.Theme?.PageNumberText, "theme.pageNumberText", family, errors);
+        if (body is { } bands)
+        {
+            CheckStandardFontText(spec.Theme?.HeaderText, "theme.headerText", bands, errors);
+            CheckStandardFontText(spec.Theme?.FooterText, "theme.footerText", bands, errors);
+            CheckStandardFontText(spec.Theme?.PageNumberText, "theme.pageNumberText", bands, errors);
+        }
 
         for (var index = 0; index < spec.Blocks.Count; index++)
         {
             var block = spec.Blocks[index];
-            if (Is(block, DocumentBlockTypes.Code))
+            var isHeading = Is(block, DocumentBlockTypes.Heading);
+            if (Is(block, DocumentBlockTypes.Code) || (isHeading ? heading : body) is not { } family)
             {
                 continue;
             }
 
+            var key = isHeading ? headingKey : "theme.fontName";
             var label = $"blocks[{index}]";
             var text = block.Spans is { } spans
                 ? string.Concat(spans.Where(span => !span.Code).Select(span => span.Text))
                 : block.Text;
-            CheckStandardFontText(text, $"{label}.text", family, errors);
+            CheckStandardFontText(text, $"{label}.text", family, errors, key);
 
             foreach (var (cellText, cellLabel) in TableTexts(block, label, code: false))
             {
@@ -235,9 +250,12 @@ internal static partial class DocumentTemplateSpecValidator
             errors.Add("theme.fontSize must be greater than zero when specified.");
         }
 
-        if (!string.IsNullOrWhiteSpace(theme.AccentColor) && !HexColorPattern().IsMatch(theme.AccentColor))
+        foreach (var (color, key) in new[] { (theme.AccentColor, "accentColor"), (theme.TextColor, "textColor"), (theme.HeadingColor, "headingColor") })
         {
-            errors.Add("theme.accentColor must be in #RRGGBB format.");
+            if (!string.IsNullOrWhiteSpace(color) && !HexColorPattern().IsMatch(color))
+            {
+                errors.Add($"theme.{key} must be in #RRGGBB format.");
+            }
         }
     }
 

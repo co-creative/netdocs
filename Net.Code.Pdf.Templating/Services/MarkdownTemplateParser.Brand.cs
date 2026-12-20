@@ -101,6 +101,7 @@ internal static partial class MarkdownTemplateParser
             Fonts = MergeFonts(brand.Fonts, template.Fonts),
             Culture = template.Culture ?? brand.Culture,
             DefaultParagraphAlignment = template.DefaultParagraphAlignment ?? brand.DefaultParagraphAlignment,
+            DefaultHeadingAlignment = template.DefaultHeadingAlignment ?? brand.DefaultHeadingAlignment,
             Lines = lines,
         };
 
@@ -336,6 +337,9 @@ internal static partial class MarkdownTemplateParser
         {
             FontName = template.FontName ?? brand.FontName,
             CodeFontName = template.CodeFontName ?? brand.CodeFontName,
+            HeadingFontName = template.HeadingFontName ?? brand.HeadingFontName,
+            TextColor = template.TextColor ?? brand.TextColor,
+            HeadingColor = template.HeadingColor ?? brand.HeadingColor,
             FontSize = template.FontSize ?? brand.FontSize,
             AccentColor = template.AccentColor ?? brand.AccentColor,
             HeaderText = template.HeaderText ?? brand.HeaderText,
@@ -393,12 +397,16 @@ internal static partial class MarkdownTemplateParser
         var theme = frontMatter.Theme;
         Add("theme.fontName", theme?.FontName);
         Add("theme.codeFontName", theme?.CodeFontName);
+        Add("theme.headingFontName", theme?.HeadingFontName);
         Add("theme.fontSize", Format(theme?.FontSize));
+        Add("theme.textColor", theme?.TextColor);
+        Add("theme.headingColor", theme?.HeadingColor);
         Add("theme.accentColor", theme?.AccentColor);
         Add("theme.headerText", theme?.HeaderText);
         Add("theme.footerText", theme?.FooterText);
         Add("theme.pageNumberText", theme?.PageNumberText);
         Add("defaults.paragraph.alignment", frontMatter.DefaultParagraphAlignment);
+        Add("defaults.heading.alignment", frontMatter.DefaultHeadingAlignment);
         foreach (var font in frontMatter.Fonts)
         {
             Add($"fonts.{font.Name}.regular", font.Regular);
