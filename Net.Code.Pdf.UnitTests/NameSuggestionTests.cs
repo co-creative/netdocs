@@ -120,7 +120,7 @@ public sealed class NameSuggestionTests
     {
         var error = ParseError(":::banner\nText\n:::\n");
 
-        Assert.Contains("Supported directives: paragraph, image, spacer, pageBreak, table, if.", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Supported directives: paragraph, image, spacer, pageBreak, table, if, each.", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Did you mean", error.Message, StringComparison.Ordinal);
     }
 

@@ -578,7 +578,7 @@ internal sealed partial class MdBlockParser
         }
 
         // Fail at the first block too deep, before opening thousands of them (each line walks the open blocks).
-        if (name == "if")
+        if (name is "if" or "each")
         {
             var depth = 0;
             for (var open = host; open.Kind == MdKind.DirectiveBlock; open = open.Parent!)
@@ -591,7 +591,7 @@ internal sealed partial class MdBlockParser
         }
 
         CloseUnmatchedBlocks();
-        var directive = AddChild(name == "if" ? MdKind.DirectiveBlock : MdKind.Directive);
+        var directive = AddChild(name is "if" or "each" ? MdKind.DirectiveBlock : MdKind.Directive);
         directive.DirectiveName = name;
         directive.Info = separator < 0 ? string.Empty : payload[(separator + 1)..].Trim(' ', '\t');
         AdvanceOffset(_line.Length - _offset, columns: false);

@@ -18,7 +18,7 @@ internal static class DataShapeInference
         foreach (var use in uses)
         {
             var node = Record(root, use, rowsNodes);
-            if (use.Kind == DataUseKind.RowsFrom)
+            if (use.Kind is DataUseKind.RowsFrom or DataUseKind.Each)
             {
                 rowsNodes[use] = node;
             }
@@ -58,7 +58,7 @@ internal static class DataShapeInference
         }
 
         var leaf = trail[^1];
-        if (use.Kind == DataUseKind.RowsFrom)
+        if (use.Kind is DataUseKind.RowsFrom or DataUseKind.Each)
         {
             leaf.MakeArray();
         }

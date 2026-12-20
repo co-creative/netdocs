@@ -464,11 +464,12 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 | [`:::paragraph`](#paragraph) | A paragraph with its own size, style or alignment, or at a fixed position on the page |
 | [`:::image`](#image) | An image with a size, an alignment or a fixed position |
 | [`:::table`](#table) | A pipe table with rows from the data, zebra rows, borders, column widths or no header row |
-| [`:::if`](#conditional) | Blocks shown only when a field is true |
+| [`:::if`](#conditional) | Blocks shown only when a condition is true |
+| [`:::each`](#repeated-blocks) | Blocks repeated for every item of an array: lists, paragraphs, headings, tables |
 | [`:::spacer`](#spacer) | Vertical space |
 | [`:::pageBreak`](#page-break) | A new page |
 
-Directives are allowed at the top level of the body and inside `:::if`; a `:::` line inside a list item or a block
+Directives are allowed at the top level of the body and inside `:::if` and `:::each`; a `:::` line inside a list item or a block
 quote fails parsing. A directive line interrupts a paragraph. Write a divider as a thematic break (`---`):
 `:::divider` doesn't exist.
 
@@ -604,7 +605,47 @@ Conditions are strict:
   items and `not items` only when the list is empty.
 - An object is true.
 
-`:::if` blocks can be nested up to 64 levels deep; deeper nesting fails parsing, naming the line.
+`:::if` and `:::each` blocks can be nested up to 64 levels deep; deeper nesting fails parsing, naming the line.
+
+### Repeated blocks
+
+`:::each from=path` repeats what it holds for every item of the array at `path`, in order:
+
+```md
+:::each from=services
+## {{ name }}
+
+{{ description }}
+:::
+```
+
+- Inside, a path is looked up in the item first, then in the items around it (an outer `:::each`), then in the
+  record, as in a [data-driven table](#table)'s row. `record.` always means the record.
+- A list alone in the block repeats its items: one list, numbered on, not a list per item.
+
+  ```md
+  :::each from=attendees
+  1. {{ name }}, {{ company }}
+  :::
+  ```
+
+- Blocks nest: a `:::table rowsFrom=lines` inside `:::each from=orders` takes each order's own lines, and a cell can
+  still print the order's `number` and the record's `currency`.
+
+  ```md
+  :::each from=orders
+  ## Order {{ number }}
+
+  :::table rowsFrom=lines
+  | Item | Amount |
+  |---|--:|
+  | {{ name }} | {{ amount | currency:EUR }} |
+  :::
+  :::
+  ```
+
+- An empty array, or an optional array (`items[]?` in a [data section](#data-declaration)) that is missing or `null`,
+  gives nothing. Any other value that isn't an array fails the record, naming the field and the line.
 
 ### Table
 

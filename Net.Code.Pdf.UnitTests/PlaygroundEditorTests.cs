@@ -20,7 +20,7 @@ public sealed partial class PlaygroundEditorTests
         using var json = JsonDocument.Parse(bridge.Complete("# Hi\n\n:::", 9, "[{}]", false));
 
         var items = json.RootElement.EnumerateArray().ToList();
-        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if"], items.Select(item => item.GetProperty("label").GetString()));
+        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"], items.Select(item => item.GetProperty("label").GetString()));
         var table = items[4];
         Assert.Equal("directive", table.GetProperty("kind").GetString());
         Assert.Equal("table ", table.GetProperty("insert").GetString());

@@ -24,6 +24,10 @@ internal static partial class TemplateSnippets
             ":::if condition=\"${1:field}\"\n" +
             "${2:Shown when the field is true.}\n" +
             ":::\n"),
+        new("each", "Each block", "Blocks repeated for every item of an array", SnippetPlacement.Body,
+            ":::each from=${1:items}\n" +
+            "- {{ ${2:name} }}\n" +
+            ":::\n"),
         new("image", "Image", "An image with a width in cm", SnippetPlacement.Body,
             ":::image path=\"${1:logo.png}\" width=${2:3}\n" +
             ":::\n"),

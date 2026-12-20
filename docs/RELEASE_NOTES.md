@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `:::each from=items` repeats blocks for every item of an array: a list from data, a section per service, a table per
+  order (`rowsFrom` inside it takes the item's own array). Paths resolve in the item, then the enclosing items, then
+  the record.
 - `<br>` is a line break wherever text goes, table cells included (`| {{ street }}<br>{{ city }} |`).
 - Conditions (`:::if`, checks' `when:`) compare with a value: `status == 'paid'`, `count != 0`, `note == null`.
   Breaking: a string is now true when it isn't empty, and an object is true, instead of failing the record.

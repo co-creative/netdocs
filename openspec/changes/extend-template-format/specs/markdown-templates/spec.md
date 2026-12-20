@@ -20,8 +20,8 @@ quote SHALL fail parsing. `:::divider` SHALL fail parsing with a message to writ
 ## ADDED Requirements
 
 ### Requirement: Blocks repeated from data
-`:::each from=<path>` SHALL repeat its content once for every item of the array at `<path>`, in order; an empty,
-missing or null array SHALL give nothing. Inside it a path SHALL resolve in the current item first, then in the
+`:::each from=<path>` SHALL repeat its content once for every item of the array at `<path>`, in order; an empty
+array, or an optional array that is missing or null, SHALL give nothing. Inside it a path SHALL resolve in the current item first, then in the
 enclosing items (innermost first), then in the record. `rowsFrom`, `:::if` and nested `:::each` SHALL resolve the same
 way. A `from` that isn't an array SHALL fail naming the field and the line.
 

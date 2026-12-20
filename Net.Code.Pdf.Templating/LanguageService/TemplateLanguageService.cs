@@ -52,6 +52,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         ["pageBreak"] = "a new page",
         ["table"] = "a pipe table, with rows from the data",
         ["if"] = "blocks shown only when a field is true",
+        ["each"] = "blocks repeated for every item of an array",
     };
 
     private readonly TemplateOptions _options = options ?? new TemplateOptions();

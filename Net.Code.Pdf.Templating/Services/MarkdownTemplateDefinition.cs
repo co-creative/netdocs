@@ -95,6 +95,12 @@ internal sealed record MarkdownDirectiveNode(
     IReadOnlyList<TemplateSpan>? Spans = null,
     MarkdownTableNode? Table = null) : MarkdownTemplateNode(LineNumber);
 
+/// <summary><c>:::each from=path</c>: its children, bound once for every item of the array at <see cref="From"/>.</summary>
+internal sealed record MarkdownEachNode(
+    int LineNumber,
+    string From,
+    IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownTemplateNode(LineNumber);
+
 internal sealed record MarkdownIfNode(
     int LineNumber,
     string Condition,

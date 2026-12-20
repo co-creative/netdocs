@@ -34,14 +34,16 @@ internal static class DataShapeChecker
             {
                 DataUseKind.Condition => "Condition path",
                 DataUseKind.RowsFrom => "Table rows source",
+                DataUseKind.Each => "Repeated blocks source",
                 _ => "Field"
             };
             return $"{what} '{use.Path}' is not declared in the template's data section." + resolution.Suggestion;
         }
 
-        if (use.Kind == DataUseKind.RowsFrom && node.Kind is not (DataFieldKind.Array or DataFieldKind.Any))
+        if (use.Kind is DataUseKind.RowsFrom or DataUseKind.Each && node.Kind is not (DataFieldKind.Array or DataFieldKind.Any))
         {
-            return $"Table rows source '{use.Path}' must be an array, but it is declared as {DataField.NameOf(node.Kind)}.";
+            var what = use.Kind == DataUseKind.Each ? "Repeated blocks source" : "Table rows source";
+            return $"{what} '{use.Path}' must be an array, but it is declared as {DataField.NameOf(node.Kind)}.";
         }
 
         if (use.Kind == DataUseKind.Placeholder && node.Kind is DataFieldKind.Object or DataFieldKind.Array)
@@ -79,7 +81,8 @@ internal static class DataShapeChecker
             $"':::table rowsFrom={path}', or print one item, such as {item}.";
     }
 
-    // As binding resolves: record. addresses the record; in a row the whole path on the item, then on the record.
+    // As binding resolves: record. addresses the record; in a row (or a :::each) the whole path on the item, then on the
+    // enclosing items, then on the record.
     private static Resolution ResolveInScope(ShapeNode root, DataUse use)
     {
         if (use.Path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
@@ -104,8 +107,8 @@ internal static class DataShapeChecker
                     return inItem;
                 }
 
-                var inRecord = Resolve(root, use.Path, string.Empty);
-                return inRecord.Node is not null || inItem.Suggestion.Length == 0 ? inRecord : inItem;
+                var outer = ResolveInScope(root, use with { Rows = rows.Rows });
+                return outer.Node is not null || inItem.Suggestion.Length == 0 ? outer : inItem;
             }
         }
 

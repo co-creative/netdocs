@@ -443,7 +443,7 @@ internal static class CompletionContextFinder
             value = value[1..];
         }
 
-        if (attribute == "rowsFrom" || (name == "if" && attribute == "condition"))
+        if (attribute == "rowsFrom" || (name == "each" && attribute == "from") || (name == "if" && attribute == "condition"))
         {
             // A condition may be negated: 'not field' or '!field'.
             if (value.StartsWith("not ", StringComparison.Ordinal))

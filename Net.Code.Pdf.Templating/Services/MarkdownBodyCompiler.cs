@@ -208,9 +208,14 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.DirectiveBlock:
             {
                 var attributes = DirectiveAttributes(block, context);
-                var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);
                 CheckDepth(line, depth, context);
+                if (block.DirectiveName == "each")
+                {
+                    var from = MarkdownTemplateParser.ParseEachFrom(attributes, context.Line(line), context.TemplateName);
+                    return new MarkdownEachNode(context.Line(line), from, CompileBlocks(block, context, depth + 1));
+                }
 
+                var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);
                 return new MarkdownIfNode(context.Line(line), condition, CompileBlocks(block, context, depth + 1));
             }
 

@@ -208,7 +208,7 @@ public sealed class TemplateLanguageServiceTests
         // On request (Ctrl+Space), the directive names, inserted after the ':::'.
         Assert.Equal(CompletionContextKind.DirectiveName, CompletionContextFinder.Find(text, offset, requested: true).Kind);
         var completions = service.Complete(text, offset, null, requested: true);
-        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if"], completions.Select(completion => completion.Label));
+        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"], completions.Select(completion => completion.Label));
         Assert.All(completions, completion => Assert.Equal((offset, offset), (completion.From, completion.To)));
     }
 
@@ -241,7 +241,7 @@ public sealed class TemplateLanguageServiceTests
     {
         var labels = Labels("# Hi\n\n:::|^|");
 
-        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if"], labels);
+        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"], labels);
     }
 
     [Fact]
@@ -511,7 +511,7 @@ public sealed class TemplateLanguageServiceTests
     public void Snippets_CoverTheCatalogue_WithUniqueNames()
     {
         Assert.Equal(
-            ["Table from data", "Static table", "If block", "Image", "Positioned paragraph", "Spacer", "Page break", "List", "Code block", "Link", "Data declaration", "Checks"],
+            ["Table from data", "Static table", "If block", "Each block", "Image", "Positioned paragraph", "Spacer", "Page break", "List", "Code block", "Link", "Data declaration", "Checks"],
             TemplateLanguageService.Snippets.Select(snippet => snippet.Label));
         Assert.Equal(TemplateLanguageService.Snippets.Count, TemplateLanguageService.Snippets.Select(snippet => snippet.Name).Distinct().Count());
     }

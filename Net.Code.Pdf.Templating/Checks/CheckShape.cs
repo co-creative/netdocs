@@ -183,22 +183,29 @@ internal static class CheckShape
             return ResolveChain(root, use.Path["record.".Length..]).Chain;
         }
 
-        var inRecord = ResolveChain(root, use.Path);
-        if (use.Rows is { } rows)
+        return ResolveScoped(root, use).Chain;
+    }
+
+    // As binding: the whole path on the row's (or :::each's) item, else on the enclosing items, else on the record.
+    private static (List<DataField> Chain, bool Complete) ResolveScoped(IReadOnlyList<DataField> root, DataUse use)
+    {
+        if (use.Rows is not { } rows)
         {
-            // As binding: the whole path on the row's item, else on the record.
-            var rowChain = ResolveUse(root, rows);
-            if (rowChain.Count != 0 && rowChain[^1] is { Kind: DataFieldKind.Array, ItemKind: DataFieldKind.Object } array)
+            return ResolveChain(root, use.Path);
+        }
+
+        var outer = ResolveScoped(root, use with { Rows = rows.Rows });
+        var rowChain = ResolveUse(root, rows);
+        if (rowChain.Count != 0 && rowChain[^1] is { Kind: DataFieldKind.Array, ItemKind: DataFieldKind.Object } array)
+        {
+            var inItem = ResolveChain(array.Children, use.Path);
+            if (inItem.Complete || (!outer.Complete && inItem.Chain.Count != 0))
             {
-                var inItem = ResolveChain(array.Children, use.Path);
-                if (inItem.Complete || (!inRecord.Complete && inItem.Chain.Count != 0))
-                {
-                    return inItem.Chain;
-                }
+                return inItem;
             }
         }
 
-        return inRecord.Chain;
+        return outer;
     }
 
     // The fields along the path, and whether the whole path resolved (a path below an 'any' field does).

@@ -174,6 +174,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownIfNode ifNode:
                     CollectTemplateBlocks(ifNode.Children, blocks);
                     break;
+                case MarkdownEachNode eachNode:
+                    CollectTemplateBlocks(eachNode.Children, blocks);
+                    break;
                 case MarkdownImageNode imageNode:
                     blocks.Add(new TemplateBlock(new DocumentBlockSpec { Type = DocumentBlockTypes.Image }, "image", imageNode.LineNumber, []));
                     break;
@@ -271,6 +274,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         MarkdownDirectiveNode { Spans: { } spans } => spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownDirectiveNode { Table: { } table } => HasCode([table]),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
+        MarkdownEachNode eachNode => HasCode(eachNode.Children),
         MarkdownCodeNode => true,
         MarkdownTableNode table => table.Columns.Any(column => column.Header.Any(IsCode)) ||
             table.Rows.Any(row => row.Cells.Any(cell => cell.Any(IsCode))),
@@ -298,6 +302,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownIfNode ifNode:
                     ValidateConditionExpression(ifNode.Condition, ifNode.LineNumber);
                     ValidateStaticNodes(ifNode.Children);
+                    break;
+                case MarkdownEachNode eachNode:
+                    ValidateStaticNodes(eachNode.Children);
                     break;
                 case MarkdownCodeNode codeNode:
                     ValidateSpanPlaceholders(codeNode.Spans);
@@ -605,6 +612,29 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 blockLines.Add(directiveNode.LineNumber);
                 break;
             }
+            case MarkdownEachNode eachNode:
+            {
+                // The blocks once per item, each bound in the item first, then the enclosing items, then the record.
+                var items = ResolveArray(eachNode.From, context, eachNode.LineNumber, "Repeated blocks source");
+                var fields = DeclaredItemFields(eachNode.From, context);
+                var path = DataPathOf(eachNode.From, context);
+                var scopes = items.EnumerateArray()
+                    .Select((item, index) => context.Enter(item, fields, string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]")))
+                    .ToList();
+                if (eachNode.Children is [MarkdownListNode list])
+                {
+                    // A list alone repeats its items: one list, not a list per item.
+                    BindList(list, [.. scopes.SelectMany(scope => list.Items.Select(item => (item, scope)))], blocks, blockLines, containers);
+                    break;
+                }
+
+                foreach (var scope in scopes)
+                {
+                    BindNodes(eachNode.Children, scope, blocks, blockLines, containers);
+                }
+
+                break;
+            }
             case MarkdownIfNode ifNode:
                 if (EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber))
                 {
@@ -654,7 +684,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 BindNodes(quoteNode.Children, context, blocks, blockLines, [.. containers ?? [], new DocumentContainerSpec { Kind = DocumentContainerKind.Quote }]);
                 break;
             case MarkdownListNode listNode:
-                BindList(listNode, context, blocks, blockLines, containers);
+                BindList(listNode, [.. listNode.Items.Select(item => (item, context))], blocks, blockLines, containers);
                 break;
             default:
                 throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
@@ -686,16 +716,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         var itemFields = options?.RowsFrom is { } source ? DeclaredItemFields(source, context) : null;
         var rowsPath = options?.RowsFrom is { } from ? DataPathOf(from, context) : null;
         var cells = options?.RowsFrom is { } rowsFrom
-            ? ResolveTableRows(rowsFrom, context, directiveLine).EnumerateArray()
+            ? ResolveArray(rowsFrom, context, directiveLine, "Table rows source").EnumerateArray()
                 .Select((item, row) => node.Rows[0].Cells
                     .Select(cell => BindSpans(
                         cell,
-                        context with
-                        {
-                            Local = item,
-                            LocalFields = itemFields,
-                            LocalPath = string.Create(CultureInfo.InvariantCulture, $"{rowsPath}[{row}]")
-                        }))
+                        context.Enter(item, itemFields, string.Create(CultureInfo.InvariantCulture, $"{rowsPath}[{row}]"))))
                     .ToList())
                 .ToList()
             : node.Rows
@@ -717,14 +742,15 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     private static double? WidthOf(TableDirectiveOptions options, int column) =>
         options.Widths is { } widths && column < widths.Count ? widths[column] : null;
 
-    private JsonElement ResolveTableRows(string rowsFrom, BindingContext context, int lineNumber)
+    // The array of a rowsFrom or a :::each (what: how messages name it); an optional array that is null is empty.
+    private JsonElement ResolveArray(string rowsFrom, BindingContext context, int lineNumber, string what)
     {
         if (!TryResolvePath(rowsFrom, context, out var rowsSource))
         {
             throw CreateBindingException(
                 lineNumber,
                 context.Record,
-                $"Table rows source '{rowsFrom}' could not be resolved." + SuggestField(rowsFrom, context));
+                $"{what} '{rowsFrom}' could not be resolved." + SuggestField(rowsFrom, context));
         }
 
         // An optional array (declared with '?') that is null gives no rows.
@@ -735,7 +761,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         if (rowsSource.ValueKind != JsonValueKind.Array)
         {
-            throw CreateBindingException(lineNumber, context.Record, $"Table rows source '{rowsFrom}' must resolve to a JSON array.");
+            throw CreateBindingException(lineNumber, context.Record, $"{what} '{rowsFrom}' must resolve to a JSON array.");
         }
 
         return rowsSource;
@@ -745,32 +771,34 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     // Every item gets its marker; an item without content (or whose content binds to nothing) is an empty item, so its
     // marker still shows.
+    // One list of the given items, each bound in its own context (a :::each around a list repeats its items).
     private void BindList(
         MarkdownListNode node,
-        BindingContext context,
+        IReadOnlyList<(MarkdownListItemNode Item, BindingContext Context)> items,
         List<DocumentBlockSpec> blocks,
         List<int> blockLines,
         IReadOnlyList<DocumentContainerSpec>? containers)
     {
-        var markers = node.Items
+        var markers = items
             .Select((_, index) => node.Ordered
                 ? $"{(node.Start + (long)index).ToString(CultureInfo.InvariantCulture)}{node.Delimiter}"
                 : node.Level % 2 == 1 ? "\u2022" : "\u2013")
             .ToArray();
         var list = new DocumentListSpec { Tight = node.Tight, Markers = markers };
-        for (var index = 0; index < node.Items.Count; index++)
+        for (var index = 0; index < items.Count; index++)
         {
+            var (template, context) = items[index];
             var item = new DocumentContainerSpec { Kind = DocumentContainerKind.ListItem, Marker = markers[index], List = list };
             IReadOnlyList<DocumentContainerSpec> itemContainers = [.. containers ?? [], item];
             var count = blocks.Count;
-            BindNodes(node.Items[index].Children, context, blocks, blockLines, itemContainers);
+            BindNodes(template.Children, context, blocks, blockLines, itemContainers);
             if (blocks.Count == count)
             {
                 blocks.Add(new DocumentBlockSpec { Type = DocumentBlockTypes.EmptyItem, Containers = itemContainers });
-                blockLines.Add(node.Items[index].LineNumber);
+                blockLines.Add(template.LineNumber);
             }
 
-            blocks[count].ExtraLinesBefore = Math.Max(blocks[count].ExtraLinesBefore, node.Items[index].ExtraLinesBefore);
+            blocks[count].ExtraLinesBefore = Math.Max(blocks[count].ExtraLinesBefore, template.ExtraLinesBefore);
         }
     }
 
@@ -1276,10 +1304,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 return true;
             }
         }
-        else if ((context.Local is JsonElement local && TryResolveFromElement(local, path, out resolved)) ||
-            TryResolveFromElement(context.Root, path, out resolved))
+        else
         {
-            return true;
+            for (var scope = context.Item; scope is not null; scope = scope.Outer)
+            {
+                if (TryResolveFromElement(scope.Value, path, out resolved))
+                {
+                    return true;
+                }
+            }
+
+            if (TryResolveFromElement(context.Root, path, out resolved))
+            {
+                return true;
+            }
         }
 
         // A field declared optional that is missing (or an optional object on the way that is null) binds as null.
@@ -1304,9 +1342,15 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return DataPathFrom(context.Root, path["record.".Length..], prefix: null);
         }
 
-        return context.Local is JsonElement local && TryResolveFromElement(local, path, out _)
-            ? DataPathFrom(local, path, context.LocalPath)
-            : DataPathFrom(context.Root, path, prefix: null);
+        for (var scope = context.Item; scope is not null; scope = scope.Outer)
+        {
+            if (TryResolveFromElement(scope.Value, path, out _))
+            {
+                return DataPathFrom(scope.Value, path, scope.Path);
+            }
+        }
+
+        return DataPathFrom(context.Root, path, prefix: null);
     }
 
     private static string DataPathFrom(JsonElement source, string path, string? prefix)
@@ -1394,8 +1438,15 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return StopsAtOptional(context.Root, data.Fields, path["record.".Length..]);
         }
 
-        return (context.Local is JsonElement local && context.LocalFields is { } itemFields && StopsAtOptional(local, itemFields, path)) ||
-            StopsAtOptional(context.Root, data.Fields, path);
+        for (var scope = context.Item; scope is not null; scope = scope.Outer)
+        {
+            if (scope.Fields is { } itemFields && StopsAtOptional(scope.Value, itemFields, path))
+            {
+                return true;
+            }
+        }
+
+        return StopsAtOptional(context.Root, data.Fields, path);
     }
 
     // Walks the data and the declared fields together; true when the data stops (missing or null) at an optional field.
@@ -1454,7 +1505,15 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return ItemFields(data.Fields, rowsFrom["record.".Length..]);
         }
 
-        return (context.LocalFields is { } itemFields ? ItemFields(itemFields, rowsFrom) : null) ?? ItemFields(data.Fields, rowsFrom);
+        for (var scope = context.Item; scope is not null; scope = scope.Outer)
+        {
+            if (scope.Fields is { } itemFields && ItemFields(itemFields, rowsFrom) is { } fields)
+            {
+                return fields;
+            }
+        }
+
+        return ItemFields(data.Fields, rowsFrom);
     }
 
     // A numeric segment indexes an array of objects (rowsFrom=groups.0.lines).
@@ -1535,7 +1594,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return SuggestField(context.Root, path["record.".Length..]);
         }
 
-        var local = context.Local is JsonElement row ? SuggestField(row, path) : string.Empty;
+        var local = context.Item is { } item ? SuggestField(item.Value, path) : string.Empty;
         return local.Length != 0 ? local : SuggestField(context.Root, path);
     }
 
@@ -1669,14 +1728,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         RegexOptions.CultureInvariant)]
     internal static partial Regex PlaceholderPattern();
 
-    // LocalFields: the declared fields of the row's item (with a data: section), to bind its optional fields as null.
+    // Item: the innermost item being bound (a table row of rowsFrom, a :::each item), with its enclosing items.
     private readonly record struct BindingContext(
         JsonElement Root,
-        JsonElement? Local,
+        ItemScope? Item,
         RecordReference Record,
-        CultureInfo Culture,
-        IReadOnlyList<DataField>? LocalFields = null,
-        string? LocalPath = null);
+        CultureInfo Culture)
+    {
+        public BindingContext Enter(JsonElement value, IReadOnlyList<DataField>? fields, string path) =>
+            this with { Item = new ItemScope(value, fields, path, Item) };
+    }
+
+    // An item paths resolve in before the record: its value, its declared fields (with a data: section, to bind its
+    // optional fields as null), its data path (lines[2]) and the item it is inside of.
+    private sealed record ItemScope(JsonElement Value, IReadOnlyList<DataField>? Fields, string Path, ItemScope? Outer);
 
     private readonly record struct ParagraphDirectiveOptions(
         double? LeftCm,

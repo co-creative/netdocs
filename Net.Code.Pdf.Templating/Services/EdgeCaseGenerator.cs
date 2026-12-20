@@ -201,7 +201,7 @@ internal static class EdgeCaseGenerator
                 _ => FilterUse.None
             };
             kind |= use is { Kind: DataUseKind.Placeholder, ImagePath: false } ? FilterUse.Text : FilterUse.Other;
-            if (use.Kind == DataUseKind.RowsFrom || CheckShape.ResolveField(shape.Fields, use) is not { } resolved)
+            if (use.Kind is DataUseKind.RowsFrom or DataUseKind.Each || CheckShape.ResolveField(shape.Fields, use) is not { } resolved)
             {
                 continue;
             }

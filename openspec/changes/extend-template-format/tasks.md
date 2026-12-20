@@ -5,9 +5,9 @@
 
 ## 2. Data
 
-- [ ] 2.1 `:::each from=path`: parser (container like `:::if`), binder with a scope chain, data shape and uses,
+- [x] 2.1 `:::each from=path`: parser (container like `:::if`), binder with a scope chain, data shape and uses,
   validation of `from`
-- [ ] 2.2 `rowsFrom`, conditions and placeholders inside `:::each` resolve item first, then enclosing items, then record
+- [x] 2.2 `rowsFrom`, conditions and placeholders inside `:::each` resolve item first, then enclosing items, then record
 
 ## 3. Look
 

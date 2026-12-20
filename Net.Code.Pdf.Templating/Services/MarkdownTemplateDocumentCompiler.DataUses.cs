@@ -13,6 +13,9 @@ internal enum DataUseKind
 
     /// <summary>The <c>rowsFrom</c> of a data-driven table.</summary>
     RowsFrom,
+
+    /// <summary>The <c>from</c> of a <c>:::each</c>.</summary>
+    Each,
 }
 
 /// <summary>
@@ -46,49 +49,57 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             CollectPlaceholderUses(_definition.DocumentTitleTemplate, _definition.DocumentTitleLine, conditional: false, rows: null, uses);
         }
 
-        CollectNodeUses(_definition.Nodes, conditional: false, uses);
+        CollectNodeUses(_definition.Nodes, conditional: false, scope: null, uses);
         return uses;
     }
 
-    private void CollectNodeUses(IReadOnlyList<MarkdownTemplateNode> nodes, bool conditional, List<DataUse> uses)
+    private void CollectNodeUses(IReadOnlyList<MarkdownTemplateNode> nodes, bool conditional, DataUse? scope, List<DataUse> uses)
     {
         foreach (var node in nodes)
         {
             switch (node)
             {
                 case MarkdownParagraphNode paragraphNode:
-                    CollectSpanUses(paragraphNode.Spans, conditional, rows: null, uses);
+                    CollectSpanUses(paragraphNode.Spans, conditional, rows: scope, uses);
                     break;
                 case MarkdownHeadingNode headingNode:
-                    CollectSpanUses(headingNode.Spans, conditional, rows: null, uses);
+                    CollectSpanUses(headingNode.Spans, conditional, rows: scope, uses);
                     break;
                 case MarkdownCodeNode codeNode:
-                    CollectSpanUses(codeNode.Spans, conditional, rows: null, uses);
+                    CollectSpanUses(codeNode.Spans, conditional, rows: scope, uses);
                     break;
                 case MarkdownDirectiveNode directiveNode:
-                    CollectDirectiveUses(directiveNode, conditional, uses);
+                    CollectDirectiveUses(directiveNode, conditional, scope, uses);
                     break;
                 case MarkdownIfNode ifNode:
                 {
                     var path = ParseConditionExpression(ifNode.Condition, ifNode.LineNumber).Path;
-                    uses.Add(new DataUse(path, DataUseKind.Condition, null, null, ifNode.LineNumber, conditional, null));
-                    CollectNodeUses(ifNode.Children, conditional: true, uses);
+                    uses.Add(new DataUse(path, DataUseKind.Condition, null, null, ifNode.LineNumber, conditional, scope));
+                    CollectNodeUses(ifNode.Children, conditional: true, scope, uses);
+                    break;
+                }
+                case MarkdownEachNode eachNode:
+                {
+                    // The blocks repeat for each item; inside, paths resolve in the item first (as a table row's do).
+                    var each = new DataUse(eachNode.From, DataUseKind.Each, null, null, eachNode.LineNumber, conditional, scope);
+                    uses.Add(each);
+                    CollectNodeUses(eachNode.Children, conditional, each, uses);
                     break;
                 }
                 case MarkdownImageNode imageNode:
-                    CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: null, uses, imagePath: true);
-                    CollectPlaceholderUses(imageNode.Alt, imageNode.LineNumber, conditional, rows: null, uses);
+                    CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: scope, uses, imagePath: true);
+                    CollectPlaceholderUses(imageNode.Alt, imageNode.LineNumber, conditional, rows: scope, uses);
                     break;
                 case MarkdownTableNode tableNode:
-                    CollectTableUses(tableNode, conditional, rowsFrom: null, uses);
+                    CollectTableUses(tableNode, conditional, scope, rowsFrom: null, uses);
                     break;
                 case MarkdownQuoteNode quoteNode:
-                    CollectNodeUses(quoteNode.Children, conditional, uses);
+                    CollectNodeUses(quoteNode.Children, conditional, scope, uses);
                     break;
                 case MarkdownListNode listNode:
                     foreach (var item in listNode.Items)
                     {
-                        CollectNodeUses(item.Children, conditional, uses);
+                        CollectNodeUses(item.Children, conditional, scope, uses);
                     }
 
                     break;
@@ -96,46 +107,46 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    private void CollectDirectiveUses(MarkdownDirectiveNode node, bool conditional, List<DataUse> uses)
+    private void CollectDirectiveUses(MarkdownDirectiveNode node, bool conditional, DataUse? scope, List<DataUse> uses)
     {
         if (node.Spans is { } spans)
         {
-            CollectSpanUses(spans, conditional, rows: null, uses);
+            CollectSpanUses(spans, conditional, rows: scope, uses);
         }
         else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
             var image = ParseImageDirectiveOptions(node);
-            CollectPlaceholderUses(image.Path, node.LineNumber, conditional, rows: null, uses, imagePath: true);
+            CollectPlaceholderUses(image.Path, node.LineNumber, conditional, rows: scope, uses, imagePath: true);
             if (image.Alt is { } alt)
             {
-                CollectPlaceholderUses(alt, node.LineNumber, conditional, rows: null, uses);
+                CollectPlaceholderUses(alt, node.LineNumber, conditional, rows: scope, uses);
             }
         }
         else if (node.Table is { } table)
         {
             var rowsFrom = ParseTableDirectiveOptions(node).RowsFrom is { } path
-                ? new DataUse(path, DataUseKind.RowsFrom, null, null, node.LineNumber, conditional, null)
+                ? new DataUse(path, DataUseKind.RowsFrom, null, null, node.LineNumber, conditional, scope)
                 : null;
             if (rowsFrom is not null)
             {
                 uses.Add(rowsFrom);
             }
 
-            CollectTableUses(table, conditional, rowsFrom, uses);
+            CollectTableUses(table, conditional, scope, rowsFrom, uses);
         }
     }
 
-    // The header binds against the record; with rowsFrom, the body row binds against each item first.
-    private static void CollectTableUses(MarkdownTableNode table, bool conditional, DataUse? rowsFrom, List<DataUse> uses)
+    // The header binds in the enclosing scope; with rowsFrom, the body row binds against each item first.
+    private static void CollectTableUses(MarkdownTableNode table, bool conditional, DataUse? scope, DataUse? rowsFrom, List<DataUse> uses)
     {
         foreach (var column in table.Columns)
         {
-            CollectSpanUses(column.Header, conditional, rows: null, uses);
+            CollectSpanUses(column.Header, conditional, rows: scope, uses);
         }
 
         foreach (var cell in table.Rows.SelectMany(row => row.Cells))
         {
-            CollectSpanUses(cell, conditional, rowsFrom, uses);
+            CollectSpanUses(cell, conditional, rowsFrom ?? scope, uses);
         }
     }
 

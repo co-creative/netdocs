@@ -12,7 +12,7 @@ internal static partial class MarkdownTemplateParser
     public const int MaxNestingDepth = 64;
 
     /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
-    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if"];
+    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -36,6 +36,7 @@ internal static partial class MarkdownTemplateParser
         ["pagebreak"] = [],
         ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths"],
         ["if"] = ["condition"],
+        ["each"] = ["from"],
     };
 
     /// <summary>The values of the <c>:::table</c> attribute <c>borders</c>.</summary>
@@ -580,7 +581,24 @@ internal static partial class MarkdownTemplateParser
         return condition.Trim();
     }
 
-    /// <summary>A directive other than <c>:::if</c>, from its lowercased name, attributes and body lines.</summary>
+    /// <summary>The array path of a <c>:::each</c>, which is its only attribute.</summary>
+    internal static string ParseEachFrom(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
+    {
+        EnsureOnlyAllowedDirectiveAttributes("each", attributes, DirectiveAttributes["each"], lineNumber, templateName);
+        if (!attributes.TryGetValue("from", out var from) || string.IsNullOrWhiteSpace(from))
+        {
+            throw CreateParseException(templateName, lineNumber, "Directive 'each' requires a from attribute: the array to repeat for ('from=items').");
+        }
+
+        if (from.Contains("{{", StringComparison.Ordinal))
+        {
+            throw CreateParseException(templateName, lineNumber, $"Directive 'each' takes a field path in from ('from=items'), not a placeholder: '{from}'.");
+        }
+
+        return from.Trim();
+    }
+
+    /// <summary>A directive other than <c>:::if</c> and <c>:::each</c>, from its lowercased name, attributes and body lines.</summary>
     internal static MarkdownDirectiveNode CreateDirective(
         int lineNumber,
         string directiveName,
