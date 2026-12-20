@@ -64,7 +64,8 @@ co-creative rules so that onboarding later is a small step.
   every push to `master`; add a new example to that script and to `docs/EXAMPLES.md`. `release.yml` publishes the
   package to nuget.org on a `v*` tag (see `RELEASING.md`). `docs/` is the site for users of the package and the
   CLI: maintainer material (releasing, history, design) stays outside it.
-- **Default branch:** `master` (the delivery rules' "main" means `master` here).
+- **Default branch:** `master` (the delivery rules' "main" means `master` here). Delivery is `push`: see Delivery
+  below.
 
 ## Library-specific rules
 
@@ -116,6 +117,17 @@ co-creative rules so that onboarding later is a small step.
   per commit.
 - Harness: `apm install` then `apm compile` with **APM 1.0.0**. Edit this file, not the generated
   `AGENTS.md`, `CLAUDE.md` or `.github/instructions/`.
+
+## Delivery
+- No branches and no pull requests: commit on `master` and push to `master`. Run the tests before every push; a red
+  CI run is yours to fix first, with a new commit (never rewrite pushed history).
+- Every push to `master` runs CI (`ci.yml`) and deploys the documentation site and the playground (`pages.yml`).
+- A release is a separate, explicit step, only when the user asks for it: `bash tools/release.sh <version>`
+  (`RELEASING.md`). It sets the version, dates the release notes, tags `v<version>` and pushes; `release.yml` then
+  publishes to nuget.org and deploys the site again with the new version.
+- Between releases, record every change users notice under `## Unreleased` at the top of `docs/RELEASE_NOTES.md`, in
+  the commit that makes it. Never write the package version by hand in `docs/`: write `{{version}}`, which the site
+  build replaces with the latest version on nuget.org.
 
 ## Pending onboarding (decisions for the owner; don't do these on your own)
 

@@ -1,38 +1,46 @@
 # Releasing
 
-For maintainers. `Net.Code.Pdf.Templating` is published to
-[nuget.org](https://www.nuget.org/packages/Net.Code.Pdf.Templating) by the `release` workflow
-(`.github/workflows/release.yml`) when a version tag is pushed. Nothing else publishes it: the `ci` workflow only
-packs the package as a workflow artifact.
+For maintainers. `Net.Code.Pdf.Templating` is published to nuget.org by the `release` workflow
+(`.github/workflows/release.yml`) when a version tag is pushed, and the tag is pushed by one explicit step:
+`tools/release.sh`. Work goes straight to `master`, without branches or pull requests; every push to `master` runs CI
+and deploys the documentation site and the playground. The five jhgbrt libraries (graph, netcsv, netpdf, yadal,
+diff-match-patch) build and release the same way.
 
 ## Setup (done)
 
-Done on 2026-12-14, before `0.1.0-preview.3`; redo only when an account or the repository changes.
+Redo only when an account or the repository changes.
 
-1. nuget.org *Trusted Publishing* policy: owner `jhgbrt`, repository `netpdf`, workflow file `release.yml`,
-   environment `release`.
-2. GitHub environment `release` with the secret `NUGET_USER`: the nuget.org profile name (`jeroenh`), not the email
-   address.
-3. *Settings > Pages > Source*: *GitHub Actions*, for the documentation site. Pages needs the repository to be
-   public on the free plan.
+1. nuget.org *Trusted Publishing* policy for `Net.Code.Pdf.Templating`: owner `jhgbrt`, repository `netpdf`, workflow
+   file `release.yml`, environment `release`.
+2. GitHub environment `release` with the secret `NUGET_USER`: the nuget.org profile name, not the email address.
+3. *Settings > Pages > Source*: *GitHub Actions*, for the documentation site.
+
+## Between releases
+
+Every change that users notice goes under `## Unreleased` at the top of the release notes (`docs/RELEASE_NOTES.md`),
+in the commit that makes it. Link to that section as `RELEASE_NOTES.md#unreleased`. The site shows the latest version
+on nuget.org next to its title and in place of `{{version}}` in the pages (such as the install snippets), so the
+documentation never names a version by hand.
 
 ## Release a version
 
-1. Set the version in `Directory.Build.props`: `VersionPrefix` and `VersionSuffix` (for example `0.1.0` and
-   `preview.4`). The version stays `-preview` until a second consumer has used the library API. A version already on
-   nuget.org can't be published again.
-2. Add the version to the [release notes](docs/RELEASE_NOTES.md), which are on the documentation site.
-3. Commit, run `dotnet test Net.Code.Pdf.slnx`, push, and wait for CI to pass.
-4. Tag the commit with `v` and the version, and push the tag:
+On `master`, with nothing to commit and nothing to pull:
 
-   ```powershell
-   git tag v0.1.0-preview.4
-   git push origin v0.1.0-preview.4
-   ```
+```bash
+bash tools/release.sh 0.1.0-preview.6
+```
 
-The workflow fails without publishing anything when the tag doesn't match the version, when a test fails, or when
-the package has a dependency or no MIT licence. Otherwise it pushes the `.nupkg` and the `.snupkg` with symbols.
-A re-run skips the files already on nuget.org. A new version takes a few minutes, a new package ID up to an hour,
-before nuget.org serves it.
+The script sets the version (`VersionPrefix` and `VersionSuffix` in `Directory.Build.props`), turns the `Unreleased`
+section into the 0.1.0-preview.6 section with today's date (links to `#unreleased` follow), builds and runs the tests,
+commits "Release 0.1.0-preview.6", tags `v0.1.0-preview.6` and pushes `master` and the tag together. A version already
+on nuget.org can't be published again. The version stays `-preview` until a second consumer has used the library API.
+
+Then, without anything else to do:
+
+1. The push to `master` deploys the site with the release notes.
+2. The tag starts the `release` workflow. It fails without publishing anything when the tag doesn't match the version,
+   when a test fails, or when the package has a dependency or no MIT licence. Otherwise it pushes each `.nupkg` with
+   its `.snupkg` (a re-run skips the files already on nuget.org), waits until nuget.org serves the version (a few
+   minutes; a new package ID up to an hour), and deploys the site again, which then shows the new version.
 
 nuget.org packages can't be deleted. To withdraw a version, unlist it on nuget.org and release a fixed version.

@@ -10,23 +10,6 @@
 
 <PageTitle>Playground · Net.Code.Pdf</PageTitle>
 
-<header class="site-header">
-  <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>Net.Code.Pdf</a>
-  <nav class="tabs" aria-label="Site">
-    <a href="../">Get started</a>
-    <a href="../templating/template-format.html">Guide</a>
-    <a href="../RELEASE_NOTES.html">Reference</a>
-    <a href="./" aria-current="page">Playground</a>
-    <a href="https://www.nuget.org/packages/Net.Code.Pdf.Templating">NuGet</a>
-    <a href="https://github.com/jhgbrt/netpdf">GitHub</a>
-  </nav>
-  <div class="tools">
-    <button type="button" class="theme-toggle" aria-label="Switch between light and dark" @onclick="ToggleTheme">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
-    </button>
-  </div>
-</header>
-
 <main class="playground">
   <section class="editors" aria-label="Template and data">
     <div class="toolbar">
@@ -603,8 +586,6 @@
 
     private Task DownloadReview() =>
         Js("playground.save", "review.json", PlaygroundReview.ToReviewJson(_comments, PlaygroundRenderer.TemplateName, _sample, _record), "application/json");
-
-    private Task ToggleTheme() => Js("playground.toggleTheme");
 
     // The page keeps working when the script fails (a blocked clipboard, an old browser).
     private async Task Js(string identifier, params object?[] args)

@@ -8,6 +8,12 @@
 set -euo pipefail
 
 output="${1:-_site}"
+
+# The latest version of Net.Code.Pdf.Templating on nuget.org, shown on the site and put in place of {{version}} in the pages.
+# release.yml builds the site again once nuget.org serves a new version. SITE_VERSION overrides it (offline).
+version="${SITE_VERSION:-$(curl -fsS --retry 3 https://api.nuget.org/v3-flatcontainer/net.code.pdf.templating/index.json | grep -o '"[^"]*"' | tail -1 | tr -d '"')}"
+[ -n "$version" ] || { echo "No version of Net.Code.Pdf.Templating found on nuget.org." >&2; exit 1; }
+
 examples="$output/examples"
 rm -rf "$examples"
 mkdir -p "$examples"
@@ -53,4 +59,4 @@ rm -rf "$output/playground"
 mv "$publish/wwwroot" "$output/playground"
 rm -rf "$publish"
 
-dotnet run --project Net.Code.Pdf.Site/Net.Code.Pdf.Site.csproj -c Release -- docs "$output" --keep examples --keep playground
+dotnet run --project Net.Code.Pdf.Site/Net.Code.Pdf.Site.csproj -c Release -- docs "$output" --keep examples --keep playground --version "$version"

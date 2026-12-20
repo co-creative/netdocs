@@ -87,3 +87,6 @@ Net.Code.Pdf.Playground/wwwroot/lib/** text eol=lf
 # same bytes on every OS, so Windows checkouts don't get CRLF.
 ###############################################################################
 example/**/snapshots/** text eol=lf
+
+# Shell scripts run in bash, also from Git Bash on Windows: LF in every checkout.
+*.sh text eol=lf

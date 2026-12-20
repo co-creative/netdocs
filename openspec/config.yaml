@@ -8,6 +8,10 @@ context: |
   (Rendering/Pdf: Type 0 TrueType subsets, standard fonts with WinAnsi) and no package dependencies. PDFsharp-MigraDoc is gone and must not come
   back (AGPL from 6.5.0). Not yet onboarded as a co-creative library; follows its rules.
   Rules: see AGENTS.md. Earlier decisions are in history/adr/ (history; new decisions go here).
+  Delivery: no branches or pull requests; commits go straight to master, and every push deploys the site and playground.
+  A release is an explicit step (tools/release.sh <version>, RELEASING.md): it dates the '## Unreleased' section of
+  docs/RELEASE_NOTES.md, tags v<version>, and release.yml publishes to nuget.org. Changes users notice go under
+  '## Unreleased'; docs write {{version}} instead of a version number.
 
 rules:
   proposal:
