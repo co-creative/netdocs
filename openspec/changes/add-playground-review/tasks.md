@@ -41,8 +41,9 @@ Found while applying the other changes of this session (not part of this change;
   no letterhead repeated on later pages and no first-page-only header/footer, no centred headings or cells, no lists
   or paragraphs from data and no nested `rowsFrom`, no line breaks in table cells, `:::if` can't test a string.
 - [ ] F.7 Brand-file key completion (`CompleteBrand`) exists in the language service but no editor or MCP tool uses it.
-- [ ] F.8 `netpdf mcp` waits up to 30 s after stdin closes for requests that never get a response
-  (`DrainingStreams`, a blocking read).
+- [x] F.8 `netpdf mcp` waits up to 30 s after stdin closes for requests that never get a response
+  (`DrainingStreams`, a blocking read). Fixed: it tracks request ids (string or number only), settles them on a
+  response or `notifications/cancelled`, and waits on a signal instead of polling; 30 s is only a safety net.
 - [ ] F.9 The playground download grew by about 2 MB with the brand examples' embedded fonts.
 - [ ] F.10 `template snapshot` doesn't report or clean up pages of records that left the data (only the current
   run's names are compared).

@@ -4,16 +4,19 @@ namespace Net.Code.Pdf.Mcp;
 
 /// <summary>
 /// Lets the server answer every request it has read before it stops at the end of its input. The SDK ends the session
-/// as soon as the input ends, dropping requests still in progress; so the input stream holds back its end until the
-/// output has carried as many responses as the input carried requests (or <see cref="DrainTimeout"/> passes). That
-/// makes <c>printf '...' | netpdf mcp</c> answer every line. Messages are counted per line (newline-delimited JSON).
+/// as soon as the input ends, dropping requests still in progress; so the input stream holds back its end until every
+/// request it carried is settled: answered, or cancelled by the client (<c>notifications/cancelled</c>, which the server
+/// doesn't answer). Only requests with a valid id (a string or a number) are waited for: the SDK drops the others.
+/// <see cref="DrainTimeout"/> is a safety net for a request that is never settled. That makes
+/// <c>printf '...' | netpdf mcp</c> answer every line. Messages are read per line (newline-delimited JSON).
 /// </summary>
 internal sealed class DrainingStreams
 {
     public static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(30);
 
-    private int _requests;
-    private int _responses;
+    // Pending request ids (raw JSON, so 1 and "1" differ), with how many requests used each.
+    private readonly Dictionary<string, int> _pending = new(StringComparer.Ordinal);
+    private TaskCompletionSource _settled = NewSettled();
 
     public DrainingStreams(Stream input, Stream output)
     {
@@ -25,25 +28,34 @@ internal sealed class DrainingStreams
 
     public Stream Output { get; }
 
+    private static TaskCompletionSource NewSettled() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private void Count(ReadOnlySpan<byte> line, bool isInput)
     {
         try
         {
             using var document = JsonDocument.Parse(line.ToArray());
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("id", out _))
+            if (root.ValueKind != JsonValueKind.Object)
             {
                 return;
             }
 
-            var isRequest = root.TryGetProperty("method", out _);
-            if (isInput && isRequest)
+            var isRequest = root.TryGetProperty("method", out var method);
+            if (isInput && isRequest && IdOf(root) is { } id)
             {
-                Interlocked.Increment(ref _requests);
+                Track(id);
             }
-            else if (!isInput && !isRequest)
+            else if (isInput && method.ValueKind == JsonValueKind.String &&
+                method.ValueEquals("notifications/cancelled") &&
+                root.TryGetProperty("params", out var parameters) && parameters.ValueKind == JsonValueKind.Object &&
+                parameters.TryGetProperty("requestId", out var cancelled) && KeyOf(cancelled) is { } cancelledId)
             {
-                Interlocked.Increment(ref _responses);
+                Settle(cancelledId);
+            }
+            else if (!isInput && !isRequest && IdOf(root) is { } answered)
+            {
+                Settle(answered);
             }
         }
         catch (JsonException)
@@ -52,13 +64,58 @@ internal sealed class DrainingStreams
         }
     }
 
+    private static string? IdOf(JsonElement message) =>
+        message.TryGetProperty("id", out var id) ? KeyOf(id) : null;
+
+    private static string? KeyOf(JsonElement id) =>
+        id.ValueKind is JsonValueKind.String or JsonValueKind.Number ? id.GetRawText() : null;
+
+    private void Track(string id)
+    {
+        lock (_pending)
+        {
+            if (_pending.Count == 0)
+            {
+                _settled = NewSettled();
+            }
+
+            _pending[id] = _pending.GetValueOrDefault(id) + 1;
+        }
+    }
+
+    private void Settle(string id)
+    {
+        lock (_pending)
+        {
+            if (!_pending.TryGetValue(id, out var count))
+            {
+                return;
+            }
+
+            if (count > 1)
+            {
+                _pending[id] = count - 1;
+                return;
+            }
+
+            _pending.Remove(id);
+            if (_pending.Count == 0)
+            {
+                _settled.TrySetResult();
+            }
+        }
+    }
+
     private async Task DrainAsync(CancellationToken cancellationToken)
     {
-        var deadline = DateTime.UtcNow + DrainTimeout;
-        while (Volatile.Read(ref _responses) < Volatile.Read(ref _requests) && DateTime.UtcNow < deadline)
+        Task settled;
+        lock (_pending)
         {
-            await Task.Delay(20, cancellationToken).ConfigureAwait(false);
+            settled = _pending.Count == 0 ? Task.CompletedTask : _settled.Task;
         }
+
+        await Task.WhenAny(settled, Task.Delay(DrainTimeout, cancellationToken)).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private sealed class CountingStream(Stream inner, DrainingStreams owner, bool isInput) : Stream
