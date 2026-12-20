@@ -286,6 +286,7 @@ inside a paragraph is a line break, and extra blank lines add space (see
 | Link | Accent colour, clickable: one link annotation per line the link covers. Only `http:`, `https:` and `mailto:` |
 | Newline inside a paragraph | A line break (with `markdown.breaks: false`, a space); in justified text the line before it isn't stretched |
 | Hard line break (`\` at the end of a line) | A line break, also with `markdown.breaks: false` |
+| `<br>` (also `<br/>`) | A line break, wherever text goes: the way to break the text of a table cell, whose row is one line |
 | Blank lines between blocks | One: the block's usual gap. Each one more: a line of space at the body font size (with `markdown.blankLines: collapse`, nothing) |
 | Bullet list | `•` at the first level, `–` at the second, then alternating; the text indented by the marker's width plus 0.25 cm, continuation lines hanging under it |
 | Ordered list | The source's start number and delimiter (`1.` or `1)`), numbers right-aligned in one column |
@@ -443,7 +444,7 @@ block's width. For rows from the data, zebra rows, borders, column widths or no 
 
 These fail validation with a message naming the line:
 
-- HTML, as blocks (`<div>`) or inline (`Line<br>break`).
+- HTML, as blocks (`<div>`) or inline (`<b>bold</b>`). `<br>` is the one exception: a line break.
 - Links other than `http:`, `https:` and `mailto:` (anchors `#totals`, relative paths, `javascript:`). A destination
   from the data is checked per record, and a record with another scheme fails naming the record and the line.
 - Images inside text (`Signed ![](sig.png) by us`): put the image in a paragraph of its own.
@@ -945,7 +946,7 @@ and table rows, images, characters the standard fonts can show) are checked for 
   must be a declared font, `documentTitle` must be set, the first heading must be level 1 and no heading may skip a
   level (see [Accessibility](#accessibility)).
 - Table `borders` must be `grid`, `rows` or `none`.
-- Headings are levels 1 to 3. HTML, images inside text and links other than `http:`, `https:` and `mailto:` fail
+- Headings are levels 1 to 3. HTML (except `<br>`), images inside text and links other than `http:`, `https:` and `mailto:` fail
   (a link destination from the data is checked per record).
 - With a `data` section, every path the template uses must name a declared field of a type that suits its filter,
   and every record must match the declaration (see [Data declaration](#data-declaration)).

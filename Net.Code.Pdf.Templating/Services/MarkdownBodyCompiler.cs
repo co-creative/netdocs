@@ -400,6 +400,10 @@ internal static partial class MarkdownBodyCompiler
         _ => name,
     };
 
+    // <br>, <br/> or <br />, in any case.
+    private static bool IsBreakTag(string? html) =>
+        html is not null && System.Text.RegularExpressions.Regex.IsMatch(html, @"^<br\s*/?>$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     // The text of a block's inlines (placeholders as written), on one line.
     private static string PlainText(MdNode block, Context context)
     {
@@ -408,10 +412,13 @@ internal static partial class MarkdownBodyCompiler
         {
             switch (node.Kind)
             {
-                case MdKind.Text or MdKind.Code or MdKind.HtmlInline:
+                case MdKind.Text or MdKind.Code:
                     text.Append(node.Literal);
                     break;
-                case MdKind.SoftBreak or MdKind.LineBreak:
+                case MdKind.HtmlInline when !IsBreakTag(node.Literal):
+                    text.Append(node.Literal);
+                    break;
+                case MdKind.SoftBreak or MdKind.LineBreak or MdKind.HtmlInline:
                     text.Append(' ');
                     break;
             }
@@ -556,8 +563,14 @@ internal static partial class MarkdownBodyCompiler
                 throw context.Error(
                     node.StartLine,
                     "Images must be alone in their paragraph: write '![alt](path)' on a line of its own, or use :::image.");
+            case MdKind.HtmlInline when IsBreakTag(node.Literal):
+                // <br>: the one tag accepted, a hard line break, also where a line can't end (a table cell).
+                spans.Add(new TemplateSpan(TemplateSpanKind.LineBreak, string.Empty, style, link, context.Line(node.StartLine)));
+                break;
             case MdKind.HtmlInline:
-                throw context.Error(node.StartLine, $"HTML isn't supported in templates: '{context.Placeholders.Restore(node.Literal)}'.");
+                throw context.Error(
+                    node.StartLine,
+                    $"HTML isn't supported in templates: '{context.Placeholders.Restore(node.Literal)}' (only <br>, a line break).");
             default:
                 throw context.Error(node.StartLine, $"Unexpected Markdown inline '{node.Kind}'.");
         }

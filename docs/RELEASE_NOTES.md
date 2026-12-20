@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `<br>` is a line break wherever text goes, table cells included (`| {{ street }}<br>{{ city }} |`).
 - Conditions (`:::if`, checks' `when:`) compare with a value: `status == 'paid'`, `count != 0`, `note == null`.
   Breaking: a string is now true when it isn't empty, and an object is true, instead of failing the record.
 - Playground: fonts are no longer part of the app's download (about 2.7 MB less). They are served as files with

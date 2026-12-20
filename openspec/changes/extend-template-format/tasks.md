@@ -1,7 +1,7 @@
 ## 1. Conditions and line breaks
 
 - [x] 1.1 `:::if` grammar: `==`/`!=` with a literal, strings tested for emptiness; checks' `when:` the same; data uses
-- [ ] 1.2 `<br>` as a hard line break (inline parser), cells included
+- [x] 1.2 `<br>` as a hard line break (inline parser), cells included
 
 ## 2. Data
 

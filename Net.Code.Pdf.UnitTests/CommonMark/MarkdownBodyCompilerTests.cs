@@ -211,9 +211,22 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     [Theory]
+    [InlineData("Line<br>break")]
+    [InlineData("Line<br/>break")]
+    [InlineData("Line<BR />break")]
+    public void BreakTag_IsALineBreak(string markdown)
+    {
+        var spans = Paragraph(markdown);
+
+        Assert.Equal(
+            [(TemplateSpanKind.Text, "Line"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "break")],
+            spans.Select(span => (span.Kind, span.Text)));
+    }
+
+    [Theory]
     [InlineData("<div class=\"note\">\nHello\n</div>", FirstLine)]
-    [InlineData("Line<br>break", FirstLine)]
-    [InlineData("first\nLine<br>break", FirstLine + 1)]
+    [InlineData("Line<b>bold</b>", FirstLine)]
+    [InlineData("first\nLine<br class=x>break", FirstLine + 1)]
     public void Html_FailsWithTheLine(string markdown, int line)
     {
         var exception = CompileFails(markdown);

@@ -272,6 +272,19 @@ public sealed class DocumentTemplateTests
     }
 
     [Fact]
+    public void Render_BreakTagInATableCell_SetsTheCellOnTwoLines()
+    {
+        var template = DocumentTemplate.Parse("| Address |\n|---|\n| {{ street }}<br>{{ city }} |\n");
+
+        using var pdf = PdfDocument.Open(template.Render(new { street = "Main Street 1", city = "Ghent" }));
+
+        var words = pdf.GetPage(1).GetWords().ToList();
+        var street = words.First(word => word.Text == "Main");
+        var city = words.First(word => word.Text == "Ghent");
+        Assert.True(city.BoundingBox.Bottom < street.BoundingBox.Bottom - 5, "the city is on the line below the street");
+    }
+
+    [Fact]
     public void Parse_ParagraphDirectiveWithoutText_FailsAtItsLine()
     {
         var exception = Assert.Throws<DocumentTemplateException>(
