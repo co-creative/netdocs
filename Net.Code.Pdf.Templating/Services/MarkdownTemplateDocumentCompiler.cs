@@ -1060,8 +1060,6 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParsePagesAttribute(node, positioned: left is not null && top is not null));
     }
 
-    private static readonly string[] PagesValues = ["this", "all", "following"];
-
     // pages=this|all|following: only a block at a fixed position can repeat on later pages.
     private string? ParsePagesAttribute(MarkdownDirectiveNode node, bool positioned)
     {
@@ -1071,11 +1069,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return null;
         }
 
-        if (!PagesValues.Contains(pages, StringComparer.OrdinalIgnoreCase))
+        if (!MarkdownTemplateParser.PagesValues.Contains(pages, StringComparer.OrdinalIgnoreCase))
         {
             throw CreateBindingException(
                 node.LineNumber,
-                $"Directive '{node.Name}' attribute 'pages' must be one of {string.Join(", ", PagesValues)}, not '{pages}'.");
+                $"Directive '{node.Name}' attribute 'pages' must be one of {string.Join(", ", MarkdownTemplateParser.PagesValues)}, not '{pages}'.");
         }
 
         if (!positioned)

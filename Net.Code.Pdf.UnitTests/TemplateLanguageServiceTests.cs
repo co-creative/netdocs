@@ -320,12 +320,29 @@ public sealed class TemplateLanguageServiceTests
     }
 
     [Fact]
+    public void Complete_InsideEach_OffersTheItemsFieldsFirst_ThroughNestedScopes()
+    {
+        const string data = """[{ "currency": "EUR", "orders": [{ "number": "A1", "lines": [{ "name": "Pen" }] }] }]""";
+        const string head = ":::each from=orders\n## {{ number }}\n\n";
+
+        Assert.Equal(["number", "lines", "currency", "orders"], Labels(":::each from=orders\n{{ |^|", data));
+        Assert.Equal(["lines"], Labels(head + ":::table rowsFrom=l|^|", data).Where(label => label == "lines"));
+        Assert.Equal(
+            ["name", "number", "lines", "currency", "orders"],
+            Labels(head + ":::table rowsFrom=lines\n| Item |\n|---|\n| {{ |^|", data));
+        Assert.Equal(["currency", "orders"], Labels(head + ":::\n:::\n\n{{ |^|", data));
+        Assert.Equal(["currency", "orders"], Labels(":::each from=orders\n:::paragraph\nx\n:::\n:::\n{{ |^|", data));
+        Assert.Contains("number", Labels(":::each from=orders\n:::paragraph\nx\n:::\n{{ |^|", data));
+    }
+
+    [Fact]
     public void Complete_ConditionAndRowsFrom_OfferPaths()
     {
         const string data = """[{ "discount": 1, "lines": [] }]""";
 
         Assert.Equal(["discount", "lines"], Labels(":::if condition=\"not |^|", data));
         Assert.Equal(["discount", "lines"], Labels(":::table rowsFrom=|^|", data));
+        Assert.Equal(["discount", "lines"], Labels(":::each from=|^|", data));
     }
 
     [Fact]
@@ -354,6 +371,9 @@ public sealed class TemplateLanguageServiceTests
 
         Assert.Equal(["fontName", "codeFontName", "headingFontName", "fontSize", "textColor", "headingColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
         Assert.Equal(["alignment"], Labels("---\ndefaults:\n  paragraph:\n    |^|"));
+        Assert.Equal(["alignment"], Labels("---\ndefaults:\n  heading:\n    |^|"));
+        Assert.Equal(["left", "center", "right", "justify"], Labels("---\ndefaults:\n  heading:\n    alignment: |^|"));
+        Assert.Contains("Times", Labels("---\ntheme:\n  headingFontName: |^|"));
         Assert.Equal(["none", "pdfa-2b", "pdfa-3b"], Labels("---\nconformance: |^|"));
         Assert.Equal(["none", "pdfua-1"], Labels("---\naccessibility: |^|"));
         Assert.Equal(["true", "false"], Labels("---\ntagged: |^|"));
@@ -441,6 +461,9 @@ public sealed class TemplateLanguageServiceTests
         Assert.Equal(["grid", "rows", "none"], Labels(":::table borders=|^|"));
         Assert.Equal(["true", "false"], Labels(":::image path=\"a.png\" keepAspectRatio=|^|"));
         Assert.Equal(["left", "center", "right", "justify"], Labels(":::paragraph alignment=|^|"));
+        Assert.Equal(["this", "all", "following"], Labels(":::paragraph left=1 top=1 pages=|^|"));
+        Assert.Equal(["this", "all", "following"], Labels(":::image path=\"a.png\" left=1 top=1 pages=|^|"));
+        Assert.Equal(["from"], Labels(":::each |^|"));
     }
 
     [Fact]

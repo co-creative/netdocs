@@ -28,6 +28,9 @@ internal static partial class MarkdownTemplateParser
 
     internal static readonly string[] FontStyles = ["regular", "bold", "italic", "boldItalic"];
 
+    /// <summary>The values of <c>pages=</c> on a positioned <c>:::paragraph</c> or <c>:::image</c>.</summary>
+    internal static readonly string[] PagesValues = ["this", "all", "following"];
+
     /// <summary>The attributes of each directive (lowercased name), as the docs write them; names are case-sensitive.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {

@@ -385,8 +385,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "page.size" => PageSizes,
             "markdown.breaks" => Booleans,
             "markdown.blanklines" => BlankLines,
-            "defaults.paragraph.alignment" => Alignments,
-            "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
+            "defaults.paragraph.alignment" or "defaults.heading.alignment" => Alignments,
+            "theme.fontname" or "theme.codefontname" or "theme.headingfontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
             _ => [],
         };
     }
@@ -428,6 +428,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         "borders" when directive == "table" => MarkdownTemplateParser.TableBorderValues,
         "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" => Booleans,
         "alignment" => Alignments,
+        "pages" => MarkdownTemplateParser.PagesValues,
         "path" or "imagePath" => _assetNames.Where(name =>
             name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
             name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)),
@@ -443,7 +444,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         _ => [],
     };
 
-    // The fields at the path being typed: in a data-driven table's row, the item's fields first, then the record's.
+    // The fields at the path being typed: inside a data-driven table's row or a :::each, the item's fields first, then
+    // those of the items around it, then the record's.
     private IEnumerable<(DataField Field, bool Row)> Fields(string template, CompletionContext context, string? data)
     {
         var root = RecordFields(template, data);
@@ -453,25 +455,32 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             return Children(root, segments.Skip(1)).Select(field => (field, false));
         }
 
-        var row = context.Attribute is null && RowsFrom(template, context.Line) is { } rowsFrom
-            ? ItemFields(Children(root, rowsFrom.Split('.').SkipLast(1)), rowsFrom.Split('.')[^1])
-            : null;
-        if (row is null)
+        // Innermost first; the record last.
+        var scopes = new List<(IReadOnlyList<DataField> Fields, bool Row)> { (root, false) };
+        foreach (var path in ItemScopes(template, context.Line))
         {
-            return Children(root, segments).Select(field => (field, false));
+            if (Resolve(scopes, path.Split('.')) is { } items)
+            {
+                scopes.Insert(0, (items, true));
+            }
         }
 
         if (segments.Count == 0)
         {
-            var names = row.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
-            return row.Select(field => (field, true))
-                .Concat(root.Where(field => !names.Contains(field.Name)).Select(field => (field, false)));
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            return scopes.SelectMany(scope => scope.Fields.Where(field => names.Add(field.Name)).Select(field => (field, scope.Row)));
         }
 
-        // A row path is looked up in the item's fields first, then in the record's.
-        return DataField.Find(row, segments[0]) is not null
-            ? Children(row, segments).Select(field => (field, true))
-            : Children(root, segments).Select(field => (field, false));
+        // A path is looked up in the innermost item that has its first field, else in the record.
+        var (fields, row) = scopes.FirstOrDefault(scope => DataField.Find(scope.Fields, segments[0]) is not null, scopes[^1]);
+        return Children(fields, segments).Select(field => (field, row));
+    }
+
+    // The item fields of an array path, looked up as a placeholder is: in the innermost scope that has its first field.
+    private static IReadOnlyList<DataField>? Resolve(List<(IReadOnlyList<DataField> Fields, bool Row)> scopes, string[] path)
+    {
+        var (fields, _) = scopes.FirstOrDefault(scope => DataField.Find(scope.Fields, path[0]) is not null, scopes[^1]);
+        return ItemFields(Children(fields, path.SkipLast(1)), path[^1]);
     }
 
     // The record's fields: declared in the front matter, else from the sample data's first record, else inferred by the
@@ -578,27 +587,41 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         }
     }
 
-    // The rowsFrom of the :::table whose rows the line is in, if any: the nearest directive line above it.
-    private static string? RowsFrom(string template, int line)
+    // The array paths of the :::each and :::table rowsFrom blocks the line (0-based) is inside of, outermost first.
+    // Scans the directive lines above it: a bare ':::' closes the next opener up, an opener left over encloses it.
+    private static IEnumerable<string> ItemScopes(string template, int line)
     {
         var lines = TemplateText.Lines(template);
+        var paths = new List<string>();
+        var closed = 0;
         for (var i = Math.Min(line, lines.Count) - 1; i >= 0; i--)
         {
-            var text = lines[i];
+            var text = lines[i].TrimEnd();
             if (!text.StartsWith(":::", StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var match = TableRowsFrom().Match(text);
-            return match.Success ? match.Groups["path"].Value : null;
+            if (text.Length == 3)
+            {
+                closed++;
+            }
+            else if (closed > 0)
+            {
+                closed--;
+            }
+            else if (ItemScope().Match(text) is { Success: true } match)
+            {
+                paths.Add(match.Groups["path"].Value);
+            }
         }
 
-        return null;
+        paths.Reverse();
+        return paths;
     }
 
-    [GeneratedRegex(@"^:::table\b.*?\browsFrom=[""']?(?<path>[A-Za-z0-9_.\-]+)")]
-    private static partial Regex TableRowsFrom();
+    [GeneratedRegex(@"^:::(?:table\b.*?\browsFrom|each\b.*?\bfrom)=[""']?(?<path>[A-Za-z0-9_.\-]+)")]
+    private static partial Regex ItemScope();
 
     // The fields below a path: objects give their fields, an array of objects its items' fields after an index.
     private static IReadOnlyList<DataField> Children(IReadOnlyList<DataField> fields, IEnumerable<string> segments)

@@ -18,5 +18,5 @@
 
 ## 4. Editors, docs, examples
 
-- [ ] 4.1 Language service: keys, attributes, `:::each`, snippet
+- [x] 4.1 Language service: keys, attributes, `:::each`, snippet
 - [ ] 4.2 `docs/templating/template-format.md`, release notes; an example using the new features, snapshots approved
