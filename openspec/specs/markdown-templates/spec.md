@@ -3,7 +3,9 @@
 ## Purpose
 The template body: CommonMark 0.31.2 with GitHub pipe tables, placeholders read before the Markdown, and `:::`
 directives only for what Markdown can't say. Every construct is rendered or rejected with its line.
+
 ## Requirements
+
 ### Requirement: CommonMark body
 The template body (everything after the front matter) SHALL be parsed as CommonMark 0.31.2. Every example of that
 specification SHALL give the specified structure, apart from the placeholder layer, which CommonMark doesn't have.
@@ -127,9 +129,9 @@ parsing as ordinary text. The value bound to a placeholder SHALL never be parsed
 - **THEN** rendering that record fails, naming the record, the line and the scheme
 
 ### Requirement: Directives where Markdown has no equivalent
-The directives `:::paragraph`, `:::image`, `:::spacer`, `:::pageBreak`, `:::if` and `:::table` SHALL be recognised
-at the top level of the body and inside `:::if`. A `:::` line inside a list item or a block quote SHALL fail
-parsing. `:::divider` SHALL fail parsing with a message to write a thematic break (`---`) instead.
+The directives `:::paragraph`, `:::image`, `:::spacer`, `:::pageBreak`, `:::if`, `:::each` and `:::table` SHALL be
+recognised at the top level of the body and inside `:::if` and `:::each`. A `:::` line inside a list item or a block
+quote SHALL fail parsing. `:::divider` SHALL fail parsing with a message to write a thematic break (`---`) instead.
 
 #### Scenario: Directive interrupts a paragraph
 - **WHEN** a paragraph line is directly followed by `:::spacer height=1`
@@ -175,3 +177,99 @@ more or fewer than one body row SHALL fail parsing. The directive SHALL also acc
 #### Scenario: Two template rows
 - **WHEN** a `:::table rowsFrom=lines` wraps a pipe table with two body rows
 - **THEN** parsing fails stating that a data-driven table has exactly one body row
+
+### Requirement: Blocks repeated from data
+`:::each from=<path>` SHALL repeat its content once for every item of the array at `<path>`, in order; an empty
+array, or an optional array that is missing or null, SHALL give nothing. Inside it a path SHALL resolve in the current item first, then in the
+enclosing items (innermost first), then in the record. `rowsFrom`, `:::if` and nested `:::each` SHALL resolve the same
+way. A `from` that isn't an array SHALL fail naming the field and the line.
+
+#### Scenario: A list from data
+- **WHEN** `:::each from=items` holds `- {{ name }}` and the record has three items
+- **THEN** the document has a list of three items
+
+#### Scenario: Nested data
+- **WHEN** `:::each from=orders` holds a table with `rowsFrom=lines`
+- **THEN** each order gets a table of its own lines
+
+### Requirement: Hard line break tag
+`<br>` (also `<br/>` and `<br />`) SHALL be a hard line break wherever inline Markdown is allowed, table cells
+included. Every other HTML tag SHALL stay rejected.
+
+#### Scenario: Two lines in a cell
+- **WHEN** a pipe table cell reads `{{ street }}<br>{{ city }}`
+- **THEN** the cell shows the street and the city on two lines and the row is two lines tall
+
+### Requirement: Conditions compare and test strings
+A `:::if` condition SHALL be `path`, `not path`, `!path`, `path == literal` or `path != literal`, where the literal is a
+quoted string, a number, `true`, `false` or `null`. As a test, a string SHALL be true when it isn't empty, except
+`"true"` and `"false"`, which keep their boolean meaning; an object SHALL be true. A comparison SHALL compare the value
+with the literal (a missing field equals `null`). `when:` of checks SHALL take the same grammar.
+
+#### Scenario: Compare a string
+- **WHEN** `:::if condition="status == 'paid'"` and the record's `status` is `paid`
+- **THEN** the content is rendered, and for `status` `open` it is not
+
+#### Scenario: Test a string
+- **WHEN** `:::if condition="note"` and `note` is `""`
+- **THEN** the content is left out, without an error
+
+### Requirement: Text colour
+`theme.textColor` SHALL set the colour of all text (`#RRGGBB`; default black), except links, the header and footer
+bands and the table header. The heading font, colour and alignment are element styles (change `add-element-styles`).
+
+#### Scenario: Coloured text
+- **WHEN** a template sets `theme.textColor: "#1F2937"`
+- **THEN** its headings, paragraphs, lists, code and table cells are set in that colour
+
+### Requirement: Repeated page furniture
+A positioned `:::paragraph` or `:::image` SHALL take `pages=this` (the page it is placed on; the default), `pages=all`
+(that page and every later page) or `pages=following` (every later page only). `theme.firstPageHeaderText` and
+`theme.firstPageFooterText` SHALL replace the header and footer text on page 1; `""` SHALL leave page 1 without it.
+
+#### Scenario: Letterhead on every page
+- **WHEN** a logo is placed with `pages=all` and the document has three pages
+- **THEN** the logo is on all three pages
+
+#### Scenario: A first page without the footer
+- **WHEN** `theme.footerText` is `Northwind` and `theme.firstPageFooterText` is `""`
+- **THEN** page 1 has no footer and the other pages show `Northwind`
+
+### Requirement: Element styles
+The front matter SHALL accept a `styles` section with the entries `heading`, `h1`, `h2`, `h3`, `h4`, `h5`,
+`paragraph`, `list`, `quote`, `code`, `table.header` and `table.body`. Each entry SHALL accept `fontName` (a declared
+family or a standard font), `fontSize` (points, greater than zero), `bold`, `italic`, `color` (`#RRGGBB`), `alignment`
+(`left`, `center`, `right`, `justify`), `spaceBefore` and `spaceAfter` (cm, zero or more), except that `code` SHALL
+NOT accept `bold`, `italic` or `alignment`, `table.header` and `table.body` SHALL NOT accept `alignment`,
+`spaceBefore` or `spaceAfter`, and only `table.header` SHALL accept `background` (`#RRGGBB`). An unknown entry or
+property, or a value of the wrong kind, SHALL fail parsing with its line. An entry MAY be written inline
+(`h1: { fontSize: 24 }`).
+
+A heading of level N SHALL take the built-in heading style, then `heading`, then `hN`, key by key. A paragraph SHALL
+take the built-in paragraph style, then `paragraph`, then the `quote` or `list` style of each container it is in, from
+the outermost to the innermost. Attributes of a `:::paragraph` SHALL override every style. Without `styles` the
+output SHALL be unchanged.
+
+#### Scenario: A larger title
+- **WHEN** a template sets `styles.h1.fontSize: 26` and `styles.heading.color: "#312E81"`
+- **THEN** `#` headings are set at 26 pt and every heading is indigo, and they stay headings in a tagged PDF
+
+#### Scenario: Smaller tables
+- **WHEN** a template sets `styles.table.body.fontSize: 8` and `styles.table.header.background: "#EEEEEE"`
+- **THEN** table cells are set at 8 pt and the header row is filled light grey
+
+#### Scenario: List inside a quote
+- **WHEN** `styles.quote.italic` is true and `styles.list.color` is `#555555`
+- **THEN** a list item inside a quote is italic and grey
+
+#### Scenario: Old key
+- **WHEN** a template sets `theme.headingColor`
+- **THEN** parsing fails stating that the key moved to `styles.heading.color`
+
+### Requirement: Heading levels
+`#` to `#####` SHALL render as headings of levels 1 to 5 (built-in 18, 14, 12, 11 and 10 pt, bold), tagged `H1` to
+`H5` in a tagged PDF. A level-6 heading SHALL fail validation with its line.
+
+#### Scenario: Level 4
+- **WHEN** a template has `#### Notes`
+- **THEN** it renders as a bold 11 pt heading kept with the next block
