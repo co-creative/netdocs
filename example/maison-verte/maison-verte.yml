@@ -17,5 +17,12 @@ theme:
   footerText: "Maison Verte · rue des Chartreux 12, 1000 Bruxelles · maison-verte.example"
   pageNumberText: ""
 styles:
+  heading:
+    alignment: center
+    spaceAfter: 0.15
+  h1:
+    fontSize: 28
+  h2:
+    fontSize: 13
   paragraph:
     alignment: center

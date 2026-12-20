@@ -13,5 +13,12 @@ theme:
   footerText: "Van Dam Advocaten BV · Louizalaan 200, 1050 Brussel · ondernemingsnummer 0123.456.789 · balie Brussel"
   pageNumberText: "Pagina {page} van {pages}"
 styles:
+  h1:
+    fontSize: 15
+    spaceAfter: 0.15
+  h2:
+    fontSize: 11
+    spaceBefore: 0.3
+    spaceAfter: 0
   paragraph:
     alignment: justify

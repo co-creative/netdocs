@@ -44,13 +44,9 @@ checks:
 :::image path="../assets/maison-verte-mark.svg" width=2.6 alignment=center
 :::
 
-:::paragraph fontSize=28 bold=true
-Maison Verte
-:::
+# Maison Verte
 
-:::paragraph italic=true fontSize=11
-Bistro de saison · Bruxelles
-:::
+*Bistro de saison · Bruxelles*
 
 :::spacer spacingCm=0.2
 :::
@@ -69,9 +65,7 @@ Bistro de saison · Bruxelles
 :::
 
 :::if condition="suggestions"
-:::paragraph fontSize=13 bold=true
-Suggestions du chef
-:::
+## Suggestions du chef
 
 :::table rowsFrom=suggestions header=false borders=none widths="* 2.2"
 |  |  |
@@ -86,9 +80,7 @@ Suggestions du chef
 :::image path="../assets/maison-verte-rule.svg" width=4.5 alignment=center
 :::
 
-:::paragraph fontSize=13 bold=true
-Entrées
-:::
+## Entrées
 
 :::table rowsFrom=starters header=false borders=none widths="* 2.2"
 |  |  |
@@ -102,9 +94,7 @@ Entrées
 :::image path="../assets/maison-verte-rule.svg" width=4.5 alignment=center
 :::
 
-:::paragraph fontSize=13 bold=true
-Plats
-:::
+## Plats
 
 :::table rowsFrom=mains header=false borders=none widths="* 2.2"
 |  |  |
@@ -118,9 +108,7 @@ Plats
 :::image path="../assets/maison-verte-rule.svg" width=4.5 alignment=center
 :::
 
-:::paragraph fontSize=13 bold=true
-Desserts
-:::
+## Desserts
 
 :::table rowsFrom=desserts header=false borders=none widths="* 2.2"
 |  |  |

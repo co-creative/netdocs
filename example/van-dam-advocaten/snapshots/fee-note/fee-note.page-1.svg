@@ -24,103 +24,102 @@ text{white-space:pre}
 <text x="65.76" y="263.51" font-family="serif" font-size="11" textLength="242.58" lengthAdjust="spacingAndGlyphs" fill="#000000">Example Vastgoed / Example Bouw (2026/0417 EVD)</text>
 <text x="343.56" y="263.51" font-family="serif" font-size="11" textLength="81.26" lengthAdjust="spacingAndGlyphs" fill="#000000">18 december 2026</text>
 <text x="439.94" y="263.51" font-family="serif" font-size="11" textLength="69.05" lengthAdjust="spacingAndGlyphs" fill="#000000">17 januari 2027</text>
-<text x="62.36" y="296.97" font-family="serif" font-weight="bold" font-size="11" textLength="45.81" lengthAdjust="spacingAndGlyphs" fill="#000000">Prestaties</text>
-<text x="108.18" y="296.97" font-family="serif" font-size="11" textLength="301.53" lengthAdjust="spacingAndGlyphs" fill="#000000"> van 3 november 2026 tot 14 december 2026, tegen € 185,00 per uur</text>
-<rect x="62.36" y="303.62" width="470.55" height="19.49" fill="#000000"/>
-<line x1="62.36" y1="303.62" x2="532.91" y2="303.62" stroke="#000000" stroke-width="0.5"/>
-<line x1="62.36" y1="323.11" x2="532.91" y2="323.11" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="317.31" font-family="serif" font-weight="bold" font-size="11" textLength="32.38" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Datum</text>
-<text x="139.46" y="317.31" font-family="serif" font-weight="bold" font-size="11" textLength="64.78" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Omschrijving</text>
-<text x="426.32" y="317.31" font-family="serif" font-weight="bold" font-size="11" textLength="23.83" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Uren</text>
-<text x="495.29" y="317.31" font-family="serif" font-weight="bold" font-size="11" textLength="34.22" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Bedrag</text>
-<line x1="62.36" y1="353.33" x2="532.91" y2="353.33" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="335.82" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">03/11/2026</text>
-<text x="139.46" y="335.82" font-family="serif" font-size="11" textLength="165.29" lengthAdjust="spacingAndGlyphs" fill="#000000">Bespreking met cliënte; studie van de</text>
-<text x="139.46" y="348.1" font-family="serif" font-size="11" textLength="114.26" lengthAdjust="spacingAndGlyphs" fill="#000000">aannemingsovereenkomst</text>
-<text x="430.89" y="335.82" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">1,50</text>
-<text x="491.01" y="335.82" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 277,50</text>
-<line x1="62.36" y1="371.28" x2="532.91" y2="371.28" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="366.04" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">10/11/2026</text>
-<text x="139.46" y="366.04" font-family="serif" font-size="11" textLength="234.62" lengthAdjust="spacingAndGlyphs" fill="#000000">Analyse van de briefwisseling en de vorderingsstaten</text>
-<text x="430.89" y="366.04" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">2,25</text>
-<text x="491.01" y="366.04" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 416,25</text>
-<line x1="62.36" y1="389.22" x2="532.91" y2="389.22" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="383.99" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">24/11/2026</text>
-<text x="139.46" y="383.99" font-family="serif" font-size="11" textLength="182.99" lengthAdjust="spacingAndGlyphs" fill="#000000">Plaatsbezoek Dok Noord met de architect</text>
-<text x="430.89" y="383.99" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">3,00</text>
-<text x="491.01" y="383.99" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 555,00</text>
-<line x1="62.36" y1="419.44" x2="532.91" y2="419.44" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="401.93" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">04/12/2026</text>
-<text x="139.46" y="401.93" font-family="serif" font-size="11" textLength="245.93" lengthAdjust="spacingAndGlyphs" fill="#000000">Studie van de rechtspraak over overmacht bij laattijdige</text>
-<text x="139.46" y="414.21" font-family="serif" font-size="11" textLength="36.05" lengthAdjust="spacingAndGlyphs" fill="#000000">levering</text>
-<text x="430.89" y="401.93" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">2,50</text>
-<text x="491.01" y="401.93" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 462,50</text>
-<line x1="62.36" y1="437.39" x2="532.91" y2="437.39" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="432.15" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">14/12/2026</text>
-<text x="139.46" y="432.15" font-family="serif" font-size="11" textLength="229.11" lengthAdjust="spacingAndGlyphs" fill="#000000">Opstellen van de ingebrekestelling aan de aannemer</text>
-<text x="430.89" y="432.15" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">1,75</text>
-<text x="491.01" y="432.15" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 323,75</text>
-<text x="62.36" y="453.34" font-family="serif" font-weight="bold" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">Kosten</text>
-<rect x="62.36" y="459.99" width="470.55" height="19.49" fill="#000000"/>
-<line x1="62.36" y1="459.99" x2="532.91" y2="459.99" stroke="#000000" stroke-width="0.5"/>
-<line x1="62.36" y1="479.48" x2="532.91" y2="479.48" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="473.68" font-family="serif" font-weight="bold" font-size="11" textLength="64.78" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Omschrijving</text>
-<text x="495.29" y="473.68" font-family="serif" font-weight="bold" font-size="11" textLength="34.22" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Bedrag</text>
-<line x1="62.36" y1="497.42" x2="532.91" y2="497.42" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="492.19" font-family="serif" font-size="11" textLength="200.09" lengthAdjust="spacingAndGlyphs" fill="#000000">Kantoorkosten, forfaitair 7 % van het ereloon</text>
-<text x="491.01" y="492.19" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 142,45</text>
-<line x1="62.36" y1="515.37" x2="532.91" y2="515.37" stroke="#000000" stroke-width="0.5"/>
-<text x="65.76" y="510.14" font-family="serif" font-size="11" textLength="155.82" lengthAdjust="spacingAndGlyphs" fill="#000000">Verplaatsing Brussel-Gent, 112 km</text>
-<text x="496.51" y="510.14" font-family="serif" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 48,16</text>
-<text x="315.21" y="533.75" font-family="serif" font-size="11" textLength="34.83" lengthAdjust="spacingAndGlyphs" fill="#000000">Ereloon</text>
-<text x="482.76" y="533.75" font-family="serif" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 2.035,00</text>
-<text x="315.21" y="551.7" font-family="serif" font-size="11" textLength="31.16" lengthAdjust="spacingAndGlyphs" fill="#000000">Kosten</text>
-<text x="491.01" y="551.7" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 190,61</text>
-<text x="315.21" y="569.64" font-family="serif" font-size="11" textLength="71.18" lengthAdjust="spacingAndGlyphs" fill="#000000">Totaal excl. btw</text>
-<text x="482.76" y="569.64" font-family="serif" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 2.225,61</text>
-<text x="315.21" y="587.59" font-family="serif" font-size="11" textLength="44" lengthAdjust="spacingAndGlyphs" fill="#000000">Btw 21 %</text>
-<text x="491.01" y="587.59" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 467,38</text>
-<text x="315.21" y="605.53" font-family="serif" font-size="11" textLength="69.35" lengthAdjust="spacingAndGlyphs" fill="#000000">Totaal incl. btw</text>
-<text x="482.76" y="605.53" font-family="serif" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 2.692,99</text>
-<line x1="62.36" y1="616.43" x2="532.91" y2="616.43" stroke="#000000" stroke-width="0.5"/>
-<line x1="62.36" y1="634.38" x2="532.91" y2="634.38" stroke="#000000" stroke-width="0.5"/>
-<text x="315.21" y="629.15" font-family="serif" font-size="11" textLength="86.46" lengthAdjust="spacingAndGlyphs" fill="#000000">Ontvangen provisie</text>
-<text x="474.51" y="629.15" font-family="serif" font-size="11" textLength="55" lengthAdjust="spacingAndGlyphs" fill="#000000">– € 1.500,00</text>
-<line x1="62.36" y1="652.73" x2="532.91" y2="652.73" stroke="#000000" stroke-width="0.5"/>
-<text x="315.21" y="647.5" font-family="serif" font-weight="bold" font-size="11" textLength="49.19" lengthAdjust="spacingAndGlyphs" fill="#000000">Te betalen</text>
-<text x="482.76" y="647.5" font-family="serif" font-weight="bold" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 1.192,99</text>
-<text x="62.36" y="680.96" font-family="serif" font-size="11" textLength="36.96" lengthAdjust="spacingAndGlyphs" fill="#000000">Gelieve </text>
-<text x="101.79" y="680.96" font-family="serif" font-weight="bold" font-size="11" textLength="8.25" lengthAdjust="spacingAndGlyphs" fill="#000000">€ </text>
-<text x="112.5" y="680.96" font-family="serif" font-weight="bold" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">1.192,99</text>
-<text x="151" y="680.96" font-family="serif" font-size="11" textLength="2.75" lengthAdjust="spacingAndGlyphs" fill="#000000"> </text>
-<text x="156.22" y="680.96" font-family="serif" font-size="11" textLength="10.69" lengthAdjust="spacingAndGlyphs" fill="#000000">te </text>
-<text x="169.38" y="680.96" font-family="serif" font-size="11" textLength="34.52" lengthAdjust="spacingAndGlyphs" fill="#000000">betalen </text>
-<text x="206.36" y="680.96" font-family="serif" font-size="11" textLength="37.59" lengthAdjust="spacingAndGlyphs" fill="#000000">uiterlijk </text>
-<text x="246.41" y="680.96" font-family="serif" font-size="11" textLength="13.75" lengthAdjust="spacingAndGlyphs" fill="#000000">op </text>
-<text x="262.63" y="680.96" font-family="serif" font-size="11" textLength="13.75" lengthAdjust="spacingAndGlyphs" fill="#000000">17 </text>
-<text x="278.84" y="680.96" font-family="serif" font-size="11" textLength="33.3" lengthAdjust="spacingAndGlyphs" fill="#000000">januari </text>
-<text x="314.61" y="680.96" font-family="serif" font-size="11" textLength="24.75" lengthAdjust="spacingAndGlyphs" fill="#000000">2027 </text>
-<text x="341.82" y="680.96" font-family="serif" font-size="11" textLength="13.75" lengthAdjust="spacingAndGlyphs" fill="#000000">op </text>
-<text x="358.04" y="680.96" font-family="serif" font-size="11" textLength="41.24" lengthAdjust="spacingAndGlyphs" fill="#000000">rekening </text>
-<text x="401.74" y="680.96" font-family="serif" font-size="11" textLength="27.81" lengthAdjust="spacingAndGlyphs" fill="#000000">BE00 </text>
-<text x="432.02" y="680.96" font-family="serif" font-size="11" textLength="24.75" lengthAdjust="spacingAndGlyphs" fill="#000000">0000 </text>
-<text x="459.23" y="680.96" font-family="serif" font-size="11" textLength="24.75" lengthAdjust="spacingAndGlyphs" fill="#000000">0000 </text>
-<text x="486.45" y="680.96" font-family="serif" font-size="11" textLength="27.5" lengthAdjust="spacingAndGlyphs" fill="#000000">0000, </text>
-<text x="516.41" y="680.96" font-family="serif" font-size="11" textLength="16.5" lengthAdjust="spacingAndGlyphs" fill="#000000">met</text>
-<text x="62.36" y="693.64" font-family="serif" font-size="11" textLength="52.85" lengthAdjust="spacingAndGlyphs" fill="#000000">vermelding </text>
-<text x="116.11" y="693.64" font-family="serif" font-size="11" textLength="18.63" lengthAdjust="spacingAndGlyphs" fill="#000000">van </text>
-<text x="135.65" y="693.64" font-family="serif" font-size="11" textLength="71.49" lengthAdjust="spacingAndGlyphs" fill="#000000">EV-2026-0188. </text>
-<text x="208.03" y="693.64" font-family="serif" font-size="11" textLength="25.34" lengthAdjust="spacingAndGlyphs" fill="#000000">Deze </text>
-<text x="234.28" y="693.64" font-family="serif" font-size="11" textLength="22.91" lengthAdjust="spacingAndGlyphs" fill="#000000">staat </text>
-<text x="258.09" y="693.64" font-family="serif" font-size="11" textLength="10.09" lengthAdjust="spacingAndGlyphs" fill="#000000">is </text>
-<text x="269.07" y="693.64" font-family="serif" font-size="11" textLength="44.91" lengthAdjust="spacingAndGlyphs" fill="#000000">opgesteld </text>
-<text x="314.88" y="693.64" font-family="serif" font-size="11" textLength="73.02" lengthAdjust="spacingAndGlyphs" fill="#000000">overeenkomstig </text>
-<text x="388.8" y="693.64" font-family="serif" font-size="11" textLength="13.13" lengthAdjust="spacingAndGlyphs" fill="#000000">de </text>
-<text x="402.83" y="693.64" font-family="serif" font-size="11" textLength="69.36" lengthAdjust="spacingAndGlyphs" fill="#000000">deontologische </text>
-<text x="473.08" y="693.64" font-family="serif" font-size="11" textLength="29.02" lengthAdjust="spacingAndGlyphs" fill="#000000">regels </text>
-<text x="503" y="693.64" font-family="serif" font-size="11" textLength="18.63" lengthAdjust="spacingAndGlyphs" fill="#000000">van </text>
-<text x="522.53" y="693.64" font-family="serif" font-size="11" textLength="10.38" lengthAdjust="spacingAndGlyphs" fill="#000000">de</text>
-<text x="62.36" y="706.33" font-family="serif" font-size="11" textLength="365.07" lengthAdjust="spacingAndGlyphs" fill="#000000">Orde van Vlaamse Balies; u kunt er binnen dertig dagen opmerkingen over maken.</text>
+<text x="62.36" y="305.48" font-family="serif" font-weight="bold" font-size="11" textLength="361.42" lengthAdjust="spacingAndGlyphs" fill="#000000">Prestaties van 3 november 2026 tot 14 december 2026, tegen € 185,00 per uur</text>
+<rect x="62.36" y="307.87" width="470.55" height="19.49" fill="#000000"/>
+<line x1="62.36" y1="307.87" x2="532.91" y2="307.87" stroke="#000000" stroke-width="0.5"/>
+<line x1="62.36" y1="327.36" x2="532.91" y2="327.36" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="321.56" font-family="serif" font-weight="bold" font-size="11" textLength="32.38" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Datum</text>
+<text x="139.46" y="321.56" font-family="serif" font-weight="bold" font-size="11" textLength="64.78" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Omschrijving</text>
+<text x="426.32" y="321.56" font-family="serif" font-weight="bold" font-size="11" textLength="23.83" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Uren</text>
+<text x="495.29" y="321.56" font-family="serif" font-weight="bold" font-size="11" textLength="34.22" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Bedrag</text>
+<line x1="62.36" y1="357.58" x2="532.91" y2="357.58" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="340.07" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">03/11/2026</text>
+<text x="139.46" y="340.07" font-family="serif" font-size="11" textLength="165.29" lengthAdjust="spacingAndGlyphs" fill="#000000">Bespreking met cliënte; studie van de</text>
+<text x="139.46" y="352.35" font-family="serif" font-size="11" textLength="114.26" lengthAdjust="spacingAndGlyphs" fill="#000000">aannemingsovereenkomst</text>
+<text x="430.89" y="340.07" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">1,50</text>
+<text x="491.01" y="340.07" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 277,50</text>
+<line x1="62.36" y1="375.53" x2="532.91" y2="375.53" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="370.29" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">10/11/2026</text>
+<text x="139.46" y="370.29" font-family="serif" font-size="11" textLength="234.62" lengthAdjust="spacingAndGlyphs" fill="#000000">Analyse van de briefwisseling en de vorderingsstaten</text>
+<text x="430.89" y="370.29" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">2,25</text>
+<text x="491.01" y="370.29" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 416,25</text>
+<line x1="62.36" y1="393.47" x2="532.91" y2="393.47" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="388.24" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">24/11/2026</text>
+<text x="139.46" y="388.24" font-family="serif" font-size="11" textLength="182.99" lengthAdjust="spacingAndGlyphs" fill="#000000">Plaatsbezoek Dok Noord met de architect</text>
+<text x="430.89" y="388.24" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">3,00</text>
+<text x="491.01" y="388.24" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 555,00</text>
+<line x1="62.36" y1="423.69" x2="532.91" y2="423.69" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="406.19" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">04/12/2026</text>
+<text x="139.46" y="406.19" font-family="serif" font-size="11" textLength="245.93" lengthAdjust="spacingAndGlyphs" fill="#000000">Studie van de rechtspraak over overmacht bij laattijdige</text>
+<text x="139.46" y="418.46" font-family="serif" font-size="11" textLength="36.05" lengthAdjust="spacingAndGlyphs" fill="#000000">levering</text>
+<text x="430.89" y="406.19" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">2,50</text>
+<text x="491.01" y="406.19" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 462,50</text>
+<line x1="62.36" y1="441.64" x2="532.91" y2="441.64" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="436.41" font-family="serif" font-size="11" textLength="50.12" lengthAdjust="spacingAndGlyphs" fill="#000000">14/12/2026</text>
+<text x="139.46" y="436.41" font-family="serif" font-size="11" textLength="229.11" lengthAdjust="spacingAndGlyphs" fill="#000000">Opstellen van de ingebrekestelling aan de aannemer</text>
+<text x="430.89" y="436.41" font-family="serif" font-size="11" textLength="19.25" lengthAdjust="spacingAndGlyphs" fill="#000000">1,75</text>
+<text x="491.01" y="436.41" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 323,75</text>
+<text x="62.36" y="466.1" font-family="serif" font-weight="bold" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">Kosten</text>
+<rect x="62.36" y="468.5" width="470.55" height="19.49" fill="#000000"/>
+<line x1="62.36" y1="468.5" x2="532.91" y2="468.5" stroke="#000000" stroke-width="0.5"/>
+<line x1="62.36" y1="487.98" x2="532.91" y2="487.98" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="482.18" font-family="serif" font-weight="bold" font-size="11" textLength="64.78" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Omschrijving</text>
+<text x="495.29" y="482.18" font-family="serif" font-weight="bold" font-size="11" textLength="34.22" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Bedrag</text>
+<line x1="62.36" y1="505.93" x2="532.91" y2="505.93" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="500.69" font-family="serif" font-size="11" textLength="200.09" lengthAdjust="spacingAndGlyphs" fill="#000000">Kantoorkosten, forfaitair 7 % van het ereloon</text>
+<text x="491.01" y="500.69" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 142,45</text>
+<line x1="62.36" y1="523.87" x2="532.91" y2="523.87" stroke="#000000" stroke-width="0.5"/>
+<text x="65.76" y="518.64" font-family="serif" font-size="11" textLength="155.82" lengthAdjust="spacingAndGlyphs" fill="#000000">Verplaatsing Brussel-Gent, 112 km</text>
+<text x="496.51" y="518.64" font-family="serif" font-size="11" textLength="33" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 48,16</text>
+<text x="315.21" y="542.25" font-family="serif" font-size="11" textLength="34.83" lengthAdjust="spacingAndGlyphs" fill="#000000">Ereloon</text>
+<text x="482.76" y="542.25" font-family="serif" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 2.035,00</text>
+<text x="315.21" y="560.2" font-family="serif" font-size="11" textLength="31.16" lengthAdjust="spacingAndGlyphs" fill="#000000">Kosten</text>
+<text x="491.01" y="560.2" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 190,61</text>
+<text x="315.21" y="578.14" font-family="serif" font-size="11" textLength="71.18" lengthAdjust="spacingAndGlyphs" fill="#000000">Totaal excl. btw</text>
+<text x="482.76" y="578.14" font-family="serif" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 2.225,61</text>
+<text x="315.21" y="596.09" font-family="serif" font-size="11" textLength="44" lengthAdjust="spacingAndGlyphs" fill="#000000">Btw 21 %</text>
+<text x="491.01" y="596.09" font-family="serif" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 467,38</text>
+<text x="315.21" y="614.04" font-family="serif" font-size="11" textLength="69.35" lengthAdjust="spacingAndGlyphs" fill="#000000">Totaal incl. btw</text>
+<text x="482.76" y="614.04" font-family="serif" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 2.692,99</text>
+<line x1="62.36" y1="624.94" x2="532.91" y2="624.94" stroke="#000000" stroke-width="0.5"/>
+<line x1="62.36" y1="642.88" x2="532.91" y2="642.88" stroke="#000000" stroke-width="0.5"/>
+<text x="315.21" y="637.65" font-family="serif" font-size="11" textLength="86.46" lengthAdjust="spacingAndGlyphs" fill="#000000">Ontvangen provisie</text>
+<text x="474.51" y="637.65" font-family="serif" font-size="11" textLength="55" lengthAdjust="spacingAndGlyphs" fill="#000000">– € 1.500,00</text>
+<line x1="62.36" y1="661.23" x2="532.91" y2="661.23" stroke="#000000" stroke-width="0.5"/>
+<text x="315.21" y="656" font-family="serif" font-weight="bold" font-size="11" textLength="49.19" lengthAdjust="spacingAndGlyphs" fill="#000000">Te betalen</text>
+<text x="482.76" y="656" font-family="serif" font-weight="bold" font-size="11" textLength="46.75" lengthAdjust="spacingAndGlyphs" fill="#000000">€ 1.192,99</text>
+<text x="62.36" y="689.46" font-family="serif" font-size="11" textLength="36.96" lengthAdjust="spacingAndGlyphs" fill="#000000">Gelieve </text>
+<text x="101.79" y="689.46" font-family="serif" font-weight="bold" font-size="11" textLength="8.25" lengthAdjust="spacingAndGlyphs" fill="#000000">€ </text>
+<text x="112.5" y="689.46" font-family="serif" font-weight="bold" font-size="11" textLength="38.5" lengthAdjust="spacingAndGlyphs" fill="#000000">1.192,99</text>
+<text x="151" y="689.46" font-family="serif" font-size="11" textLength="2.75" lengthAdjust="spacingAndGlyphs" fill="#000000"> </text>
+<text x="156.22" y="689.46" font-family="serif" font-size="11" textLength="10.69" lengthAdjust="spacingAndGlyphs" fill="#000000">te </text>
+<text x="169.38" y="689.46" font-family="serif" font-size="11" textLength="34.52" lengthAdjust="spacingAndGlyphs" fill="#000000">betalen </text>
+<text x="206.36" y="689.46" font-family="serif" font-size="11" textLength="37.59" lengthAdjust="spacingAndGlyphs" fill="#000000">uiterlijk </text>
+<text x="246.41" y="689.46" font-family="serif" font-size="11" textLength="13.75" lengthAdjust="spacingAndGlyphs" fill="#000000">op </text>
+<text x="262.63" y="689.46" font-family="serif" font-size="11" textLength="13.75" lengthAdjust="spacingAndGlyphs" fill="#000000">17 </text>
+<text x="278.84" y="689.46" font-family="serif" font-size="11" textLength="33.3" lengthAdjust="spacingAndGlyphs" fill="#000000">januari </text>
+<text x="314.61" y="689.46" font-family="serif" font-size="11" textLength="24.75" lengthAdjust="spacingAndGlyphs" fill="#000000">2027 </text>
+<text x="341.82" y="689.46" font-family="serif" font-size="11" textLength="13.75" lengthAdjust="spacingAndGlyphs" fill="#000000">op </text>
+<text x="358.04" y="689.46" font-family="serif" font-size="11" textLength="41.24" lengthAdjust="spacingAndGlyphs" fill="#000000">rekening </text>
+<text x="401.74" y="689.46" font-family="serif" font-size="11" textLength="27.81" lengthAdjust="spacingAndGlyphs" fill="#000000">BE00 </text>
+<text x="432.02" y="689.46" font-family="serif" font-size="11" textLength="24.75" lengthAdjust="spacingAndGlyphs" fill="#000000">0000 </text>
+<text x="459.23" y="689.46" font-family="serif" font-size="11" textLength="24.75" lengthAdjust="spacingAndGlyphs" fill="#000000">0000 </text>
+<text x="486.45" y="689.46" font-family="serif" font-size="11" textLength="27.5" lengthAdjust="spacingAndGlyphs" fill="#000000">0000, </text>
+<text x="516.41" y="689.46" font-family="serif" font-size="11" textLength="16.5" lengthAdjust="spacingAndGlyphs" fill="#000000">met</text>
+<text x="62.36" y="702.15" font-family="serif" font-size="11" textLength="52.85" lengthAdjust="spacingAndGlyphs" fill="#000000">vermelding </text>
+<text x="116.11" y="702.15" font-family="serif" font-size="11" textLength="18.63" lengthAdjust="spacingAndGlyphs" fill="#000000">van </text>
+<text x="135.65" y="702.15" font-family="serif" font-size="11" textLength="71.49" lengthAdjust="spacingAndGlyphs" fill="#000000">EV-2026-0188. </text>
+<text x="208.03" y="702.15" font-family="serif" font-size="11" textLength="25.34" lengthAdjust="spacingAndGlyphs" fill="#000000">Deze </text>
+<text x="234.28" y="702.15" font-family="serif" font-size="11" textLength="22.91" lengthAdjust="spacingAndGlyphs" fill="#000000">staat </text>
+<text x="258.09" y="702.15" font-family="serif" font-size="11" textLength="10.09" lengthAdjust="spacingAndGlyphs" fill="#000000">is </text>
+<text x="269.07" y="702.15" font-family="serif" font-size="11" textLength="44.91" lengthAdjust="spacingAndGlyphs" fill="#000000">opgesteld </text>
+<text x="314.88" y="702.15" font-family="serif" font-size="11" textLength="73.02" lengthAdjust="spacingAndGlyphs" fill="#000000">overeenkomstig </text>
+<text x="388.8" y="702.15" font-family="serif" font-size="11" textLength="13.13" lengthAdjust="spacingAndGlyphs" fill="#000000">de </text>
+<text x="402.83" y="702.15" font-family="serif" font-size="11" textLength="69.36" lengthAdjust="spacingAndGlyphs" fill="#000000">deontologische </text>
+<text x="473.08" y="702.15" font-family="serif" font-size="11" textLength="29.02" lengthAdjust="spacingAndGlyphs" fill="#000000">regels </text>
+<text x="503" y="702.15" font-family="serif" font-size="11" textLength="18.63" lengthAdjust="spacingAndGlyphs" fill="#000000">van </text>
+<text x="522.53" y="702.15" font-family="serif" font-size="11" textLength="10.38" lengthAdjust="spacingAndGlyphs" fill="#000000">de</text>
+<text x="62.36" y="714.83" font-family="serif" font-size="11" textLength="365.07" lengthAdjust="spacingAndGlyphs" fill="#000000">Orde van Vlaamse Balies; u kunt er binnen dertig dagen opmerkingen over maken.</text>
 <text x="98.66" y="794.45" font-family="serif" font-size="9" textLength="397.95" lengthAdjust="spacingAndGlyphs" fill="#808080">Van Dam Advocaten BV · Louizalaan 200, 1050 Brussel · ondernemingsnummer 0123.456.789 · balie Brussel</text>
 <text x="271.02" y="804.49" font-family="serif" font-size="9" textLength="53.24" lengthAdjust="spacingAndGlyphs" fill="#808080">Pagina 1 van 1</text>
 </svg>

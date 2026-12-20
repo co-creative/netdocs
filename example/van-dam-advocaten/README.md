@@ -5,7 +5,7 @@ file. The firm, its client, the other party and the matter are made up.
 
 | File | What |
 |---|---|
-| `van-dam-advocaten.yml` | The brand, with `locked: true`: Times (a PDF standard font), black as the accent colour, justified paragraphs, the margins, the footer, Dutch page numbers and the `nl-BE` culture |
+| `van-dam-advocaten.yml` | The brand, with `locked: true`: Times (a PDF standard font), black as the accent colour, heading sizes and justified paragraphs (`styles`), the margins, the footer, Dutch page numbers and the `nl-BE` culture |
 | `assets/van-dam-monogram.svg` | The monogram: a V and a D drawn as strokes in a square with a double rule, in black only |
 | `assets/van-dam-rule.svg` | The rule under the letterhead: a heavy rule fading from black to grey and a hairline |
 | `templates/letter.md` | A formal letter: the letterhead as positioned blocks, the address in the envelope window, a reference table, the subject, the text, the signature and the enclosures (shown only when there are some) |

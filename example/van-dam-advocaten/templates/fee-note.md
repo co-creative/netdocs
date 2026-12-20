@@ -78,9 +78,7 @@ btw {{ client.vatNumber }}
 :::spacer spacingCm=3.0
 :::
 
-:::paragraph fontSize=15 bold=true alignment=left
-Staat van kosten en ereloon {{ number }}
-:::
+# Staat van kosten en ereloon {{ number }}
 
 :::table header=true borders=rows widths="* 3.4 3.4"
 | Dossier | Datum | Vervaldag |
@@ -89,7 +87,7 @@ Staat van kosten en ereloon {{ number }}
 :::
 
 
-**Prestaties** van {{ periodFrom | date:d MMMM yyyy }} tot {{ periodTo | date:d MMMM yyyy }}, tegen {{ rate | currency:EUR }} per uur
+## Prestaties van {{ periodFrom | date:d MMMM yyyy }} tot {{ periodTo | date:d MMMM yyyy }}, tegen {{ rate | currency:EUR }} per uur
 
 :::table rowsFrom=services borders=rows widths="2.6 * 1.8 2.8"
 | Datum | Omschrijving | Uren | Bedrag |
@@ -97,7 +95,7 @@ Staat van kosten en ereloon {{ number }}
 | {{ date | date:dd/MM/yyyy }} | {{ description }} | {{ hours | number:2 }} | {{ amount | currency:EUR }} |
 :::
 
-**Kosten**
+## Kosten
 
 :::table rowsFrom=costs borders=rows widths="* 2.8"
 | Omschrijving | Bedrag |

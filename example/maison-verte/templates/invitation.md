@@ -54,9 +54,7 @@ Maison Verte a le plaisir d'inviter
 à son
 :::
 
-:::paragraph fontSize=30 bold=true
-{{ event }}
-:::
+# {{ event }}
 
 :::image path="../assets/maison-verte-rule.svg" width=6 alignment=center
 :::
@@ -65,9 +63,7 @@ Maison Verte a le plaisir d'inviter
 le {{ starts | date:dddd d MMMM yyyy }} à {{ starts | date:H'h'mm }}
 :::
 
-:::paragraph fontSize=11
 en présence de **{{ winemaker.name }}**, {{ winemaker.domain }} ({{ winemaker.region }})
-:::
 
 :::spacer spacingCm=0.6
 :::
@@ -84,10 +80,6 @@ en présence de **{{ winemaker.name }}**, {{ winemaker.domain }} ({{ winemaker.r
 :::image path="../assets/maison-verte-rule.svg" width=6 alignment=center
 :::
 
-:::paragraph fontSize=11
 {{ price | currency:EUR }} par personne, vins compris · {{ seats }} couverts seulement
-:::
 
-:::paragraph fontSize=11
 Merci de répondre avant le **{{ rsvpBy | date:d MMMM }}** à [{{ rsvpEmail }}](mailto:{{ rsvpEmail }})
-:::
