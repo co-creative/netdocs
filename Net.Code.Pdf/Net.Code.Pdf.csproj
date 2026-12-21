@@ -3,8 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>netpdf</AssemblyName>
-    <!-- The CLI isn't packaged (yet); only the templating library is. -->
-    <IsPackable>false</IsPackable>
+    <!-- The CLI isn't packaged (yet): it stays unpackable (Kit.props); only the templating library is. -->
   </PropertyGroup>
 
   <ItemGroup>

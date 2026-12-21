@@ -1,22 +1,13 @@
 <Project>
+  <Import Project="build/Kit.props" />
+
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Authors>Jeroen Haegebaert</Authors>
-    <RepositoryUrl>https://github.com/jhgbrt/netpdf</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
-  <!-- Reproducible packages on CI: deterministic source paths for SourceLink and the symbols package. -->
-  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
-    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
-  </PropertyGroup>
-
-  <!-- SemVer; stays -preview until a second consumer has used the library API. -->
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
-    <VersionSuffix>preview.5</VersionSuffix>
+    <!-- The package version: kit release sets it (RELEASING.md). SemVer; stays -preview until a second consumer has
+         used the library API. -->
+    <Version>0.1.0-preview.5</Version>
   </PropertyGroup>
 </Project>

@@ -4,7 +4,6 @@
        Net.Code.Csv.Site; not packable and referenced by nothing, so Markdig never reaches the package. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
     <RootNamespace>Net.Code.Pdf.Site</RootNamespace>
   </PropertyGroup>
 

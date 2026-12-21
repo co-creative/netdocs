@@ -1,0 +1,20 @@
+# Managed by co-creative/library-kit (kit sync): change the template there, not this file.
+# Dependabot's pull requests are merged by dependabot-merge.yml once CI passes. It reads the co-creative feed
+# (CoCreative.DocSite) with its own GITHUB_TOKEN, given the repository's read access to the package: no token and no
+# registry entry here.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      all:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      all:
+        patterns: ["*"]

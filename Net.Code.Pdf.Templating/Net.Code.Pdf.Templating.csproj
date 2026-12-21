@@ -5,14 +5,8 @@
     <PackageId>Net.Code.Pdf.Templating</PackageId>
     <Description>Render PDFs in-process from Markdown templates and JSON or .NET objects: parse a template once, render records to a byte array or stream, with culture-aware number, currency, percent and date formatting, embedded TrueType fonts, PNG/JPEG images from disk, memory, embedded resources or data: URIs, PDF/A-2b/3b output with file attachments and custom XMP, and byte-deterministic output. Managed-only with its own PDF writer: no third-party PDF library, no native or HTML engine.</Description>
     <PackageTags>pdf;template;markdown;invoice;report;pdfa;archiving</PackageTags>
-    <PackageProjectUrl>https://jhgbrt.github.io/netpdf/</PackageProjectUrl>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Copyright (c) 2026 Jeroen Haegebaert</Copyright>
-    <!-- A .snupkg next to the .nupkg; the SDK adds SourceLink for GitHub, so debuggers can step into the source. -->
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Not every public member has XML documentation yet. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>

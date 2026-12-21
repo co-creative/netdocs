@@ -1,4 +1,4 @@
-# Repository conventions for coding agents and CI. Owned by this repository.
-# delivery: push (test locally, push to the default branch, CI checks) | pr-auto | pr-review
-# The default branch of this repository is `master`.
-delivery: push
+# Managed by co-creative/library-kit (kit sync): change the template there, not this file.
+# Repository conventions for coding agents and CI. Libraries deliver on the default branch (master);
+# Dependabot's pull requests are the only pull requests.
+delivery: push   # push | pr-auto | pr-review

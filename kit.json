@@ -1,0 +1,13 @@
+{
+  "repository": "co-creative/netdocs",
+  "defaultBranch": "master",
+  "solution": "Net.Code.Pdf.slnx",
+  "packages": ["Net.Code.Pdf.Templating"],
+  "versionProject": "Net.Code.Pdf.Templating/Net.Code.Pdf.Templating.csproj",
+  "site": {
+    "host": "Net.Code.Pdf.Site/Net.Code.Pdf.Site.csproj",
+    "playground": "Net.Code.Pdf.Playground/Net.Code.Pdf.Playground.csproj",
+    "keep": ["examples"]
+  },
+  "formerRepositories": ["jhgbrt/netpdf", "co-creative/netpdf"]
+}
