@@ -59,9 +59,13 @@ byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 
 ## Documentation
 
-The Markdown sources of the [site](https://co-creative.github.io/netdocs/) are in [docs/](docs/README.md); build it
-locally with `tools/build-site.sh` (or `./tools/build-site.ps1` in PowerShell on Windows), which writes `_site/`, including the Blazor WebAssembly
-playground (`Net.Code.Pdf.Playground`).
+The Markdown sources of the [site](https://co-creative.github.io/netdocs/) are in [docs/](docs/README.md). The shared
+build, site builder, workflows and release come from the co-creative library kit (`kit.json`; `RELEASING.md`);
+restoring needs the co-creative package feed in `nuget.config` (see `RELEASING.md`, "Setup"). Build the site locally
+with `dotnet dnx CoCreative.LibraryKit --yes -- site _site`, which publishes the Blazor WebAssembly playground
+(`Net.Code.Pdf.Playground`), renders the examples (`tools/site-extras.sh`) and writes `_site/` (the pages alone:
+`dotnet run --project Net.Code.Pdf.Site -c Release -- docs _site`). The build fails on broken links and on pages
+missing from `docs/site.json`.
 
 - [Template format](docs/templating/template-format.md): front matter, Markdown, directives, tables, fonts, formatting filters
 - [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors
@@ -73,4 +77,4 @@ playground (`Net.Code.Pdf.Playground`).
   shared by two documents: Aurora Studio's proposal and invoice, Helix Labs' release notes (PDF/A-2b and PDF/UA-1) and
   quote, Maison Verte's menu and invitations (fr-BE) and Van Dam Advocaten's letter and fee note (a locked brand)
 - [OpenSpec changes](openspec/): current proposals and specs
-- [Releasing](RELEASING.md): publishing a version to nuget.org with a `v*` tag
+- [Releasing](RELEASING.md): publishing a version to nuget.org with `kit release <version>`

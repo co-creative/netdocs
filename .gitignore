@@ -365,7 +365,7 @@ FodyWeavers.xsd
 # APM dependencies
 apm_modules/
 
-# Documentation site output (tools/build-site.sh)
+# Documentation site output (kit site)
 _site/
 
 # template snapshot working files (the approved pages are committed)

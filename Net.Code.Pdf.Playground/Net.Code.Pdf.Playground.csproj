@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
 
   <!-- The live playground on the documentation site (/playground/): renders templates in the browser with the library
-       from this repository. Published by tools/build-site.sh; not packable. -->
+       from this repository. Published by kit site (kit.json); not packable. -->
   <PropertyGroup>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <!-- GitHub Pages compresses responses itself and never serves .br or .gz files. -->

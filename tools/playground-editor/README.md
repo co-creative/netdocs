@@ -8,7 +8,7 @@ packages. They are vendored as one prebuilt ES module, committed with the licenc
 - `Net.Code.Pdf.Playground/wwwroot/lib/codemirror/LICENSES.txt`: the licence of each of those packages.
 
 Because the bundle is committed, building, testing and publishing the playground (`dotnet build`, CI,
-`tools/build-site.sh`) need no Node.js. Nothing is loaded from a CDN, so the playground keeps working offline once it
+`kit site`) need no Node.js. Nothing is loaded from a CDN, so the playground keeps working offline once it
 has loaded.
 
 ## What is here
@@ -41,7 +41,7 @@ Commit the changed `editor.js` and `LICENSES.txt`.
 
 ## Try the playground locally
 
-- With the site's styles: `tools/build-site.sh` (writes `_site/`), then serve that folder with any static file
+- With the site's styles: `dotnet dnx CoCreative.LibraryKit --yes -- site _site` (writes `_site/`), then serve that folder with any static file
   server, such as `python -m http.server 8080 --directory _site`, and open `http://localhost:8080/playground/`.
 - Quicker, without the site's stylesheet (`../assets/site.css` is outside the app): `dotnet run --project
   Net.Code.Pdf.Playground` and open `/index.html` at the address it prints.
