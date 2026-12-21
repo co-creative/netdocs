@@ -1,0 +1,102 @@
+name: Conformance
+
+# Owned by this repository (the library kit's ci.yml builds, tests and runs tools/ci-extra.sh). Renders the archiving
+# samples and validates the PDF/A and PDF/UA ones with veraPDF, the reference validator, which runs as a Docker tool in
+# this workflow only (it's not a dependency); a sample that isn't compliant fails the run. On every push to master and
+# weekly, like ci.yml.
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "37 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # No conformance, no conformance with an attachment, PDF/A-2b, and PDF/A-3b with the UBL invoice attached.
+      - run: dotnet run example/archiving/render-pdfa.cs -- "$RUNNER_TEMP/samples"
+      # The CLI option on a second example (a font in four styles, several pages).
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/typography/templates/typography-lato.md
+          --data example/typography/data/sample.json
+          --output "$RUNNER_TEMP/samples/typography-lato.pdfa-3b.pdf"
+          --conformance pdfa-3b
+      # An SVG logo: gradients (shading patterns) and opacity (transparency groups) under PDF/A-2b.
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/letterhead/templates/letterhead.md
+          --data example/letterhead/data/letter.json
+          --output "$RUNNER_TEMP/samples/letter.pdfa-2b.pdf"
+          --conformance pdfa-2b
+      # Markdown: lists, a quote, code blocks and inline code in a declared monospace font, and links (annotations).
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/markdown/templates/release-note.md
+          --data example/markdown/data/release.json
+          --output "$RUNNER_TEMP/samples/release-note.pdfa-2b.pdf"
+          --conformance pdfa-2b
+      # Tagged and accessible: the notice declares accessibility: pdfua-1 and conformance: pdfa-2b.
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/accessible/templates/notice.md
+          --data example/accessible/data/notice.json
+          --output "$RUNNER_TEMP/samples/notice.pdfua-1.pdfa-2b.pdf"
+      # A brand file with declared fonts (IBM Plex Sans and Mono): Helix Labs' release notes declare pdfua-1 and pdfa-2b.
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template example/helix-labs/templates/release-notes.md
+          --data example/helix-labs/data/release-notes.json
+          --output "$RUNNER_TEMP/samples/release-notes.pdfua-1.pdfa-2b.pdf"
+      # The image is pinned by digest. The step doesn't rely on veraPDF's exit code alone: the text report must have
+      # one "PASS <file> <flavour>" line per sample and no "FAIL" line.
+      - name: Validate the PDF/A samples with veraPDF
+        shell: bash
+        run: |
+          samples=(
+            /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf /data/invoice.fullfont.pdfa-2b.pdf
+            /data/typography-lato.pdfa-3b.pdf /data/letter.pdfa-2b.pdf /data/release-note.pdfa-2b.pdf
+            /data/notice.pdfua-1.pdfa-2b.pdf /data/release-notes.pdfua-1.pdfa-2b.pdf
+          )
+          docker run --rm -v "$RUNNER_TEMP/samples:/data" \
+            verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb \
+            --format text -v "${samples[@]}" | tee "$RUNNER_TEMP/verapdf.txt"
+          # Count the PDF/A flavours only: veraPDF also reports "ua1" for the PDF/UA sample, which it detects too.
+          passed=$(grep -c '^PASS .* [23]b$' "$RUNNER_TEMP/verapdf.txt" || true)
+          if grep -q '^FAIL ' "$RUNNER_TEMP/verapdf.txt" || [ "$passed" -ne "${#samples[@]}" ]; then
+            echo "::error::veraPDF reported $passed of ${#samples[@]} samples as compliant."
+            exit 1
+          fi
+      # The PDF/UA samples again, against the PDF/UA-1 profile: one "PASS <file> ua1" line each and no "FAIL" line.
+      - name: Validate the PDF/UA samples with veraPDF
+        shell: bash
+        run: |
+          samples=(/data/notice.pdfua-1.pdfa-2b.pdf /data/release-notes.pdfua-1.pdfa-2b.pdf)
+          docker run --rm -v "$RUNNER_TEMP/samples:/data" \
+            verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb \
+            --flavour ua1 --format text -v "${samples[@]}" | tee "$RUNNER_TEMP/verapdf-ua.txt"
+          if grep -q '^FAIL ' "$RUNNER_TEMP/verapdf-ua.txt" || [ "$(grep -c '^PASS .* ua1$' "$RUNNER_TEMP/verapdf-ua.txt" || true)" -ne "${#samples[@]}" ]; then
+            echo "::error::veraPDF didn't report every PDF/UA sample as compliant with PDF/UA-1."
+            exit 1
+          fi
+      # For the manual check in PDF readers (attachment visible and extractable).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pdfa-samples
+          path: ${{ runner.temp }}/samples
+          if-no-files-found: error
