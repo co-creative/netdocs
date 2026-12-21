@@ -19,6 +19,7 @@ public sealed partial class DocsSnippetTests
         "docs/templating/library-usage.md",
         "docs/templating/cli-examples.md",
         "docs/QUICKSTART.md",
+        "docs/FOR_AGENTS.md",
         "docs/index.md",
         "README.md",
         "Net.Code.Pdf.Templating/README.md",

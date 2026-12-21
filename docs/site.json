@@ -24,6 +24,7 @@
         { "path": "index.md", "title": "Overview" },
         "INSTALL.md",
         "QUICKSTART.md",
+        { "path": "FOR_AGENTS.md", "title": "For agents" },
         "EXAMPLES.md"
       ]
     },
@@ -53,7 +54,8 @@
     }
   ],
   "unlisted": [],
-  // Published by kit site, not built from docs/: a docs-only build passes without it. The examples' PDFs
-  // (examples/, tools/site-extras.sh) are kept by kit site (kit.json site.keep).
-  "optionalFolders": ["playground"]
+  // Published by kit site, not built from docs/: a docs-only build passes without them. kit site publishes the
+  // playground and renders the examples' PDFs (tools/site-extras.sh, kept with kit.json site.keep), and then checks
+  // the links into them.
+  "optionalFolders": ["playground", "examples"]
 }
