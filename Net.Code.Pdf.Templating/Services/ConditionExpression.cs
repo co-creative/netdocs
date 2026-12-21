@@ -93,11 +93,11 @@ internal sealed record ConditionExpression(string Path, bool Negate, ConditionOp
             case ConditionOperator.Test:
                 return IsTrue(value) != Negate;
             default:
-            {
-                using var literal = JsonDocument.Parse(LiteralJson!);
-                var equal = AreEqual(value, literal.RootElement);
-                return Operator == ConditionOperator.Equal ? equal : !equal;
-            }
+                {
+                    using var literal = JsonDocument.Parse(LiteralJson!);
+                    var equal = AreEqual(value, literal.RootElement);
+                    return Operator == ConditionOperator.Equal ? equal : !equal;
+                }
         }
     }
 

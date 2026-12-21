@@ -1,5 +1,5 @@
-using System.Text.Json;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
@@ -561,80 +561,80 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         switch (node)
         {
             case MarkdownParagraphNode paragraphNode:
-            {
-                var spans = BindSpans(paragraphNode.Spans, context);
-                var text = string.Concat(spans.Select(span => span.Text));
-                if (string.IsNullOrWhiteSpace(text))
                 {
-                    return;
-                }
+                    var spans = BindSpans(paragraphNode.Spans, context);
+                    var text = string.Concat(spans.Select(span => span.Text));
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        return;
+                    }
 
-                blocks.Add(new DocumentBlockSpec
-                {
-                    Type = DocumentBlockTypes.Paragraph,
-                    Text = text,
-                    Spans = spans,
-                    Containers = containers
-                });
-                blockLines.Add(paragraphNode.LineNumber);
-                break;
-            }
-            case MarkdownHeadingNode headingNode:
-            {
-                var spans = BindSpans(headingNode.Spans, context);
-                var text = string.Concat(spans.Select(span => span.Text));
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    return;
-                }
-
-                blocks.Add(new DocumentBlockSpec
-                {
-                    Type = DocumentBlockTypes.Heading,
-                    Text = text,
-                    Spans = spans,
-                    Level = headingNode.Level,
-                    Containers = containers
-                });
-                blockLines.Add(headingNode.LineNumber);
-                break;
-            }
-            case MarkdownDirectiveNode directiveNode:
-            {
-                var block = BindDirective(directiveNode, context);
-                // A paragraph whose values are all empty draws nothing, as a Markdown paragraph does.
-                if (block.Type == DocumentBlockTypes.Paragraph && string.IsNullOrWhiteSpace(block.Text))
-                {
-                    return;
-                }
-
-                blocks.Add(block);
-                blockLines.Add(directiveNode.LineNumber);
-                break;
-            }
-            case MarkdownEachNode eachNode:
-            {
-                // The blocks once per item, each bound in the item first, then the enclosing items, then the record.
-                var items = ResolveArray(eachNode.From, context, eachNode.LineNumber, "Repeated blocks source");
-                var fields = DeclaredItemFields(eachNode.From, context);
-                var path = DataPathOf(eachNode.From, context);
-                var scopes = items.EnumerateArray()
-                    .Select((item, index) => context.Enter(item, fields, string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]")))
-                    .ToList();
-                if (eachNode.Children is [MarkdownListNode list])
-                {
-                    // A list alone repeats its items: one list, not a list per item.
-                    BindList(list, [.. scopes.SelectMany(scope => list.Items.Select(item => (item, scope)))], blocks, blockLines, containers);
+                    blocks.Add(new DocumentBlockSpec
+                    {
+                        Type = DocumentBlockTypes.Paragraph,
+                        Text = text,
+                        Spans = spans,
+                        Containers = containers
+                    });
+                    blockLines.Add(paragraphNode.LineNumber);
                     break;
                 }
-
-                foreach (var scope in scopes)
+            case MarkdownHeadingNode headingNode:
                 {
-                    BindNodes(eachNode.Children, scope, blocks, blockLines, containers);
-                }
+                    var spans = BindSpans(headingNode.Spans, context);
+                    var text = string.Concat(spans.Select(span => span.Text));
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        return;
+                    }
 
-                break;
-            }
+                    blocks.Add(new DocumentBlockSpec
+                    {
+                        Type = DocumentBlockTypes.Heading,
+                        Text = text,
+                        Spans = spans,
+                        Level = headingNode.Level,
+                        Containers = containers
+                    });
+                    blockLines.Add(headingNode.LineNumber);
+                    break;
+                }
+            case MarkdownDirectiveNode directiveNode:
+                {
+                    var block = BindDirective(directiveNode, context);
+                    // A paragraph whose values are all empty draws nothing, as a Markdown paragraph does.
+                    if (block.Type == DocumentBlockTypes.Paragraph && string.IsNullOrWhiteSpace(block.Text))
+                    {
+                        return;
+                    }
+
+                    blocks.Add(block);
+                    blockLines.Add(directiveNode.LineNumber);
+                    break;
+                }
+            case MarkdownEachNode eachNode:
+                {
+                    // The blocks once per item, each bound in the item first, then the enclosing items, then the record.
+                    var items = ResolveArray(eachNode.From, context, eachNode.LineNumber, "Repeated blocks source");
+                    var fields = DeclaredItemFields(eachNode.From, context);
+                    var path = DataPathOf(eachNode.From, context);
+                    var scopes = items.EnumerateArray()
+                        .Select((item, index) => context.Enter(item, fields, string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]")))
+                        .ToList();
+                    if (eachNode.Children is [MarkdownListNode list])
+                    {
+                        // A list alone repeats its items: one list, not a list per item.
+                        BindList(list, [.. scopes.SelectMany(scope => list.Items.Select(item => (item, scope)))], blocks, blockLines, containers);
+                        break;
+                    }
+
+                    foreach (var scope in scopes)
+                    {
+                        BindNodes(eachNode.Children, scope, blocks, blockLines, containers);
+                    }
+
+                    break;
+                }
             case MarkdownIfNode ifNode:
                 if (EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber))
                 {
@@ -647,35 +647,35 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 blockLines.Add(breakNode.LineNumber);
                 break;
             case MarkdownImageNode imageNode:
-            {
-                var dataPaths = new List<string>();
-                blocks.Add(new DocumentBlockSpec
                 {
-                    Type = DocumentBlockTypes.Image,
-                    ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber, dataPaths),
-                    ImagePathFromData = ContainsPlaceholder(imageNode.Path),
-                    AltText = Interpolate(imageNode.Alt, context, imageNode.LineNumber),
-                    DataPaths = dataPaths,
-                    Containers = containers
-                });
-                blockLines.Add(imageNode.LineNumber);
-                break;
-            }
+                    var dataPaths = new List<string>();
+                    blocks.Add(new DocumentBlockSpec
+                    {
+                        Type = DocumentBlockTypes.Image,
+                        ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber, dataPaths),
+                        ImagePathFromData = ContainsPlaceholder(imageNode.Path),
+                        AltText = Interpolate(imageNode.Alt, context, imageNode.LineNumber),
+                        DataPaths = dataPaths,
+                        Containers = containers
+                    });
+                    blockLines.Add(imageNode.LineNumber);
+                    break;
+                }
             case MarkdownCodeNode codeNode:
-            {
-                // An empty code block still shows its (empty) box.
-                var spans = BindSpans(codeNode.Spans, context);
-                var text = string.Concat(spans.Select(span => span.Text));
-                blocks.Add(new DocumentBlockSpec
                 {
-                    Type = DocumentBlockTypes.Code,
-                    Text = text,
-                    TextSegments = SourceSegments.Concat(spans.Select(span => (span.Text.Length, span.Segments))),
-                    Containers = containers
-                });
-                blockLines.Add(codeNode.LineNumber);
-                break;
-            }
+                    // An empty code block still shows its (empty) box.
+                    var spans = BindSpans(codeNode.Spans, context);
+                    var text = string.Concat(spans.Select(span => span.Text));
+                    blocks.Add(new DocumentBlockSpec
+                    {
+                        Type = DocumentBlockTypes.Code,
+                        Text = text,
+                        TextSegments = SourceSegments.Concat(spans.Select(span => (span.Text.Length, span.Segments))),
+                        Containers = containers
+                    });
+                    blockLines.Add(codeNode.LineNumber);
+                    break;
+                }
             case MarkdownTableNode tableNode:
                 blocks.Add(BindTable(tableNode, context, containers));
                 blockLines.Add(tableNode.LineNumber);

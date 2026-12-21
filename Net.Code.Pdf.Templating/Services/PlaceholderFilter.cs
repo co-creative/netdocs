@@ -56,31 +56,31 @@ internal sealed record PlaceholderFilter(PlaceholderFilterKind Kind, string Name
                 return new PlaceholderFilter(PlaceholderFilterKind.Currency, "currency", argument.ToUpperInvariant(), null);
 
             case "date":
-            {
-                var format = string.IsNullOrWhiteSpace(argument) ? null : argument;
-
-                // 'U' converts to UTC through the machine's time zone, so the output would differ per machine.
-                if (format == "U")
                 {
-                    throw new FormatException(
-                        "Filter 'date' format 'U' converts to universal time with the machine's time zone. Use a " +
-                        "custom format, with 'zzz' and a value that has an offset to show the offset.");
-                }
+                    var format = string.IsNullOrWhiteSpace(argument) ? null : argument;
 
-                if (format is not null)
-                {
-                    try
+                    // 'U' converts to UTC through the machine's time zone, so the output would differ per machine.
+                    if (format == "U")
                     {
-                        _ = new DateTime(2000, 1, 1).ToString(format, CultureInfo.InvariantCulture);
+                        throw new FormatException(
+                            "Filter 'date' format 'U' converts to universal time with the machine's time zone. Use a " +
+                            "custom format, with 'zzz' and a value that has an offset to show the offset.");
                     }
-                    catch (FormatException)
-                    {
-                        throw new FormatException($"Filter 'date' has an invalid .NET date format '{format}'.");
-                    }
-                }
 
-                return new PlaceholderFilter(PlaceholderFilterKind.Date, "date", format, null);
-            }
+                    if (format is not null)
+                    {
+                        try
+                        {
+                            _ = new DateTime(2000, 1, 1).ToString(format, CultureInfo.InvariantCulture);
+                        }
+                        catch (FormatException)
+                        {
+                            throw new FormatException($"Filter 'date' has an invalid .NET date format '{format}'.");
+                        }
+                    }
+
+                    return new PlaceholderFilter(PlaceholderFilterKind.Date, "date", format, null);
+                }
 
             case "default":
                 if (argument is null)

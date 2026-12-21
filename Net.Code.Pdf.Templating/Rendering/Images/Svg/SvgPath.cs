@@ -220,64 +220,64 @@ internal sealed class SvgPath
                     path.LineTo(x, y);
                     break;
                 case 'C':
-                {
-                    var x1 = ox + tokens.Number();
-                    var y1 = oy + tokens.Number();
-                    var x2 = ox + tokens.Number();
-                    var y2 = oy + tokens.Number();
-                    x = ox + tokens.Number();
-                    y = oy + tokens.Number();
-                    path.CubicTo(x1, y1, x2, y2, x, y);
-                    (lastControlX, lastControlY) = (x2, y2);
-                    break;
-                }
+                    {
+                        var x1 = ox + tokens.Number();
+                        var y1 = oy + tokens.Number();
+                        var x2 = ox + tokens.Number();
+                        var y2 = oy + tokens.Number();
+                        x = ox + tokens.Number();
+                        y = oy + tokens.Number();
+                        path.CubicTo(x1, y1, x2, y2, x, y);
+                        (lastControlX, lastControlY) = (x2, y2);
+                        break;
+                    }
 
                 case 'S':
-                {
-                    var (x1, y1) = "CcSs".Contains(previous, StringComparison.Ordinal) ? ((2 * x) - lastControlX, (2 * y) - lastControlY) : (x, y);
-                    var x2 = ox + tokens.Number();
-                    var y2 = oy + tokens.Number();
-                    var ex = ox + tokens.Number();
-                    var ey = oy + tokens.Number();
-                    path.CubicTo(x1, y1, x2, y2, ex, ey);
-                    (lastControlX, lastControlY, x, y) = (x2, y2, ex, ey);
-                    break;
-                }
+                    {
+                        var (x1, y1) = "CcSs".Contains(previous, StringComparison.Ordinal) ? ((2 * x) - lastControlX, (2 * y) - lastControlY) : (x, y);
+                        var x2 = ox + tokens.Number();
+                        var y2 = oy + tokens.Number();
+                        var ex = ox + tokens.Number();
+                        var ey = oy + tokens.Number();
+                        path.CubicTo(x1, y1, x2, y2, ex, ey);
+                        (lastControlX, lastControlY, x, y) = (x2, y2, ex, ey);
+                        break;
+                    }
 
                 case 'Q':
-                {
-                    var qx = ox + tokens.Number();
-                    var qy = oy + tokens.Number();
-                    var ex = ox + tokens.Number();
-                    var ey = oy + tokens.Number();
-                    Quadratic(path, x, y, qx, qy, ex, ey);
-                    (lastControlX, lastControlY, x, y) = (qx, qy, ex, ey);
-                    break;
-                }
+                    {
+                        var qx = ox + tokens.Number();
+                        var qy = oy + tokens.Number();
+                        var ex = ox + tokens.Number();
+                        var ey = oy + tokens.Number();
+                        Quadratic(path, x, y, qx, qy, ex, ey);
+                        (lastControlX, lastControlY, x, y) = (qx, qy, ex, ey);
+                        break;
+                    }
 
                 case 'T':
-                {
-                    var (qx, qy) = "QqTt".Contains(previous, StringComparison.Ordinal) ? ((2 * x) - lastControlX, (2 * y) - lastControlY) : (x, y);
-                    var ex = ox + tokens.Number();
-                    var ey = oy + tokens.Number();
-                    Quadratic(path, x, y, qx, qy, ex, ey);
-                    (lastControlX, lastControlY, x, y) = (qx, qy, ex, ey);
-                    break;
-                }
+                    {
+                        var (qx, qy) = "QqTt".Contains(previous, StringComparison.Ordinal) ? ((2 * x) - lastControlX, (2 * y) - lastControlY) : (x, y);
+                        var ex = ox + tokens.Number();
+                        var ey = oy + tokens.Number();
+                        Quadratic(path, x, y, qx, qy, ex, ey);
+                        (lastControlX, lastControlY, x, y) = (qx, qy, ex, ey);
+                        break;
+                    }
 
                 case 'A':
-                {
-                    var rx = tokens.Number();
-                    var ry = tokens.Number();
-                    var rotation = tokens.Number();
-                    var largeArc = tokens.Flag();
-                    var sweep = tokens.Flag();
-                    var ex = ox + tokens.Number();
-                    var ey = oy + tokens.Number();
-                    Arc(path, x, y, rx, ry, rotation, largeArc, sweep, ex, ey);
-                    (x, y) = (ex, ey);
-                    break;
-                }
+                    {
+                        var rx = tokens.Number();
+                        var ry = tokens.Number();
+                        var rotation = tokens.Number();
+                        var largeArc = tokens.Flag();
+                        var sweep = tokens.Flag();
+                        var ex = ox + tokens.Number();
+                        var ey = oy + tokens.Number();
+                        Arc(path, x, y, rx, ry, rotation, largeArc, sweep, ex, ey);
+                        (x, y) = (ex, ey);
+                        break;
+                    }
 
                 case 'Z':
                     path.Close();

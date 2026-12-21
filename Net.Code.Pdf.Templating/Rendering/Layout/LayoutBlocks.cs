@@ -477,7 +477,8 @@ internal static class LayoutBlockMapper
             ? spans.Select(span => new StyledText(
                 span.Text,
                 new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, span.Code ? null : style.Family),
-                span.Link) { Segments = span.Segments }).ToArray()
+                span.Link)
+            { Segments = span.Segments }).ToArray()
             : [new StyledText(text ?? string.Empty, style.Face)];
 
     private static FlowFrame? MapFlowFrame(DocumentBlockSpec block)

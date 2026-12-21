@@ -222,7 +222,11 @@ public sealed class LayoutEngineTests
     {
         var positioned = new DocumentBlockSpec
         {
-            Type = DocumentBlockTypes.Paragraph, Text = "Aside", LeftCm = 2, TopCm = 2, WidthCm = 5
+            Type = DocumentBlockTypes.Paragraph,
+            Text = "Aside",
+            LeftCm = 2,
+            TopCm = 2,
+            WidthCm = 5
         };
 
         var document = Layout(FillLeaving(HeadingBlock + 5), Heading("Title"), positioned, Paragraph("Body"));

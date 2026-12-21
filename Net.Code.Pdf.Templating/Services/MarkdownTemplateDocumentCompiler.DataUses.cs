@@ -72,20 +72,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     CollectDirectiveUses(directiveNode, conditional, scope, uses);
                     break;
                 case MarkdownIfNode ifNode:
-                {
-                    var path = ParseConditionExpression(ifNode.Condition, ifNode.LineNumber).Path;
-                    uses.Add(new DataUse(path, DataUseKind.Condition, null, null, ifNode.LineNumber, conditional, scope));
-                    CollectNodeUses(ifNode.Children, conditional: true, scope, uses);
-                    break;
-                }
+                    {
+                        var path = ParseConditionExpression(ifNode.Condition, ifNode.LineNumber).Path;
+                        uses.Add(new DataUse(path, DataUseKind.Condition, null, null, ifNode.LineNumber, conditional, scope));
+                        CollectNodeUses(ifNode.Children, conditional: true, scope, uses);
+                        break;
+                    }
                 case MarkdownEachNode eachNode:
-                {
-                    // The blocks repeat for each item; inside, paths resolve in the item first (as a table row's do).
-                    var each = new DataUse(eachNode.From, DataUseKind.Each, null, null, eachNode.LineNumber, conditional, scope);
-                    uses.Add(each);
-                    CollectNodeUses(eachNode.Children, conditional, each, uses);
-                    break;
-                }
+                    {
+                        // The blocks repeat for each item; inside, paths resolve in the item first (as a table row's do).
+                        var each = new DataUse(eachNode.From, DataUseKind.Each, null, null, eachNode.LineNumber, conditional, scope);
+                        uses.Add(each);
+                        CollectNodeUses(eachNode.Children, conditional, each, uses);
+                        break;
+                    }
                 case MarkdownImageNode imageNode:
                     CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: scope, uses, imagePath: true);
                     CollectPlaceholderUses(imageNode.Alt, imageNode.LineNumber, conditional, rows: scope, uses);

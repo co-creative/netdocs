@@ -374,41 +374,41 @@ internal sealed class SvgImage : IPaintedXObject
                 case "path":
                     return element["d"] is { Length: > 0 } data ? PathData(data, line) : null;
                 case "rect":
-                {
-                    var (width, height) = (X("width"), Y("height"));
-                    if (width <= 0 || height <= 0)
                     {
-                        return null;
+                        var (width, height) = (X("width"), Y("height"));
+                        if (width <= 0 || height <= 0)
+                        {
+                            return null;
+                        }
+
+                        var rx = element["rx"] is not null ? X("rx") : element["ry"] is not null ? Y("ry") : 0;
+                        var ry = element["ry"] is not null ? Y("ry") : rx;
+                        _budget.AddPathCommand(line);
+                        return SvgPath.Rectangle(X("x"), Y("y"), width, height, rx, ry);
                     }
 
-                    var rx = element["rx"] is not null ? X("rx") : element["ry"] is not null ? Y("ry") : 0;
-                    var ry = element["ry"] is not null ? Y("ry") : rx;
-                    _budget.AddPathCommand(line);
-                    return SvgPath.Rectangle(X("x"), Y("y"), width, height, rx, ry);
-                }
-
                 case "circle":
-                {
-                    var r = D("r");
-                    _budget.AddPathCommand(line);
-                    return r > 0 ? SvgPath.Ellipse(X("cx"), Y("cy"), r, r) : null;
-                }
+                    {
+                        var r = D("r");
+                        _budget.AddPathCommand(line);
+                        return r > 0 ? SvgPath.Ellipse(X("cx"), Y("cy"), r, r) : null;
+                    }
 
                 case "ellipse":
-                {
-                    var (rx, ry) = (X("rx"), Y("ry"));
-                    _budget.AddPathCommand(line);
-                    return rx > 0 && ry > 0 ? SvgPath.Ellipse(X("cx"), Y("cy"), rx, ry) : null;
-                }
+                    {
+                        var (rx, ry) = (X("rx"), Y("ry"));
+                        _budget.AddPathCommand(line);
+                        return rx > 0 && ry > 0 ? SvgPath.Ellipse(X("cx"), Y("cy"), rx, ry) : null;
+                    }
 
                 case "line":
-                {
-                    _budget.AddPathCommand(line);
-                    var path = new SvgPath();
-                    path.MoveTo(X("x1"), Y("y1"));
-                    path.LineTo(X("x2"), Y("y2"));
-                    return path;
-                }
+                    {
+                        _budget.AddPathCommand(line);
+                        var path = new SvgPath();
+                        path.MoveTo(X("x1"), Y("y1"));
+                        path.LineTo(X("x2"), Y("y2"));
+                        return path;
+                    }
 
                 case "polyline" or "polygon":
                     return element["points"] is { } points ? SvgPath.Polyline(points, element.Name == "polygon", line, _budget) : null;

@@ -70,31 +70,31 @@ internal static class DataRecordValidator
                 CheckFields(field.Children, value, path, problems);
                 return;
             case DataFieldKind.Array:
-            {
-                if (value.ValueKind != JsonValueKind.Array)
                 {
-                    problems.Add(new DataProblem(path, $"should be an array, but is {Describe(value)}", field.Line));
+                    if (value.ValueKind != JsonValueKind.Array)
+                    {
+                        problems.Add(new DataProblem(path, $"should be an array, but is {Describe(value)}", field.Line));
+                        return;
+                    }
+
+                    var index = 0;
+                    foreach (var item in value.EnumerateArray())
+                    {
+                        var itemPath = $"{path}[{index.ToString(CultureInfo.InvariantCulture)}]";
+                        if (item.ValueKind == JsonValueKind.Null)
+                        {
+                            problems.Add(new DataProblem(itemPath, "is null", field.Line));
+                        }
+                        else
+                        {
+                            CheckValue(field, field.ItemKind ?? DataFieldKind.Any, item, itemPath, problems);
+                        }
+
+                        index++;
+                    }
+
                     return;
                 }
-
-                var index = 0;
-                foreach (var item in value.EnumerateArray())
-                {
-                    var itemPath = $"{path}[{index.ToString(CultureInfo.InvariantCulture)}]";
-                    if (item.ValueKind == JsonValueKind.Null)
-                    {
-                        problems.Add(new DataProblem(itemPath, "is null", field.Line));
-                    }
-                    else
-                    {
-                        CheckValue(field, field.ItemKind ?? DataFieldKind.Any, item, itemPath, problems);
-                    }
-
-                    index++;
-                }
-
-                return;
-            }
             default:
                 if (!IsOfKind(kind, value))
                 {

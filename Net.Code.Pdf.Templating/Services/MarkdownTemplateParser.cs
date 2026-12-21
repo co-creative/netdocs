@@ -873,15 +873,15 @@ internal static partial class MarkdownTemplateParser
                 return;
 
             case "page.marginscm":
-            {
-                var values = ParseYamlNumberArray(rawValue, lineNumber, templateName, expectedCount: 4);
-                page ??= new PageDraft();
-                page.MarginTopCm = values[0];
-                page.MarginLeftCm = values[1];
-                page.MarginBottomCm = values[2];
-                page.MarginRightCm = values[3];
-                return;
-            }
+                {
+                    var values = ParseYamlNumberArray(rawValue, lineNumber, templateName, expectedCount: 4);
+                    page ??= new PageDraft();
+                    page.MarginTopCm = values[0];
+                    page.MarginLeftCm = values[1];
+                    page.MarginBottomCm = values[2];
+                    page.MarginRightCm = values[3];
+                    return;
+                }
 
             case "page.margintopcm":
                 page ??= new PageDraft();

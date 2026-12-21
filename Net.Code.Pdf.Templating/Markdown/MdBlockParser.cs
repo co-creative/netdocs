@@ -378,7 +378,7 @@ internal sealed partial class MdBlockParser
     {
         for (var open = container.LastChild; open is { Open: true }; open = open.LastChild)
         {
-            if (open.Kind is MdKind.DirectiveBlock or MdKind.Directive ||(open.Kind == MdKind.CodeBlock && open.IsFenced) || open.Kind == MdKind.HtmlBlock)
+            if (open.Kind is MdKind.DirectiveBlock or MdKind.Directive || (open.Kind == MdKind.CodeBlock && open.IsFenced) || open.Kind == MdKind.HtmlBlock)
             {
                 return false;
             }
@@ -810,43 +810,43 @@ internal sealed partial class MdBlockParser
         switch (block.Kind)
         {
             case MdKind.Paragraph:
-            {
-                var content = block.Content.ToString();
-                var remaining = RemoveReferenceDefinitions(content);
-                if (remaining.Length != content.Length)
                 {
-                    block.Content.Clear();
-                    block.Content.Append(remaining);
-                    if (MdText.IsBlank(remaining))
+                    var content = block.Content.ToString();
+                    var remaining = RemoveReferenceDefinitions(content);
+                    if (remaining.Length != content.Length)
                     {
-                        block.Unlink();
+                        block.Content.Clear();
+                        block.Content.Append(remaining);
+                        if (MdText.IsBlank(remaining))
+                        {
+                            block.Unlink();
+                        }
                     }
-                }
 
-                break;
-            }
+                    break;
+                }
 
             case MdKind.CodeBlock:
                 FinalizeCode(block);
                 break;
             case MdKind.HtmlBlock:
-            {
-                var content = block.Content.ToString();
-                block.Literal = content.EndsWith('\n') ? content[..^1] : content;
-                break;
-            }
+                {
+                    var content = block.Content.ToString();
+                    block.Literal = content.EndsWith('\n') ? content[..^1] : content;
+                    break;
+                }
 
             case MdKind.Directive:
-            {
-                // The first line is what followed the opening line's attributes (nothing); the body is the rest.
-                var content = block.Content.ToString();
-                var newline = content.IndexOf('\n', StringComparison.Ordinal);
-                var body = newline < 0 ? string.Empty : content[(newline + 1)..];
-                block.Literal = body.EndsWith('\n') ? body[..^1] : body;
-                AddDirectiveParagraph(block);
-                AddDirectiveTable(block);
-                break;
-            }
+                {
+                    // The first line is what followed the opening line's attributes (nothing); the body is the rest.
+                    var content = block.Content.ToString();
+                    var newline = content.IndexOf('\n', StringComparison.Ordinal);
+                    var body = newline < 0 ? string.Empty : content[(newline + 1)..];
+                    block.Literal = body.EndsWith('\n') ? body[..^1] : body;
+                    AddDirectiveParagraph(block);
+                    AddDirectiveTable(block);
+                    break;
+                }
 
             case MdKind.Item:
                 // An item ends with its last child (trailing blank lines don't count); an empty item on its marker line.

@@ -3,9 +3,9 @@ using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Fonts.Standard14;
 using Net.Code.Pdf.Templating.Rendering.Pdf;
 using UglyToad.PdfPig;
-using PdfPigWinAnsi = UglyToad.PdfPig.Fonts.Encodings.WinAnsiEncoding;
 using PdfPigStandard14 = UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14;
 using PdfPigStandard14Font = UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font;
+using PdfPigWinAnsi = UglyToad.PdfPig.Fonts.Encodings.WinAnsiEncoding;
 
 namespace Net.Code.Pdf.UnitTests;
 

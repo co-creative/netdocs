@@ -206,55 +206,55 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.Directive:
                 return CompileDirective(block, context);
             case MdKind.DirectiveBlock:
-            {
-                var attributes = DirectiveAttributes(block, context);
-                CheckDepth(line, depth, context);
-                if (block.DirectiveName == "each")
                 {
-                    var from = MarkdownTemplateParser.ParseEachFrom(attributes, context.Line(line), context.TemplateName);
-                    return new MarkdownEachNode(context.Line(line), from, CompileBlocks(block, context, depth + 1));
-                }
+                    var attributes = DirectiveAttributes(block, context);
+                    CheckDepth(line, depth, context);
+                    if (block.DirectiveName == "each")
+                    {
+                        var from = MarkdownTemplateParser.ParseEachFrom(attributes, context.Line(line), context.TemplateName);
+                        return new MarkdownEachNode(context.Line(line), from, CompileBlocks(block, context, depth + 1));
+                    }
 
-                var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);
-                return new MarkdownIfNode(context.Line(line), condition, CompileBlocks(block, context, depth + 1));
-            }
+                    var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);
+                    return new MarkdownIfNode(context.Line(line), condition, CompileBlocks(block, context, depth + 1));
+                }
 
             case MdKind.HtmlBlock:
                 throw context.Error(line, $"HTML isn't supported in templates: '{FirstLine(context.Placeholders.Restore(block.Literal))}'.");
             case MdKind.List:
-            {
-                CheckDepth(line, depth, context);
-                var data = block.ListData!;
-                var items = block.Children
-                    .Select(item =>
-                    {
-                        var itemEntry = AddOutline(item, context);
-                        return new MarkdownListItemNode(context.Line(item.StartLine), CompileBlocks(item, context, depth + 1))
+                {
+                    CheckDepth(line, depth, context);
+                    var data = block.ListData!;
+                    var items = block.Children
+                        .Select(item =>
                         {
-                            ExtraLinesBefore = ExtraLinesBefore(item, itemEntry, context)
-                        };
-                    })
-                    .ToList();
-                return new MarkdownListNode(
-                    context.Line(line),
-                    data.Ordered,
-                    data.Start,
-                    data.Delimiter,
-                    data.Tight,
-                    1 + CountAncestors(block, MdKind.List),
-                    items);
-            }
+                            var itemEntry = AddOutline(item, context);
+                            return new MarkdownListItemNode(context.Line(item.StartLine), CompileBlocks(item, context, depth + 1))
+                            {
+                                ExtraLinesBefore = ExtraLinesBefore(item, itemEntry, context)
+                            };
+                        })
+                        .ToList();
+                    return new MarkdownListNode(
+                        context.Line(line),
+                        data.Ordered,
+                        data.Start,
+                        data.Delimiter,
+                        data.Tight,
+                        1 + CountAncestors(block, MdKind.List),
+                        items);
+                }
 
             case MdKind.BlockQuote:
                 CheckDepth(line, depth, context);
                 return new MarkdownQuoteNode(context.Line(line), CompileBlocks(block, context, depth + 1));
             case MdKind.CodeBlock:
-            {
-                var literal = block.Literal ?? string.Empty;
-                var spans = new List<TemplateSpan>();
-                AddText(literal.EndsWith('\n') ? literal[..^1] : literal, TemplateSpanStyle.Code, null, line, spans, context);
-                return new MarkdownCodeNode(context.Line(line), spans);
-            }
+                {
+                    var literal = block.Literal ?? string.Empty;
+                    var spans = new List<TemplateSpan>();
+                    AddText(literal.EndsWith('\n') ? literal[..^1] : literal, TemplateSpanStyle.Code, null, line, spans, context);
+                    return new MarkdownCodeNode(context.Line(line), spans);
+                }
 
             case MdKind.ThematicBreak:
                 return new MarkdownThematicBreakNode(context.Line(line));
@@ -291,34 +291,34 @@ internal static partial class MarkdownBodyCompiler
         switch (block.Kind)
         {
             case MdKind.Heading when block.IsSetext:
-            {
-                var text = PlainText(block, context);
-                var underline = block.Level == 1 ? "===" : "---";
-                var instead = block.Level == 1
-                    ? $"put a blank line before '{underline}' to print it as text after a paragraph"
-                    : $"put a blank line before '{underline}' to get a divider (a thematic break) after a paragraph";
-                context.Diagnostics.Warn(
-                    entry,
-                    TemplateWarningCodes.SetextHeading,
-                    context.Line(block.SetextLine),
-                    $"The '{underline}' line directly under '{text}' makes it a level-{block.Level} heading; {instead}, " +
-                    $"or write '{new string('#', block.Level)} {text}' if a heading is meant.",
-                    WarningFixes.SetextHeading(context.Source, block.StartLine, block.SetextLine, block.Level));
-                break;
-            }
+                {
+                    var text = PlainText(block, context);
+                    var underline = block.Level == 1 ? "===" : "---";
+                    var instead = block.Level == 1
+                        ? $"put a blank line before '{underline}' to print it as text after a paragraph"
+                        : $"put a blank line before '{underline}' to get a divider (a thematic break) after a paragraph";
+                    context.Diagnostics.Warn(
+                        entry,
+                        TemplateWarningCodes.SetextHeading,
+                        context.Line(block.SetextLine),
+                        $"The '{underline}' line directly under '{text}' makes it a level-{block.Level} heading; {instead}, " +
+                        $"or write '{new string('#', block.Level)} {text}' if a heading is meant.",
+                        WarningFixes.SetextHeading(context.Source, block.StartLine, block.SetextLine, block.Level));
+                    break;
+                }
 
             case MdKind.List when block.ListData is { Ordered: true, Start: not 1 } data && block.FirstChild == block.LastChild:
-            {
-                var marker = $"{data.Start}{data.Delimiter}";
-                context.Diagnostics.Warn(
-                    entry,
-                    TemplateWarningCodes.OrderedListStart,
-                    context.Line(block.StartLine),
-                    $"'{marker}' at the start of the line starts an ordered list numbered from {data.Start}. Write " +
-                    $"'{data.Start}\\{data.Delimiter}' to print the text as written.",
-                    WarningFixes.OrderedListStart(context.Source, block.StartLine, data.Start, data.Delimiter));
-                break;
-            }
+                {
+                    var marker = $"{data.Start}{data.Delimiter}";
+                    context.Diagnostics.Warn(
+                        entry,
+                        TemplateWarningCodes.OrderedListStart,
+                        context.Line(block.StartLine),
+                        $"'{marker}' at the start of the line starts an ordered list numbered from {data.Start}. Write " +
+                        $"'{data.Start}\\{data.Delimiter}' to print the text as written.",
+                        WarningFixes.OrderedListStart(context.Source, block.StartLine, data.Start, data.Delimiter));
+                    break;
+                }
 
             case MdKind.CodeBlock when !block.IsFenced:
                 context.Diagnostics.Warn(
@@ -356,12 +356,12 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.Paragraph:
                 return ("paragraph", string.Empty);
             case MdKind.List:
-            {
-                var data = block.ListData!;
-                var count = block.Children.Count();
-                var type = data.Ordered ? $"ordered from {data.Start}" : "bullet";
-                return ("list", $"{type}, {count} item{(count == 1 ? string.Empty : "s")}, {(data.Tight ? "tight" : "loose")}");
-            }
+                {
+                    var data = block.ListData!;
+                    var count = block.Children.Count();
+                    var type = data.Ordered ? $"ordered from {data.Start}" : "bullet";
+                    return ("list", $"{type}, {count} item{(count == 1 ? string.Empty : "s")}, {(data.Tight ? "tight" : "loose")}");
+                }
 
             case MdKind.Item:
                 return ("item", string.Empty);
@@ -376,13 +376,13 @@ internal static partial class MarkdownBodyCompiler
             case MdKind.HtmlBlock:
                 return ("html", string.Empty);
             case MdKind.Directive or MdKind.DirectiveBlock:
-            {
-                var name = DirectiveDisplayName(block.DirectiveName!);
-                var attributes = context.Placeholders.Restore(block.Info)?.Trim() ?? string.Empty;
-                return block.FirstChild is { Kind: MdKind.Table } table
-                    ? ($":::{name}", Join(attributes, TableDetail(table)))
-                    : ($":::{name}", attributes);
-            }
+                {
+                    var name = DirectiveDisplayName(block.DirectiveName!);
+                    var attributes = context.Placeholders.Restore(block.Info)?.Trim() ?? string.Empty;
+                    return block.FirstChild is { Kind: MdKind.Table } table
+                        ? ($":::{name}", Join(attributes, TableDetail(table)))
+                        : ($":::{name}", attributes);
+                }
 
             default:
                 return (block.Kind.ToString().ToLowerInvariant(), string.Empty);

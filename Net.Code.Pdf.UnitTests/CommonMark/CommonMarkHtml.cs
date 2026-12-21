@@ -108,17 +108,17 @@ internal sealed class CommonMarkHtml
                 Cr();
                 break;
             case MdKind.CodeBlock:
-            {
-                var language = node.Info?.Split([' ', '\t', '\n', '\r', '\f', '\v'], 2)[0];
-                Cr();
-                Tag("pre");
-                Tag("code" + (string.IsNullOrEmpty(language) ? string.Empty : Attribute("class", "language-" + language)));
-                Out(node.Literal!);
-                Tag("/code");
-                Tag("/pre");
-                Cr();
-                break;
-            }
+                {
+                    var language = node.Info?.Split([' ', '\t', '\n', '\r', '\f', '\v'], 2)[0];
+                    Cr();
+                    Tag("pre");
+                    Tag("code" + (string.IsNullOrEmpty(language) ? string.Empty : Attribute("class", "language-" + language)));
+                    Out(node.Literal!);
+                    Tag("/code");
+                    Tag("/pre");
+                    Cr();
+                    break;
+                }
 
             case MdKind.ThematicBreak:
                 Cr();
@@ -135,18 +135,18 @@ internal sealed class CommonMarkHtml
                 Cr();
                 break;
             case MdKind.List:
-            {
-                var data = node.ListData!;
-                var name = data.Ordered ? "ol" : "ul";
-                Cr();
-                Tag(name + (data.Ordered && data.Start != 1 ? Attribute("start", data.Start.ToString(CultureInfo.InvariantCulture)) : string.Empty));
-                Cr();
-                Children(node);
-                Cr();
-                Tag("/" + name);
-                Cr();
-                break;
-            }
+                {
+                    var data = node.ListData!;
+                    var name = data.Ordered ? "ol" : "ul";
+                    Cr();
+                    Tag(name + (data.Ordered && data.Start != 1 ? Attribute("start", data.Start.ToString(CultureInfo.InvariantCulture)) : string.Empty));
+                    Cr();
+                    Children(node);
+                    Cr();
+                    Tag("/" + name);
+                    Cr();
+                    break;
+                }
 
             case MdKind.Item:
                 Tag("li");

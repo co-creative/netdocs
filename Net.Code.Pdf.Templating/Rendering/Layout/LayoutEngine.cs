@@ -862,17 +862,17 @@ internal static class LayoutEngine
                     case ImageBlock { Position: not null }:
                         continue;
                     case TextBlock { KeepTogether: true } heading:
-                    {
-                        var (lines, metrics) = MeasureText(heading, FrameOf(heading).Width);
-                        total += (lines.Count * metrics.LineHeight) + heading.SpaceAfter;
-                        continue;
-                    }
+                        {
+                            var (lines, metrics) = MeasureText(heading, FrameOf(heading).Width);
+                            total += (lines.Count * metrics.LineHeight) + heading.SpaceAfter;
+                            continue;
+                        }
                     case TextBlock paragraph:
-                    {
-                        var padding = paragraph.FramePadding;
-                        var (lines, metrics) = MeasureText(paragraph, Math.Max(1, FrameOf(paragraph).Width - (2 * padding)));
-                        return lines.Count == 0 ? null : total + padding + metrics.LineHeight;
-                    }
+                        {
+                            var padding = paragraph.FramePadding;
+                            var (lines, metrics) = MeasureText(paragraph, Math.Max(1, FrameOf(paragraph).Width - (2 * padding)));
+                            return lines.Count == 0 ? null : total + padding + metrics.LineHeight;
+                        }
                     case TableBlock table:
                         return total + MeasureTableStart(table, FrameOf(table).Width);
                     case ImageBlock image:
