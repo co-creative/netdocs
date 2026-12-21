@@ -13,60 +13,65 @@ public sealed partial class PlaygroundEditorBundleTests
     private static readonly string Tools = Path.Combine(Root, "tools", "playground-editor");
     private static readonly string Bundle = Path.Combine(Root, "Net.Code.Pdf.Playground", "wwwroot", "lib", "codemirror");
 
-    [Fact]
-    public void BundleAndLicences_AreCommitted()
+    [Test]
+    public async Task BundleAndLicences_AreCommitted()
     {
-        Assert.True(File.Exists(Path.Combine(Bundle, "editor.js")));
-        Assert.True(File.Exists(Path.Combine(Bundle, "LICENSES.txt")));
-        Assert.True(File.Exists(Path.Combine(Tools, "package-lock.json")));
-        Assert.True(File.Exists(Path.Combine(Tools, "build.sh")));
+        await Assert.That(File.Exists(Path.Combine(Bundle, "editor.js"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(Bundle, "LICENSES.txt"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(Tools, "package-lock.json"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(Tools, "build.sh"))).IsTrue();
     }
 
-    [Fact]
-    public void PackageJson_PinsExactVersions_OfCodeMirrorAndEsbuild()
+    [Test]
+    public async Task PackageJson_PinsExactVersions_OfCodeMirrorAndEsbuild()
     {
         var dependencies = Dependencies("dependencies");
         var development = Dependencies("devDependencies");
 
-        Assert.Contains("@codemirror/lang-markdown", dependencies.Keys);
-        Assert.Contains("@codemirror/lang-json", dependencies.Keys);
-        Assert.Contains("@codemirror/view", dependencies.Keys);
-        Assert.Contains("esbuild", development.Keys);
-        Assert.All(dependencies.Concat(development), package => Assert.Matches(@"^\d+\.\d+\.\d+$", package.Value));
+        await Assert.That(dependencies.Keys).Contains("@codemirror/lang-markdown");
+        await Assert.That(dependencies.Keys).Contains("@codemirror/lang-json");
+        await Assert.That(dependencies.Keys).Contains("@codemirror/view");
+        await Assert.That(development.Keys).Contains("esbuild");
+        foreach (var package in dependencies.Concat(development))
+        {
+            await Assert.That(package.Value).Matches(@"^\d+\.\d+\.\d+$");
+        }
     }
 
-    [Fact]
-    public void Bundle_NamesThePinnedVersions_OfEveryDirectDependency()
+    [Test]
+    public async Task Bundle_NamesThePinnedVersions_OfEveryDirectDependency()
     {
-        var bundled = BundledPackages();
+        var bundled = await BundledPackages();
 
-        Assert.All(Dependencies("dependencies"), package =>
-            Assert.True(bundled.TryGetValue(package.Key, out var version) && version == package.Value, $"{package.Key}@{package.Value} is not in the bundle"));
-        Assert.DoesNotContain("esbuild", bundled.Keys);
+        foreach (var package in Dependencies("dependencies"))
+        {
+            await Assert.That(bundled.TryGetValue(package.Key, out var version) && version == package.Value).IsTrue().Because($"{package.Key}@{package.Value} is not in the bundle");
+        }
+        await Assert.That(bundled.Keys).DoesNotContain("esbuild");
     }
 
-    [Fact]
-    public void Bundle_MatchesTheLockFile_AndEveryPackageHasItsMitLicence()
+    [Test]
+    public async Task Bundle_MatchesTheLockFile_AndEveryPackageHasItsMitLicence()
     {
         using var lockFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(Tools, "package-lock.json")));
         var locked = lockFile.RootElement.GetProperty("packages");
         var licences = File.ReadAllText(Path.Combine(Bundle, "LICENSES.txt"));
 
-        foreach (var (name, version) in BundledPackages())
+        foreach (var (name, version) in await BundledPackages())
         {
             var entry = locked.GetProperty("node_modules/" + name);
-            Assert.Equal(version, entry.GetProperty("version").GetString());
-            Assert.Equal("MIT", entry.GetProperty("license").GetString());
-            Assert.Contains($"{name}@{version} (MIT)", licences, StringComparison.Ordinal);
+            await Assert.That(entry.GetProperty("version").GetString()).IsEqualTo(version);
+            await Assert.That(entry.GetProperty("license").GetString()).IsEqualTo("MIT");
+            await Assert.That(licences).Contains($"{name}@{version} (MIT)", StringComparison.Ordinal);
         }
     }
 
-    private static Dictionary<string, string> BundledPackages()
+    private static async Task<Dictionary<string, string>> BundledPackages()
     {
         using var reader = new StreamReader(Path.Combine(Bundle, "editor.js"));
         var banner = reader.ReadLine() + "\n" + reader.ReadLine();
         var match = Packages().Match(banner);
-        Assert.True(match.Success, "The bundle doesn't start with its package list.");
+        await Assert.That(match.Success).IsTrue().Because("The bundle doesn't start with its package list.");
         return match.Groups["list"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(item => (Name: item[..item.LastIndexOf('@')], Version: item[(item.LastIndexOf('@') + 1)..]))
             .ToDictionary(item => item.Name, item => item.Version, StringComparer.Ordinal);

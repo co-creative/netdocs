@@ -13,8 +13,8 @@ public sealed class AssetProviderTests
 
     private static readonly byte[] Png = TestPng.Build(4, 4, 8, 0, (x, y) => (x + y) * 30);
 
-    [Fact]
-    public void ImageFromTheRecord_PngDataUri_IsRenderedWithoutTheProvider()
+    [Test]
+    public async Task ImageFromTheRecord_PngDataUri_IsRenderedWithoutTheProvider()
     {
         var provider = new CountingProvider();
         var template = DocumentTemplate.Parse(ImageTemplate, new TemplateOptions { Assets = provider });
@@ -22,42 +22,41 @@ public sealed class AssetProviderTests
         var bytes = template.Render(new { qrImage = "data:image/png;base64," + Convert.ToBase64String(Png) });
 
         using var pdf = PdfDocument.Open(bytes);
-        var image = Assert.Single(pdf.GetPage(1).GetImages());
-        Assert.Equal(4, image.WidthInSamples);
-        Assert.Equal(0, provider.Calls);
+        var image = await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
+        await Assert.That(image.WidthInSamples).IsEqualTo(4);
+        await Assert.That(provider.Calls).IsEqualTo(0);
     }
 
-    [Fact]
-    public void DataUri_Jpeg_IsAccepted()
+    [Test]
+    public async Task DataUri_Jpeg_IsAccepted()
     {
         byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x00, 0x64, 0x00, 0xC8, 0x03];
         var template = DocumentTemplate.Parse(ImageTemplate);
 
         var result = template.Validate([new { qrImage = "data:image/jpeg;base64," + Convert.ToBase64String(jpeg) }]);
 
-        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+        await Assert.That(result.IsValid).IsTrue().Because(string.Join(Environment.NewLine, result.Errors));
     }
 
-    [Theory]
-    [InlineData("data:image/gif;base64,R0lGODlhAQABAAAAACw=", "only image/png, image/jpeg and image/svg+xml")]
-    [InlineData("data:image/png,plain", "without ';base64'")]
-    [InlineData("data:image/png;base64,***", "invalid base64")]
-    [InlineData("data:image/png;base64,", "without data")]
-    [InlineData("data:image/png;base64,R0lGODlhAQABAAAAACw=", "only PNG, JPEG and SVG")]
-    public void DataUri_Invalid_FailsNamingTheBlockLineAndRecord(string uri, string expected)
+    [Test]
+    [Arguments("data:image/gif;base64,R0lGODlhAQABAAAAACw=", "only image/png, image/jpeg and image/svg+xml")]
+    [Arguments("data:image/png,plain", "without ';base64'")]
+    [Arguments("data:image/png;base64,***", "invalid base64")]
+    [Arguments("data:image/png;base64,", "without data")]
+    [Arguments("data:image/png;base64,R0lGODlhAQABAAAAACw=", "only PNG, JPEG and SVG")]
+    public async Task DataUri_Invalid_FailsNamingTheBlockLineAndRecord(string uri, string expected)
     {
         var template = DocumentTemplate.Parse(ImageTemplate, new TemplateOptions { Name = "doc.md" });
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(new { qrImage = uri }, new RenderSettings { RecordId = "R-1" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { qrImage = uri }, new RenderSettings { RecordId = "R-1" }));
 
-        Assert.Contains(expected, exception.Message);
-        Assert.Contains("'doc.md' at line 3", exception.Message);
-        Assert.Contains("record 'R-1'", exception.Message);
+        await Assert.That(exception.Message).Contains(expected);
+        await Assert.That(exception.Message).Contains("'doc.md' at line 3");
+        await Assert.That(exception.Message).Contains("record 'R-1'");
     }
 
-    [Fact]
-    public void InMemoryProvider_SuppliesImagesAndFonts()
+    [Test]
+    public async Task InMemoryProvider_SuppliesImagesAndFonts()
     {
         const string template = """
             ---
@@ -83,25 +82,28 @@ public sealed class AssetProviderTests
 
         using var pdf = PdfDocument.Open(bytes);
         var page = pdf.GetPage(1);
-        Assert.Single(page.GetImages());
-        Assert.Contains("Hello Zoë", page.Text);
-        Assert.All(page.Letters, letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
+        await Assert.That(page.GetImages()).HasSingleItem();
+        await Assert.That(page.Text).Contains("Hello Zoë");
+        foreach (var letter in page.Letters)
+        {
+            await Assert.That(letter.FontName).Contains("Lato", StringComparison.Ordinal);
+        }
     }
 
-    [Fact]
-    public void InMemoryProvider_MatchesNamesCaseInsensitively_AndRejectsDuplicates()
+    [Test]
+    public async Task InMemoryProvider_MatchesNamesCaseInsensitively_AndRejectsDuplicates()
     {
         var provider = new InMemoryAssetProvider(new Dictionary<string, byte[]> { ["Images/Logo.png"] = Png });
 
-        Assert.True(provider.TryOpen("./images\\logo.PNG", out var stream));
-        stream.Dispose();
-        Assert.False(provider.TryOpen("other.png", out _));
-        Assert.Throws<ArgumentException>(() => new InMemoryAssetProvider(
+        await Assert.That(provider.TryOpen("./images\\logo.PNG", out var stream)).IsTrue();
+        stream!.Dispose();
+        await Assert.That(provider.TryOpen("other.png", out _)).IsFalse();
+        Assert.ThrowsExactly<ArgumentException>(() => new InMemoryAssetProvider(
             [new("a.png", Png), new("./A.png", Png)]));
     }
 
-    [Fact]
-    public void FontsFromEmbeddedResources_AreEmbeddedWithoutTheFileSystem()
+    [Test]
+    public async Task FontsFromEmbeddedResources_AreEmbeddedWithoutTheFileSystem()
     {
         const string template = """
             ---
@@ -121,40 +123,43 @@ public sealed class AssetProviderTests
         var bytes = DocumentTemplate.Parse(template, new TemplateOptions { Assets = assets }).Render(new { });
 
         using var pdf = PdfDocument.Open(bytes);
-        Assert.All(pdf.GetPage(1).Letters, letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
-        Assert.True(bytes.AsSpan().IndexOf("/FontFile2"u8) >= 0, "The TrueType font is not embedded.");
-        Assert.Empty(Directory.GetFileSystemEntries(scope.Path));
+        foreach (var letter in pdf.GetPage(1).Letters)
+        {
+            await Assert.That(letter.FontName).Contains("Lato", StringComparison.Ordinal);
+        }
+        await Assert.That(bytes.AsSpan().IndexOf("/FontFile2"u8) >= 0).IsTrue().Because("The TrueType font is not embedded.");
+        await Assert.That(Directory.GetFileSystemEntries(scope.Path)).IsEmpty();
     }
 
-    [Theory]
-    [InlineData("fonts/Lato-Regular.ttf", true)]
-    [InlineData("./fonts/Lato-Regular.ttf", true)]
-    [InlineData("FONTS\\lato-regular.TTF", true)]
-    [InlineData("../Resources/fonts/Lato-Regular.ttf", false)]
-    [InlineData("fonts/Missing.ttf", false)]
-    [InlineData("", false)]
-    public void EmbeddedResourceProvider_ResolvesPathsUnderItsPrefix(string path, bool found)
+    [Test]
+    [Arguments("fonts/Lato-Regular.ttf", true)]
+    [Arguments("./fonts/Lato-Regular.ttf", true)]
+    [Arguments("FONTS\\lato-regular.TTF", true)]
+    [Arguments("../Resources/fonts/Lato-Regular.ttf", false)]
+    [Arguments("fonts/Missing.ttf", false)]
+    [Arguments("", false)]
+    public async Task EmbeddedResourceProvider_ResolvesPathsUnderItsPrefix(string path, bool found)
     {
         var provider = new EmbeddedResourceAssetProvider(typeof(AssetProviderTests).Assembly, "Net.Code.Pdf.UnitTests.Resources");
 
-        Assert.Equal(found, provider.TryResolve(path, out var name));
+        await Assert.That(provider.TryResolve(path, out var name)).IsEqualTo(found);
         if (found)
         {
-            Assert.Equal("Net.Code.Pdf.UnitTests.Resources.fonts.Lato-Regular.ttf", name);
+            await Assert.That(name).IsEqualTo("Net.Code.Pdf.UnitTests.Resources.fonts.Lato-Regular.ttf");
         }
     }
 
-    [Fact]
-    public void EmbeddedResourceProvider_RootedPath_IsNotResolved()
+    [Test]
+    public async Task EmbeddedResourceProvider_RootedPath_IsNotResolved()
     {
         var provider = new EmbeddedResourceAssetProvider(typeof(AssetProviderTests).Assembly);
 
-        Assert.False(provider.TryResolve(Path.GetFullPath("fonts/Lato-Regular.ttf"), out _));
-        Assert.True(provider.TryResolve("Net.Code.Pdf.UnitTests.Resources.fonts.Lato-Regular.ttf", out _));
+        await Assert.That(provider.TryResolve(Path.GetFullPath("fonts/Lato-Regular.ttf"), out _)).IsFalse();
+        await Assert.That(provider.TryResolve("Net.Code.Pdf.UnitTests.Resources.fonts.Lato-Regular.ttf", out _)).IsTrue();
     }
 
-    [Fact]
-    public void DirectoryProvider_PathsCannotEscapeTheRoot()
+    [Test]
+    public async Task DirectoryProvider_PathsCannotEscapeTheRoot()
     {
         using var scope = new TempDirectory();
         var root = Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName;
@@ -165,25 +170,25 @@ public sealed class AssetProviderTests
 
         var provider = new DirectoryAssetProvider(root, "templates");
 
-        Assert.True(provider.TryOpen("../assets/logo.png", out var stream));
-        stream.Dispose();
-        Assert.False(provider.TryOpen("../../secret.png", out _));
-        Assert.False(provider.TryOpen(Path.Combine(scope.Path, "secret.png"), out _));
-        Assert.False(provider.TryOpen("../assets/missing.png", out _));
-        Assert.True(provider.TryOpen(Path.Combine(root, "assets", "logo.png"), out var absolute));
-        absolute.Dispose();
+        await Assert.That(provider.TryOpen("../assets/logo.png", out var stream)).IsTrue();
+        stream!.Dispose();
+        await Assert.That(provider.TryOpen("../../secret.png", out _)).IsFalse();
+        await Assert.That(provider.TryOpen(Path.Combine(scope.Path, "secret.png"), out _)).IsFalse();
+        await Assert.That(provider.TryOpen("../assets/missing.png", out _)).IsFalse();
+        await Assert.That(provider.TryOpen(Path.Combine(root, "assets", "logo.png"), out var absolute)).IsTrue();
+        absolute!.Dispose();
     }
 
-    [Fact]
+    [Test]
     public void DirectoryProvider_BaseOutsideTheRoot_Throws()
     {
         using var scope = new TempDirectory();
 
-        Assert.Throws<ArgumentException>(() => new DirectoryAssetProvider(Path.Combine(scope.Path, "a"), Path.Combine(scope.Path, "b")));
+        Assert.ThrowsExactly<ArgumentException>(() => new DirectoryAssetProvider(Path.Combine(scope.Path, "a"), Path.Combine(scope.Path, "b")));
     }
 
-    [Fact]
-    public void DirectoryProvider_SiblingWithTheSamePrefix_IsOutsideTheRoot()
+    [Test]
+    public async Task DirectoryProvider_SiblingWithTheSamePrefix_IsOutsideTheRoot()
     {
         using var scope = new TempDirectory();
         var root = Directory.CreateDirectory(Path.Combine(scope.Path, "assets")).FullName;
@@ -192,11 +197,11 @@ public sealed class AssetProviderTests
 
         var provider = new DirectoryAssetProvider(root);
 
-        Assert.False(provider.TryOpen("../assets-private/secret.png", out _));
+        await Assert.That(provider.TryOpen("../assets-private/secret.png", out _)).IsFalse();
     }
 
-    [Fact]
-    public void MissingAsset_FailsNamingThePathAndTheRecord()
+    [Test]
+    public async Task MissingAsset_FailsNamingThePathAndTheRecord()
     {
         var template = DocumentTemplate.Parse(
             ImageTemplate,
@@ -204,22 +209,22 @@ public sealed class AssetProviderTests
 
         var result = template.Validate([new { qrImage = "other.png" }, new { qrImage = "qr/missing.png" }]);
 
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("qr/missing.png", error);
-        Assert.Contains("record 2", error);
-        Assert.Contains("line 3", error);
+        var error = await Assert.That(result.Errors).HasSingleItem();
+        await Assert.That(error).Contains("qr/missing.png");
+        await Assert.That(error).Contains("record 2");
+        await Assert.That(error).Contains("line 3");
     }
 
-    [Fact]
-    public void CustomProvider_IsUsedForImages()
+    [Test]
+    public async Task CustomProvider_IsUsedForImages()
     {
         var provider = new CountingProvider { Image = Png };
         var template = DocumentTemplate.Parse(ImageTemplate, new TemplateOptions { Assets = provider });
 
         using var pdf = PdfDocument.Open(template.Render(new { qrImage = "anything" }));
 
-        Assert.Single(pdf.GetPage(1).GetImages());
-        Assert.True(provider.Calls > 0);
+        await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
+        await Assert.That(provider.Calls > 0).IsTrue();
     }
 
     private static byte[] LatoRegular()

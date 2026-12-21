@@ -4,14 +4,15 @@ using Net.Code.Pdf.Commands;
 namespace Net.Code.Pdf.UnitTests;
 
 /// <summary><c>template render --report</c> and <c>template layout</c> (openspec layout-report, the CLI).</summary>
+[NotInParallel]
 public sealed class LayoutReportCommandTests
 {
     private static string InvoiceTemplate => TemplateRenderingIntegrationTests.ExamplePath("invoices", "templates", "invoice.md");
 
     private static string InvoiceData(string fileName) => TemplateRenderingIntegrationTests.ExamplePath("invoices", "data", fileName);
 
-    [Fact]
-    public void Render_WithReport_WritesThePdfAndItsReport()
+    [Test]
+    public async Task Render_WithReport_WritesThePdfAndItsReport()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -20,17 +21,17 @@ public sealed class LayoutReportCommandTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output, report: report));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Contains("Created 2 file(s):", run.Output);
-        Assert.True(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output).Contains("Created 2 file(s):");
+        await Assert.That(File.Exists(output)).IsTrue();
         using var json = JsonDocument.Parse(File.ReadAllText(report));
-        Assert.Equal(1, json.RootElement.GetProperty("reportVersion").GetInt32());
-        Assert.Equal("invoice.md", json.RootElement.GetProperty("template").GetString());
+        await Assert.That(json.RootElement.GetProperty("reportVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(json.RootElement.GetProperty("template").GetString()).IsEqualTo("invoice.md");
     }
 
-    [Fact]
-    public void Render_ReportDoesntChangeThePdf()
+    [Test]
+    public async Task Render_ReportDoesntChangeThePdf()
     {
         using var scope = new TempDirectory();
         var plain = Path.Combine(scope.Path, "plain.pdf");
@@ -40,11 +41,11 @@ public sealed class LayoutReportCommandTests
         ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), withReport, report: Path.Combine(scope.Path, "r.json")));
 
-        Assert.Equal(File.ReadAllBytes(plain), File.ReadAllBytes(withReport));
+        await Assert.That(File.ReadAllBytes(withReport)).IsEquivalentTo(File.ReadAllBytes(plain), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_ExistingReportWithoutForce_WritesNothingAndReturnsOne()
+    [Test]
+    public async Task Render_ExistingReportWithoutForce_WritesNothingAndReturnsOne()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -54,14 +55,14 @@ public sealed class LayoutReportCommandTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output, report: report));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("already exists", run.Error, StringComparison.Ordinal);
-        Assert.False(File.Exists(output));
-        Assert.Equal("old", File.ReadAllText(report));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("already exists", StringComparison.Ordinal);
+        await Assert.That(File.Exists(output)).IsFalse();
+        await Assert.That(File.ReadAllText(report)).IsEqualTo("old");
     }
 
-    [Fact]
-    public void Render_ExistingReportWithForce_ReplacesIt()
+    [Test]
+    public async Task Render_ExistingReportWithForce_ReplacesIt()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -71,12 +72,12 @@ public sealed class LayoutReportCommandTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output, force: true, report: report));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.StartsWith("{", File.ReadAllText(report), StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(File.ReadAllText(report)).StartsWith("{", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_BatchWithReportDirectory_WritesOneReportPerPdf()
+    [Test]
+    public async Task Render_BatchWithReportDirectory_WritesOneReportPerPdf()
     {
         using var scope = new TempDirectory();
         var outputDirectory = Path.Combine(scope.Path, "out");
@@ -85,14 +86,14 @@ public sealed class LayoutReportCommandTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.batch.json"), outputDirectory, name: "{invoiceNo}.pdf", report: reportDirectory));
 
-        Assert.Equal(0, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
         var pdfs = Directory.GetFiles(outputDirectory, "*.pdf").Select(Path.GetFileNameWithoutExtension).Order().ToArray();
-        var reports = Directory.GetFiles(reportDirectory).Select(Path.GetFileName).Order().ToArray();
-        Assert.Equal(pdfs.Select(name => name + ".layout.json"), reports);
+        var reports = Directory.GetFiles(reportDirectory).Select(path => Path.GetFileName(path)).Order().ToArray();
+        await Assert.That(reports).IsEquivalentTo(pdfs.Select(name => name + ".layout.json"), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_FailingRecord_WritesNoReport()
+    [Test]
+    public async Task Render_FailingRecord_WritesNoReport()
     {
         using var scope = new TempDirectory();
         var data = Path.Combine(scope.Path, "data.json");
@@ -102,40 +103,40 @@ public sealed class LayoutReportCommandTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, data, Path.Combine(scope.Path, "o.pdf"), report: report));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.NotEmpty(run.Error);
-        Assert.False(File.Exists(report));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsNotEmpty();
+        await Assert.That(File.Exists(report)).IsFalse();
     }
 
-    [Fact]
-    public void Layout_PrintsTheReportOfTheChosenRecord_AndWritesNoFile()
+    [Test]
+    public async Task Layout_PrintsTheReportOfTheChosenRecord_AndWritesNoFile()
     {
         using var scope = new TempDirectory();
 
         var first = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json")));
         var second = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json"), index: 1));
 
-        Assert.Equal(0, first.ExitCode);
-        Assert.Empty(first.Error);
+        await Assert.That(first.ExitCode).IsEqualTo(0);
+        await Assert.That(first.Error).IsEmpty();
         using var json = JsonDocument.Parse(second.Output);
-        Assert.Equal(1, json.RootElement.GetProperty("reportVersion").GetInt32());
-        Assert.Contains("INV-2026-001", first.Output, StringComparison.Ordinal);
-        Assert.Contains("INV-2026-002", second.Output, StringComparison.Ordinal);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(scope.Path));
+        await Assert.That(json.RootElement.GetProperty("reportVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(first.Output).Contains("INV-2026-001", StringComparison.Ordinal);
+        await Assert.That(second.Output).Contains("INV-2026-002", StringComparison.Ordinal);
+        await Assert.That(Directory.EnumerateFileSystemEntries(scope.Path)).IsEmpty();
     }
 
-    [Fact]
-    public void Layout_IndexOutsideTheData_ReturnsOneWithTheMessage()
+    [Test]
+    public async Task Layout_IndexOutsideTheData_ReturnsOneWithTheMessage()
     {
         var run = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json"), index: 5));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Empty(run.Output);
-        Assert.Contains("--index 5", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Output).IsEmpty();
+        await Assert.That(run.Error).Contains("--index 5", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Layout_RecordThatDoesntBind_ReturnsOne()
+    [Test]
+    public async Task Layout_RecordThatDoesntBind_ReturnsOne()
     {
         using var scope = new TempDirectory();
         var data = Path.Combine(scope.Path, "data.json");
@@ -143,7 +144,7 @@ public sealed class LayoutReportCommandTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, data));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.NotEmpty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsNotEmpty();
     }
 }

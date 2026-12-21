@@ -31,24 +31,24 @@ public sealed class TemplateOptionalFieldBindingTests
 
     private const string Minimal = """{ "name": "Ada", "meta": { "a": 1 } }""";
 
-    [Theory]
-    [InlineData("""{ "name": "Ada", "meta": 1 }""")]
-    [InlineData("""{ "name": "Ada", "meta": 1, "note": null }""")]
-    public void MissingOrNullOptionalField_PrintsEmptyText(string record)
+    [Test]
+    [Arguments("""{ "name": "Ada", "meta": 1 }""")]
+    [Arguments("""{ "name": "Ada", "meta": 1, "note": null }""")]
+    public async Task MissingOrNullOptionalField_PrintsEmptyText(string record)
     {
-        Assert.Equal("[][][]", Text("[{{ note }}] [{{ discount | number:2 }}] [{{ contact.email }}]\n", record));
+        await Assert.That(Text("[{{ note }}] [{{ discount | number:2 }}] [{{ contact.email }}]\n", record)).IsEqualTo("[][][]");
     }
 
-    [Fact]
-    public void DefaultFilter_StillAppliesToAMissingOptionalField()
+    [Test]
+    public async Task DefaultFilter_StillAppliesToAMissingOptionalField()
     {
-        Assert.Equal("none,-", Text("{{ note | default:\"none\" }}, {{ contact.phone | default:\"-\" }}\n", Minimal));
+        await Assert.That(Text("{{ note | default:\"none\" }}, {{ contact.phone | default:\"-\" }}\n", Minimal)).IsEqualTo("none,-");
     }
 
-    [Theory]
-    [InlineData(Minimal)]
-    [InlineData("""{ "name": "Ada", "meta": 1, "paid": null, "lines": null, "contact": null }""")]
-    public void ConditionOnAMissingOrNullOptionalField_IsFalse(string record)
+    [Test]
+    [Arguments(Minimal)]
+    [Arguments("""{ "name": "Ada", "meta": 1, "paid": null, "lines": null, "contact": null }""")]
+    public async Task ConditionOnAMissingOrNullOptionalField_IsFalse(string record)
     {
         const string Body = """
             :::if condition="paid"
@@ -68,13 +68,13 @@ public sealed class TemplateOptionalFieldBindingTests
             :::
             """;
 
-        Assert.Equal("Nonote", Text(Body + "\n", record));
+        await Assert.That(Text(Body + "\n", record)).IsEqualTo("Nonote");
     }
 
-    [Theory]
-    [InlineData(Minimal)]
-    [InlineData("""{ "name": "Ada", "meta": 1, "lines": null }""")]
-    public void TableOverAMissingOrNullOptionalArray_HasNoRows(string record)
+    [Test]
+    [Arguments(Minimal)]
+    [Arguments("""{ "name": "Ada", "meta": 1, "lines": null }""")]
+    public async Task TableOverAMissingOrNullOptionalArray_HasNoRows(string record)
     {
         const string Body = """
             :::table rowsFrom=lines
@@ -86,11 +86,11 @@ public sealed class TemplateOptionalFieldBindingTests
             End
             """;
 
-        Assert.Equal("TextEnd", Text(Body + "\n", record));
+        await Assert.That(Text(Body + "\n", record)).IsEqualTo("TextEnd");
     }
 
-    [Fact]
-    public void OptionalFieldOfARowItem_PrintsEmptyText()
+    [Test]
+    public async Task OptionalFieldOfARowItem_PrintsEmptyText()
     {
         const string Body = """
             :::table rowsFrom=lines
@@ -100,13 +100,11 @@ public sealed class TemplateOptionalFieldBindingTests
             :::
             """;
 
-        Assert.Equal(
-            "TextExtraA[x]B[]",
-            Text(Body + "\n", """{ "name": "Ada", "meta": 1, "lines": [ { "text": "A", "extra": "x" }, { "text": "B" } ] }"""));
+        await Assert.That(Text(Body + "\n", """{ "name": "Ada", "meta": 1, "lines": [ { "text": "A", "extra": "x" }, { "text": "B" } ] }""")).IsEqualTo("TextExtraA[x]B[]");
     }
 
-    [Fact]
-    public void OptionalFieldOfARowItem_UnderAnIndexedRowsFrom_PrintsEmptyText()
+    [Test]
+    public async Task OptionalFieldOfARowItem_UnderAnIndexedRowsFrom_PrintsEmptyText()
     {
         const string Template = """
             ---
@@ -125,11 +123,11 @@ public sealed class TemplateOptionalFieldBindingTests
 
         var pdf = DocumentTemplate.Parse(Template).Render(Json("""{ "groups": [ { "lines": [ { "text": "A" } ] } ] }"""));
 
-        Assert.Contains("[]", DocumentTemplateTests.PdfText(pdf), StringComparison.Ordinal);
+        await Assert.That(DocumentTemplateTests.PdfText(pdf)).Contains("[]", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void RecordPrefixedOptionalField_InARow_PrintsEmptyText()
+    [Test]
+    public async Task RecordPrefixedOptionalField_InARow_PrintsEmptyText()
     {
         const string Body = """
             :::table rowsFrom=lines
@@ -139,56 +137,56 @@ public sealed class TemplateOptionalFieldBindingTests
             :::
             """;
 
-        Assert.Equal("TextNoteA[]", Text(Body + "\n", """{ "name": "Ada", "meta": 1, "lines": [ { "text": "A", "note": "item" } ] }"""));
+        await Assert.That(Text(Body + "\n", """{ "name": "Ada", "meta": 1, "lines": [ { "text": "A", "note": "item" } ] }""")).IsEqualTo("TextNoteA[]");
     }
 
-    [Fact]
-    public void PresentOptionalField_PrintsItsValue()
+    [Test]
+    public async Task PresentOptionalField_PrintsItsValue()
     {
-        Assert.Equal("Hi0.50a@b.example", Text(
+        await Assert.That(Text(
             "{{ note }} {{ discount | number:2 }} {{ contact.email }}\n",
-            """{ "name": "Ada", "meta": 1, "note": "Hi", "discount": 0.5, "contact": { "email": "a@b.example" } }"""));
+            """{ "name": "Ada", "meta": 1, "note": "Hi", "discount": 0.5, "contact": { "email": "a@b.example" } }""")).IsEqualTo("Hi0.50a@b.example");
     }
 
-    [Fact]
-    public void MissingPathBelowAnAnyField_StillFails()
+    [Test]
+    public async Task MissingPathBelowAnAnyField_StillFails()
     {
         var template = DocumentTemplate.Parse(Declaration + "{{ meta.nothing }}\n");
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Json(Minimal)));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Json(Minimal)));
 
-        Assert.Contains("'meta.nothing' could not be resolved", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("'meta.nothing' could not be resolved", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void WithoutDeclaration_AMissingField_StillFails()
+    [Test]
+    public async Task WithoutDeclaration_AMissingField_StillFails()
     {
         var template = DocumentTemplate.Parse("{{ note }}\n");
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Json("""{ "name": "Ada" }""")));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Json("""{ "name": "Ada" }""")));
 
-        Assert.Contains("'note' could not be resolved", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("'note' could not be resolved", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void WithoutDeclaration_AFieldInferredOptional_StillFailsWhenMissing()
+    [Test]
+    public async Task WithoutDeclaration_AFieldInferredOptional_StillFailsWhenMissing()
     {
         // 'note' is inferred optional (only used under an :::if), but an inferred shape is never enforced or applied.
         var template = DocumentTemplate.Parse(":::if condition=\"note\"\n{{ note }}\n:::\n");
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Json("""{ "name": "Ada" }""")));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Json("""{ "name": "Ada" }""")));
 
-        Assert.Contains("'note' could not be resolved", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("'note' could not be resolved", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void RequiredField_StillFailsTheRecordCheck()
+    [Test]
+    public async Task RequiredField_StillFailsTheRecordCheck()
     {
         var template = DocumentTemplate.Parse(Declaration + "{{ name }}\n");
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Json("""{ "meta": 1 }""")));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Json("""{ "meta": 1 }""")));
 
-        Assert.Contains("'name' is missing", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("'name' is missing", StringComparison.Ordinal);
     }
 
     // The page's text without spaces (table cells extract without them) and without the page number footer.

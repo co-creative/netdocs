@@ -16,27 +16,27 @@ public sealed partial class PlaygroundTests
 {
     private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
 
-    public static TheoryData<string, PdfConformance> SamplesAndConformance()
+    public static IEnumerable<(string, PdfConformance)> SamplesAndConformance()
     {
-        var data = new TheoryData<string, PdfConformance>();
+        var data = new List<(string, PdfConformance)>();
         foreach (var sample in Samples.All)
         {
-            data.Add(sample.Name, PdfConformance.None);
+            data.Add((sample.Name, PdfConformance.None));
         }
 
         // PDF/A needs embedded fonts: the samples that declare Lato (and JetBrains Mono for code).
         foreach (var name in new[] { "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison" })
         {
-            data.Add(name, PdfConformance.PdfA2B);
-            data.Add(name, PdfConformance.PdfA3B);
+            data.Add((name, PdfConformance.PdfA2B));
+            data.Add((name, PdfConformance.PdfA3B));
         }
 
         return data;
     }
 
-    [Theory]
-    [MemberData(nameof(SamplesAndConformance))]
-    public void Render_EverySampleAndRecord_Succeeds(string name, PdfConformance conformance)
+    [Test]
+    [MethodDataSource(nameof(SamplesAndConformance))]
+    public async Task Render_EverySampleAndRecord_Succeeds(string name, PdfConformance conformance)
     {
         var sample = Samples.Find(name)!;
         var records = JsonDocument.Parse(sample.Data).RootElement.GetArrayLength();
@@ -45,121 +45,124 @@ public sealed partial class PlaygroundTests
         {
             var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, sample.Template, sample.Data, record, conformance);
 
-            Assert.True(result.Succeeded, result.Error);
-            Assert.Equal(records, result.RecordCount);
-            Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(result.Pdf!, 0, 5), StringComparison.Ordinal);
+            await Assert.That(result.Succeeded).IsTrue().Because(result.Error ?? string.Empty);
+            await Assert.That(result.RecordCount).IsEqualTo(records);
+            await Assert.That(System.Text.Encoding.ASCII.GetString(result.Pdf!, 0, 5)).StartsWith("%PDF-", StringComparison.Ordinal);
         }
     }
 
-    [Fact]
-    public void Samples_IncludeTheQuoteInvoiceAndTypography_WithTheirAssets()
+    [Test]
+    public async Task Samples_IncludeTheQuoteInvoiceAndTypography_WithTheirAssets()
     {
-        Assert.Equal(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison", "vandam"], Samples.All.Select(sample => sample.Name));
-        Assert.Contains("Lato-Regular.ttf", Samples.FontNames);
-        Assert.Contains("JetBrainsMono-Regular.ttf", Samples.FontNames);
-        Assert.DoesNotContain(Samples.Assets.Keys, name => name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains("mark.svg", Samples.Assets.Keys);
-        Assert.Contains("logo.png", Samples.Assets.Keys);
-        Assert.All(Samples.All, sample => Assert.DoesNotContain('\r', sample.Template + sample.Data));
+        await Assert.That(Samples.All.Select(sample => sample.Name)).IsEquivalentTo(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison", "vandam"], CollectionOrdering.Matching);
+        await Assert.That(Samples.FontNames).Contains("Lato-Regular.ttf");
+        await Assert.That(Samples.FontNames).Contains("JetBrainsMono-Regular.ttf");
+        await Assert.That(Samples.Assets.Keys).DoesNotContain(name => name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(Samples.Assets.Keys).Contains("mark.svg");
+        await Assert.That(Samples.Assets.Keys).Contains("logo.png");
+        foreach (var sample in Samples.All)
+        {
+            await Assert.That(sample.Template + sample.Data).DoesNotContain("\r");
+        }
     }
 
-    [Fact]
-    public void Render_StandardFontAsPdfA_ExplainsThatFontsMustBeEmbedded()
+    [Test]
+    public async Task Render_StandardFontAsPdfA_ExplainsThatFontsMustBeEmbedded()
     {
         var quote = Samples.Find("quote")!;
 
         var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, quote.Template, quote.Data, 0, PdfConformance.PdfA3B);
 
-        Assert.False(result.Succeeded);
-        Assert.Contains("embedded", result.Error, StringComparison.Ordinal);
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Error).Contains("embedded", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_ObjectData_IsOneRecord()
+    [Test]
+    public async Task Render_ObjectData_IsOneRecord()
     {
         var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# Hello {{ name }}", """{ "name": "World" }""", 0, PdfConformance.None);
 
-        Assert.True(result.Succeeded, result.Error);
-        Assert.Equal(1, result.RecordCount);
+        await Assert.That(result.Succeeded).IsTrue().Because(result.Error ?? string.Empty);
+        await Assert.That(result.RecordCount).IsEqualTo(1);
     }
 
-    [Theory]
-    [InlineData("[{ \"name\": ")]
-    [InlineData("42")]
-    [InlineData("[]")]
-    [InlineData("[1, 2]")]
-    public void Render_InvalidData_GivesADataMessage(string data)
+    [Test]
+    [Arguments("[{ \"name\": ")]
+    [Arguments("42")]
+    [Arguments("[]")]
+    [Arguments("[1, 2]")]
+    public async Task Render_InvalidData_GivesADataMessage(string data)
     {
         var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# Hello", data, 0, PdfConformance.None);
 
-        Assert.False(result.Succeeded);
-        Assert.StartsWith("Data:", result.Error, StringComparison.Ordinal);
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Error).StartsWith("Data:", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_TemplateError_GivesTheLibraryMessageWithTheLine()
+    [Test]
+    public async Task Render_TemplateError_GivesTheLibraryMessageWithTheLine()
     {
         var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# Hello\n\n{{ missing }}", "[{}]", 0, PdfConformance.None);
 
-        Assert.False(result.Succeeded);
-        Assert.Contains("line 3", result.Error, StringComparison.Ordinal);
-        Assert.Contains("missing", result.Error, StringComparison.Ordinal);
+        await Assert.That(result.Succeeded).IsFalse();
+        await Assert.That(result.Error).Contains("line 3", StringComparison.Ordinal);
+        await Assert.That(result.Error).Contains("missing", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_RecordIndexOutOfRange_IsClamped()
+    [Test]
+    public async Task Render_RecordIndexOutOfRange_IsClamped()
     {
         var result = PlaygroundRenderer.Render(PlaygroundTestAssets.All, "# {{ n }}", """[{ "n": 1 }, { "n": 2 }]""", 9, PdfConformance.None);
 
-        Assert.True(result.Succeeded, result.Error);
-        Assert.Equal(2, result.RecordCount);
+        await Assert.That(result.Succeeded).IsTrue().Because(result.Error ?? string.Empty);
+        await Assert.That(result.RecordCount).IsEqualTo(2);
     }
 
-    [Fact]
-    public void Link_Text_RoundTrips()
+    [Test]
+    public async Task Link_Text_RoundTrips()
     {
         const string text = "# Offerte {{ number }}\n\nÉén regel, 🙂 en \"quotes\" & ampersands?=";
 
         var encoded = PlaygroundLink.Encode(text);
 
-        Assert.DoesNotContain('+', encoded);
-        Assert.DoesNotContain('/', encoded);
-        Assert.DoesNotContain('=', encoded);
-        Assert.True(PlaygroundLink.TryDecode(encoded, out var decoded));
-        Assert.Equal(text, decoded);
+        await Assert.That(encoded).DoesNotContain("+");
+        await Assert.That(encoded).DoesNotContain("/");
+        await Assert.That(encoded).DoesNotContain("=");
+        await Assert.That(PlaygroundLink.TryDecode(encoded, out var decoded)).IsTrue();
+        await Assert.That(decoded).IsEqualTo(text);
     }
 
-    [Fact]
-    public void Link_CustomState_RoundTripsThroughTheQuery()
+    [Test]
+    public async Task Link_CustomState_RoundTripsThroughTheQuery()
     {
         var link = new PlaygroundLink(Template: "# {{ a }}", Data: """[{ "a": 1 }, { "a": 2 }]""", Record: 2, Conformance: PdfConformance.PdfA3B);
 
         var parsed = PlaygroundLink.Parse(link.ToQuery());
 
-        Assert.Equal(link, parsed);
+        await Assert.That(parsed).IsEqualTo(link);
     }
 
-    [Fact]
-    public void Link_Sample_IsNamedNotEncoded()
+    [Test]
+    public async Task Link_Sample_IsNamedNotEncoded()
     {
         var query = new PlaygroundLink(Sample: "invoice", Conformance: PdfConformance.PdfA2B).ToQuery();
 
-        Assert.Equal("?sample=invoice&conformance=pdfa-2b", query);
-        Assert.Equal("invoice", PlaygroundLink.Parse(query).Sample);
+        await Assert.That(query).IsEqualTo("?sample=invoice&conformance=pdfa-2b");
+        await Assert.That(PlaygroundLink.Parse(query).Sample).IsEqualTo("invoice");
     }
 
-    [Theory]
-    [InlineData("?sample=nope")]
-    [InlineData("?template=%%%not-base64")]
-    [InlineData("?record=0&conformance=pdfa-9z")]
-    [InlineData("")]
-    [InlineData(null)]
-    public void Link_UnknownOrBadParameters_AreIgnored(string? query)
+    [Test]
+    [Arguments("?sample=nope")]
+    [Arguments("?template=%%%not-base64")]
+    [Arguments("?record=0&conformance=pdfa-9z")]
+    [Arguments("")]
+    [Arguments(null)]
+    public async Task Link_UnknownOrBadParameters_AreIgnored(string? query)
     {
-        Assert.Equal(new PlaygroundLink(), PlaygroundLink.Parse(query));
+        await Assert.That(PlaygroundLink.Parse(query)).IsEqualTo(new PlaygroundLink());
     }
 
-    [Fact]
+    [Test]
     public async Task Preview_FetchesTheTemplatesFontsOnce_AndOnlyThose()
     {
         var fetched = new List<string>();
@@ -171,12 +174,15 @@ public sealed partial class PlaygroundTests
 
         Assert.Null(first.Error);
         Assert.Null(again.Error);
-        Assert.NotEmpty(fetched);
-        Assert.All(fetched, name => Assert.StartsWith("Lato-", name, StringComparison.Ordinal));
-        Assert.Equal(fetched.Distinct().Count(), fetched.Count);
+        await Assert.That(fetched).IsNotEmpty();
+        foreach (var name in fetched)
+        {
+            await Assert.That(name).StartsWith("Lato-", StringComparison.Ordinal);
+        }
+        await Assert.That(fetched.Count).IsEqualTo(fetched.Distinct().Count());
     }
 
-    [Fact]
+    [Test]
     public async Task Preview_AFontThatCantBeFetched_IsReportedMissing_AndNotAskedForAgain()
     {
         var fetched = new List<string>();
@@ -193,27 +199,27 @@ public sealed partial class PlaygroundTests
         var first = await PlaygroundRenderer.PreviewAsync(assets, Template, "[{}]", 0, PdfConformance.None);
         var again = await PlaygroundRenderer.PreviewAsync(assets, Template, "[{}]", 0, PdfConformance.None);
 
-        Assert.Contains("Lato-Regular.ttf", first.Error, StringComparison.Ordinal);
+        await Assert.That(first.Error).Contains("Lato-Regular.ttf", StringComparison.Ordinal);
         Assert.NotNull(again.Error);
-        Assert.Equal(["Lato-Regular.ttf"], fetched);
+        await Assert.That(fetched).IsEquivalentTo(["Lato-Regular.ttf"], CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("../fonts/Lato-Regular.ttf", true)]
-    [InlineData("..\\..\\fonts\\Lato-Bold.ttf", true)]
-    [InlineData("logo.png", true)]
-    [InlineData("assets/unknown.png", false)]
-    public void Assets_ResolveByFileName(string path, bool found)
+    [Test]
+    [Arguments("../fonts/Lato-Regular.ttf", true)]
+    [Arguments("..\\..\\fonts\\Lato-Bold.ttf", true)]
+    [Arguments("logo.png", true)]
+    [Arguments("assets/unknown.png", false)]
+    public async Task Assets_ResolveByFileName(string path, bool found)
     {
         var provider = PlaygroundTestAssets.All;
 
-        Assert.Equal(found, provider.TryOpen(path, out var stream));
+        await Assert.That(provider.TryOpen(path, out var stream)).IsEqualTo(found);
         stream?.Dispose();
     }
 
-    [Theory]
-    [MemberData(nameof(SamplesAndConformance))]
-    public void Preview_EverySampleAndRecord_HasThePdfsPagesAndTextPerPage(string name, PdfConformance conformance)
+    [Test]
+    [MethodDataSource(nameof(SamplesAndConformance))]
+    public async Task Preview_EverySampleAndRecord_HasThePdfsPagesAndTextPerPage(string name, PdfConformance conformance)
     {
         var sample = Samples.Find(name)!;
         var records = JsonDocument.Parse(sample.Data).RootElement.GetArrayLength();
@@ -224,36 +230,36 @@ public sealed partial class PlaygroundTests
             var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, sample.Template, sample.Data, record, conformance, cache);
             var pdf = PlaygroundRenderer.Render(PlaygroundTestAssets.All, sample.Template, sample.Data, record, conformance);
 
-            Assert.True(preview.Succeeded, preview.Error);
-            Assert.Equal(records, preview.RecordCount);
+            await Assert.That(preview.Succeeded).IsTrue().Because(preview.Error ?? string.Empty);
+            await Assert.That(preview.RecordCount).IsEqualTo(records);
             var svg = preview.Preview!.Svg;
             using var document = PdfDocument.Open(pdf.Pdf!);
-            Assert.Equal(document.NumberOfPages, svg.Pages.Count);
-            Assert.Equal(svg.Pages.Count, preview.Preview.Report.Pages.Count);
+            await Assert.That(svg.Pages.Count).IsEqualTo(document.NumberOfPages);
+            await Assert.That(preview.Preview.Report.Pages.Count).IsEqualTo(svg.Pages.Count);
             var faces = FaceFamilies().Matches(svg.FontFaces).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
             for (var i = 0; i < svg.Pages.Count; i++)
             {
                 var page = XDocument.Parse(svg.Pages[i], LoadOptions.PreserveWhitespace);
                 var texts = page.Descendants(Svg + "text").ToArray();
-                Assert.Equal(WithoutWhitespace(document.GetPage(i + 1).Text), WithoutWhitespace(string.Concat(texts.Select(text => text.Value))));
-                Assert.DoesNotContain("@font-face", svg.Pages[i], StringComparison.Ordinal);
+                await Assert.That(WithoutWhitespace(string.Concat(texts.Select(text => text.Value)))).IsEqualTo(WithoutWhitespace(document.GetPage(i + 1).Text));
+                await Assert.That(svg.Pages[i]).DoesNotContain("@font-face", StringComparison.Ordinal);
 
                 // Every face a page names is in the shared faces, or is a standard font's generic family.
                 foreach (var family in texts.Select(text => text.Attribute("font-family")!.Value).Distinct())
                 {
-                    Assert.True(faces.Contains(family) || family is "serif" or "sans-serif" or "monospace", $"{family} on page {i + 1} has no face.");
+                    await Assert.That(faces.Contains(family) || family is "serif" or "sans-serif" or "monospace").IsTrue().Because($"{family} on page {i + 1} has no face.");
                 }
             }
 
-            Assert.Equal(Families(svg).Any(family => family is "serif" or "sans-serif" or "monospace"), svg.UsesStandardFonts);
+            await Assert.That(svg.UsesStandardFonts).IsEqualTo(Families(svg).Any(family => family is "serif" or "sans-serif" or "monospace"));
         }
 
         static IEnumerable<string> Families(SvgDocument svg) =>
             svg.Pages.SelectMany(page => XDocument.Parse(page).Descendants(Svg + "text")).Select(text => text.Attribute("font-family")!.Value);
     }
 
-    [Fact]
-    public void Preview_TextsCarryTheirTemplateLineAndDataPaths()
+    [Test]
+    public async Task Preview_TextsCarryTheirTemplateLineAndDataPaths()
     {
         var sample = Samples.Find("invoice")!;
         var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, sample.Template, sample.Data, 0, PdfConformance.None);
@@ -261,34 +267,34 @@ public sealed partial class PlaygroundTests
         var texts = XDocument.Parse(preview.Preview!.Svg.Pages[0]).Descendants(Svg + "text").ToArray();
         var customerLine = sample.Template.Split('\n').ToList().FindIndex(line => line.StartsWith("{{ customer.name }}", StringComparison.Ordinal)) + 1;
         var customer = texts.First(text => text.Attribute("data-segments")?.Value.Contains("\"customer.name\"", StringComparison.Ordinal) == true);
-        Assert.Equal(customerLine.ToString(System.Globalization.CultureInfo.InvariantCulture), customer.Attribute("data-line")!.Value);
+        await Assert.That(customer.Attribute("data-line")!.Value).IsEqualTo(customerLine.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
-    [Fact]
-    public void Preview_ListsTheLayoutEventsAndCheckResults()
+    [Test]
+    public async Task Preview_ListsTheLayoutEventsAndCheckResults()
     {
         const string Template = "---\nchecks:\n  - pages: { max: 1 }\n---\n| Name |\n| --- |\n| {{ name }} |\n";
 
         var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, Template, """[{ "name": "Averyveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryveryverylongname" }]""", 0, PdfConformance.None);
 
-        Assert.True(preview.Succeeded, preview.Error);
-        var overflow = Assert.Single(preview.Preview!.Report.Events, e => e.Type == LayoutEventType.Overflow);
-        Assert.Equal(1, overflow.Page);
+        await Assert.That(preview.Succeeded).IsTrue().Because(preview.Error ?? string.Empty);
+        var overflow = await Assert.That(preview.Preview!.Report.Events).HasSingleItem(e => e.Type == LayoutEventType.Overflow);
+        await Assert.That(overflow.Page).IsEqualTo(1);
         Assert.NotNull(overflow.Box);
-        Assert.Equal(CheckOutcome.Passed, Assert.Single(preview.Preview.Checks!.Results).Outcome);
+        await Assert.That((await Assert.That(preview.Preview.Checks!.Results).HasSingleItem()).Outcome).IsEqualTo(CheckOutcome.Passed);
     }
 
-    [Fact]
-    public void Preview_TemplateError_GivesTheLibraryMessage()
+    [Test]
+    public async Task Preview_TemplateError_GivesTheLibraryMessage()
     {
         var preview = PlaygroundRenderer.Preview(PlaygroundTestAssets.All, ":::columns\n", "[{}]", 0, PdfConformance.None);
 
-        Assert.False(preview.Succeeded);
-        Assert.Contains("line 1", preview.Error, StringComparison.Ordinal);
+        await Assert.That(preview.Succeeded).IsFalse();
+        await Assert.That(preview.Error).Contains("line 1", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Link_Comments_RoundTripThroughTheQuery_WithASampleAndWithText()
+    [Test]
+    public async Task Link_Comments_RoundTripThroughTheQuery_WithASampleAndWithText()
     {
         PlaygroundComment[] comments =
         [
@@ -304,29 +310,29 @@ public sealed partial class PlaygroundTests
         {
             var parsed = PlaygroundLink.Parse(link.ToQuery());
 
-            Assert.Equal(link.Sample, parsed.Sample);
-            Assert.Equal(link.Template, parsed.Template);
-            Assert.Equal(comments.Length, parsed.Comments!.Count);
+            await Assert.That(parsed.Sample).IsEqualTo(link.Sample);
+            await Assert.That(parsed.Template).IsEqualTo(link.Template);
+            await Assert.That(parsed.Comments!.Count).IsEqualTo(comments.Length);
             for (var i = 0; i < comments.Length; i++)
             {
-                Assert.Equal(comments[i] with { Lines = [], DataPaths = [] }, parsed.Comments[i] with { Lines = [], DataPaths = [] });
-                Assert.Equal(comments[i].Lines, parsed.Comments[i].Lines);
-                Assert.Equal(comments[i].DataPaths, parsed.Comments[i].DataPaths);
+                await Assert.That(parsed.Comments[i] with { Lines = [], DataPaths = [] }).IsEqualTo(comments[i] with { Lines = [], DataPaths = [] });
+                await Assert.That(parsed.Comments[i].Lines).IsEquivalentTo(comments[i].Lines, CollectionOrdering.Matching);
+                await Assert.That(parsed.Comments[i].DataPaths).IsEquivalentTo(comments[i].DataPaths, CollectionOrdering.Matching);
             }
         }
     }
 
-    [Fact]
-    public void Link_WithoutComments_HasNoCommentsParameter_AndBadCommentsAreIgnored()
+    [Test]
+    public async Task Link_WithoutComments_HasNoCommentsParameter_AndBadCommentsAreIgnored()
     {
-        Assert.DoesNotContain("comments=", new PlaygroundLink(Sample: "invoice", Comments: []).ToQuery(), StringComparison.Ordinal);
-        Assert.Empty(PlaygroundLink.Parse("?sample=invoice&comments=" + PlaygroundLink.Encode("{\"not\":\"an array\"}")).Comments!);
+        await Assert.That(new PlaygroundLink(Sample: "invoice", Comments: []).ToQuery()).DoesNotContain("comments=", StringComparison.Ordinal);
+        await Assert.That(PlaygroundLink.Parse("?sample=invoice&comments=" + PlaygroundLink.Encode("{\"not\":\"an array\"}")).Comments!).IsEmpty();
         Assert.Null(PlaygroundLink.Parse("?sample=invoice&comments=%%%").Comments);
-        Assert.Single(PlaygroundReview.Parse("""[{ "page": 1, "box": { "x": 1, "y": 2, "width": 3, "height": 4 }, "text": "ok" }, { "page": 0 }, 5]"""));
+        await Assert.That(PlaygroundReview.Parse("""[{ "page": 1, "box": { "x": 1, "y": 2, "width": 3, "height": 4 }, "text": "ok" }, { "page": 0 }, 5]""")).HasSingleItem();
     }
 
-    [Fact]
-    public void CopyForAgent_IsAMarkdownListItemPerComment_WithPageLinesPathsAndText()
+    [Test]
+    public async Task CopyForAgent_IsAMarkdownListItemPerComment_WithPageLinesPathsAndText()
     {
         PlaygroundComment[] comments =
         [
@@ -336,15 +342,13 @@ public sealed partial class PlaygroundTests
 
         var markdown = PlaygroundReview.ToMarkdown(comments);
 
-        Assert.Equal(
-            "- Page 2, template lines 66, 72, data paths `items[3].description`, `totals[0].amount`: The total is too close to the table\n" +
-            "- Page 1, template line 59, data path `customer.name`: Name is cut off\n  after 30 characters\n",
-            markdown);
-        Assert.Equal(2, markdown.Split('\n').Count(line => line.StartsWith("- ", StringComparison.Ordinal)));
+        await Assert.That(markdown).IsEqualTo("- Page 2, template lines 66, 72, data paths `items[3].description`, `totals[0].amount`: The total is too close to the table\n" +
+            "- Page 1, template line 59, data path `customer.name`: Name is cut off\n  after 30 characters\n");
+        await Assert.That(markdown.Split('\n').Count(line => line.StartsWith("- ", StringComparison.Ordinal))).IsEqualTo(2);
     }
 
-    [Fact]
-    public void ReviewJson_HasTheVersionAndTheSameFields()
+    [Test]
+    public async Task ReviewJson_HasTheVersionAndTheSameFields()
     {
         PlaygroundComment[] comments = [new(2, 10.123, 20, 30, 40, [66], ["items[3].description"], "Too close")];
 
@@ -352,22 +356,22 @@ public sealed partial class PlaygroundTests
 
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        Assert.Equal(1, root.GetProperty("reviewVersion").GetInt32());
-        Assert.Equal("template.md", root.GetProperty("template").GetString());
-        Assert.Equal("invoice", root.GetProperty("sample").GetString());
-        Assert.Equal(1, root.GetProperty("record").GetInt32());
-        var comment = Assert.Single(root.GetProperty("comments").EnumerateArray().ToArray());
-        Assert.Equal(2, comment.GetProperty("page").GetInt32());
-        Assert.Equal(10.12, comment.GetProperty("box").GetProperty("x").GetDouble());
-        Assert.Equal([66], comment.GetProperty("lines").EnumerateArray().Select(line => line.GetInt32()));
-        Assert.Equal(["items[3].description"], comment.GetProperty("dataPaths").EnumerateArray().Select(path => path.GetString()));
-        Assert.Equal("Too close", comment.GetProperty("text").GetString());
-        Assert.DoesNotContain('\r', json);
-        Assert.Equal(comments.Length, PlaygroundReview.Parse(root.GetProperty("comments").GetRawText()).Count);
+        await Assert.That(root.GetProperty("reviewVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(root.GetProperty("template").GetString()).IsEqualTo("template.md");
+        await Assert.That(root.GetProperty("sample").GetString()).IsEqualTo("invoice");
+        await Assert.That(root.GetProperty("record").GetInt32()).IsEqualTo(1);
+        var comment = await Assert.That(root.GetProperty("comments").EnumerateArray().ToArray()).HasSingleItem();
+        await Assert.That(comment.GetProperty("page").GetInt32()).IsEqualTo(2);
+        await Assert.That(comment.GetProperty("box").GetProperty("x").GetDouble()).IsEqualTo(10.12);
+        await Assert.That(comment.GetProperty("lines").EnumerateArray().Select(line => line.GetInt32())).IsEquivalentTo([66], CollectionOrdering.Matching);
+        await Assert.That(comment.GetProperty("dataPaths").EnumerateArray().Select(path => path.GetString())).IsEquivalentTo(new string?[] { "items[3].description" }, CollectionOrdering.Matching);
+        await Assert.That(comment.GetProperty("text").GetString()).IsEqualTo("Too close");
+        await Assert.That(json).DoesNotContain("\r");
+        await Assert.That(PlaygroundReview.Parse(root.GetProperty("comments").GetRawText()).Count).IsEqualTo(comments.Length);
     }
 
-    [Fact]
-    public void PreviewScript_ImportsOnlyWhatTheEditorsExport()
+    [Test]
+    public async Task PreviewScript_ImportsOnlyWhatTheEditorsExport()
     {
         var root = TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Playground", "wwwroot", "js");
         var preview = File.ReadAllText(Path.Combine(root, "preview.js"));
@@ -375,36 +379,39 @@ public sealed partial class PlaygroundTests
 
         var imported = ImportedNames().Match(preview).Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-        Assert.NotEmpty(imported);
-        Assert.All(imported, name => Assert.Contains($"export function {name}(", editors, StringComparison.Ordinal));
+        await Assert.That(imported).IsNotEmpty();
+        foreach (var name in imported)
+        {
+            await Assert.That(editors).Contains($"export function {name}(", StringComparison.Ordinal);
+        }
     }
 
     // The site theme styles every svg as a stroked icon; without a reset the preview's glyphs get an outline.
-    [Fact]
-    public void PreviewSheet_ResetsTheThemesIconPaint()
+    [Test]
+    public async Task PreviewSheet_ResetsTheThemesIconPaint()
     {
         var css = File.ReadAllText(TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Playground", "wwwroot", "css", "app.css"));
 
         var rule = SheetRule().Match(css);
 
-        Assert.True(rule.Success, "app.css has no '.page > svg.sheet' rule");
+        await Assert.That(rule.Success).IsTrue().Because("app.css has no '.page > svg.sheet' rule");
         var body = WithoutWhitespace(rule.Groups[1].Value);
-        Assert.Contains("stroke:none;", body, StringComparison.Ordinal);
-        Assert.Contains("fill:#000;", body, StringComparison.Ordinal);
-        Assert.Contains("font-synthesis:none;", body, StringComparison.Ordinal);
+        await Assert.That(body).Contains("stroke:none;", StringComparison.Ordinal);
+        await Assert.That(body).Contains("fill:#000;", StringComparison.Ordinal);
+        await Assert.That(body).Contains("font-synthesis:none;", StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("comment-badge")]
-    [InlineData("comment-number")]
-    public void CommentBadge_DoesNotTakeTheThemesIconStroke(string className)
+    [Test]
+    [Arguments("comment-badge")]
+    [Arguments("comment-number")]
+    public async Task CommentBadge_DoesNotTakeTheThemesIconStroke(string className)
     {
         var css = File.ReadAllText(TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Playground", "wwwroot", "css", "app.css"));
 
         var rule = Regex.Match(css, $@"\.{className}\s*\{{([^}}]*)\}}");
 
-        Assert.True(rule.Success, $"app.css has no '.{className}' rule");
-        Assert.Contains("stroke:none;", WithoutWhitespace(rule.Groups[1].Value), StringComparison.Ordinal);
+        await Assert.That(rule.Success).IsTrue().Because($"app.css has no '.{className}' rule");
+        await Assert.That(WithoutWhitespace(rule.Groups[1].Value)).Contains("stroke:none;", StringComparison.Ordinal);
     }
 
     private static string WithoutWhitespace(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));

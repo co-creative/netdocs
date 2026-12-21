@@ -13,339 +13,333 @@ public sealed class MarkdownBodyCompilerTests
     // The body starts at template line 10 (after a front matter), so every line in an error is offset by 9.
     private const int FirstLine = 10;
 
-    [Fact]
-    public void Emphasis_GivesStyledSpans()
+    [Test]
+    public async Task Emphasis_GivesStyledSpans()
     {
         var spans = Paragraph("Pay *before* the **due date**");
 
-        Assert.Equal(
-            [("Pay ", TemplateSpanStyle.None), ("before", TemplateSpanStyle.Italic), (" the ", TemplateSpanStyle.None), ("due date", TemplateSpanStyle.Bold)],
-            spans.Select(span => (span.Text, span.Style)));
-        Assert.All(spans, span => Assert.Equal(TemplateSpanKind.Text, span.Kind));
+        await Assert.That(spans.Select(span => (span.Text, span.Style))).IsEquivalentTo(new (string Text, TemplateSpanStyle Style)[] { ("Pay ", TemplateSpanStyle.None), ("before", TemplateSpanStyle.Italic), (" the ", TemplateSpanStyle.None), ("due date", TemplateSpanStyle.Bold) }, CollectionOrdering.Matching);
+        foreach (var span in spans)
+        {
+            await Assert.That(span.Kind).IsEqualTo(TemplateSpanKind.Text);
+        }
     }
 
-    [Theory]
-    [InlineData("5 \\* 3", "5 * 3")]
-    [InlineData("a * b", "a * b")]
-    public void LiteralAsterisk_StaysRegularText(string markdown, string text)
+    [Test]
+    [Arguments("5 \\* 3", "5 * 3")]
+    [Arguments("a * b", "a * b")]
+    public async Task LiteralAsterisk_StaysRegularText(string markdown, string text)
     {
-        var span = Assert.Single(Paragraph(markdown));
+        var span = await Assert.That(Paragraph(markdown)).HasSingleItem();
 
-        Assert.Equal(text, span.Text);
-        Assert.Equal(TemplateSpanStyle.None, span.Style);
+        await Assert.That(span.Text).IsEqualTo(text);
+        await Assert.That(span.Style).IsEqualTo(TemplateSpanStyle.None);
     }
 
-    [Fact]
-    public void NestedEmphasisAndCode_CombineStyles()
+    [Test]
+    public async Task NestedEmphasisAndCode_CombineStyles()
     {
         var spans = Paragraph("***both*** and `code`");
 
-        Assert.Equal(TemplateSpanStyle.Bold | TemplateSpanStyle.Italic, spans[0].Style);
-        Assert.Equal(("code", TemplateSpanStyle.Code), (spans[^1].Text, spans[^1].Style));
+        await Assert.That(spans[0].Style).IsEqualTo(TemplateSpanStyle.Bold | TemplateSpanStyle.Italic);
+        await Assert.That((spans[^1].Text, spans[^1].Style)).IsEqualTo(("code", TemplateSpanStyle.Code));
     }
 
-    [Fact]
-    public void BoldPlaceholder_IsAPlaceholderSpan()
+    [Test]
+    public async Task BoldPlaceholder_IsAPlaceholderSpan()
     {
-        var span = Assert.Single(Paragraph("**{{ name }}**"));
+        var span = await Assert.That(Paragraph("**{{ name }}**")).HasSingleItem();
 
-        Assert.Equal((TemplateSpanKind.Placeholder, "{{ name }}", TemplateSpanStyle.Bold), (span.Kind, span.Text, span.Style));
+        await Assert.That((span.Kind, span.Text, span.Style)).IsEqualTo((TemplateSpanKind.Placeholder, "{{ name }}", TemplateSpanStyle.Bold));
     }
 
-    [Fact]
-    public void PlaceholderInsideAWord_IsBold()
+    [Test]
+    public async Task PlaceholderInsideAWord_IsBold()
     {
         var spans = Paragraph("a**{{ x }}**b");
 
-        Assert.Equal(
-            [(TemplateSpanKind.Text, "a", TemplateSpanStyle.None), (TemplateSpanKind.Placeholder, "{{ x }}", TemplateSpanStyle.Bold), (TemplateSpanKind.Text, "b", TemplateSpanStyle.None)],
-            spans.Select(span => (span.Kind, span.Text, span.Style)));
+        await Assert.That(spans.Select(span => (span.Kind, span.Text, span.Style))).IsEquivalentTo(new (TemplateSpanKind Kind, string Text, TemplateSpanStyle Style)[] { (TemplateSpanKind.Text, "a", TemplateSpanStyle.None), (TemplateSpanKind.Placeholder, "{{ x }}", TemplateSpanStyle.Bold), (TemplateSpanKind.Text, "b", TemplateSpanStyle.None) }, CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("\\{\\{ x \\}\\}")]
-    [InlineData("&#123;&#123; x &#125;&#125;")]
-    [InlineData("\\{{ x \\}}")]
-    public void BracesFromMarkdownOrEscapes_AreLiteralText(string markdown)
+    [Test]
+    [Arguments("\\{\\{ x \\}\\}")]
+    [Arguments("&#123;&#123; x &#125;&#125;")]
+    [Arguments("\\{{ x \\}}")]
+    public async Task BracesFromMarkdownOrEscapes_AreLiteralText(string markdown)
     {
-        var span = Assert.Single(Paragraph(markdown));
+        var span = await Assert.That(Paragraph(markdown)).HasSingleItem();
 
-        Assert.Equal((TemplateSpanKind.Text, "{{ x }}"), (span.Kind, span.Text));
+        await Assert.That((span.Kind, span.Text)).IsEqualTo((TemplateSpanKind.Text, "{{ x }}"));
     }
 
-    [Fact]
-    public void EscapedBackslashBeforeBraces_IsOneLiteralBackslash()
+    [Test]
+    public async Task EscapedBackslashBeforeBraces_IsOneLiteralBackslash()
     {
         var spans = Paragraph("C:\\out\\\\{{ file }} and \\\\\\{{ lit \\}}");
 
-        Assert.Equal(
-            [(TemplateSpanKind.Text, @"C:\out\"), (TemplateSpanKind.Placeholder, "{{ file }}"), (TemplateSpanKind.Text, @" and \{{ lit }}")],
-            spans.Select(span => (span.Kind, span.Text)));
+        await Assert.That(spans.Select(span => (span.Kind, span.Text))).IsEquivalentTo(new (TemplateSpanKind Kind, string Text)[] { (TemplateSpanKind.Text, @"C:\out\"), (TemplateSpanKind.Placeholder, "{{ file }}"), (TemplateSpanKind.Text, @" and \{{ lit }}") }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void PlaceholderInACodeSpan_IsAPlaceholderInTheCodeStyle()
+    [Test]
+    public async Task PlaceholderInACodeSpan_IsAPlaceholderInTheCodeStyle()
     {
-        var span = Assert.Single(Paragraph("`{{ code }}`"));
+        var span = await Assert.That(Paragraph("`{{ code }}`")).HasSingleItem();
 
-        Assert.Equal((TemplateSpanKind.Placeholder, TemplateSpanStyle.Code), (span.Kind, span.Style));
+        await Assert.That((span.Kind, span.Style)).IsEqualTo((TemplateSpanKind.Placeholder, TemplateSpanStyle.Code));
     }
 
-    [Fact]
-    public void HardAndSoftBreaks_AreLineBreaksByDefault()
+    [Test]
+    public async Task HardAndSoftBreaks_AreLineBreaksByDefault()
     {
         var spans = Paragraph("one\\\ntwo\nthree");
 
-        Assert.Equal(
-            [(TemplateSpanKind.Text, "one"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "two"),
-             (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "three")],
-            spans.Select(span => (span.Kind, span.Text)));
-        Assert.Equal(FirstLine + 2, spans[^1].LineNumber);
+        await Assert.That(spans.Select(span => (span.Kind, span.Text))).IsEquivalentTo(new (TemplateSpanKind Kind, string Text)[] { (TemplateSpanKind.Text, "one"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "two"),
+             (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "three") }, CollectionOrdering.Matching);
+        await Assert.That(spans[^1].LineNumber).IsEqualTo(FirstLine + 2);
     }
 
-    [Fact]
-    public void SoftBreak_IsASpace_WithBreaksFalse()
+    [Test]
+    public async Task SoftBreak_IsASpace_WithBreaksFalse()
     {
         var spans = Compile("one\\\ntwo\nthree", CommonMark).OfType<MarkdownParagraphNode>().First().Spans;
 
-        Assert.Equal(
-            [(TemplateSpanKind.Text, "one"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "two three")],
-            spans.Select(span => (span.Kind, span.Text)));
-        Assert.Equal(FirstLine + 1, spans[^1].LineNumber);
+        await Assert.That(spans.Select(span => (span.Kind, span.Text))).IsEquivalentTo(new (TemplateSpanKind Kind, string Text)[] { (TemplateSpanKind.Text, "one"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "two three") }, CollectionOrdering.Matching);
+        await Assert.That(spans[^1].LineNumber).IsEqualTo(FirstLine + 1);
     }
 
-    [Fact]
-    public void SoftBreaks_InHeadingsQuotesAndItems_AreLineBreaks()
+    [Test]
+    public async Task SoftBreaks_InHeadingsQuotesAndItems_AreLineBreaks()
     {
         var nodes = Compile("Total\ndue\n===\n\n> a\n> b\n\n- c\n  d");
 
-        Assert.Contains(Assert.IsType<MarkdownHeadingNode>(nodes[0]).Spans, span => span.Kind == TemplateSpanKind.LineBreak);
-        var quoted = Assert.IsType<MarkdownParagraphNode>(Assert.Single(Assert.IsType<MarkdownQuoteNode>(nodes[1]).Children));
-        Assert.Contains(quoted.Spans, span => span.Kind == TemplateSpanKind.LineBreak);
-        var item = Assert.Single(Assert.IsType<MarkdownListNode>(nodes[2]).Items);
-        Assert.Contains(Assert.IsType<MarkdownParagraphNode>(Assert.Single(item.Children)).Spans, span => span.Kind == TemplateSpanKind.LineBreak);
+        await Assert.That((await Assert.That(nodes[0]).IsTypeOf<MarkdownHeadingNode>())!.Spans).Contains(span => span.Kind == TemplateSpanKind.LineBreak);
+        var quoted = (await Assert.That(await Assert.That((await Assert.That(nodes[1]).IsTypeOf<MarkdownQuoteNode>())!.Children).HasSingleItem()).IsTypeOf<MarkdownParagraphNode>())!;
+        await Assert.That(quoted.Spans).Contains(span => span.Kind == TemplateSpanKind.LineBreak);
+        var item = await Assert.That((await Assert.That(nodes[2]).IsTypeOf<MarkdownListNode>())!.Items).HasSingleItem();
+        await Assert.That((await Assert.That(await Assert.That(item.Children).HasSingleItem()).IsTypeOf<MarkdownParagraphNode>())!.Spans).Contains(span => span.Kind == TemplateSpanKind.LineBreak);
     }
 
-    [Theory]
-    [InlineData("a\n\nb", 0)]
-    [InlineData("a\n\n\nb", 1)]
-    [InlineData("a\n\n\n\nb", 2)]
-    [InlineData("a\n   \n \n\nb", 2)]
-    [InlineData("a\n\n[x]: https://example.com\n\nb", 0)]
-    [InlineData("a\n\n\n[x]: https://example.com\n\nb", 1)]
-    [InlineData("```\ncode\n```\n\n\nb", 1)]
-    [InlineData(":::spacer\n:::\n\n\n\nb", 2)]
-    public void ExtraLinesBefore_CountTheLongestRunOfBlankLines(string markdown, int expected)
+    [Test]
+    [Arguments("a\n\nb", 0)]
+    [Arguments("a\n\n\nb", 1)]
+    [Arguments("a\n\n\n\nb", 2)]
+    [Arguments("a\n   \n \n\nb", 2)]
+    [Arguments("a\n\n[x]: https://example.com\n\nb", 0)]
+    [Arguments("a\n\n\n[x]: https://example.com\n\nb", 1)]
+    [Arguments("```\ncode\n```\n\n\nb", 1)]
+    [Arguments(":::spacer\n:::\n\n\n\nb", 2)]
+    public async Task ExtraLinesBefore_CountTheLongestRunOfBlankLines(string markdown, int expected)
     {
         var nodes = Compile(markdown);
 
-        Assert.Equal(0, nodes[0].ExtraLinesBefore);
-        Assert.Equal(expected, nodes[^1].ExtraLinesBefore);
+        await Assert.That(nodes[0].ExtraLinesBefore).IsEqualTo(0);
+        await Assert.That(nodes[^1].ExtraLinesBefore).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void ExtraLinesBefore_InsideQuotesListsAndIf()
+    [Test]
+    public async Task ExtraLinesBefore_InsideQuotesListsAndIf()
     {
         var nodes = Compile("> a\n>\n>\n> b\n\n- c\n\n\n- d\n\n:::if condition=\"x\"\ne\n\n\n\nf\n:::");
 
-        Assert.Equal(1, Assert.IsType<MarkdownQuoteNode>(nodes[0]).Children[1].ExtraLinesBefore);
-        Assert.Equal(1, Assert.IsType<MarkdownListNode>(nodes[1]).Items[1].ExtraLinesBefore);
-        Assert.Equal(2, Assert.IsType<MarkdownIfNode>(nodes[2]).Children[1].ExtraLinesBefore);
+        await Assert.That((await Assert.That(nodes[0]).IsTypeOf<MarkdownQuoteNode>())!.Children[1].ExtraLinesBefore).IsEqualTo(1);
+        await Assert.That((await Assert.That(nodes[1]).IsTypeOf<MarkdownListNode>())!.Items[1].ExtraLinesBefore).IsEqualTo(1);
+        await Assert.That((await Assert.That(nodes[2]).IsTypeOf<MarkdownIfNode>())!.Children[1].ExtraLinesBefore).IsEqualTo(2);
     }
 
-    [Fact]
-    public void ExtraLinesBefore_AreZero_WithBlankLinesCollapse()
+    [Test]
+    public async Task ExtraLinesBefore_AreZero_WithBlankLinesCollapse()
     {
         var nodes = Compile("a\n\n\n\nb", CommonMark);
 
-        Assert.Equal(0, nodes[1].ExtraLinesBefore);
+        await Assert.That(nodes[1].ExtraLinesBefore).IsEqualTo(0);
     }
 
-    [Fact]
-    public void Heading_GivesSpansAndLevel()
+    [Test]
+    public async Task Heading_GivesSpansAndLevel()
     {
         var nodes = Compile("text\n\n## Total *due*");
-        var heading = Assert.IsType<MarkdownHeadingNode>(nodes[1]);
+        var heading = (await Assert.That(nodes[1]).IsTypeOf<MarkdownHeadingNode>())!;
 
-        Assert.Equal((2, FirstLine + 2), (heading.Level, heading.LineNumber));
-        Assert.Equal(TemplateSpanStyle.Italic, heading.Spans[^1].Style);
+        await Assert.That((heading.Level, heading.LineNumber)).IsEqualTo((2, FirstLine + 2));
+        await Assert.That(heading.Spans[^1].Style).IsEqualTo(TemplateSpanStyle.Italic);
     }
 
-    [Fact]
-    public void PlaceholderAsLinkDestination_IsCheckedAfterBinding()
+    [Test]
+    public async Task PlaceholderAsLinkDestination_IsCheckedAfterBinding()
     {
-        var span = Assert.Single(Paragraph("[Pay online]({{ paymentUrl }})"));
+        var span = await Assert.That(Paragraph("[Pay online]({{ paymentUrl }})")).HasSingleItem();
 
         Assert.NotNull(span.Link);
-        Assert.True(span.Link.SchemeFromData);
-        Assert.Equal([(true, "{{ paymentUrl }}")], span.Link.Destination);
+        await Assert.That(span.Link.SchemeFromData).IsTrue();
+        await Assert.That(span.Link.Destination).IsEquivalentTo(new (bool IsPlaceholder, string Text)[] { (true, "{{ paymentUrl }}") }, CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("[site](https://example.com)")]
-    [InlineData("[site](HTTP://example.com/{{ id }})")]
-    [InlineData("<https://example.com>")]
-    [InlineData("<info@example.com>")]
-    [InlineData("[mail](mailto:info@example.com)")]
-    [InlineData("[site][ref]\n\n[ref]: https://example.com")]
-    public void SupportedLinks_Compile(string markdown)
+    [Test]
+    [Arguments("[site](https://example.com)")]
+    [Arguments("[site](HTTP://example.com/{{ id }})")]
+    [Arguments("<https://example.com>")]
+    [Arguments("<info@example.com>")]
+    [Arguments("[mail](mailto:info@example.com)")]
+    [Arguments("[site][ref]\n\n[ref]: https://example.com")]
+    public async Task SupportedLinks_Compile(string markdown)
     {
         var span = Paragraph(markdown).First(span => span.Link is not null);
 
-        Assert.False(span.Link!.SchemeFromData);
+        await Assert.That(span.Link!.SchemeFromData).IsFalse();
     }
 
-    [Theory]
-    [InlineData("[see totals](#totals)")]
-    [InlineData("[run](javascript:alert(1))")]
-    [InlineData("[doc](../terms.pdf)")]
-    [InlineData("[ftp](ftp://example.com)")]
-    [InlineData("[empty]()")]
-    [InlineData("[see][ref]\n\n[ref]: #totals")]
-    public void UnsupportedLinks_FailWithTheLine(string markdown)
+    [Test]
+    [Arguments("[see totals](#totals)")]
+    [Arguments("[run](javascript:alert(1))")]
+    [Arguments("[doc](../terms.pdf)")]
+    [Arguments("[ftp](ftp://example.com)")]
+    [Arguments("[empty]()")]
+    [Arguments("[see][ref]\n\n[ref]: #totals")]
+    public async Task UnsupportedLinks_FailWithTheLine(string markdown)
     {
         var exception = CompileFails("intro\n\n" + markdown);
 
-        Assert.Contains("only http, https and mailto links are supported", exception.Message);
-        Assert.Equal(FirstLine + 2, exception.Line);
+        await Assert.That(exception.Message).Contains("only http, https and mailto links are supported");
+        await Assert.That(exception.Line).IsEqualTo(FirstLine + 2);
     }
 
-    [Theory]
-    [InlineData("Line<br>break")]
-    [InlineData("Line<br/>break")]
-    [InlineData("Line<BR />break")]
-    public void BreakTag_IsALineBreak(string markdown)
+    [Test]
+    [Arguments("Line<br>break")]
+    [Arguments("Line<br/>break")]
+    [Arguments("Line<BR />break")]
+    public async Task BreakTag_IsALineBreak(string markdown)
     {
         var spans = Paragraph(markdown);
 
-        Assert.Equal(
-            [(TemplateSpanKind.Text, "Line"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "break")],
-            spans.Select(span => (span.Kind, span.Text)));
+        await Assert.That(spans.Select(span => (span.Kind, span.Text))).IsEquivalentTo(new (TemplateSpanKind Kind, string Text)[] { (TemplateSpanKind.Text, "Line"), (TemplateSpanKind.LineBreak, ""), (TemplateSpanKind.Text, "break") }, CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("<div class=\"note\">\nHello\n</div>", FirstLine)]
-    [InlineData("Line<b>bold</b>", FirstLine)]
-    [InlineData("first\nLine<br class=x>break", FirstLine + 1)]
-    public void Html_FailsWithTheLine(string markdown, int line)
+    [Test]
+    [Arguments("<div class=\"note\">\nHello\n</div>", FirstLine)]
+    [Arguments("Line<b>bold</b>", FirstLine)]
+    [Arguments("first\nLine<br class=x>break", FirstLine + 1)]
+    public async Task Html_FailsWithTheLine(string markdown, int line)
     {
         var exception = CompileFails(markdown);
 
-        Assert.Contains("HTML isn't supported", exception.Message);
-        Assert.Equal(line, exception.Line);
+        await Assert.That(exception.Message).Contains("HTML isn't supported");
+        await Assert.That(exception.Line).IsEqualTo(line);
     }
 
-    [Fact]
-    public void MarkdownCharactersInAPlaceholder_AreNotMarkdown()
+    [Test]
+    public async Task MarkdownCharactersInAPlaceholder_AreNotMarkdown()
     {
         var spans = Paragraph("Note: {{ note | default:\"*urgent* <b>\" }}");
 
-        Assert.Equal(TemplateSpanKind.Placeholder, spans[^1].Kind);
+        await Assert.That(spans[^1].Kind).IsEqualTo(TemplateSpanKind.Placeholder);
     }
 
-    [Theory]
-    [InlineData("Signed ![](sig.png) by us")]
-    [InlineData("**![logo](logo.png)**")]
-    [InlineData("[![logo](logo.png)](https://example.com)")]
-    [InlineData("# ![logo](logo.png)")]
-    public void ImageInsideText_Fails(string markdown)
+    [Test]
+    [Arguments("Signed ![](sig.png) by us")]
+    [Arguments("**![logo](logo.png)**")]
+    [Arguments("[![logo](logo.png)](https://example.com)")]
+    [Arguments("# ![logo](logo.png)")]
+    public async Task ImageInsideText_Fails(string markdown)
     {
-        Assert.Contains("Images must be alone in their paragraph", CompileFails(markdown).Message);
+        await Assert.That(CompileFails(markdown).Message).Contains("Images must be alone in their paragraph");
     }
 
-    [Fact]
-    public void PipeTables_KeepAlignmentsHeaderAndInlineCells()
+    [Test]
+    public async Task PipeTables_KeepAlignmentsHeaderAndInlineCells()
     {
-        var table = Assert.IsType<MarkdownTableNode>(Assert.Single(Compile(
-            "| Item | Amount |\n|------|-------:|\n| **a \\| b** | {{ amount | currency:EUR }} |\n| `c` | 2 |")));
+        var table = (await Assert.That(await Assert.That(Compile(
+            "| Item | Amount |\n|------|-------:|\n| **a \\| b** | {{ amount | currency:EUR }} |\n| `c` | 2 |")).HasSingleItem()).IsTypeOf<MarkdownTableNode>())!;
 
-        Assert.Equal(FirstLine, table.LineNumber);
-        Assert.Equal([null, "Right"], table.Columns.Select(column => column.Align));
-        Assert.Equal("Item", Assert.Single(table.Columns[0].Header).Text);
-        Assert.Equal([FirstLine + 2, FirstLine + 3], table.Rows.Select(row => row.LineNumber));
+        await Assert.That(table.LineNumber).IsEqualTo(FirstLine);
+        await Assert.That(table.Columns.Select(column => column.Align)).IsEquivalentTo(new string?[] { null, "Right" }, CollectionOrdering.Matching);
+        await Assert.That((await Assert.That(table.Columns[0].Header).HasSingleItem()).Text).IsEqualTo("Item");
+        await Assert.That(table.Rows.Select(row => row.LineNumber)).IsEquivalentTo([FirstLine + 2, FirstLine + 3], CollectionOrdering.Matching);
 
-        var bold = Assert.Single(table.Rows[0].Cells[0]);
-        Assert.Equal(("a | b", TemplateSpanStyle.Bold), (bold.Text, bold.Style));
-        Assert.Equal(TemplateSpanKind.Placeholder, Assert.Single(table.Rows[0].Cells[1]).Kind);
-        Assert.Equal(TemplateSpanStyle.Code, Assert.Single(table.Rows[1].Cells[0]).Style);
+        var bold = await Assert.That(table.Rows[0].Cells[0]).HasSingleItem();
+        await Assert.That((bold.Text, bold.Style)).IsEqualTo(("a | b", TemplateSpanStyle.Bold));
+        await Assert.That((await Assert.That(table.Rows[0].Cells[1]).HasSingleItem()).Kind).IsEqualTo(TemplateSpanKind.Placeholder);
+        await Assert.That((await Assert.That(table.Rows[1].Cells[0]).HasSingleItem()).Style).IsEqualTo(TemplateSpanStyle.Code);
     }
 
-    [Fact]
-    public void Lists_KeepTheirKindStartTightnessAndLevel()
+    [Test]
+    public async Task Lists_KeepTheirKindStartTightnessAndLevel()
     {
-        var list = Assert.IsType<MarkdownListNode>(Assert.Single(Compile("3) a\n4) b\n   - c")));
+        var list = (await Assert.That(await Assert.That(Compile("3) a\n4) b\n   - c")).HasSingleItem()).IsTypeOf<MarkdownListNode>())!;
 
-        Assert.True(list.Ordered);
-        Assert.Equal(3, list.Start);
-        Assert.Equal(')', list.Delimiter);
-        Assert.True(list.Tight);
-        Assert.Equal(1, list.Level);
-        Assert.Equal(2, list.Items.Count);
-        var nested = Assert.IsType<MarkdownListNode>(list.Items[1].Children[1]);
-        Assert.False(nested.Ordered);
-        Assert.Equal(2, nested.Level);
-        Assert.False(Assert.IsType<MarkdownListNode>(Assert.Single(Compile("- a\n\n- b"))).Tight);
+        await Assert.That(list.Ordered).IsTrue();
+        await Assert.That(list.Start).IsEqualTo(3);
+        await Assert.That(list.Delimiter).IsEqualTo(')');
+        await Assert.That(list.Tight).IsTrue();
+        await Assert.That(list.Level).IsEqualTo(1);
+        await Assert.That(list.Items.Count).IsEqualTo(2);
+        var nested = (await Assert.That(list.Items[1].Children[1]).IsTypeOf<MarkdownListNode>())!;
+        await Assert.That(nested.Ordered).IsFalse();
+        await Assert.That(nested.Level).IsEqualTo(2);
+        await Assert.That((await Assert.That(await Assert.That(Compile("- a\n\n- b")).HasSingleItem()).IsTypeOf<MarkdownListNode>())!.Tight).IsFalse();
     }
 
-    [Fact]
-    public void BlockQuote_HoldsItsBlocks()
+    [Test]
+    public async Task BlockQuote_HoldsItsBlocks()
     {
-        var quote = Assert.IsType<MarkdownQuoteNode>(Assert.Single(Compile("> # Title\n> text\n>> inner")));
+        var quote = (await Assert.That(await Assert.That(Compile("> # Title\n> text\n>> inner")).HasSingleItem()).IsTypeOf<MarkdownQuoteNode>())!;
 
-        Assert.IsType<MarkdownHeadingNode>(quote.Children[0]);
-        Assert.IsType<MarkdownParagraphNode>(quote.Children[1]);
-        Assert.IsType<MarkdownQuoteNode>(quote.Children[2]);
+        await Assert.That(quote.Children[0]).IsTypeOf<MarkdownHeadingNode>();
+        await Assert.That(quote.Children[1]).IsTypeOf<MarkdownParagraphNode>();
+        await Assert.That(quote.Children[2]).IsTypeOf<MarkdownQuoteNode>();
     }
 
-    [Theory]
-    [InlineData(">")]
-    [InlineData("- ")]
-    public void DeeplyNestedContainers_FailWithTheNestingLimit_WithoutExhaustingTheStack(string marker)
+    [Test]
+    [Arguments(">")]
+    [Arguments("- ")]
+    public async Task DeeplyNestedContainers_FailWithTheNestingLimit_WithoutExhaustingTheStack(string marker)
     {
         var body = string.Concat(Enumerable.Repeat(marker, 100_000)) + "text";
 
-        Assert.Contains("nested more than", CompileFails(body).Message);
+        await Assert.That(CompileFails(body).Message).Contains("nested more than");
     }
 
-    [Theory]
-    [InlineData("```js\nlet a = {{ x }};\n\n```", "let a = |{{ x }}|;\n")]
-    [InlineData("    indented\n      more", "indented\n  more")]
-    public void CodeBlock_KeepsItsTextAndPlaceholders_WithoutTheFinalLineBreak(string markdown, string expected)
+    [Test]
+    [Arguments("```js\nlet a = {{ x }};\n\n```", "let a = |{{ x }}|;\n")]
+    [Arguments("    indented\n      more", "indented\n  more")]
+    public async Task CodeBlock_KeepsItsTextAndPlaceholders_WithoutTheFinalLineBreak(string markdown, string expected)
     {
-        var code = Assert.IsType<MarkdownCodeNode>(Assert.Single(Compile(markdown)));
+        var code = (await Assert.That(await Assert.That(Compile(markdown)).HasSingleItem()).IsTypeOf<MarkdownCodeNode>())!;
 
-        Assert.All(code.Spans, span => Assert.Equal(TemplateSpanStyle.Code, span.Style));
-        Assert.Equal(expected, string.Join('|', code.Spans.Select(span => span.Text)));
+        foreach (var span in code.Spans)
+        {
+            await Assert.That(span.Style).IsEqualTo(TemplateSpanStyle.Code);
+        }
+        await Assert.That(string.Join('|', code.Spans.Select(span => span.Text))).IsEqualTo(expected);
     }
 
-    [Theory]
-    [InlineData("---")]
-    [InlineData("***")]
-    [InlineData(" _ _ _")]
-    public void ThematicBreak_IsADivider(string markdown)
+    [Test]
+    [Arguments("---")]
+    [Arguments("***")]
+    [Arguments(" _ _ _")]
+    public async Task ThematicBreak_IsADivider(string markdown)
     {
-        Assert.IsType<MarkdownThematicBreakNode>(Assert.Single(Compile(markdown)));
+        await Assert.That(await Assert.That(Compile(markdown)).HasSingleItem()).IsTypeOf<MarkdownThematicBreakNode>();
     }
 
-    [Theory]
-    [InlineData("![Logo](../assets/logo.png)", "../assets/logo.png")]
-    [InlineData("![]({{ logo }})", "{{ logo }}")]
-    [InlineData("![Logo](<my logo.png> \"title\")", "my logo.png")]
-    public void ImageAloneInItsParagraph_IsAFlowImage(string markdown, string path)
+    [Test]
+    [Arguments("![Logo](../assets/logo.png)", "../assets/logo.png")]
+    [Arguments("![]({{ logo }})", "{{ logo }}")]
+    [Arguments("![Logo](<my logo.png> \"title\")", "my logo.png")]
+    public async Task ImageAloneInItsParagraph_IsAFlowImage(string markdown, string path)
     {
-        Assert.Equal(path, Assert.IsType<MarkdownImageNode>(Assert.Single(Compile(markdown))).Path);
+        await Assert.That((await Assert.That(await Assert.That(Compile(markdown)).HasSingleItem()).IsTypeOf<MarkdownImageNode>())!.Path).IsEqualTo(path);
     }
 
-    [Fact]
-    public void SetextHeading_IsAHeading()
+    [Test]
+    public async Task SetextHeading_IsAHeading()
     {
-        var heading = Assert.IsType<MarkdownHeadingNode>(Assert.Single(Compile("Title\n---")));
+        var heading = (await Assert.That(await Assert.That(Compile("Title\n---")).HasSingleItem()).IsTypeOf<MarkdownHeadingNode>())!;
 
-        Assert.Equal(2, heading.Level);
+        await Assert.That(heading.Level).IsEqualTo(2);
     }
 
-    [Fact]
-    public void EveryBlockKind_IsCompiledOrRejected()
+    [Test]
+    public async Task EveryBlockKind_IsCompiledOrRejected()
     {
         var samples = new Dictionary<MdKind, string>
         {
@@ -365,120 +359,115 @@ public sealed class MarkdownBodyCompilerTests
             .Where(kind => new MdNode(kind, 1).IsBlock && kind is not (MdKind.Document or MdKind.Item or MdKind.TableRow or MdKind.TableCell));
         foreach (var kind in blockKinds)
         {
-            Assert.True(samples.TryGetValue(kind, out var markdown), $"No sample for {kind}.");
-            Assert.Equal(kind, MdBlockParser.Parse(markdown).FirstChild!.Kind);
+            await Assert.That(samples.TryGetValue(kind, out var markdown)).IsTrue().Because($"No sample for {kind}.");
+            await Assert.That(MdBlockParser.Parse(markdown!).FirstChild!.Kind).IsEqualTo(kind);
             try
             {
-                Assert.NotEmpty(MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md"));
+                await Assert.That(MarkdownBodyCompiler.Compile(markdown!, FirstLine, "t.md")).IsNotEmpty();
             }
             catch (DocumentTemplateException ex)
             {
-                Assert.Equal(FirstLine, ex.Line);
+                await Assert.That(ex.Line).IsEqualTo(FirstLine);
             }
         }
     }
 
-    [Fact]
-    public void DirectiveInterruptsAParagraph()
+    [Test]
+    public async Task DirectiveInterruptsAParagraph()
     {
         var nodes = Compile("Some text\n:::spacer height=1\n:::\nmore");
 
-        Assert.Equal(
-            [typeof(MarkdownParagraphNode), typeof(MarkdownDirectiveNode), typeof(MarkdownParagraphNode)],
-            nodes.Select(node => node.GetType()));
+        await Assert.That(nodes.Select(node => node.GetType())).IsEquivalentTo([typeof(MarkdownParagraphNode), typeof(MarkdownDirectiveNode), typeof(MarkdownParagraphNode)], CollectionOrdering.Matching);
         var spacer = (MarkdownDirectiveNode)nodes[1];
-        Assert.Equal(("spacer", "1", FirstLine + 1), (spacer.Name, spacer.Attributes["height"], spacer.LineNumber));
+        await Assert.That((spacer.Name, spacer.Attributes["height"], spacer.LineNumber)).IsEqualTo(("spacer", "1", FirstLine + 1));
     }
 
-    [Fact]
-    public void DirectiveBody_IsKeptAsRawLines()
+    [Test]
+    public async Task DirectiveBody_IsKeptAsRawLines()
     {
-        var directive = Assert.IsType<MarkdownDirectiveNode>(
-            Assert.Single(Compile(":::paragraph align=right\n  **{{ name }}** \\{{ x \\}}\n- not a list\n:::")));
+        var directive = (await Assert.That(await Assert.That(Compile(":::paragraph align=right\n  **{{ name }}** \\{{ x \\}}\n- not a list\n:::")).HasSingleItem()).IsTypeOf<MarkdownDirectiveNode>())!;
 
-        Assert.Equal("  **{{ name }}** \\{{ x \\}}\n- not a list", directive.Body);
-        Assert.Equal("right", directive.Attributes["align"]);
+        await Assert.That(directive.Body).IsEqualTo("  **{{ name }}** \\{{ x \\}}\n- not a list");
+        await Assert.That(directive.Attributes["align"]).IsEqualTo("right");
     }
 
-    [Fact]
-    public void DirectiveAttributes_KeepPlaceholders()
+    [Test]
+    public async Task DirectiveAttributes_KeepPlaceholders()
     {
-        var directive = Assert.IsType<MarkdownDirectiveNode>(Assert.Single(Compile(":::image path=\"{{ logo }}\" width=3\n:::")));
+        var directive = (await Assert.That(await Assert.That(Compile(":::image path=\"{{ logo }}\" width=3\n:::")).HasSingleItem()).IsTypeOf<MarkdownDirectiveNode>())!;
 
-        Assert.Equal("{{ logo }}", directive.Attributes["path"]);
+        await Assert.That(directive.Attributes["path"]).IsEqualTo("{{ logo }}");
     }
 
-    [Fact]
-    public void IfBlock_HoldsMarkdownAndNestedIfs()
+    [Test]
+    public async Task IfBlock_HoldsMarkdownAndNestedIfs()
     {
-        var node = Assert.IsType<MarkdownIfNode>(Assert.Single(Compile(
-            ":::if condition=a\n# Title\n:::if condition=!b\ntext\n:::\nafter\n:::\n")));
+        var node = (await Assert.That(await Assert.That(Compile(
+            ":::if condition=a\n# Title\n:::if condition=!b\ntext\n:::\nafter\n:::\n")).HasSingleItem()).IsTypeOf<MarkdownIfNode>())!;
 
-        Assert.Equal("a", node.Condition);
-        Assert.Equal(
-            [typeof(MarkdownHeadingNode), typeof(MarkdownIfNode), typeof(MarkdownParagraphNode)],
-            node.Children.Select(child => child.GetType()));
-        Assert.Equal(FirstLine + 5, node.Children[2].LineNumber);
+        await Assert.That(node.Condition).IsEqualTo("a");
+        await Assert.That(node.Children.Select(child => child.GetType())).IsEquivalentTo([typeof(MarkdownHeadingNode), typeof(MarkdownIfNode), typeof(MarkdownParagraphNode)], CollectionOrdering.Matching);
+        await Assert.That(node.Children[2].LineNumber).IsEqualTo(FirstLine + 5);
     }
 
-    [Fact]
-    public void ClosingLineInACodeFence_IsCode()
+    [Test]
+    public async Task ClosingLineInACodeFence_IsCode()
     {
         var document = MdBlockParser.Parse(":::if condition=a\n```\n:::\n```\n:::\n");
 
         var block = document.FirstChild!;
-        Assert.Equal((MdKind.DirectiveBlock, false), (block.Kind, block.Open));
-        Assert.Equal(":::\n", Assert.Single(block.Children).Literal);
+        await Assert.That((block.Kind, block.Open)).IsEqualTo((MdKind.DirectiveBlock, false));
+        await Assert.That((await Assert.That(block.Children).HasSingleItem()).Literal).IsEqualTo(":::\n");
     }
 
-    [Theory]
-    [InlineData("- item\n  :::paragraph\n  text\n  :::", FirstLine + 1)]
-    [InlineData("> :::spacer height=1", FirstLine)]
-    [InlineData("> quote\n> :::pageBreak", FirstLine + 1)]
-    public void DirectiveInAListOrQuote_Fails(string markdown, int line)
+    [Test]
+    [Arguments("- item\n  :::paragraph\n  text\n  :::", FirstLine + 1)]
+    [Arguments("> :::spacer height=1", FirstLine)]
+    [Arguments("> quote\n> :::pageBreak", FirstLine + 1)]
+    public async Task DirectiveInAListOrQuote_Fails(string markdown, int line)
     {
         var exception = CompileFails(markdown);
 
-        Assert.Contains("Directives can't be nested in lists or quotes", exception.Message);
-        Assert.Equal(line, exception.Line);
+        await Assert.That(exception.Message).Contains("Directives can't be nested in lists or quotes");
+        await Assert.That(exception.Line).IsEqualTo(line);
     }
 
-    [Fact]
-    public void DirectiveAfterALazyQuoteLine_IsAtTheTopLevel()
+    [Test]
+    public async Task DirectiveAfterALazyQuoteLine_IsAtTheTopLevel()
     {
-        Assert.Equal(MdKind.Directive, MdBlockParser.Parse("> quote\n:::spacer height=1\n:::").LastChild!.Kind);
+        await Assert.That(MdBlockParser.Parse("> quote\n:::spacer height=1\n:::").LastChild!.Kind).IsEqualTo(MdKind.Directive);
     }
 
-    [Theory]
-    [InlineData("text\n:::", FirstLine + 1, "Unexpected directive closing line")]
-    [InlineData("intro\n:::paragraph\ntext", FirstLine + 1, "Directive 'paragraph' is missing a closing ':::' line")]
-    [InlineData(":::if condition=a\ntext", FirstLine, "Directive 'if' is missing a closing ':::' line")]
-    [InlineData(":::if\ntext\n:::", FirstLine, "requires a non-empty condition")]
-    [InlineData(":::unknown\n:::", FirstLine, "Unsupported directive 'unknown'")]
-    public void MalformedDirectives_FailWithTheLine(string markdown, int line, string message)
+    [Test]
+    [Arguments("text\n:::", FirstLine + 1, "Unexpected directive closing line")]
+    [Arguments("intro\n:::paragraph\ntext", FirstLine + 1, "Directive 'paragraph' is missing a closing ':::' line")]
+    [Arguments(":::if condition=a\ntext", FirstLine, "Directive 'if' is missing a closing ':::' line")]
+    [Arguments(":::if\ntext\n:::", FirstLine, "requires a non-empty condition")]
+    [Arguments(":::unknown\n:::", FirstLine, "Unsupported directive 'unknown'")]
+    public async Task MalformedDirectives_FailWithTheLine(string markdown, int line, string message)
     {
         var exception = CompileFails(markdown);
 
-        Assert.Contains(message, exception.Message);
-        Assert.Equal(line, exception.Line);
+        await Assert.That(exception.Message).Contains(message);
+        await Assert.That(exception.Line).IsEqualTo(line);
     }
 
-    [Fact]
-    public void PlaceholderOverTwoLines_KeepsLaterLineNumbers()
+    [Test]
+    public async Task PlaceholderOverTwoLines_KeepsLaterLineNumbers()
     {
         var nodes = Compile("a {{\n x }} b\n\n# Next");
 
-        Assert.Equal(FirstLine + 3, nodes[1].LineNumber);
-        Assert.Equal(TemplateSpanKind.Placeholder, ((MarkdownParagraphNode)nodes[0]).Spans[1].Kind);
+        await Assert.That(nodes[1].LineNumber).IsEqualTo(FirstLine + 3);
+        await Assert.That(((MarkdownParagraphNode)nodes[0]).Spans[1].Kind).IsEqualTo(TemplateSpanKind.Placeholder);
     }
 
-    [Fact]
-    public void ReservedCharacter_Fails()
+    [Test]
+    public async Task ReservedCharacter_Fails()
     {
         var exception = CompileFails("ok\n\uE000");
 
-        Assert.Contains("is reserved", exception.Message);
-        Assert.Equal(FirstLine + 1, exception.Line);
+        await Assert.That(exception.Message).Contains("is reserved");
+        await Assert.That(exception.Line).IsEqualTo(FirstLine + 1);
     }
 
     private static List<TemplateSpan> Paragraph(string markdown) =>
@@ -490,5 +479,5 @@ public sealed class MarkdownBodyCompilerTests
         MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md", settings);
 
     private static DocumentTemplateException CompileFails(string markdown) =>
-        Assert.Throws<DocumentTemplateException>(() => MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md"));
+        Assert.ThrowsExactly<DocumentTemplateException>(() => MarkdownBodyCompiler.Compile(markdown, FirstLine, "t.md"));
 }

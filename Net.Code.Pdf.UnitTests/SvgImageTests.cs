@@ -22,70 +22,70 @@ public sealed partial class SvgImageTests
 
     // --- Drawn as vectors ---
 
-    [Fact]
-    public void Render_SvgLogo_IsAFormXObjectWithPathsAndNoRasterImage()
+    [Test]
+    public async Task Render_SvgLogo_IsAFormXObjectWithPathsAndNoRasterImage()
     {
         var bytes = Render(Logo);
 
         using var pdf = PdfDocument.Open(bytes);
-        Assert.Empty(pdf.GetPage(1).GetImages());
-        Assert.Contains("Before", pdf.GetPage(1).Text, StringComparison.Ordinal);
+        await Assert.That(pdf.GetPage(1).GetImages()).IsEmpty();
+        await Assert.That(pdf.GetPage(1).Text).Contains("Before", StringComparison.Ordinal);
         var content = Streams(bytes);
-        Assert.Contains(content, stream => stream.Contains(" re", StringComparison.Ordinal) || stream.Contains(" c\n", StringComparison.Ordinal));
-        Assert.Contains("/Subtype /Form", Latin1(bytes), StringComparison.Ordinal);
-        Assert.Contains("/BBox [0 0 150 75]", Latin1(bytes), StringComparison.Ordinal);
+        await Assert.That(content).Contains(stream => stream.Contains(" re", StringComparison.Ordinal) || stream.Contains(" c\n", StringComparison.Ordinal));
+        await Assert.That(Latin1(bytes)).Contains("/Subtype /Form", StringComparison.Ordinal);
+        await Assert.That(Latin1(bytes)).Contains("/BBox [0 0 150 75]", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_SvgWithoutDeclaredSize_UsesItsNaturalSizeInPoints()
+    [Test]
+    public async Task Render_SvgWithoutDeclaredSize_UsesItsNaturalSizeInPoints()
     {
         var page = PageContent(Render(Logo, width: null));
 
         // 200 x 100 CSS pixels are 150 x 75 points: the form's own box, drawn at scale 1.
-        Assert.Matches(@"1 0 0 1 [\d.]+ [\d.]+ cm\n/Im1 Do", page);
+        await Assert.That(page).Matches(@"1 0 0 1 [\d.]+ [\d.]+ cm\n/Im1 Do");
     }
 
-    [Fact]
-    public void Render_SvgWithAWidth_ScalesTheFormToIt()
+    [Test]
+    public async Task Render_SvgWithAWidth_ScalesTheFormToIt()
     {
         var page = PageContent(Render(Logo, width: 6));
 
         // 6 cm is 170.07874 pt; the box is 150 pt wide, so the scale is 1.13386 (and the aspect ratio is kept).
-        Assert.Matches(@"1\.13386 0 0 1\.13386 [\d.]+ [\d.]+ cm\n/Im1 Do", page);
+        await Assert.That(page).Matches(@"1\.13386 0 0 1\.13386 [\d.]+ [\d.]+ cm\n/Im1 Do");
     }
 
-    [Fact]
-    public void Render_SameSvgTwice_IsEmbeddedOnce()
+    [Test]
+    public async Task Render_SameSvgTwice_IsEmbeddedOnce()
     {
         var bytes = Render(Logo, extraBlock: true);
 
-        Assert.Single(FormXObjects(bytes));
+        await Assert.That(FormXObjects(bytes)).HasSingleItem();
     }
 
-    [Fact]
-    public void Render_Svg_IsByteDeterministic()
+    [Test]
+    public async Task Render_Svg_IsByteDeterministic()
     {
-        Assert.Equal(Render(Logo), Render(Logo));
+        await Assert.That(Render(Logo)).IsEquivalentTo(Render(Logo), CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("width=\"2in\" height=\"1in\"", 144, 72)]
-    [InlineData("width=\"50mm\" height=\"25mm\"", 141.73228, 70.86614)]
-    [InlineData("width=\"72pt\" height=\"36pt\"", 72, 36)]
-    [InlineData("viewBox=\"0 0 400 300\"", 300, 225)]
-    [InlineData("width=\"100%\" viewBox=\"0 0 40 30\"", 30, 22.5)]
-    [InlineData("width=\"80\" viewBox=\"0 0 40 30\"", 60, 45)]
-    public void NaturalSize_FollowsWidthHeightAndViewBox(string attributes, double width, double height)
+    [Test]
+    [Arguments("width=\"2in\" height=\"1in\"", 144, 72)]
+    [Arguments("width=\"50mm\" height=\"25mm\"", 141.73228, 70.86614)]
+    [Arguments("width=\"72pt\" height=\"36pt\"", 72, 36)]
+    [Arguments("viewBox=\"0 0 400 300\"", 300, 225)]
+    [Arguments("width=\"100%\" viewBox=\"0 0 40 30\"", 30, 22.5)]
+    [Arguments("width=\"80\" viewBox=\"0 0 40 30\"", 60, 45)]
+    public async Task NaturalSize_FollowsWidthHeightAndViewBox(string attributes, double width, double height)
     {
         var info = ImageInfo.Read(Svg($"<svg xmlns=\"http://www.w3.org/2000/svg\" {attributes}><rect width=\"1\" height=\"1\"/></svg>"), "image");
 
-        Assert.Equal(ImageFormat.Svg, info.Format);
-        Assert.Equal(width, info.NaturalWidth, 4);
-        Assert.Equal(height, info.NaturalHeight, 4);
+        await Assert.That(info.Format).IsEqualTo(ImageFormat.Svg);
+        await Assert.That(Math.Round(info.NaturalWidth, 4)).IsEqualTo(Math.Round(width, 4));
+        await Assert.That(Math.Round(info.NaturalHeight, 4)).IsEqualTo(Math.Round(height, 4));
     }
 
-    [Fact]
-    public void Convert_ViewBoxAndTransforms_MapUserUnitsToFormSpace()
+    [Test]
+    public async Task Convert_ViewBoxAndTransforms_MapUserUnitsToFormSpace()
     {
         // viewBox 0 0 100 50 in 200 x 100 px: 2 px per unit, 1.5 pt per unit, y flipped at 75 pt.
         var content = FormContent("""
@@ -94,11 +94,11 @@ public sealed partial class SvgImageTests
             </svg>
             """);
 
-        Assert.Contains("3 0 0 -3 15 67.5 cm", content, StringComparison.Ordinal);
+        await Assert.That(content).Contains("3 0 0 -3 15 67.5 cm", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_PathCommands_AreAllDrawn()
+    [Test]
+    public async Task Convert_PathCommands_AreAllDrawn()
     {
         var content = FormContent("""
             <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
@@ -106,16 +106,16 @@ public sealed partial class SvgImageTests
             </svg>
             """);
 
-        Assert.Contains("10 -20 m", content, StringComparison.Ordinal);
-        Assert.Contains("15.5 -19.5 l", content, StringComparison.Ordinal);
-        Assert.Contains("30 -19.5 l", content, StringComparison.Ordinal);
-        Assert.Contains("30 40 l", content, StringComparison.Ordinal);
-        Assert.Contains("1 2 3 4 5 6 c", content, StringComparison.Ordinal);
-        Assert.EndsWith("\nB\nQ\n", content, StringComparison.Ordinal);
+        await Assert.That(content).Contains("10 -20 m", StringComparison.Ordinal);
+        await Assert.That(content).Contains("15.5 -19.5 l", StringComparison.Ordinal);
+        await Assert.That(content).Contains("30 -19.5 l", StringComparison.Ordinal);
+        await Assert.That(content).Contains("30 40 l", StringComparison.Ordinal);
+        await Assert.That(content).Contains("1 2 3 4 5 6 c", StringComparison.Ordinal);
+        await Assert.That(content).EndsWith("\nB\nQ\n", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_Styles_InheritFromGroupsAndStyleAttributeWins()
+    [Test]
+    public async Task Convert_Styles_InheritFromGroupsAndStyleAttributeWins()
     {
         var content = FormContent("""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
@@ -125,16 +125,16 @@ public sealed partial class SvgImageTests
             </svg>
             """);
 
-        Assert.Contains("0 1 0 rg", content, StringComparison.Ordinal);
-        Assert.Contains("0 0 1 RG", content, StringComparison.Ordinal);
-        Assert.Contains("4 w", content, StringComparison.Ordinal);
-        Assert.Contains("1 J", content, StringComparison.Ordinal);
-        Assert.Contains("2 j", content, StringComparison.Ordinal);
-        Assert.Contains("[2 2 ] 0 d", content, StringComparison.Ordinal);
+        await Assert.That(content).Contains("0 1 0 rg", StringComparison.Ordinal);
+        await Assert.That(content).Contains("0 0 1 RG", StringComparison.Ordinal);
+        await Assert.That(content).Contains("4 w", StringComparison.Ordinal);
+        await Assert.That(content).Contains("1 J", StringComparison.Ordinal);
+        await Assert.That(content).Contains("2 j", StringComparison.Ordinal);
+        await Assert.That(content).Contains("[2 2 ] 0 d", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_FillRuleAndNone_ChooseThePaintOperator()
+    [Test]
+    public async Task Convert_FillRuleAndNone_ChooseThePaintOperator()
     {
         var content = FormContent("""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
@@ -145,13 +145,13 @@ public sealed partial class SvgImageTests
             </svg>
             """);
 
-        Assert.Contains("f*", content, StringComparison.Ordinal);
-        Assert.Contains("\nS\n", content, StringComparison.Ordinal);
-        Assert.DoesNotContain("1 0 0 rg", content, StringComparison.Ordinal);
+        await Assert.That(content).Contains("f*", StringComparison.Ordinal);
+        await Assert.That(content).Contains("\nS\n", StringComparison.Ordinal);
+        await Assert.That(content).DoesNotContain("1 0 0 rg", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_Use_DrawsTheReferencedElementAtItsPosition()
+    [Test]
+    public async Task Convert_Use_DrawsTheReferencedElementAtItsPosition()
     {
         var content = FormContent("""
             <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100">
@@ -161,13 +161,13 @@ public sealed partial class SvgImageTests
             </svg>
             """);
 
-        Assert.Equal(2, Regex.Count(content, "1 0 0 rg"));
-        Assert.Contains("0.75 0 0 -0.75 15 75 cm", content, StringComparison.Ordinal);
-        Assert.Contains("0.75 0 0 -0.75 30 75 cm", content, StringComparison.Ordinal);
+        await Assert.That(Regex.Count(content, "1 0 0 rg")).IsEqualTo(2);
+        await Assert.That(content).Contains("0.75 0 0 -0.75 15 75 cm", StringComparison.Ordinal);
+        await Assert.That(content).Contains("0.75 0 0 -0.75 30 75 cm", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_Opacity_UsesAlphaOnOnePaintAndAGroupOnSeveral()
+    [Test]
+    public async Task Convert_Opacity_UsesAlphaOnOnePaintAndAGroupOnSeveral()
     {
         var svg = SvgImage.Create(Svg("""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
@@ -178,16 +178,16 @@ public sealed partial class SvgImageTests
             """), "image");
         var bytes = Latin1(WriteForm(svg));
 
-        Assert.Contains("/ca 0.5/CA 1", bytes, StringComparison.Ordinal);
-        Assert.Contains("/ca 0.25/CA 0.25", bytes, StringComparison.Ordinal);
-        Assert.Contains("/ca 0.75/CA 0.75", bytes, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Count(bytes, "/S /Transparency"));
+        await Assert.That(bytes).Contains("/ca 0.5/CA 1", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/ca 0.25/CA 0.25", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/ca 0.75/CA 0.75", StringComparison.Ordinal);
+        await Assert.That(Regex.Count(bytes, "/S /Transparency")).IsEqualTo(2);
     }
 
     // --- Gradients ---
 
-    [Fact]
-    public void Convert_LinearGradient_IsAnAxialShadingPatternOverTheBoundingBox()
+    [Test]
+    public async Task Convert_LinearGradient_IsAnAxialShadingPatternOverTheBoundingBox()
     {
         var bytes = Latin1(WriteForm(SvgImage.Create(Svg("""
             <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
@@ -198,18 +198,18 @@ public sealed partial class SvgImageTests
             </svg>
             """), "image")));
 
-        Assert.Contains("/PatternType 2", bytes, StringComparison.Ordinal);
-        Assert.Contains("/ShadingType 2", bytes, StringComparison.Ordinal);
-        Assert.Contains("/Coords [0 0 1 0]", bytes, StringComparison.Ordinal);
-        Assert.Contains("/C0 [1 0 0]/C1 [0 0 1]", bytes, StringComparison.Ordinal);
-        Assert.Contains("/Extend [true true]", bytes, StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/PatternType 2", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/ShadingType 2", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/Coords [0 0 1 0]", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/C0 [1 0 0]/C1 [0 0 1]", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/Extend [true true]", StringComparison.Ordinal);
         // The box (40 x 30 at 10,20) in user units, then the viewport (0.75 pt per px, y flipped at 75 pt).
-        Assert.Contains("/Matrix [30 0 0 -22.5 7.5 60]", bytes, StringComparison.Ordinal);
-        Assert.Contains("/Pattern cs\n/P1 scn", Streams(bytes).Single(stream => stream.Contains("scn", StringComparison.Ordinal)), StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/Matrix [30 0 0 -22.5 7.5 60]", StringComparison.Ordinal);
+        await Assert.That(Streams(bytes).Single(stream => stream.Contains("scn", StringComparison.Ordinal))).Contains("/Pattern cs\n/P1 scn", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_RadialGradientInUserSpace_IsARadialShadingWithStitchedStops()
+    [Test]
+    public async Task Convert_RadialGradientInUserSpace_IsARadialShadingWithStitchedStops()
     {
         var bytes = Latin1(WriteForm(SvgImage.Create(Svg("""
             <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
@@ -223,17 +223,17 @@ public sealed partial class SvgImageTests
             </svg>
             """), "image")));
 
-        Assert.Contains("/ShadingType 3", bytes, StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/ShadingType 3", StringComparison.Ordinal);
         // The focal point (outside the circle) is moved just inside it.
-        Assert.Contains("/Coords [89.96 50 0 50 50 40]", bytes, StringComparison.Ordinal);
-        Assert.Contains("/FunctionType 3", bytes, StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/Coords [89.96 50 0 50 50 40]", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/FunctionType 3", StringComparison.Ordinal);
         // Pieces: constant to 10%, white to yellow, the hard edge (the zero-width piece dropped), orange to red.
-        Assert.Contains("/Bounds [0.1 0.5]", bytes, StringComparison.Ordinal);
-        Assert.Contains("/Matrix [0.75 0 0 -0.75 0 75]", bytes, StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/Bounds [0.1 0.5]", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/Matrix [0.75 0 0 -0.75 0 75]", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_GradientHref_InheritsStopsAndAttributes()
+    [Test]
+    public async Task Convert_GradientHref_InheritsStopsAndAttributes()
     {
         var bytes = Latin1(WriteForm(SvgImage.Create(Svg("""
             <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10">
@@ -243,12 +243,12 @@ public sealed partial class SvgImageTests
             </svg>
             """), "image")));
 
-        Assert.Contains("/Coords [0 0 0 1]", bytes, StringComparison.Ordinal);
-        Assert.Contains("/C0 [0 0 0]/C1 [1 1 1]", bytes, StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/Coords [0 0 0 1]", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/C0 [0 0 0]/C1 [1 1 1]", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_GradientWithOneStopOrUniformOpacity_IsASolidOrAnAlpha()
+    [Test]
+    public async Task Convert_GradientWithOneStopOrUniformOpacity_IsASolidOrAnAlpha()
     {
         var form = WriteForm(SvgImage.Create(Svg("""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
@@ -260,13 +260,13 @@ public sealed partial class SvgImageTests
             """), "image"));
         var bytes = Latin1(form);
 
-        Assert.Contains("0 1 0 rg", Streams(form)[^1], StringComparison.Ordinal);
-        Assert.Contains("/ca 0.5", bytes, StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(bytes, "/PatternType 2"));
+        await Assert.That(Streams(form)[^1]).Contains("0 1 0 rg", StringComparison.Ordinal);
+        await Assert.That(bytes).Contains("/ca 0.5", StringComparison.Ordinal);
+        await Assert.That(Regex.Matches(bytes, "/PatternType 2")).HasSingleItem();
     }
 
-    [Fact]
-    public void Convert_MissingGradientWithFallback_UsesTheFallbackColour()
+    [Test]
+    public async Task Convert_MissingGradientWithFallback_UsesTheFallbackColour()
     {
         var content = FormContent("""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
@@ -274,11 +274,11 @@ public sealed partial class SvgImageTests
             </svg>
             """);
 
-        Assert.Contains("1 0 0 rg", content, StringComparison.Ordinal);
+        await Assert.That(content).Contains("1 0 0 rg", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_GradientSvg_RendersAsPdfA()
+    [Test]
+    public async Task Render_GradientSvg_RendersAsPdfA()
     {
         const string svg = """
             <svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
@@ -288,49 +288,49 @@ public sealed partial class SvgImageTests
             """;
         var bytes = Render(svg, conformance: PdfConformance.PdfA2B);
 
-        Assert.Contains("/ShadingType 2", Latin1(bytes), StringComparison.Ordinal);
+        await Assert.That(Latin1(bytes)).Contains("/ShadingType 2", StringComparison.Ordinal);
     }
 
     // --- Unsupported content fails validation ---
 
-    [Theory]
-    [InlineData("<text>Hi</text>", "convert the text to paths")]
-    [InlineData("<style>rect{fill:red}</style>", "style sheet")]
-    [InlineData("<image href=\"x.png\" width=\"1\" height=\"1\"/>", "raster images")]
-    [InlineData("<svg width=\"1\" height=\"1\"/>", "nested <svg>")]
-    [InlineData("<foreignObject/>", "<foreignObject> isn't supported")]
-    [InlineData("<rect width=\"1\" height=\"1\" clip-path=\"url(#c)\"/>", "clipping")]
-    [InlineData("<rect width=\"1\" height=\"1\" filter=\"url(#f)\"/>", "filters")]
-    [InlineData("<rect width=\"1\" height=\"1\" mask=\"url(#m)\"/>", "masks")]
-    [InlineData("<path d=\"M0 0L1 1\" marker-end=\"url(#m)\"/>", "markers")]
-    [InlineData("<rect width=\"1\" height=\"1\" fill=\"url(#p)\"/><defs><pattern id=\"p\"/></defs>", "patterns aren't supported")]
-    [InlineData("<rect width=\"1\" height=\"1\" fill=\"url(other.svg#g)\"/>", "refers outside this file")]
-    [InlineData("<linearGradient id=\"g\" spreadMethod=\"repeat\"><stop/><stop offset=\"1\"/></linearGradient><rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>", "spreadMethod")]
-    [InlineData("<linearGradient id=\"g\"><stop/><stop offset=\"1\" stop-opacity=\"0\"/></linearGradient><rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>", "different opacities")]
-    [InlineData("<rect width=\"1\" height=\"1\" fill=\"wobbly\"/>", "fill=\"wobbly\"")]
-    [InlineData("<path d=\"M0 0 L 1\"/>", "<path d=\"M0 0 L 1\">: a number is expected at the end")]
-    [InlineData("<rect width=\"1em\" height=\"1\"/>", "em")]
-    [InlineData("<rect width=\"1e999\" height=\"1\"/>", "width")]
-    [InlineData("<use href=\"#nope\"/>", "#nope")]
-    [InlineData("<use href=\"other.svg#logo\"/>", "only references to elements in the same SVG")]
-    [InlineData("<rect width=\"1\" height=\"1\" transform-origin=\"center\"/>", "transform origin")]
-    [InlineData("<g transform=\"scale(1e9)\"><rect width=\"1\" height=\"1\" transform=\"scale(1e9)\"/></g>", "out of range")]
-    [InlineData("<path d=\"M1e 0\"/>", "<path d=")]
-    [InlineData("<path d=\"M1e+ 0\"/>", "<path d=")]
-    [InlineData("<path d=\"M. 0\"/>", "<path d=")]
-    [InlineData("<path d=\"M- 0\"/>", "<path d=")]
-    public void Read_UnsupportedContent_FailsNamingWhatAndWhere(string body, string expected)
+    [Test]
+    [Arguments("<text>Hi</text>", "convert the text to paths")]
+    [Arguments("<style>rect{fill:red}</style>", "style sheet")]
+    [Arguments("<image href=\"x.png\" width=\"1\" height=\"1\"/>", "raster images")]
+    [Arguments("<svg width=\"1\" height=\"1\"/>", "nested <svg>")]
+    [Arguments("<foreignObject/>", "<foreignObject> isn't supported")]
+    [Arguments("<rect width=\"1\" height=\"1\" clip-path=\"url(#c)\"/>", "clipping")]
+    [Arguments("<rect width=\"1\" height=\"1\" filter=\"url(#f)\"/>", "filters")]
+    [Arguments("<rect width=\"1\" height=\"1\" mask=\"url(#m)\"/>", "masks")]
+    [Arguments("<path d=\"M0 0L1 1\" marker-end=\"url(#m)\"/>", "markers")]
+    [Arguments("<rect width=\"1\" height=\"1\" fill=\"url(#p)\"/><defs><pattern id=\"p\"/></defs>", "patterns aren't supported")]
+    [Arguments("<rect width=\"1\" height=\"1\" fill=\"url(other.svg#g)\"/>", "refers outside this file")]
+    [Arguments("<linearGradient id=\"g\" spreadMethod=\"repeat\"><stop/><stop offset=\"1\"/></linearGradient><rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>", "spreadMethod")]
+    [Arguments("<linearGradient id=\"g\"><stop/><stop offset=\"1\" stop-opacity=\"0\"/></linearGradient><rect width=\"1\" height=\"1\" fill=\"url(#g)\"/>", "different opacities")]
+    [Arguments("<rect width=\"1\" height=\"1\" fill=\"wobbly\"/>", "fill=\"wobbly\"")]
+    [Arguments("<path d=\"M0 0 L 1\"/>", "<path d=\"M0 0 L 1\">: a number is expected at the end")]
+    [Arguments("<rect width=\"1em\" height=\"1\"/>", "em")]
+    [Arguments("<rect width=\"1e999\" height=\"1\"/>", "width")]
+    [Arguments("<use href=\"#nope\"/>", "#nope")]
+    [Arguments("<use href=\"other.svg#logo\"/>", "only references to elements in the same SVG")]
+    [Arguments("<rect width=\"1\" height=\"1\" transform-origin=\"center\"/>", "transform origin")]
+    [Arguments("<g transform=\"scale(1e9)\"><rect width=\"1\" height=\"1\" transform=\"scale(1e9)\"/></g>", "out of range")]
+    [Arguments("<path d=\"M1e 0\"/>", "<path d=")]
+    [Arguments("<path d=\"M1e+ 0\"/>", "<path d=")]
+    [Arguments("<path d=\"M. 0\"/>", "<path d=")]
+    [Arguments("<path d=\"M- 0\"/>", "<path d=")]
+    public async Task Read_UnsupportedContent_FailsNamingWhatAndWhere(string body, string expected)
     {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
             ImageInfo.Read(Svg($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">\n{body}\n</svg>"), "blocks[0].imagePath 'logo.svg'"));
 
-        Assert.StartsWith("blocks[0].imagePath 'logo.svg' is not a supported SVG image: ", exception.Message, StringComparison.Ordinal);
-        Assert.True(exception.Message.Contains(expected, StringComparison.Ordinal), exception.Message);
-        Assert.Contains("(line 2 of the SVG)", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).StartsWith("blocks[0].imagePath 'logo.svg' is not a supported SVG image: ", StringComparison.Ordinal);
+        await Assert.That(exception.Message.Contains(expected, StringComparison.Ordinal)).IsTrue().Because(exception.Message);
+        await Assert.That(exception.Message).Contains("(line 2 of the SVG)", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Convert_SingularTransform_SkipsTheElement()
+    [Test]
+    public async Task Convert_SingularTransform_SkipsTheElement()
     {
         var content = FormContent("""
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
@@ -341,22 +341,22 @@ public sealed partial class SvgImageTests
             </svg>
             """);
 
-        Assert.DoesNotContain("1 0 0 rg", content, StringComparison.Ordinal);
-        Assert.DoesNotContain("0 0 1 rg", content, StringComparison.Ordinal);
-        Assert.Contains("0 0.50196 0 rg", content, StringComparison.Ordinal);
+        await Assert.That(content).DoesNotContain("1 0 0 rg", StringComparison.Ordinal);
+        await Assert.That(content).DoesNotContain("0 0 1 rg", StringComparison.Ordinal);
+        await Assert.That(content).Contains("0 0.50196 0 rg", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Read_ViewBoxOfAlmostNoWidth_FailsInsteadOfGivingAHugeImage()
+    [Test]
+    public async Task Read_ViewBoxOfAlmostNoWidth_FailsInsteadOfGivingAHugeImage()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() =>
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
             ImageInfo.Read(Svg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" viewBox=\"0 0 0.000001 1\"><rect width=\"1\" height=\"1\"/></svg>"), "image"));
 
-        Assert.Contains("200 inches", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("200 inches", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_NestedGroupsAndGradients_ReadBackWithoutResourceCycles()
+    [Test]
+    public async Task Render_NestedGroupsAndGradients_ReadBackWithoutResourceCycles()
     {
         const string svg = """
             <svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
@@ -372,19 +372,19 @@ public sealed partial class SvgImageTests
         using (var pdf = PdfDocument.Open(bytes))
         {
             var page = pdf.GetPage(1);
-            Assert.Contains("Before", page.Text, StringComparison.Ordinal);
-            Assert.Empty(page.GetImages());
+            await Assert.That(page.Text).Contains("Before", StringComparison.Ordinal);
+            await Assert.That(page.GetImages()).IsEmpty();
         }
 
         // Three groups: the inner ones first, each listing only the groups before it; the image lists them all.
         var text = Latin1(bytes);
-        Assert.Equal(3, Regex.Count(text, "/S /Transparency"));
-        Assert.Matches(@"/XObject <</Fm1 \d+ 0 R/Fm2 \d+ 0 R/Fm3 \d+ 0 R>>", text);
-        Assert.Matches(@"/XObject <</Fm1 \d+ 0 R/Fm2 \d+ 0 R>>>>/Group", text);
+        await Assert.That(Regex.Count(text, "/S /Transparency")).IsEqualTo(3);
+        await Assert.That(text).Matches(@"/XObject <</Fm1 \d+ 0 R/Fm2 \d+ 0 R/Fm3 \d+ 0 R>>");
+        await Assert.That(text).Matches(@"/XObject <</Fm1 \d+ 0 R/Fm2 \d+ 0 R>>>>/Group");
     }
 
-    [Fact]
-    public void Read_MetadataEditorDataAndUnusedDefinitions_AreIgnored()
+    [Test]
+    public async Task Read_MetadataEditorDataAndUnusedDefinitions_AreIgnored()
     {
         var info = ImageInfo.Read(Svg("""
             <svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="10" height="10">
@@ -395,27 +395,27 @@ public sealed partial class SvgImageTests
             </svg>
             """), "image");
 
-        Assert.Equal(ImageFormat.Svg, info.Format);
+        await Assert.That(info.Format).IsEqualTo(ImageFormat.Svg);
     }
 
-    [Fact]
-    public void Validate_UnsupportedSvg_FailsNamingTheBlockAndTheSvgLine()
+    [Test]
+    public async Task Validate_UnsupportedSvg_FailsNamingTheBlockAndTheSvgLine()
     {
         var assets = new InMemoryAssetProvider(new Dictionary<string, byte[]> { ["logo.svg"] = Svg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\">\n<text>Hi</text></svg>") });
         var template = DocumentTemplate.Parse(":::image path=\"logo.svg\" width=2\n:::\n", new TemplateOptions { Assets = assets });
 
         var result = template.Validate([new { }]);
 
-        Assert.False(result.IsValid);
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("<text>", error, StringComparison.Ordinal);
-        Assert.Contains("line 2 of the SVG", error, StringComparison.Ordinal);
+        await Assert.That(result.IsValid).IsFalse();
+        var error = await Assert.That(result.Errors).HasSingleItem();
+        await Assert.That(error).Contains("<text>", StringComparison.Ordinal);
+        await Assert.That(error).Contains("line 2 of the SVG", StringComparison.Ordinal);
     }
 
     // --- Safe parsing ---
 
-    [Fact]
-    public void Read_BareDoctype_IsIgnored()
+    [Test]
+    public async Task Read_BareDoctype_IsIgnored()
     {
         var info = ImageInfo.Read(Svg("""
             <?xml version="1.0" standalone="no"?>
@@ -423,21 +423,21 @@ public sealed partial class SvgImageTests
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="1" height="1"/></svg>
             """), "image");
 
-        Assert.Equal(ImageFormat.Svg, info.Format);
+        await Assert.That(info.Format).IsEqualTo(ImageFormat.Svg);
     }
 
-    [Theory]
-    [InlineData("<!DOCTYPE svg [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">]>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><desc>&b;</desc></svg>")]
-    [InlineData("<!DOCTYPE svg [<!ENTITY ext SYSTEM \"file:///etc/passwd\">]>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><desc>&ext;</desc></svg>")]
-    public void Read_EntityReferences_FailWithoutBeingExpandedOrFetched(string svg)
+    [Test]
+    [Arguments("<!DOCTYPE svg [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">]>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><desc>&b;</desc></svg>")]
+    [Arguments("<!DOCTYPE svg [<!ENTITY ext SYSTEM \"file:///etc/passwd\">]>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><desc>&ext;</desc></svg>")]
+    public async Task Read_EntityReferences_FailWithoutBeingExpandedOrFetched(string svg)
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read(Svg(svg), "image"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => ImageInfo.Read(Svg(svg), "image"));
 
-        Assert.Contains("not valid", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("not valid", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Read_UseExpansion_IsCountedAgainstTheElementLimit()
+    [Test]
+    public async Task Read_UseExpansion_IsCountedAgainstTheElementLimit()
     {
         // Ten levels of ten <use> each would instantiate 10^10 rectangles.
         var svg = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><defs><rect id=\"l0\" width=\"1\" height=\"1\"/>");
@@ -450,57 +450,57 @@ public sealed partial class SvgImageTests
 
         svg.Append("</defs><use href=\"#l10\"/></svg>");
 
-        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read(Svg(svg.ToString()), "image"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => ImageInfo.Read(Svg(svg.ToString()), "image"));
 
-        Assert.Contains("more than 20000 elements", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("more than 20000 elements", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Read_UseCycle_Fails()
+    [Test]
+    public async Task Read_UseCycle_Fails()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read(Svg("""
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => ImageInfo.Read(Svg("""
             <svg xmlns="http://www.w3.org/2000/svg" width="1" height="1">
               <g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g>
             </svg>
             """), "image"));
 
-        Assert.Contains("cycle", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("cycle", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Read_DeepNesting_Fails()
+    [Test]
+    public async Task Read_DeepNesting_Fails()
     {
         var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\">" + string.Concat(Enumerable.Repeat("<g>", 100)) + string.Concat(Enumerable.Repeat("</g>", 100)) + "</svg>";
 
-        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read(Svg(svg), "image"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => ImageInfo.Read(Svg(svg), "image"));
 
-        Assert.Contains("nested more than 64 deep", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("nested more than 64 deep", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Read_TooLarge_Fails()
+    [Test]
+    public async Task Read_TooLarge_Fails()
     {
         var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><!--" + new string('x', SvgBudget.MaxBytes) + "--></svg>";
 
-        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read(Svg(svg), "image"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => ImageInfo.Read(Svg(svg), "image"));
 
-        Assert.Contains("at most 5000000 bytes", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("at most 5000000 bytes", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Read_NoSize_Fails()
+    [Test]
+    public async Task Read_NoSize_Fails()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => ImageInfo.Read(Svg("<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), "image"));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => ImageInfo.Read(Svg("<svg xmlns=\"http://www.w3.org/2000/svg\"/>"), "image"));
 
-        Assert.Contains("needs a width and a height, or a viewBox", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("needs a width and a height, or a viewBox", StringComparison.Ordinal);
     }
 
     // --- Data URIs ---
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Render_SvgDataUri_IsDrawn(bool base64)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Render_SvgDataUri_IsDrawn(bool base64)
     {
         const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"10\"><rect width=\"20\" height=\"10\" fill=\"rgb(20%, 40%, 60%)\"/></svg>";
         var uri = base64
@@ -510,59 +510,59 @@ public sealed partial class SvgImageTests
 
         var bytes = template.Render(new { logo = uri });
 
-        Assert.Contains("0.2 0.4 0.6 rg", string.Concat(Streams(bytes)), StringComparison.Ordinal);
+        await Assert.That(string.Concat(Streams(bytes))).Contains("0.2 0.4 0.6 rg", StringComparison.Ordinal);
     }
 
     // --- Parts ---
 
-    [Theory]
-    [InlineData("red", 255, 0, 0, 1)]
-    [InlineData("#abc", 0xaa, 0xbb, 0xcc, 1)]
-    [InlineData("#11223380", 0x11, 0x22, 0x33, 0x80 / 255d)]
-    [InlineData("rgb(0 128 255 / 50%)", 0, 128, 255, 0.5)]
-    [InlineData("rgba(100%, 0%, 0%, 0.25)", 255, 0, 0, 0.25)]
-    [InlineData("hsl(120, 100%, 50%)", 0, 255, 0, 1)]
-    [InlineData("RebeccaPurple", 0x66, 0x33, 0x99, 1)]
-    [InlineData("transparent", 0, 0, 0, 0)]
-    public void Color_Parse_SupportsTheCssForms(string text, int r, int g, int b, double alpha)
+    [Test]
+    [Arguments("red", 255, 0, 0, 1)]
+    [Arguments("#abc", 0xaa, 0xbb, 0xcc, 1)]
+    [Arguments("#11223380", 0x11, 0x22, 0x33, 0x80 / 255d)]
+    [Arguments("rgb(0 128 255 / 50%)", 0, 128, 255, 0.5)]
+    [Arguments("rgba(100%, 0%, 0%, 0.25)", 255, 0, 0, 0.25)]
+    [Arguments("hsl(120, 100%, 50%)", 0, 255, 0, 1)]
+    [Arguments("RebeccaPurple", 0x66, 0x33, 0x99, 1)]
+    [Arguments("transparent", 0, 0, 0, 0)]
+    public async Task Color_Parse_SupportsTheCssForms(string text, int r, int g, int b, double alpha)
     {
         var color = SvgColor.Parse(text, "fill", 1);
 
-        Assert.Equal((r, g, b), (color.R, color.G, color.B));
-        Assert.Equal(alpha, color.Alpha, 3);
+        await Assert.That<(int, int, int)>((color.R, color.G, color.B)).IsEqualTo((r, g, b));
+        await Assert.That(Math.Round(color.Alpha, 3)).IsEqualTo(Math.Round(alpha, 3));
     }
 
-    [Fact]
-    public void Transforms_Parse_ComposesLeftToRight()
+    [Test]
+    public async Task Transforms_Parse_ComposesLeftToRight()
     {
         var matrix = SvgTransforms.Parse("translate(10, 20) rotate(90) scale(2)", 1);
 
         var (x, y) = matrix.Apply(1, 0);
 
-        Assert.Equal(10, x, 9);
-        Assert.Equal(22, y, 9);
+        await Assert.That(Math.Round(x, 9)).IsEqualTo(Math.Round((double)(10), 9));
+        await Assert.That(Math.Round(y, 9)).IsEqualTo(Math.Round((double)(22), 9));
     }
 
-    [Fact]
-    public void Path_Arc_EndsAtItsEndPointWithQuarterCurves()
+    [Test]
+    public async Task Path_Arc_EndsAtItsEndPointWithQuarterCurves()
     {
         var path = SvgPath.Parse("M0 0 A10 10 0 1 1 0 20", 1, new SvgBudget());
 
         var curves = path.Segments.Where(segment => segment.Kind == SvgSegmentKind.CubicTo).ToList();
-        Assert.Equal(2, curves.Count);
-        Assert.Equal(0, curves[^1].X, 9);
-        Assert.Equal(20, curves[^1].Y, 9);
+        await Assert.That(curves.Count).IsEqualTo(2);
+        await Assert.That(Math.Round(curves[^1].X, 9)).IsEqualTo(Math.Round((double)(0), 9));
+        await Assert.That(Math.Round(curves[^1].Y, 9)).IsEqualTo(Math.Round((double)(20), 9));
     }
 
-    [Fact]
-    public void Path_Bounds_IncludeCurveExtrema()
+    [Test]
+    public async Task Path_Bounds_IncludeCurveExtrema()
     {
         var bounds = SvgPath.Ellipse(50, 50, 10, 5).Bounds() ?? throw new InvalidOperationException("no bounds");
 
-        Assert.Equal(40, bounds.X, 3);
-        Assert.Equal(45, bounds.Y, 3);
-        Assert.Equal(20, bounds.Width, 3);
-        Assert.Equal(10, bounds.Height, 3);
+        await Assert.That(Math.Round(bounds.X, 3)).IsEqualTo(Math.Round((double)(40), 3));
+        await Assert.That(Math.Round(bounds.Y, 3)).IsEqualTo(Math.Round((double)(45), 3));
+        await Assert.That(Math.Round(bounds.Width, 3)).IsEqualTo(Math.Round((double)(20), 3));
+        await Assert.That(Math.Round(bounds.Height, 3)).IsEqualTo(Math.Round((double)(10), 3));
     }
 
     // --- Helpers ---

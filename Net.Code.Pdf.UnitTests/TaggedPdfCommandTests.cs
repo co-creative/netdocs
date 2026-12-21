@@ -8,8 +8,8 @@ public sealed class TaggedPdfCommandTests
 {
     private const string Fonts = "fonts:\n  Lato:\n    regular: Lato-Regular.ttf\ntheme:\n  fontName: Lato\n";
 
-    [Fact]
-    public void Render_Tagged_WritesAStructureTree()
+    [Test]
+    public async Task Render_Tagged_WritesAStructureTree()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "note.md", "---\ndocumentTitle: Note\n---\n# Note\n\ntext\n");
@@ -18,14 +18,14 @@ public sealed class TaggedPdfCommandTests
 
         var run = Run("template", "render", "--template", template, "--data", data, "--output", output, "--tagged");
 
-        Assert.Equal(0, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
         using var pdf = new PdfArchiveReader(File.ReadAllBytes(output));
-        Assert.True(pdf.Catalog.Data.ContainsKey("StructTreeRoot"));
-        Assert.False(pdf.Catalog.Data.ContainsKey("Metadata"));
+        await Assert.That(pdf.Catalog.Data.ContainsKey("StructTreeRoot")).IsTrue();
+        await Assert.That(pdf.Catalog.Data.ContainsKey("Metadata")).IsFalse();
     }
 
-    [Fact]
-    public void Render_PdfUA_TagsIdentifiesAndWarnsAboutDecorativeImages()
+    [Test]
+    public async Task Render_PdfUA_TagsIdentifiesAndWarnsAboutDecorativeImages()
     {
         using var scope = new TempDirectory();
         CopyFont(scope);
@@ -36,16 +36,16 @@ public sealed class TaggedPdfCommandTests
 
         var run = Run("template", "render", "--template", template, "--data", data, "--output", output, "--accessibility", "pdfua-1", "--conformance", "pdfa-2b");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Contains("Warning: note.md line 11: DECORATIVE_IMAGE", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).Contains("Warning: note.md line 11: DECORATIVE_IMAGE", StringComparison.Ordinal);
         using var pdf = new PdfArchiveReader(File.ReadAllBytes(output));
-        Assert.True(pdf.Catalog.Data.ContainsKey("StructTreeRoot"));
-        Assert.Contains("<pdfuaid:part>1</pdfuaid:part>", pdf.XmpText, StringComparison.Ordinal);
-        Assert.Equal("2B", pdf.PdfAIdentification);
+        await Assert.That(pdf.Catalog.Data.ContainsKey("StructTreeRoot")).IsTrue();
+        await Assert.That(pdf.XmpText).Contains("<pdfuaid:part>1</pdfuaid:part>", StringComparison.Ordinal);
+        await Assert.That(pdf.PdfAIdentification).IsEqualTo("2B");
     }
 
-    [Fact]
-    public void Render_PdfUAWithAStandardFont_FailsAndWritesNothing()
+    [Test]
+    public async Task Render_PdfUAWithAStandardFont_FailsAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "note.md", "---\ndocumentTitle: Note\n---\n# Note\n");
@@ -54,13 +54,13 @@ public sealed class TaggedPdfCommandTests
 
         var run = Run("template", "render", "--template", template, "--data", data, "--output", output, "--accessibility", "pdfua-1");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("PDF/UA-1 requires every font to be embedded", run.Error, StringComparison.Ordinal);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("PDF/UA-1 requires every font to be embedded", StringComparison.Ordinal);
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Render_UnknownAccessibility_Fails()
+    [Test]
+    public async Task Render_UnknownAccessibility_Fails()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "note.md", "# Note\n");
@@ -68,12 +68,12 @@ public sealed class TaggedPdfCommandTests
 
         var run = Run("template", "render", "--template", template, "--data", data, "--output", Path.Combine(scope.Path, "n.pdf"), "--accessibility", "pdfua-2");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Unknown accessibility standard 'pdfua-2'; use one of none, pdfua-1.", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Unknown accessibility standard 'pdfua-2'; use one of none, pdfua-1.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Validate_PdfUA_ReportsDecorativeImagesWithTheirRange()
+    [Test]
+    public async Task Validate_PdfUA_ReportsDecorativeImagesWithTheirRange()
     {
         using var scope = new TempDirectory();
         CopyFont(scope);
@@ -82,15 +82,15 @@ public sealed class TaggedPdfCommandTests
         var plain = Run("template", "validate", "--template", template, "--format", "json");
         var accessible = Run("template", "validate", "--template", template, "--accessibility", "pdfua-1", "--format", "json");
 
-        Assert.Equal(0, plain.ExitCode);
-        Assert.DoesNotContain("DECORATIVE_IMAGE", plain.Output, StringComparison.Ordinal);
-        Assert.Equal(0, accessible.ExitCode);
-        Assert.Contains("\"code\": \"DECORATIVE_IMAGE\"", accessible.Output, StringComparison.Ordinal);
-        Assert.Contains("\"line\": 11", accessible.Output, StringComparison.Ordinal);
+        await Assert.That(plain.ExitCode).IsEqualTo(0);
+        await Assert.That(plain.Output).DoesNotContain("DECORATIVE_IMAGE", StringComparison.Ordinal);
+        await Assert.That(accessible.ExitCode).IsEqualTo(0);
+        await Assert.That(accessible.Output).Contains("\"code\": \"DECORATIVE_IMAGE\"", StringComparison.Ordinal);
+        await Assert.That(accessible.Output).Contains("\"line\": 11", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Validate_PdfUAFromTheOption_FailsOnTheTemplatesRules()
+    [Test]
+    public async Task Validate_PdfUAFromTheOption_FailsOnTheTemplatesRules()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "note.md", "---\ndocumentTitle: Note\n---\n# Note\n\n### Detail\n");
@@ -98,18 +98,18 @@ public sealed class TaggedPdfCommandTests
         var text = Run("template", "validate", "--template", template, "--accessibility", "pdfua-1");
         var json = Run("template", "validate", "--template", template, "--accessibility", "pdfua-1", "--format", "json");
 
-        Assert.Equal(1, text.ExitCode);
-        Assert.Contains("PDF/UA-1 requires every font to be embedded", text.Error, StringComparison.Ordinal);
-        Assert.Contains("skips a level", text.Error, StringComparison.Ordinal);
-        Assert.Contains("at line 6", text.Error, StringComparison.Ordinal);
-        Assert.Equal(1, json.ExitCode);
-        Assert.Contains("\"line\": 6", json.Output, StringComparison.Ordinal);
+        await Assert.That(text.ExitCode).IsEqualTo(1);
+        await Assert.That(text.Error).Contains("PDF/UA-1 requires every font to be embedded", StringComparison.Ordinal);
+        await Assert.That(text.Error).Contains("skips a level", StringComparison.Ordinal);
+        await Assert.That(text.Error).Contains("at line 6", StringComparison.Ordinal);
+        await Assert.That(json.ExitCode).IsEqualTo(1);
+        await Assert.That(json.Output).Contains("\"line\": 6", StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("tagged: true")]
-    [InlineData("accessibility: pdfua-1")]
-    public void BrandFile_RefusesTheContentKeys(string line)
+    [Test]
+    [Arguments("tagged: true")]
+    [Arguments("accessibility: pdfua-1")]
+    public async Task BrandFile_RefusesTheContentKeys(string line)
     {
         using var scope = new TempDirectory();
         Write(scope, "brand.yml", $"theme:\n  fontSize: 10\n{line}\n");
@@ -117,9 +117,9 @@ public sealed class TaggedPdfCommandTests
 
         var run = Run("template", "validate", "--template", template);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("brand.yml", run.Error, StringComparison.Ordinal);
-        Assert.Contains(line.Split(':')[0], run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("brand.yml", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains(line.Split(':')[0], StringComparison.Ordinal);
     }
 
     private static void CopyFont(TempDirectory scope) =>

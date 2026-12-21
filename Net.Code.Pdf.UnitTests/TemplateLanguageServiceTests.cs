@@ -15,86 +15,89 @@ public sealed class TemplateLanguageServiceTests
 
     // ---- 1.1 Diagnose ----
 
-    [Fact]
-    public void Diagnose_ValidTemplateAndData_GivesNothing()
+    [Test]
+    public async Task Diagnose_ValidTemplateAndData_GivesNothing()
     {
         var diagnostics = new TemplateLanguageService().Diagnose("# Hello {{ name }}\n", """[{ "name": "World" }]""");
 
-        Assert.Empty(diagnostics);
+        await Assert.That(diagnostics).IsEmpty();
     }
 
-    [Fact]
-    public void Diagnose_MisspeltDirectiveAttribute_MarksItsLine_AndSuggestsTheName()
+    [Test]
+    public async Task Diagnose_MisspeltDirectiveAttribute_MarksItsLine_AndSuggestsTheName()
     {
         const string template = "# Quote\n\n:::table rowsfrom=lines\n| A |\n|---|\n| {{ a }} |\n:::\n";
 
-        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose(template, null));
+        var diagnostic = await Assert.That(new TemplateLanguageService().Diagnose(template, null)).HasSingleItem();
 
-        Assert.Equal(DiagnosticTarget.Template, diagnostic.Target);
-        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Equal(EditorDiagnostic.TemplateError, diagnostic.Code);
-        Assert.Equal(3, diagnostic.Line);
-        Assert.Contains("Did you mean 'rowsFrom'?", diagnostic.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("failed", diagnostic.Message, StringComparison.Ordinal);
+        await Assert.That(diagnostic.Target).IsEqualTo(DiagnosticTarget.Template);
+        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
+        await Assert.That(diagnostic.Code).IsEqualTo(EditorDiagnostic.TemplateError);
+        await Assert.That(diagnostic.Line).IsEqualTo(3);
+        await Assert.That(diagnostic.Message).Contains("Did you mean 'rowsFrom'?", StringComparison.Ordinal);
+        await Assert.That(diagnostic.Message).DoesNotContain("failed", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Diagnose_SeveralErrors_GivesEachAtItsOwnLine()
+    [Test]
+    public async Task Diagnose_SeveralErrors_GivesEachAtItsOwnLine()
     {
         const string template = "---\npage:\n  size: B5\ntheme:\n  accentColor: blue-ish\n---\n# Quote\n";
 
         var diagnostics = new TemplateLanguageService().Diagnose(template, null);
 
-        Assert.Equal(2, diagnostics.Count);
-        Assert.All(diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Line == 3 && diagnostic.Message.Contains("page.size", StringComparison.Ordinal));
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Line == 5 && diagnostic.Message.Contains("accentColor", StringComparison.Ordinal));
+        await Assert.That(diagnostics.Count).IsEqualTo(2);
+        foreach (var diagnostic in diagnostics)
+        {
+            await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
+        }
+        await Assert.That(diagnostics).Contains(diagnostic => diagnostic.Line == 3 && diagnostic.Message.Contains("page.size", StringComparison.Ordinal));
+        await Assert.That(diagnostics).Contains(diagnostic => diagnostic.Line == 5 && diagnostic.Message.Contains("accentColor", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Diagnose_Warning_IsAWarningAtItsLine()
+    [Test]
+    public async Task Diagnose_Warning_IsAWarningAtItsLine()
     {
-        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose("# Quote\n\nTotal due\n---\n\nThanks.\n", null));
+        var diagnostic = await Assert.That(new TemplateLanguageService().Diagnose("# Quote\n\nTotal due\n---\n\nThanks.\n", null)).HasSingleItem();
 
-        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
-        Assert.Equal("SETEXT_HEADING", diagnostic.Code);
-        Assert.Equal(4, diagnostic.Line);
+        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Warning);
+        await Assert.That(diagnostic.Code).IsEqualTo("SETEXT_HEADING");
+        await Assert.That(diagnostic.Line).IsEqualTo(4);
     }
 
-    [Fact]
-    public void Diagnose_DataWithoutClosingBracket_MarksTheLineWhereTheJsonStopsBeingValid()
+    [Test]
+    public async Task Diagnose_DataWithoutClosingBracket_MarksTheLineWhereTheJsonStopsBeingValid()
     {
-        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose("# {{ name }}\n", "[\n  { \"name\": \"a\" },\n  { \"name\": \"b\" }\n"));
+        var diagnostic = await Assert.That(new TemplateLanguageService().Diagnose("# {{ name }}\n", "[\n  { \"name\": \"a\" },\n  { \"name\": \"b\" }\n")).HasSingleItem();
 
-        Assert.Equal(DiagnosticTarget.Data, diagnostic.Target);
-        Assert.Equal(EditorDiagnostic.JsonError, diagnostic.Code);
-        Assert.Equal(4, diagnostic.Line);
-        Assert.StartsWith("The data stops being valid JSON at line 4", diagnostic.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("LineNumber", diagnostic.Message, StringComparison.Ordinal);
+        await Assert.That(diagnostic.Target).IsEqualTo(DiagnosticTarget.Data);
+        await Assert.That(diagnostic.Code).IsEqualTo(EditorDiagnostic.JsonError);
+        await Assert.That(diagnostic.Line).IsEqualTo(4);
+        await Assert.That(diagnostic.Message).StartsWith("The data stops being valid JSON at line 4", StringComparison.Ordinal);
+        await Assert.That(diagnostic.Message).DoesNotContain("LineNumber", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Diagnose_InvalidValue_MarksItsLine()
+    [Test]
+    public async Task Diagnose_InvalidValue_MarksItsLine()
     {
-        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose("# {{ name }}\n", "[\n  { \"name\": nope }\n]"));
+        var diagnostic = await Assert.That(new TemplateLanguageService().Diagnose("# {{ name }}\n", "[\n  { \"name\": nope }\n]")).HasSingleItem();
 
-        Assert.Equal(DiagnosticTarget.Data, diagnostic.Target);
-        Assert.Equal(2, diagnostic.Line);
+        await Assert.That(diagnostic.Target).IsEqualTo(DiagnosticTarget.Data);
+        await Assert.That(diagnostic.Line).IsEqualTo(2);
     }
 
-    [Theory]
-    [InlineData("42")]
-    [InlineData("[\n  { \"a\": 1 },\n  7\n]")]
-    public void Diagnose_DataThatIsNotRecords_IsAnError(string data)
+    [Test]
+    [Arguments("42")]
+    [Arguments("[\n  { \"a\": 1 },\n  7\n]")]
+    public async Task Diagnose_DataThatIsNotRecords_IsAnError(string data)
     {
-        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose("# Hi\n", data));
+        var diagnostic = await Assert.That(new TemplateLanguageService().Diagnose("# Hi\n", data)).HasSingleItem();
 
-        Assert.Equal(DiagnosticTarget.Data, diagnostic.Target);
-        Assert.Equal(data.StartsWith('[') ? 3 : 1, diagnostic.Line);
+        await Assert.That(diagnostic.Target).IsEqualTo(DiagnosticTarget.Data);
+        await Assert.That(diagnostic.Line).IsEqualTo(data.StartsWith('[') ? 3 : 1);
     }
 
-    [Fact]
-    public void Diagnose_RecordsThatFailTheDeclaration_AreMarkedAtTheLinesOfTheirValues()
+    [Test]
+    public async Task Diagnose_RecordsThatFailTheDeclaration_AreMarkedAtTheLinesOfTheirValues()
     {
         const string template = "---\ndata:\n  invoiceNo: string\n  items[]:\n    amount: number\n---\n# {{ invoiceNo }}\n";
         const string data = """
@@ -115,438 +118,445 @@ public sealed class TemplateLanguageServiceTests
 
         var diagnostics = new TemplateLanguageService().Diagnose(template, data.ReplaceLineEndings("\n"));
 
-        Assert.Equal(2, diagnostics.Count);
-        Assert.All(diagnostics, diagnostic => Assert.Equal((DiagnosticTarget.Data, EditorDiagnostic.DataError), (diagnostic.Target, diagnostic.Code)));
+        await Assert.That(diagnostics.Count).IsEqualTo(2);
+        foreach (var diagnostic in diagnostics)
+        {
+            await Assert.That((diagnostic.Target, diagnostic.Code)).IsEqualTo((DiagnosticTarget.Data, EditorDiagnostic.DataError));
+        }
         var wrongType = diagnostics[0];
-        Assert.Equal(7, wrongType.Line);
-        Assert.StartsWith("Record 2: 'items[1].amount' should be a number", wrongType.Message, StringComparison.Ordinal);
-        Assert.Contains("template line 5", wrongType.Message, StringComparison.Ordinal);
+        await Assert.That(wrongType.Line).IsEqualTo(7);
+        await Assert.That(wrongType.Message).StartsWith("Record 2: 'items[1].amount' should be a number", StringComparison.Ordinal);
+        await Assert.That(wrongType.Message).Contains("template line 5", StringComparison.Ordinal);
         var missing = diagnostics[1];
-        Assert.Equal(10, missing.Line);
-        Assert.StartsWith("Record 3: 'invoiceNo' is missing", missing.Message, StringComparison.Ordinal);
+        await Assert.That(missing.Line).IsEqualTo(10);
+        await Assert.That(missing.Message).StartsWith("Record 3: 'invoiceNo' is missing", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Diagnose_OneObject_IsOneRecord_AndBlankDataIsAnEmptyRecord()
+    [Test]
+    public async Task Diagnose_OneObject_IsOneRecord_AndBlankDataIsAnEmptyRecord()
     {
         var service = new TemplateLanguageService();
         const string template = "---\ndata:\n  name: string\n---\n# {{ name }}\n";
 
-        var missing = Assert.Single(service.Diagnose(template, "{\n  \"other\": 1\n}"));
-        Assert.Equal(1, missing.Line);
-        Assert.Contains("'name' is missing", missing.Message, StringComparison.Ordinal);
+        var missing = await Assert.That(service.Diagnose(template, "{\n  \"other\": 1\n}")).HasSingleItem();
+        await Assert.That(missing.Line).IsEqualTo(1);
+        await Assert.That(missing.Message).Contains("'name' is missing", StringComparison.Ordinal);
 
-        Assert.Single(service.Diagnose(template, "   "));
+        await Assert.That(service.Diagnose(template, "   ")).HasSingleItem();
     }
 
-    [Fact]
-    public void Diagnose_EveryPlaygroundSample_HasNoErrors()
+    [Test]
+    public async Task Diagnose_EveryPlaygroundSample_HasNoErrors()
     {
         var service = new TemplateLanguageService(new TemplateOptions { Name = PlaygroundRenderer.TemplateName, Assets = PlaygroundTestAssets.All });
 
-        Assert.All(Samples.All, sample =>
-            Assert.DoesNotContain(service.Diagnose(sample.Template, sample.Data), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+        foreach (var sample in Samples.All)
+        {
+            await Assert.That(service.Diagnose(sample.Template, sample.Data)).DoesNotContain(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        }
     }
 
     // ---- 1.2 Completion context ----
 
-    [Theory]
-    [InlineData("---\ntheme:\n  font|^|", nameof(CompletionContextKind.FrontMatterKey), "font")]
-    [InlineData("---\nconformance: pd|^|\n---\n# Hi\n", nameof(CompletionContextKind.FrontMatterValue), "pd")]
-    [InlineData("---\npage:\n  size: \"A|^|", nameof(CompletionContextKind.FrontMatterValue), "A")]
-    [InlineData("---\ndocumentTitle: \"Invoice {{ inv|^|", nameof(CompletionContextKind.Path), "inv")]
-    [InlineData("---\n# a comment|^|\n---\n", nameof(CompletionContextKind.None), "")]
-    [InlineData("---|^|\n", nameof(CompletionContextKind.None), "")]
-    [InlineData("---\nculture: nl-BE\n---|^|\n", nameof(CompletionContextKind.None), "")]
-    [InlineData("# Hi\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
-    [InlineData("# Hi\n\n:::ta|^|\n", nameof(CompletionContextKind.DirectiveName), "ta")]
-    [InlineData(":::spacer spacingCm=1\n:::\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
-    [InlineData(":::table\n| a |\n|---|\n| b |\n:::|^|", nameof(CompletionContextKind.None), "")]
-    [InlineData(":::if condition=x\n:::spacer spacingCm=1\n:::\nText\n:::|^|", nameof(CompletionContextKind.None), "")]
-    [InlineData(":::if condition=x\nText\n:::ta|^|", nameof(CompletionContextKind.DirectiveName), "ta")]
-    [InlineData(":::table zeb|^|", nameof(CompletionContextKind.DirectiveAttribute), "zeb")]
-    [InlineData(":::table zebra=true bor|^|", nameof(CompletionContextKind.DirectiveAttribute), "bor")]
-    [InlineData(":::table borders=r|^|", nameof(CompletionContextKind.DirectiveAttributeValue), "r")]
-    [InlineData(":::paragraph alignment=\"ju|^|", nameof(CompletionContextKind.DirectiveAttributeValue), "ju")]
-    [InlineData(":::table rowsFrom=li|^|", nameof(CompletionContextKind.Path), "li")]
-    [InlineData(":::if condition=\"not cust|^|", nameof(CompletionContextKind.Path), "cust")]
-    [InlineData(":::if condition=!cust|^|", nameof(CompletionContextKind.Path), "cust")]
-    [InlineData("Dear {{ customer.na|^|", nameof(CompletionContextKind.Path), "na")]
-    [InlineData("Dear {{ cu|^|}}", nameof(CompletionContextKind.Path), "cu")]
-    [InlineData("Total {{ total | cur|^|", nameof(CompletionContextKind.Filter), "cur")]
-    [InlineData("Total {{ total | |^|", nameof(CompletionContextKind.Filter), "")]
-    [InlineData("Total {{ total | currency:E|^|", nameof(CompletionContextKind.FilterArgument), "E")]
-    [InlineData("Total {{ total | default:\"|^|", nameof(CompletionContextKind.FilterArgument), "")]
-    [InlineData("Total {{ total }} and |^|", nameof(CompletionContextKind.None), "")]
-    [InlineData("Dear {{ customer name|^|", nameof(CompletionContextKind.None), "")]
-    [InlineData("# Hi\n\nTab|^|", nameof(CompletionContextKind.BodyLineStart), "Tab")]
-    [InlineData("# Hi\n\n|^|", nameof(CompletionContextKind.BodyLineStart), "")]
-    public void Find_HalfTypedText_GivesTheContextAndThePrefix(string marked, string kind, string prefix)
+    [Test]
+    [Arguments("---\ntheme:\n  font|^|", nameof(CompletionContextKind.FrontMatterKey), "font")]
+    [Arguments("---\nconformance: pd|^|\n---\n# Hi\n", nameof(CompletionContextKind.FrontMatterValue), "pd")]
+    [Arguments("---\npage:\n  size: \"A|^|", nameof(CompletionContextKind.FrontMatterValue), "A")]
+    [Arguments("---\ndocumentTitle: \"Invoice {{ inv|^|", nameof(CompletionContextKind.Path), "inv")]
+    [Arguments("---\n# a comment|^|\n---\n", nameof(CompletionContextKind.None), "")]
+    [Arguments("---|^|\n", nameof(CompletionContextKind.None), "")]
+    [Arguments("---\nculture: nl-BE\n---|^|\n", nameof(CompletionContextKind.None), "")]
+    [Arguments("# Hi\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
+    [Arguments("# Hi\n\n:::ta|^|\n", nameof(CompletionContextKind.DirectiveName), "ta")]
+    [Arguments(":::spacer spacingCm=1\n:::\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
+    [Arguments(":::table\n| a |\n|---|\n| b |\n:::|^|", nameof(CompletionContextKind.None), "")]
+    [Arguments(":::if condition=x\n:::spacer spacingCm=1\n:::\nText\n:::|^|", nameof(CompletionContextKind.None), "")]
+    [Arguments(":::if condition=x\nText\n:::ta|^|", nameof(CompletionContextKind.DirectiveName), "ta")]
+    [Arguments(":::table zeb|^|", nameof(CompletionContextKind.DirectiveAttribute), "zeb")]
+    [Arguments(":::table zebra=true bor|^|", nameof(CompletionContextKind.DirectiveAttribute), "bor")]
+    [Arguments(":::table borders=r|^|", nameof(CompletionContextKind.DirectiveAttributeValue), "r")]
+    [Arguments(":::paragraph alignment=\"ju|^|", nameof(CompletionContextKind.DirectiveAttributeValue), "ju")]
+    [Arguments(":::table rowsFrom=li|^|", nameof(CompletionContextKind.Path), "li")]
+    [Arguments(":::if condition=\"not cust|^|", nameof(CompletionContextKind.Path), "cust")]
+    [Arguments(":::if condition=!cust|^|", nameof(CompletionContextKind.Path), "cust")]
+    [Arguments("Dear {{ customer.na|^|", nameof(CompletionContextKind.Path), "na")]
+    [Arguments("Dear {{ cu|^|}}", nameof(CompletionContextKind.Path), "cu")]
+    [Arguments("Total {{ total | cur|^|", nameof(CompletionContextKind.Filter), "cur")]
+    [Arguments("Total {{ total | |^|", nameof(CompletionContextKind.Filter), "")]
+    [Arguments("Total {{ total | currency:E|^|", nameof(CompletionContextKind.FilterArgument), "E")]
+    [Arguments("Total {{ total | default:\"|^|", nameof(CompletionContextKind.FilterArgument), "")]
+    [Arguments("Total {{ total }} and |^|", nameof(CompletionContextKind.None), "")]
+    [Arguments("Dear {{ customer name|^|", nameof(CompletionContextKind.None), "")]
+    [Arguments("# Hi\n\nTab|^|", nameof(CompletionContextKind.BodyLineStart), "Tab")]
+    [Arguments("# Hi\n\n|^|", nameof(CompletionContextKind.BodyLineStart), "")]
+    public async Task Find_HalfTypedText_GivesTheContextAndThePrefix(string marked, string kind, string prefix)
     {
         var (text, offset) = Split(marked);
 
         var context = CompletionContextFinder.Find(text, offset);
 
-        Assert.Equal(Enum.Parse<CompletionContextKind>(kind), context.Kind);
-        Assert.Equal(prefix, context.Prefix);
-        Assert.Equal(offset, context.To);
-        Assert.Equal(offset - prefix.Length, context.From);
+        await Assert.That(context.Kind).IsEqualTo(Enum.Parse<CompletionContextKind>(kind));
+        await Assert.That(context.Prefix).IsEqualTo(prefix);
+        await Assert.That(context.To).IsEqualTo(offset);
+        await Assert.That(context.From).IsEqualTo(offset - prefix.Length);
     }
 
-    [Theory]
-    [InlineData(":::table\n| a |\n|---|\n| b |\n:::|^|")]
-    [InlineData(":::if condition=x\nText\n:::|^|\n\nMore")]
-    public void BareClosingLine_OffersTheDirectiveNamesOnRequestOnly(string marked)
+    [Test]
+    [Arguments(":::table\n| a |\n|---|\n| b |\n:::|^|")]
+    [Arguments(":::if condition=x\nText\n:::|^|\n\nMore")]
+    public async Task BareClosingLine_OffersTheDirectiveNamesOnRequestOnly(string marked)
     {
         var (text, offset) = Split(marked);
         var service = new TemplateLanguageService();
 
         // While typing, the ':::' closes the open directive: no list, so Enter ends the line.
-        Assert.Equal(CompletionContextKind.None, CompletionContextFinder.Find(text, offset).Kind);
-        Assert.Empty(service.Complete(text, offset, null));
+        await Assert.That(CompletionContextFinder.Find(text, offset).Kind).IsEqualTo(CompletionContextKind.None);
+        await Assert.That(service.Complete(text, offset, null)).IsEmpty();
 
         // On request (Ctrl+Space), the directive names, inserted after the ':::'.
-        Assert.Equal(CompletionContextKind.DirectiveName, CompletionContextFinder.Find(text, offset, requested: true).Kind);
+        await Assert.That(CompletionContextFinder.Find(text, offset, requested: true).Kind).IsEqualTo(CompletionContextKind.DirectiveName);
         var completions = service.Complete(text, offset, null, requested: true);
-        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"], completions.Select(completion => completion.Label));
-        Assert.All(completions, completion => Assert.Equal((offset, offset), (completion.From, completion.To)));
+        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"], CollectionOrdering.Matching);
+        foreach (var completion in completions)
+        {
+            await Assert.That((completion.From, completion.To)).IsEqualTo((offset, offset));
+        }
     }
 
-    [Fact]
-    public void Find_GivesTheSectionsTheNamesAndTheSegments()
+    [Test]
+    public async Task Find_GivesTheSectionsTheNamesAndTheSegments()
     {
         var (text, offset) = Split("---\ndata:\n  customer:\n    name: str|^|\n");
         var value = CompletionContextFinder.Find(text, offset);
-        Assert.Equal(["data", "customer"], value.Section);
-        Assert.Equal("name", value.Name);
-        Assert.True(value.InFrontMatter);
+        await Assert.That(value.Section).IsEquivalentTo(["data", "customer"], CollectionOrdering.Matching);
+        await Assert.That(value.Name).IsEqualTo("name");
+        await Assert.That(value.InFrontMatter).IsTrue();
 
         (text, offset) = Split(":::table zebra=true rowsFrom=items borders=|^|");
         var attribute = CompletionContextFinder.Find(text, offset);
-        Assert.Equal(("table", "borders"), (attribute.Name, attribute.Attribute));
-        Assert.Equal(["zebra", "rowsFrom"], attribute.Attributes);
+        await Assert.That((attribute.Name, attribute.Attribute)).IsEqualTo(("table", "borders"));
+        await Assert.That(attribute.Attributes).IsEquivalentTo(["zebra", "rowsFrom"], CollectionOrdering.Matching);
 
         (text, offset) = Split("{{ order.items.0.am|^|");
-        Assert.Equal(["order", "items", "0"], CompletionContextFinder.Find(text, offset).Segments);
+        await Assert.That(CompletionContextFinder.Find(text, offset).Segments).IsEquivalentTo(["order", "items", "0"], CollectionOrdering.Matching);
 
         (text, offset) = Split("{{ total | date:d MM|^|");
         var argument = CompletionContextFinder.Find(text, offset);
-        Assert.Equal(("date", "d MM"), (argument.Name, argument.Prefix));
+        await Assert.That((argument.Name, argument.Prefix)).IsEqualTo(("date", "d MM"));
     }
 
     // ---- 1.3 Completions ----
 
-    [Fact]
-    public void Complete_AfterThreeColons_OffersTheDirectiveNames()
+    [Test]
+    public async Task Complete_AfterThreeColons_OffersTheDirectiveNames()
     {
         var labels = Labels("# Hi\n\n:::|^|");
 
-        Assert.Equal(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"], labels);
+        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_DirectiveName_AddsASpaceOnlyBeforeAttributes()
+    [Test]
+    public async Task Complete_DirectiveName_AddsASpaceOnlyBeforeAttributes()
     {
         var completions = Complete("# Hi\n\n:::|^|");
 
-        Assert.Equal("table ", completions.Single(completion => completion.Label == "table").Insert);
-        Assert.Equal("pageBreak", completions.Single(completion => completion.Label == "pageBreak").Insert);
+        await Assert.That(completions.Single(completion => completion.Label == "table").Insert).IsEqualTo("table ");
+        await Assert.That(completions.Single(completion => completion.Label == "pageBreak").Insert).IsEqualTo("pageBreak");
     }
 
-    [Fact]
-    public void Complete_InAPlaceholder_OffersTheSampleDataFields()
+    [Test]
+    public async Task Complete_InAPlaceholder_OffersTheSampleDataFields()
     {
         var labels = Labels("Dear {{ customer.|^|", """[{ "customer": { "name": "Ada" }, "total": 1 }]""");
 
-        Assert.Equal(["name"], labels);
+        await Assert.That(labels).IsEquivalentTo(["name"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_InADataDrivenTableRow_OffersTheItemFieldsFirst()
+    [Test]
+    public async Task Complete_InADataDrivenTableRow_OffersTheItemFieldsFirst()
     {
         const string template = "# Quote {{ number }}\n\n:::table rowsFrom=lines\n| Item | Price |\n|---|---:|\n| {{ |^|";
         const string data = """[{ "number": "Q-1", "lines": [{ "description": "Pen", "price": 2 }], "total": 2 }]""";
 
         var completions = Complete(template, data);
 
-        Assert.Equal(["description", "price", "number", "lines", "total"], completions.Select(completion => completion.Label));
-        Assert.EndsWith("row", completions[0].Detail, StringComparison.Ordinal);
+        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["description", "price", "number", "lines", "total"], CollectionOrdering.Matching);
+        await Assert.That(completions[0].Detail).EndsWith("row", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Complete_RecordPrefixInARow_OffersTheRecordFields()
+    [Test]
+    public async Task Complete_RecordPrefixInARow_OffersTheRecordFields()
     {
         const string template = ":::table rowsFrom=lines\n| Item |\n|---|\n| {{ record.|^|";
 
-        Assert.Equal(["number", "lines"], Labels(template, """[{ "number": "Q-1", "lines": [{ "description": "Pen" }] }]"""));
+        await Assert.That(Labels(template, """[{ "number": "Q-1", "lines": [{ "description": "Pen" }] }]""")).IsEquivalentTo(["number", "lines"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_AfterAClosedTable_OffersTheRecordFieldsOnly()
+    [Test]
+    public async Task Complete_AfterAClosedTable_OffersTheRecordFieldsOnly()
     {
         const string template = ":::table rowsFrom=lines\n| Item |\n|---|\n| {{ description }} |\n:::\n\n{{ |^|";
 
-        Assert.Equal(["number", "lines"], Labels(template, """[{ "number": "Q-1", "lines": [{ "description": "Pen" }] }]"""));
+        await Assert.That(Labels(template, """[{ "number": "Q-1", "lines": [{ "description": "Pen" }] }]""")).IsEquivalentTo(["number", "lines"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_Paths_PreferTheDeclaration_ThenTheSampleData_ThenTheInferredShape()
+    [Test]
+    public async Task Complete_Paths_PreferTheDeclaration_ThenTheSampleData_ThenTheInferredShape()
     {
         const string declared = "---\ndata:\n  invoiceNo: string\n  customer:\n    name: string\n---\n{{ |^|";
-        Assert.Equal(["invoiceNo", "customer"], Labels(declared, """[{ "other": 1 }]"""));
+        await Assert.That(Labels(declared, """[{ "other": 1 }]""")).IsEquivalentTo(["invoiceNo", "customer"], CollectionOrdering.Matching);
 
         const string undeclared = "# {{ invoiceNo }} {{ total | currency:EUR }}\n\n{{ |^|";
-        Assert.Equal(["other"], Labels(undeclared, """[{ "other": 1 }]"""));
+        await Assert.That(Labels(undeclared, """[{ "other": 1 }]""")).IsEquivalentTo(["other"], CollectionOrdering.Matching);
 
         var service = new TemplateLanguageService();
         service.Diagnose("# {{ invoiceNo }} {{ total | currency:EUR }}\n", null);
         var (text, offset) = Split(undeclared);
-        Assert.Equal(["invoiceNo", "total"], service.Complete(text, offset, null).Select(completion => completion.Label));
+        await Assert.That(service.Complete(text, offset, null).Select(completion => completion.Label)).IsEquivalentTo(["invoiceNo", "total"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_HalfTypedDeclaration_UsesTheLastDeclarationThatParsed()
+    [Test]
+    public async Task Complete_HalfTypedDeclaration_UsesTheLastDeclarationThatParsed()
     {
         var service = new TemplateLanguageService();
         service.Diagnose("---\ndata:\n  name: string\n---\n# {{ name }}\n", null);
 
         // A declaration that parses is read as typed, without a Diagnose.
         var (text, offset) = Split("---\ndata:\n  name: string\n  other: string\n---\n# {{ |^|");
-        Assert.Equal(["name", "other"], service.Complete(text, offset, null).Select(completion => completion.Label));
+        await Assert.That(service.Complete(text, offset, null).Select(completion => completion.Label)).IsEquivalentTo(["name", "other"], CollectionOrdering.Matching);
 
         // One that is being typed (an unknown type) falls back to the last that parsed.
         (text, offset) = Split("---\ndata:\n  name: string\n  other: strin\n---\n# {{ |^|");
-        Assert.Equal(["name"], service.Complete(text, offset, null).Select(completion => completion.Label));
+        await Assert.That(service.Complete(text, offset, null).Select(completion => completion.Label)).IsEquivalentTo(["name"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_InsideEach_OffersTheItemsFieldsFirst_ThroughNestedScopes()
+    [Test]
+    public async Task Complete_InsideEach_OffersTheItemsFieldsFirst_ThroughNestedScopes()
     {
         const string data = """[{ "currency": "EUR", "orders": [{ "number": "A1", "lines": [{ "name": "Pen" }] }] }]""";
         const string head = ":::each from=orders\n## {{ number }}\n\n";
 
-        Assert.Equal(["number", "lines", "currency", "orders"], Labels(":::each from=orders\n{{ |^|", data));
-        Assert.Equal(["lines"], Labels(head + ":::table rowsFrom=l|^|", data).Where(label => label == "lines"));
-        Assert.Equal(
-            ["name", "number", "lines", "currency", "orders"],
-            Labels(head + ":::table rowsFrom=lines\n| Item |\n|---|\n| {{ |^|", data));
-        Assert.Equal(["currency", "orders"], Labels(head + ":::\n:::\n\n{{ |^|", data));
-        Assert.Equal(["currency", "orders"], Labels(":::each from=orders\n:::paragraph\nx\n:::\n:::\n{{ |^|", data));
-        Assert.Contains("number", Labels(":::each from=orders\n:::paragraph\nx\n:::\n{{ |^|", data));
+        await Assert.That(Labels(":::each from=orders\n{{ |^|", data)).IsEquivalentTo(["number", "lines", "currency", "orders"], CollectionOrdering.Matching);
+        await Assert.That(Labels(head + ":::table rowsFrom=l|^|", data).Where(label => label == "lines")).IsEquivalentTo(["lines"], CollectionOrdering.Matching);
+        await Assert.That(Labels(head + ":::table rowsFrom=lines\n| Item |\n|---|\n| {{ |^|", data)).IsEquivalentTo(["name", "number", "lines", "currency", "orders"], CollectionOrdering.Matching);
+        await Assert.That(Labels(head + ":::\n:::\n\n{{ |^|", data)).IsEquivalentTo(["currency", "orders"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::each from=orders\n:::paragraph\nx\n:::\n:::\n{{ |^|", data)).IsEquivalentTo(["currency", "orders"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::each from=orders\n:::paragraph\nx\n:::\n{{ |^|", data)).Contains("number");
     }
 
-    [Fact]
-    public void Complete_ConditionAndRowsFrom_OfferPaths()
+    [Test]
+    public async Task Complete_ConditionAndRowsFrom_OfferPaths()
     {
         const string data = """[{ "discount": 1, "lines": [] }]""";
 
-        Assert.Equal(["discount", "lines"], Labels(":::if condition=\"not |^|", data));
-        Assert.Equal(["discount", "lines"], Labels(":::table rowsFrom=|^|", data));
-        Assert.Equal(["discount", "lines"], Labels(":::each from=|^|", data));
+        await Assert.That(Labels(":::if condition=\"not |^|", data)).IsEquivalentTo(["discount", "lines"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::table rowsFrom=|^|", data)).IsEquivalentTo(["discount", "lines"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::each from=|^|", data)).IsEquivalentTo(["discount", "lines"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_AfterAPipe_OffersTheFilters()
+    [Test]
+    public async Task Complete_AfterAPipe_OffersTheFilters()
     {
-        Assert.Equal(["number", "currency", "percent", "date", "default"], Labels("Total {{ total | |^|"));
+        await Assert.That(Labels("Total {{ total | |^|")).IsEquivalentTo(["number", "currency", "percent", "date", "default"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_FilterArguments_OfferCurrencyCodesAndDateFormats()
+    [Test]
+    public async Task Complete_FilterArguments_OfferCurrencyCodesAndDateFormats()
     {
         var currencies = Labels("{{ total | currency:|^|");
-        Assert.Contains("EUR", currencies);
-        Assert.Contains("USD", currencies);
-        Assert.Contains("d MMMM yyyy", Labels("{{ date | date:|^|"));
+        await Assert.That(currencies).Contains("EUR");
+        await Assert.That(currencies).Contains("USD");
+        await Assert.That(Labels("{{ date | date:|^|")).Contains("d MMMM yyyy");
     }
 
-    [Fact]
-    public void Complete_FrontMatter_OffersKeysAndKnownValues()
+    [Test]
+    public async Task Complete_FrontMatter_OffersKeysAndKnownValues()
     {
         var top = Complete("---\n|^|\n---\n# Hi\n");
-        Assert.Contains(top, completion => completion is { Label: "culture", Insert: "culture: " });
-        Assert.Contains(top, completion => completion is { Label: "theme", Insert: "theme:" });
-        Assert.Contains(top, completion => completion is { Label: "data", Kind: CompletionKind.Key, Insert: "data:" });
-        Assert.Contains(top, completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
+        await Assert.That(top).Contains(completion => completion is { Label: "culture", Insert: "culture: " });
+        await Assert.That(top).Contains(completion => completion is { Label: "theme", Insert: "theme:" });
+        await Assert.That(top).Contains(completion => completion is { Label: "data", Kind: CompletionKind.Key, Insert: "data:" });
+        await Assert.That(top).Contains(completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
-        Assert.Equal(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"], Labels("---\ntheme:\n  |^|"));
-        Assert.Equal(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"], Labels("---\nstyles:\n  |^|"));
-        Assert.Equal(["header", "body"], Labels("---\nstyles:\n  table:\n    |^|"));
-        Assert.Equal(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter"], Labels("---\nstyles:\n  h2:\n    |^|"));
-        Assert.Equal(["fontName", "fontSize", "bold", "italic", "color", "background"], Labels("---\nstyles:\n  table:\n    header:\n      |^|"));
-        Assert.Equal(["left", "center", "right", "justify"], Labels("---\nstyles:\n  heading:\n    alignment: |^|"));
-        Assert.Equal(["true", "false"], Labels("---\nstyles:\n  quote:\n    italic: |^|"));
-        Assert.Contains("Times", Labels("---\nstyles:\n  h1:\n    fontName: |^|"));
-        Assert.Equal(["none", "pdfa-2b", "pdfa-3b"], Labels("---\nconformance: |^|"));
-        Assert.Equal(["none", "pdfua-1"], Labels("---\naccessibility: |^|"));
-        Assert.Equal(["true", "false"], Labels("---\ntagged: |^|"));
-        Assert.Contains(top, completion => completion is { Label: "tagged", Insert: "tagged: " });
-        Assert.Contains(top, completion => completion is { Label: "accessibility", Insert: "accessibility: " });
-        Assert.Equal(["A4", "Letter"], Labels("---\npage:\n  size: |^|"));
-        Assert.Equal(["space", "collapse"], Labels("---\nmarkdown:\n  blankLines: |^|"));
-        Assert.Contains("nl-BE", Labels("---\nculture: |^|"));
-        Assert.Equal(["string", "number", "integer", "boolean", "date", "datetime", "any"], Labels("---\ndata:\n  items[]:\n    amount: |^|"));
-        Assert.Empty(Labels("---\ndata:\n  |^|"));
-        Assert.Equal(["Lato", "Helvetica", "Times", "Courier"], Labels("---\nfonts:\n  Lato:\n    regular: Lato-Regular.ttf\ntheme:\n  fontName: |^|"));
-        Assert.Equal(["regular", "bold", "italic", "boldItalic"], Labels("---\nfonts:\n  Lato:\n    |^|"));
+        await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  table:\n    header:\n      |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "background"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  heading:\n    alignment: |^|")).IsEquivalentTo(["left", "center", "right", "justify"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  quote:\n    italic: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  h1:\n    fontName: |^|")).Contains("Times");
+        await Assert.That(Labels("---\nconformance: |^|")).IsEquivalentTo(["none", "pdfa-2b", "pdfa-3b"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\naccessibility: |^|")).IsEquivalentTo(["none", "pdfua-1"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\ntagged: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
+        await Assert.That(top).Contains(completion => completion is { Label: "tagged", Insert: "tagged: " });
+        await Assert.That(top).Contains(completion => completion is { Label: "accessibility", Insert: "accessibility: " });
+        await Assert.That(Labels("---\npage:\n  size: |^|")).IsEquivalentTo(["A4", "Letter"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nmarkdown:\n  blankLines: |^|")).IsEquivalentTo(["space", "collapse"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nculture: |^|")).Contains("nl-BE");
+        await Assert.That(Labels("---\ndata:\n  items[]:\n    amount: |^|")).IsEquivalentTo(["string", "number", "integer", "boolean", "date", "datetime", "any"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\ndata:\n  |^|")).IsEmpty();
+        await Assert.That(Labels("---\nfonts:\n  Lato:\n    regular: Lato-Regular.ttf\ntheme:\n  fontName: |^|")).IsEquivalentTo(["Lato", "Helvetica", "Times", "Courier"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nfonts:\n  Lato:\n    |^|")).IsEquivalentTo(["regular", "bold", "italic", "boldItalic"], CollectionOrdering.Matching);
     }
 
     // ---- checks (openspec template-checks) ----
 
     private const string ChecksData = "---\ndata:\n  total: number\n  customer:\n    name: string\n  lines[]:\n    amount: number\nchecks:\n";
 
-    [Fact]
-    public void Complete_Checks_OffersKindsKeysAndValues()
+    [Test]
+    public async Task Complete_Checks_OffersKindsKeysAndValues()
     {
-        Assert.Contains(Complete("---\n|^|\n---\n# Hi\n"), completion => completion is { Label: "checks", Insert: "checks:" });
-        Assert.Contains(Complete("---\n|^|\n---\n# Hi\n"), completion => completion is { Label: "Checks", Kind: CompletionKind.Snippet });
+        await Assert.That(Complete("---\n|^|\n---\n# Hi\n")).Contains(completion => completion is { Label: "checks", Insert: "checks:" });
+        await Assert.That(Complete("---\n|^|\n---\n# Hi\n")).Contains(completion => completion is { Label: "Checks", Kind: CompletionKind.Snippet });
 
         var kinds = Complete(ChecksData + "  - on|^|");
-        Assert.Equal(["pages", "onPage", "shown", "noEvents", "allFieldsShown", "name", "when"], kinds.Select(completion => completion.Label));
-        Assert.Equal("onPage: ", kinds[1].Insert);
-        Assert.Equal(["pages", "onPage", "shown", "noEvents", "allFieldsShown", "name", "when"], Labels(ChecksData + "  - name: x\n    |^|"));
-        Assert.Equal(["max", "exactly"], Labels(ChecksData + "  - pages: { |^|"));
-        Assert.Equal(["field", "page"], Labels(ChecksData + "  - onPage: { field: total, |^|"));
-        Assert.Equal(["count", "max", "min"], Labels(ChecksData + "  - pages: { max: 1 }\n    when: { |^|"));
-        Assert.Equal(["first", "last"], Labels(ChecksData + "  - onPage: { field: total, page: |^|"));
-        Assert.Equal(["true"], Labels(ChecksData + "  - allFieldsShown: |^|"));
-        Assert.Equal(["all", "[OVERFLOW]"], Labels(ChecksData + "  - noEvents: |^|"));
-        Assert.Equal(["OVERFLOW", "PAGE_BREAK", "HEADER_REPEATED", "WIDOW", "ORPHAN"], Labels(ChecksData + "  - noEvents: [OVERFLOW, |^|"));
+        await Assert.That(kinds.Select(completion => completion.Label)).IsEquivalentTo(["pages", "onPage", "shown", "noEvents", "allFieldsShown", "name", "when"], CollectionOrdering.Matching);
+        await Assert.That(kinds[1].Insert).IsEqualTo("onPage: ");
+        await Assert.That(Labels(ChecksData + "  - name: x\n    |^|")).IsEquivalentTo(["pages", "onPage", "shown", "noEvents", "allFieldsShown", "name", "when"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - pages: { |^|")).IsEquivalentTo(["max", "exactly"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - onPage: { field: total, |^|")).IsEquivalentTo(["field", "page"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - pages: { max: 1 }\n    when: { |^|")).IsEquivalentTo(["count", "max", "min"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - onPage: { field: total, page: |^|")).IsEquivalentTo(["first", "last"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - allFieldsShown: |^|")).IsEquivalentTo(["true"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - noEvents: |^|")).IsEquivalentTo(["all", "[OVERFLOW]"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - noEvents: [OVERFLOW, |^|")).IsEquivalentTo(["OVERFLOW", "PAGE_BREAK", "HEADER_REPEATED", "WIDOW", "ORPHAN"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_CheckFieldPaths_OfferTheDeclaredFields()
+    [Test]
+    public async Task Complete_CheckFieldPaths_OfferTheDeclaredFields()
     {
-        Assert.Equal(["total", "customer", "lines"], Labels(ChecksData + "  - onPage: { field: |^|"));
-        Assert.Equal(["name"], Labels(ChecksData + "  - shown: [total, customer.|^|"));
-        Assert.Equal(["amount"], Labels(ChecksData + "  - shown: [\"lines[].|^|"));
-        Assert.Equal(["total", "customer", "lines"], Labels(ChecksData + "  - pages: { max: 1 }\n    when: not |^|"));
-        Assert.Equal(["total", "customer", "lines"], Labels(ChecksData + "  - pages: { max: 1 }\n    when: { count: |^|"));
+        await Assert.That(Labels(ChecksData + "  - onPage: { field: |^|")).IsEquivalentTo(["total", "customer", "lines"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - shown: [total, customer.|^|")).IsEquivalentTo(["name"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - shown: [\"lines[].|^|")).IsEquivalentTo(["amount"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - pages: { max: 1 }\n    when: not |^|")).IsEquivalentTo(["total", "customer", "lines"], CollectionOrdering.Matching);
+        await Assert.That(Labels(ChecksData + "  - pages: { max: 1 }\n    when: { count: |^|")).IsEquivalentTo(["total", "customer", "lines"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Diagnose_MisspeltCheck_MarksItsLine_AndSuggestsTheKind()
+    [Test]
+    public async Task Diagnose_MisspeltCheck_MarksItsLine_AndSuggestsTheKind()
     {
-        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose(
-            "---\ndata:\n  total: number\nchecks:\n  - onpage: { field: total, page: last }\n---\n# {{ total }}\n", null));
+        var diagnostic = await Assert.That(new TemplateLanguageService().Diagnose(
+            "---\ndata:\n  total: number\nchecks:\n  - onpage: { field: total, page: last }\n---\n# {{ total }}\n", null)).HasSingleItem();
 
-        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Equal(5, diagnostic.Line);
-        Assert.Contains("Did you mean 'onPage'?", diagnostic.Message, StringComparison.Ordinal);
+        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
+        await Assert.That(diagnostic.Line).IsEqualTo(5);
+        await Assert.That(diagnostic.Message).Contains("Did you mean 'onPage'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Diagnose_CheckOnAnUndeclaredField_MarksItsLine()
+    [Test]
+    public async Task Diagnose_CheckOnAnUndeclaredField_MarksItsLine()
     {
-        var diagnostic = Assert.Single(new TemplateLanguageService().Diagnose(
-            "---\ndata:\n  total: number\nchecks:\n  - name: total\n    shown: [totl]\n---\n# {{ total }}\n", null));
+        var diagnostic = await Assert.That(new TemplateLanguageService().Diagnose(
+            "---\ndata:\n  total: number\nchecks:\n  - name: total\n    shown: [totl]\n---\n# {{ total }}\n", null)).HasSingleItem();
 
-        Assert.Equal(6, diagnostic.Line);
-        Assert.Contains("Did you mean 'total'?", diagnostic.Message, StringComparison.Ordinal);
+        await Assert.That(diagnostic.Line).IsEqualTo(6);
+        await Assert.That(diagnostic.Message).Contains("Did you mean 'total'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Diagnose_TemplateWithChecks_IsClean()
+    [Test]
+    public async Task Diagnose_TemplateWithChecks_IsClean()
     {
-        Assert.Empty(new TemplateLanguageService().Diagnose(
+        await Assert.That(new TemplateLanguageService().Diagnose(
             "---\ndata:\n  total: number\nchecks:\n  - onPage: { field: total, page: last }\n---\n# {{ total }}\n",
-            """[{ "total": 1 }]"""));
+            """[{ "total": 1 }]""")).IsEmpty();
     }
 
-    [Fact]
-    public void Complete_DirectiveAttributes_LeaveOutTheOnesOnTheLine_AndOfferKnownValues()
+    [Test]
+    public async Task Complete_DirectiveAttributes_LeaveOutTheOnesOnTheLine_AndOfferKnownValues()
     {
         var attributes = Complete(":::table zebra=true |^|");
-        Assert.Equal(["rowsFrom", "header", "borders", "widths"], attributes.Select(completion => completion.Label));
-        Assert.Equal("rowsFrom=", attributes[0].Insert);
+        await Assert.That(attributes.Select(completion => completion.Label)).IsEquivalentTo(["rowsFrom", "header", "borders", "widths"], CollectionOrdering.Matching);
+        await Assert.That(attributes[0].Insert).IsEqualTo("rowsFrom=");
 
-        Assert.Equal(["condition"], Labels(":::if |^|"));
-        Assert.Equal(["grid", "rows", "none"], Labels(":::table borders=|^|"));
-        Assert.Equal(["true", "false"], Labels(":::image path=\"a.png\" keepAspectRatio=|^|"));
-        Assert.Equal(["left", "center", "right", "justify"], Labels(":::paragraph alignment=|^|"));
-        Assert.Equal(["this", "all", "following"], Labels(":::paragraph left=1 top=1 pages=|^|"));
-        Assert.Equal(["this", "all", "following"], Labels(":::image path=\"a.png\" left=1 top=1 pages=|^|"));
-        Assert.Equal(["from"], Labels(":::each |^|"));
+        await Assert.That(Labels(":::if |^|")).IsEquivalentTo(["condition"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::table borders=|^|")).IsEquivalentTo(["grid", "rows", "none"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::image path=\"a.png\" keepAspectRatio=|^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::paragraph alignment=|^|")).IsEquivalentTo(["left", "center", "right", "justify"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::paragraph left=1 top=1 pages=|^|")).IsEquivalentTo(["this", "all", "following"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::image path=\"a.png\" left=1 top=1 pages=|^|")).IsEquivalentTo(["this", "all", "following"], CollectionOrdering.Matching);
+        await Assert.That(Labels(":::each |^|")).IsEquivalentTo(["from"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_ImagePathsAndFontFiles_ComeFromTheAssetNames()
+    [Test]
+    public async Task Complete_ImagePathsAndFontFiles_ComeFromTheAssetNames()
     {
         var service = new TemplateLanguageService(assetNames: ["logo.png", "Lato-Regular.ttf", "mark.svg"]);
 
         var (text, offset) = Split(":::image path=\"|^|");
-        Assert.Equal(["logo.png", "mark.svg"], service.Complete(text, offset, null).Select(completion => completion.Label));
+        await Assert.That(service.Complete(text, offset, null).Select(completion => completion.Label)).IsEquivalentTo(["logo.png", "mark.svg"], CollectionOrdering.Matching);
         (text, offset) = Split("---\nfonts:\n  Lato:\n    regular: |^|");
-        Assert.Equal(["Lato-Regular.ttf"], service.Complete(text, offset, null).Select(completion => completion.Label));
+        await Assert.That(service.Complete(text, offset, null).Select(completion => completion.Label)).IsEquivalentTo(["Lato-Regular.ttf"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_BrandPath_ComesFromTheYamlAssetNames()
+    [Test]
+    public async Task Complete_BrandPath_ComesFromTheYamlAssetNames()
     {
         var service = new TemplateLanguageService(assetNames: ["logo.png", "acme.yml", "brands/b.yaml"]);
 
         var (text, offset) = Split("---\nbrand: |^|");
-        Assert.Equal(["acme.yml", "brands/b.yaml"], service.Complete(text, offset, null).Select(completion => completion.Label));
-        Assert.Contains(Labels("---\n|^|\n---\n# Hi\n"), label => label == "brand");
+        await Assert.That(service.Complete(text, offset, null).Select(completion => completion.Label)).IsEquivalentTo(["acme.yml", "brands/b.yaml"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\n|^|\n---\n# Hi\n")).Contains(label => label == "brand");
     }
 
-    [Fact]
-    public void CompleteBrand_OffersOnlyTheLookKeys_AndTheirValues()
+    [Test]
+    public async Task CompleteBrand_OffersOnlyTheLookKeys_AndTheirValues()
     {
         var service = new TemplateLanguageService(assetNames: ["Lato-Regular.ttf"]);
 
         var top = service.CompleteBrand("", 0, requested: true);
-        Assert.Equal(["culture", "page", "theme", "fonts", "styles", "locked"], top.Select(completion => completion.Label));
-        Assert.All(top, completion => Assert.Equal((0, 0), (completion.From, completion.To)));
+        await Assert.That(top.Select(completion => completion.Label)).IsEquivalentTo(["culture", "page", "theme", "fonts", "styles", "locked"], CollectionOrdering.Matching);
+        foreach (var completion in top)
+        {
+            await Assert.That((completion.From, completion.To)).IsEqualTo((0, 0));
+        }
 
         var (text, offset) = Split("theme:\n  font|^|");
         var theme = service.CompleteBrand(text, offset);
-        Assert.Contains(theme, completion => completion is { Label: "fontSize", From: 9, To: 13 });
+        await Assert.That(theme).Contains(completion => completion is { Label: "fontSize", From: 9, To: 13 });
 
         (text, offset) = Split("fonts:\n  Lato:\n    regular: |^|");
-        Assert.Equal(["Lato-Regular.ttf"], service.CompleteBrand(text, offset).Select(completion => completion.Label));
+        await Assert.That(service.CompleteBrand(text, offset).Select(completion => completion.Label)).IsEquivalentTo(["Lato-Regular.ttf"], CollectionOrdering.Matching);
         (text, offset) = Split("theme:\n  fontName: |^|");
-        Assert.Equal(["Helvetica", "Times", "Courier"], service.CompleteBrand(text, offset).Select(completion => completion.Label));
+        await Assert.That(service.CompleteBrand(text, offset).Select(completion => completion.Label)).IsEquivalentTo(["Helvetica", "Times", "Courier"], CollectionOrdering.Matching);
         (text, offset) = Split("locked: |^|");
-        Assert.Equal(["true", "false"], service.CompleteBrand(text, offset).Select(completion => completion.Label));
+        await Assert.That(service.CompleteBrand(text, offset).Select(completion => completion.Label)).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Complete_ReplacesThePrefix()
+    [Test]
+    public async Task Complete_ReplacesThePrefix()
     {
         var (text, offset) = Split("Dear {{ customer.na|^| }}");
 
-        var completion = Assert.Single(new TemplateLanguageService().Complete(text, offset, """[{ "customer": { "name": "Ada" } }]"""));
+        var completion = await Assert.That(new TemplateLanguageService().Complete(text, offset, """[{ "customer": { "name": "Ada" } }]""")).HasSingleItem();
 
-        Assert.Equal(("name", CompletionKind.Field), (completion.Insert, completion.Kind));
-        Assert.Equal((offset - 2, offset), (completion.From, completion.To));
-        Assert.Equal("string", completion.Detail);
+        await Assert.That((completion.Insert, completion.Kind)).IsEqualTo(("name", CompletionKind.Field));
+        await Assert.That((completion.From, completion.To)).IsEqualTo((offset - 2, offset));
+        await Assert.That(completion.Detail).IsEqualTo("string");
     }
 
-    [Fact]
-    public void Complete_TemplateThatDoesNotParse_StillCompletes()
+    [Test]
+    public async Task Complete_TemplateThatDoesNotParse_StillCompletes()
     {
         const string template = "---\nculture: xx-NOPE\n---\n:::table rowsFrom=lines\n| a |\n|---|\n| {{ |^|";
 
-        Assert.Equal(["price", "lines"], Labels(template, """[{ "lines": [{ "price": 1 }] }]"""));
+        await Assert.That(Labels(template, """[{ "lines": [{ "price": 1 }] }]""")).IsEquivalentTo(["price", "lines"], CollectionOrdering.Matching);
     }
 
     // ---- 1.4 Snippets ----
 
-    [Fact]
-    public void Snippets_CoverTheCatalogue_WithUniqueNames()
+    [Test]
+    public async Task Snippets_CoverTheCatalogue_WithUniqueNames()
     {
-        Assert.Equal(
-            ["Table from data", "Static table", "If block", "Each block", "Image", "Positioned paragraph", "Spacer", "Page break", "List", "Code block", "Link", "Data declaration", "Checks"],
-            TemplateLanguageService.Snippets.Select(snippet => snippet.Label));
-        Assert.Equal(TemplateLanguageService.Snippets.Count, TemplateLanguageService.Snippets.Select(snippet => snippet.Name).Distinct().Count());
+        await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Label)).IsEquivalentTo(["Table from data", "Static table", "If block", "Each block", "Image", "Positioned paragraph", "Spacer", "Page break", "List", "Code block", "Link", "Data declaration", "Checks"], CollectionOrdering.Matching);
+        await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Name).Distinct().Count()).IsEqualTo(TemplateLanguageService.Snippets.Count);
     }
 
-    public static TheoryData<string> SnippetNames() => [.. TemplateSnippets.All.Select(snippet => snippet.Name)];
+    public static IEnumerable<string> SnippetNames() => [.. TemplateSnippets.All.Select(snippet => snippet.Name)];
 
-    [Theory]
-    [MemberData(nameof(SnippetNames))]
-    public void Snippet_FilledWithItsDefaults_Parses(string name)
+    [Test]
+    [MethodDataSource(nameof(SnippetNames))]
+    public async Task Snippet_FilledWithItsDefaults_Parses(string name)
     {
         var snippet = TemplateSnippets.All.Single(item => item.Name == name);
         var filled = TemplateSnippets.Fill(snippet.Text);
@@ -556,31 +566,34 @@ public sealed class TemplateLanguageServiceTests
 
         var parsed = DocumentTemplate.Parse(template);
 
-        Assert.DoesNotContain("${", filled, StringComparison.Ordinal);
-        Assert.Empty(parsed.Warnings);
+        await Assert.That(filled).DoesNotContain("${", StringComparison.Ordinal);
+        await Assert.That(parsed.Warnings).IsEmpty();
     }
 
-    [Fact]
-    public void Snippet_TableFromData_SelectsTheArrayNameFirst()
+    [Test]
+    public async Task Snippet_TableFromData_SelectsTheArrayNameFirst()
     {
         var snippet = TemplateSnippets.All.Single(item => item.Label == "Table from data");
         var lines = TemplateSnippets.Fill(snippet.Text).Split('\n');
 
-        Assert.StartsWith(":::table rowsFrom=${1:items}", snippet.Text, StringComparison.Ordinal);
-        Assert.Equal(":::table rowsFrom=items", lines[0]);
-        Assert.Matches(@"^\|.*\|$", lines[1]);
-        Assert.Equal("|---|---:|", lines[2]);
-        Assert.Matches(@"^\| \{\{ description \}\} \|", lines[3]);
+        await Assert.That(snippet.Text).StartsWith(":::table rowsFrom=${1:items}", StringComparison.Ordinal);
+        await Assert.That(lines[0]).IsEqualTo(":::table rowsFrom=items");
+        await Assert.That(lines[1]).Matches(@"^\|.*\|$");
+        await Assert.That(lines[2]).IsEqualTo("|---|---:|");
+        await Assert.That(lines[3]).Matches(@"^\| \{\{ description \}\} \|");
     }
 
-    [Fact]
-    public void Complete_AtTheStartOfABodyLine_OffersTheBodySnippets()
+    [Test]
+    public async Task Complete_AtTheStartOfABodyLine_OffersTheBodySnippets()
     {
         var completions = Complete("# Hi\n\nTa|^|");
 
-        Assert.Equal(TemplateSnippets.All.Where(snippet => snippet.Placement == SnippetPlacement.Body).Select(snippet => snippet.Label), completions.Select(completion => completion.Label));
-        Assert.All(completions, completion => Assert.True(completion.IsSnippet));
-        Assert.Equal(6, completions[0].From);
+        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(TemplateSnippets.All.Where(snippet => snippet.Placement == SnippetPlacement.Body).Select(snippet => snippet.Label), CollectionOrdering.Matching);
+        foreach (var completion in completions)
+        {
+            await Assert.That(completion.IsSnippet).IsTrue();
+        }
+        await Assert.That(completions[0].From).IsEqualTo(6);
     }
 
     private static List<string> Labels(string marked, string? data = null) =>

@@ -5,102 +5,102 @@ namespace Net.Code.Pdf.UnitTests;
 
 public sealed class PageRangeParserTests
 {
-    [Fact]
-    public void Parse_TokenWithTwoDashes_Throws()
+    [Test]
+    public async Task Parse_TokenWithTwoDashes_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("1-2-3"));
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => PageRangeParser.Parse("1-2-3"));
 
-        Assert.Contains("Invalid range token '1-2-3'", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("Invalid range token '1-2-3'", StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("+3", "+3")]
-    [InlineData("1-+3", "+3")]
-    [InlineData("abc", "abc")]
-    [InlineData("1-x", "x")]
-    [InlineData("2.5", "2.5")]
-    [InlineData("0x10", "0x10")]
-    [InlineData("99999999999", "99999999999")]
-    public void Parse_NotAPageNumber_Throws(string ranges, string value)
+    [Test]
+    [Arguments("+3", "+3")]
+    [Arguments("1-+3", "+3")]
+    [Arguments("abc", "abc")]
+    [Arguments("1-x", "x")]
+    [Arguments("2.5", "2.5")]
+    [Arguments("0x10", "0x10")]
+    [Arguments("99999999999", "99999999999")]
+    public async Task Parse_NotAPageNumber_Throws(string ranges, string value)
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse(ranges));
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => PageRangeParser.Parse(ranges));
 
-        Assert.Contains($"'{value}' is not a valid page number", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains($"'{value}' is not a valid page number", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Parse_ValidCsvRanges_ReturnsExpectedRanges()
+    [Test]
+    public async Task Parse_ValidCsvRanges_ReturnsExpectedRanges()
     {
         var ranges = PageRangeParser.Parse("1-3,5,8-10");
 
-        Assert.Equal(3, ranges.Count);
-        Assert.Equal(new PageRange(1, 3), ranges[0]);
-        Assert.Equal(new PageRange(5, 5), ranges[1]);
-        Assert.Equal(new PageRange(8, 10), ranges[2]);
+        await Assert.That(ranges.Count).IsEqualTo(3);
+        await Assert.That(ranges[0]).IsEqualTo(new PageRange(1, 3));
+        await Assert.That(ranges[1]).IsEqualTo(new PageRange(5, 5));
+        await Assert.That(ranges[2]).IsEqualTo(new PageRange(8, 10));
     }
 
-    [Fact]
-    public void Parse_OpenStartRange_Works()
+    [Test]
+    public async Task Parse_OpenStartRange_Works()
     {
         var ranges = PageRangeParser.Parse("-5");
 
-        Assert.Single(ranges);
-        Assert.Equal(new PageRange(1, 5), ranges[0]);
+        await Assert.That(ranges).HasSingleItem();
+        await Assert.That(ranges[0]).IsEqualTo(new PageRange(1, 5));
     }
 
-    [Fact]
-    public void Parse_OpenEndRange_Works()
+    [Test]
+    public async Task Parse_OpenEndRange_Works()
     {
         var ranges = PageRangeParser.Parse("5-");
 
-        Assert.Single(ranges);
-        Assert.Equal(new PageRange(5, int.MaxValue), ranges[0]);
+        await Assert.That(ranges).HasSingleItem();
+        await Assert.That(ranges[0]).IsEqualTo(new PageRange(5, int.MaxValue));
     }
 
-    [Fact]
-    public void Parse_AllPagesToken_Works()
+    [Test]
+    public async Task Parse_AllPagesToken_Works()
     {
         var ranges = PageRangeParser.Parse("-");
 
-        Assert.Single(ranges);
-        Assert.Equal(new PageRange(1, int.MaxValue), ranges[0]);
+        await Assert.That(ranges).HasSingleItem();
+        await Assert.That(ranges[0]).IsEqualTo(new PageRange(1, int.MaxValue));
     }
 
-    [Fact]
-    public void Parse_TrimmedInput_Works()
+    [Test]
+    public async Task Parse_TrimmedInput_Works()
     {
         var ranges = PageRangeParser.Parse(" 1 - 2 , 4 ");
 
-        Assert.Equal(2, ranges.Count);
-        Assert.Equal(new PageRange(1, 2), ranges[0]);
-        Assert.Equal(new PageRange(4, 4), ranges[1]);
+        await Assert.That(ranges.Count).IsEqualTo(2);
+        await Assert.That(ranges[0]).IsEqualTo(new PageRange(1, 2));
+        await Assert.That(ranges[1]).IsEqualTo(new PageRange(4, 4));
     }
 
-    [Fact]
-    public void Parse_ZeroPage_Throws()
+    [Test]
+    public async Task Parse_ZeroPage_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("0"));
-        Assert.Contains("greater than zero", exception.Message, StringComparison.OrdinalIgnoreCase);
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => PageRangeParser.Parse("0"));
+        await Assert.That(exception.Message).Contains("greater than zero", StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Parse_ReverseRange_Throws()
+    [Test]
+    public async Task Parse_ReverseRange_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("5-2"));
-        Assert.Contains("less than or equal", exception.Message, StringComparison.OrdinalIgnoreCase);
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => PageRangeParser.Parse("5-2"));
+        await Assert.That(exception.Message).Contains("less than or equal", StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Parse_OverlappingRanges_Throws()
+    [Test]
+    public async Task Parse_OverlappingRanges_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("-5,4-"));
-        Assert.Contains("overlap", exception.Message, StringComparison.OrdinalIgnoreCase);
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => PageRangeParser.Parse("-5,4-"));
+        await Assert.That(exception.Message).Contains("overlap", StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Parse_MalformedToken_Throws()
+    [Test]
+    public async Task Parse_MalformedToken_Throws()
     {
-        var exception = Assert.Throws<ArgumentException>(() => PageRangeParser.Parse("1-2-3"));
-        Assert.Contains("Invalid range token", exception.Message, StringComparison.OrdinalIgnoreCase);
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => PageRangeParser.Parse("1-2-3"));
+        await Assert.That(exception.Message).Contains("Invalid range token", StringComparison.OrdinalIgnoreCase);
     }
 }

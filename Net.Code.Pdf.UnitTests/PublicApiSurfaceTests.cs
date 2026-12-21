@@ -47,8 +47,8 @@ public sealed class PublicApiSurfaceTests
         "Net.Code.Pdf.Templating.DocumentTemplateException",
     ];
 
-    [Fact]
-    public void TemplatingLibrary_ExportsOnlyTheDocumentTemplateApi()
+    [Test]
+    public async Task TemplatingLibrary_ExportsOnlyTheDocumentTemplateApi()
     {
         var exported = typeof(DocumentTemplate).Assembly
             .GetExportedTypes()
@@ -56,6 +56,6 @@ public sealed class PublicApiSurfaceTests
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(ExpectedPublicTypes.Order(StringComparer.Ordinal), exported);
+        await Assert.That(exported).IsEquivalentTo(ExpectedPublicTypes.Order(StringComparer.Ordinal), CollectionOrdering.Matching);
     }
 }

@@ -24,9 +24,9 @@ public sealed partial class DocsSnippetTests
         "Net.Code.Pdf.Templating/README.md",
     ];
 
-    public static TheoryData<string, int> Snippets()
+    public static IEnumerable<(string, int)> Snippets()
     {
-        var data = new TheoryData<string, int>();
+        var data = new List<(string, int)>();
         foreach (var document in Documents)
         {
             var path = Path.Combine(RepositoryRoot(), document);
@@ -37,31 +37,37 @@ public sealed partial class DocsSnippetTests
 
             for (var index = 0; index < Extract(File.ReadAllText(path)).Count; index++)
             {
-                data.Add(document, index);
+                data.Add((document, index));
             }
         }
 
         return data;
     }
 
-    [Theory]
-    [MemberData(nameof(Snippets))]
-    public void MarkdownSnippet_Parses(string document, int index)
+    [Test]
+    [MethodDataSource(nameof(Snippets))]
+    public async Task MarkdownSnippet_Parses(string document, int index)
     {
         var snippet = Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), document)))[index];
 
-        var exception = Record.Exception(() => DocumentTemplate.Parse(
-            Complete(snippet),
-            new TemplateOptions { Name = $"{document} #{index}", Assets = BrandFiles(document) }));
+        Exception? exception = null;
+        try
+        {
+            DocumentTemplate.Parse(Complete(snippet), new TemplateOptions { Name = $"{document} #{index}", Assets = BrandFiles(document) });
+        }
+        catch (Exception e)
+        {
+            exception = e;
+        }
 
-        Assert.True(exception is null, $"{document}, md snippet {index}:\n{snippet}\n{exception?.Message}");
+        await Assert.That(exception is null).IsTrue().Because($"{document}, md snippet {index}:\n{snippet}\n{exception?.Message}");
     }
 
     // A snippet shows what to write, so it reads as it looks: no template warnings. Snippets that show a warning on
     // purpose are fenced as text.
-    [Theory]
-    [MemberData(nameof(Snippets))]
-    public void MarkdownSnippet_HasNoWarnings(string document, int index)
+    [Test]
+    [MethodDataSource(nameof(Snippets))]
+    public async Task MarkdownSnippet_HasNoWarnings(string document, int index)
     {
         var snippet = Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), document)))[index];
 
@@ -69,13 +75,13 @@ public sealed partial class DocsSnippetTests
             Complete(snippet),
             new TemplateOptions { Name = $"{document} #{index}", Assets = BrandFiles(document) });
 
-        Assert.True(template.Warnings.Count == 0, $"{document}, md snippet {index}:\n{snippet}\n{string.Join("\n", template.Warnings)}");
+        await Assert.That(template.Warnings.Count == 0).IsTrue().Because($"{document}, md snippet {index}:\n{snippet}\n{string.Join("\n", template.Warnings)}");
     }
 
-    [Fact]
-    public void Documents_HaveSnippets()
+    [Test]
+    public async Task Documents_HaveSnippets()
     {
-        Assert.True(Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), "docs/templating/template-format.md"))).Count > 10);
+        await Assert.That(Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), "docs/templating/template-format.md"))).Count > 10).IsTrue();
     }
 
     // The md fences, with their own length of backticks (a ````md fence holds ``` lines).

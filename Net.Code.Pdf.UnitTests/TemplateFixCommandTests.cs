@@ -16,52 +16,55 @@ public sealed class TemplateFixCommandTests
 
     // ---- template validate --format json ----
 
-    [Fact]
-    public void ValidateJson_OneWarning_PrintsItWithItsRangeAndFixes_AndExitsZero()
+    [Test]
+    public async Task ValidateJson_OneWarning_PrintsItWithItsRangeAndFixes_AndExitsZero()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", "# Quote\n\nTotal due\n---\n");
 
         var run = Run("template", "validate", "--template", template, "--format", "json");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         using var json = JsonDocument.Parse(run.Output);
         var root = json.RootElement;
-        Assert.Equal(1, root.GetProperty("diagnosticsVersion").GetInt32());
-        Assert.Equal("quote.md", root.GetProperty("template").GetString());
-        Assert.True(root.GetProperty("valid").GetBoolean());
-        var warning = Assert.Single(root.GetProperty("diagnostics").EnumerateArray());
-        Assert.Equal("warning", warning.GetProperty("severity").GetString());
-        Assert.Equal("SETEXT_HEADING", warning.GetProperty("code").GetString());
+        await Assert.That(root.GetProperty("diagnosticsVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(root.GetProperty("template").GetString()).IsEqualTo("quote.md");
+        await Assert.That(root.GetProperty("valid").GetBoolean()).IsTrue();
+        var warning = await Assert.That(root.GetProperty("diagnostics").EnumerateArray()).HasSingleItem();
+        await Assert.That(warning.GetProperty("severity").GetString()).IsEqualTo("warning");
+        await Assert.That(warning.GetProperty("code").GetString()).IsEqualTo("SETEXT_HEADING");
         var range = warning.GetProperty("range");
-        Assert.Equal((4, 1, 4, 4), (range.GetProperty("line").GetInt32(), range.GetProperty("column").GetInt32(), range.GetProperty("endLine").GetInt32(), range.GetProperty("endColumn").GetInt32()));
+        await Assert.That((range.GetProperty("line").GetInt32(), range.GetProperty("column").GetInt32(), range.GetProperty("endLine").GetInt32(), range.GetProperty("endColumn").GetInt32())).IsEqualTo((4, 1, 4, 4));
         var fixes = warning.GetProperty("fixes").EnumerateArray().ToList();
-        Assert.Equal(2, fixes.Count);
-        Assert.All(fixes, fix => Assert.False(fix.GetProperty("safe").GetBoolean()));
-        Assert.Equal("## Total due", fixes[0].GetProperty("edits")[0].GetProperty("newText").GetString());
+        await Assert.That(fixes.Count).IsEqualTo(2);
+        foreach (var fix in fixes)
+        {
+            await Assert.That(fix.GetProperty("safe").GetBoolean()).IsFalse();
+        }
+        await Assert.That(fixes[0].GetProperty("edits")[0].GetProperty("newText").GetString()).IsEqualTo("## Total due");
     }
 
-    [Fact]
-    public void ValidateJson_Error_PrintsTheSafeFix_AndExitsOne()
+    [Test]
+    public async Task ValidateJson_Error_PrintsTheSafeFix_AndExitsOne()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "t.md", "Total: {{ total | currncy:EUR }}\n");
 
         var run = Run("template", "validate", "--template", template, "--format", "json");
 
-        Assert.Equal(1, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
         using var json = JsonDocument.Parse(run.Output);
-        Assert.False(json.RootElement.GetProperty("valid").GetBoolean());
-        var error = Assert.Single(json.RootElement.GetProperty("diagnostics").EnumerateArray());
-        Assert.Equal("error", error.GetProperty("severity").GetString());
-        var fix = Assert.Single(error.GetProperty("fixes").EnumerateArray());
-        Assert.True(fix.GetProperty("safe").GetBoolean());
-        Assert.Equal("currency", fix.GetProperty("edits")[0].GetProperty("newText").GetString());
+        await Assert.That(json.RootElement.GetProperty("valid").GetBoolean()).IsFalse();
+        var error = await Assert.That(json.RootElement.GetProperty("diagnostics").EnumerateArray()).HasSingleItem();
+        await Assert.That(error.GetProperty("severity").GetString()).IsEqualTo("error");
+        var fix = await Assert.That(error.GetProperty("fixes").EnumerateArray()).HasSingleItem();
+        await Assert.That(fix.GetProperty("safe").GetBoolean()).IsTrue();
+        await Assert.That(fix.GetProperty("edits")[0].GetProperty("newText").GetString()).IsEqualTo("currency");
     }
 
-    [Fact]
-    public void ValidateJson_RecordError_HasCodeDataAndTheLine()
+    [Test]
+    public async Task ValidateJson_RecordError_HasCodeDataAndTheLine()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "t.md", "---\ndata:\n  total: number\n---\n{{ total }}\n");
@@ -69,91 +72,91 @@ public sealed class TemplateFixCommandTests
 
         var run = Run("template", "validate", "--template", template, "--data", data, "--format", "json");
 
-        Assert.Equal(1, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
         using var json = JsonDocument.Parse(run.Output);
-        var error = Assert.Single(json.RootElement.GetProperty("diagnostics").EnumerateArray());
-        Assert.Equal("DATA", error.GetProperty("code").GetString());
-        Assert.Equal(3, error.GetProperty("range").GetProperty("line").GetInt32());
+        var error = await Assert.That(json.RootElement.GetProperty("diagnostics").EnumerateArray()).HasSingleItem();
+        await Assert.That(error.GetProperty("code").GetString()).IsEqualTo("DATA");
+        await Assert.That(error.GetProperty("range").GetProperty("line").GetInt32()).IsEqualTo(3);
     }
 
-    [Fact]
-    public void ValidateJson_WarningsAsErrors_ExitsOne()
+    [Test]
+    public async Task ValidateJson_WarningsAsErrors_ExitsOne()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", "Total due\n---\n");
 
         var run = Run("template", "validate", "--template", template, "--format", "json", "--warnings-as-errors");
 
-        Assert.Equal(1, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
         using var json = JsonDocument.Parse(run.Output);
-        Assert.True(json.RootElement.GetProperty("valid").GetBoolean());
+        await Assert.That(json.RootElement.GetProperty("valid").GetBoolean()).IsTrue();
     }
 
     // ---- template fix ----
 
-    [Fact]
-    public void Fix_TwoTypos_FixesBothInPlace_PrintsEachChange_AndExitsZero()
+    [Test]
+    public async Task Fix_TwoTypos_FixesBothInPlace_PrintsEachChange_AndExitsZero()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "t.md", TwoTypos);
 
         var run = Run("template", "fix", "--template", template);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Equal(Fixed, File.ReadAllText(template));
-        Assert.Contains("line 1: TEMPLATE Replace 'rowsfrom' with 'rowsFrom'", run.Output, StringComparison.Ordinal);
-        Assert.Contains("line 4: TEMPLATE Replace 'currncy' with 'currency'", run.Output, StringComparison.Ordinal);
-        Assert.Equal(0, Run("template", "validate", "--template", template).ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(File.ReadAllText(template)).IsEqualTo(Fixed);
+        await Assert.That(run.Output).Contains("line 1: TEMPLATE Replace 'rowsfrom' with 'rowsFrom'", StringComparison.Ordinal);
+        await Assert.That(run.Output).Contains("line 4: TEMPLATE Replace 'currncy' with 'currency'", StringComparison.Ordinal);
+        await Assert.That(Run("template", "validate", "--template", template).ExitCode).IsEqualTo(0);
     }
 
-    [Fact]
-    public void Fix_DryRun_PrintsTheDiff_AndLeavesTheFile()
+    [Test]
+    public async Task Fix_DryRun_PrintsTheDiff_AndLeavesTheFile()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "t.md", TwoTypos);
 
         var run = Run("template", "fix", "--template", template, "--dry-run");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(TwoTypos, File.ReadAllText(template));
-        Assert.Contains("--- a/t.md\n+++ b/t.md\n@@ -1,5 +1,5 @@\n-:::table rowsfrom=lines\n+:::table rowsFrom=lines\n", run.Output, StringComparison.Ordinal);
-        Assert.Contains("-| {{ a | currncy:EUR }} |\n+| {{ a | currency:EUR }} |\n", run.Output, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(File.ReadAllText(template)).IsEqualTo(TwoTypos);
+        await Assert.That(run.Output).Contains("--- a/t.md\n+++ b/t.md\n@@ -1,5 +1,5 @@\n-:::table rowsfrom=lines\n+:::table rowsFrom=lines\n", StringComparison.Ordinal);
+        await Assert.That(run.Output).Contains("-| {{ a | currncy:EUR }} |\n+| {{ a | currency:EUR }} |\n", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Fix_WarningsNeedUnsafe()
+    [Test]
+    public async Task Fix_WarningsNeedUnsafe()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "t.md", "Total due\n---\n");
 
         var safeOnly = Run("template", "fix", "--template", template);
-        Assert.Equal(0, safeOnly.ExitCode);
-        Assert.Contains("Nothing to fix", safeOnly.Output, StringComparison.Ordinal);
-        Assert.Contains("SETEXT_HEADING", safeOnly.Output, StringComparison.Ordinal);
-        Assert.Equal("Total due\n---\n", File.ReadAllText(template));
+        await Assert.That(safeOnly.ExitCode).IsEqualTo(0);
+        await Assert.That(safeOnly.Output).Contains("Nothing to fix", StringComparison.Ordinal);
+        await Assert.That(safeOnly.Output).Contains("SETEXT_HEADING", StringComparison.Ordinal);
+        await Assert.That(File.ReadAllText(template)).IsEqualTo("Total due\n---\n");
 
         var run = Run("template", "fix", "--template", template, "--unsafe");
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal("## Total due\n", File.ReadAllText(template));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(File.ReadAllText(template)).IsEqualTo("## Total due\n");
     }
 
-    [Fact]
-    public void Fix_ErrorWithoutAFix_ExitsOne_AndWritesNothing()
+    [Test]
+    public async Task Fix_ErrorWithoutAFix_ExitsOne_AndWritesNothing()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "t.md", "{{ total | uppercase }}\n");
 
         var run = Run("template", "fix", "--template", template);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("still has errors", run.Error, StringComparison.Ordinal);
-        Assert.Contains("uppercase", run.Error, StringComparison.Ordinal);
-        Assert.Equal("{{ total | uppercase }}\n", File.ReadAllText(template));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("still has errors", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("uppercase", StringComparison.Ordinal);
+        await Assert.That(File.ReadAllText(template)).IsEqualTo("{{ total | uppercase }}\n");
     }
 
-    [Fact]
-    public void Fix_KeepsTheByteOrderMarkAndCrlf()
+    [Test]
+    public async Task Fix_KeepsTheByteOrderMarkAndCrlf()
     {
         using var scope = new TempDirectory();
         var path = Path.Combine(scope.Path, "t.md");
@@ -161,19 +164,20 @@ public sealed class TemplateFixCommandTests
 
         var run = Run("template", "fix", "--template", path);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal([0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("Intro\r\n\r\n{{ a | currency:EUR }}\r\n")], File.ReadAllBytes(path));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        byte[] expected = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("Intro\r\n\r\n{{ a | currency:EUR }}\r\n")];
+        await Assert.That(File.ReadAllBytes(path)).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Fix_MissingTemplate_ExitsOne()
+    [Test]
+    public async Task Fix_MissingTemplate_ExitsOne()
     {
         using var scope = new TempDirectory();
 
         var run = Run("template", "fix", "--template", Path.Combine(scope.Path, "missing.md"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.NotEmpty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsNotEmpty();
     }
 
     private static string Write(TempDirectory scope, string name, string content)

@@ -9,35 +9,35 @@ namespace Net.Code.Pdf.UnitTests.CommonMark;
 /// </summary>
 public sealed class CommonMarkConformanceTests
 {
-    public static TheoryData<int, string> CommonMarkExamples() => Data("CommonMark.spec.txt");
+    public static IEnumerable<(int, string)> CommonMarkExamples() => Data("CommonMark.spec.txt");
 
-    public static TheoryData<int, string> TableExamples() => Data("CommonMark.gfm-tables.txt");
+    public static IEnumerable<(int, string)> TableExamples() => Data("CommonMark.gfm-tables.txt");
 
-    [Theory]
-    [MemberData(nameof(CommonMarkExamples))]
-    public void CommonMark_Example_GivesTheSpecifiedHtml(int number, string section)
+    [Test]
+    [MethodDataSource(nameof(CommonMarkExamples))]
+    public async Task CommonMark_Example_GivesTheSpecifiedHtml(int number, string section)
     {
         var example = SpecExample.Load("CommonMark.spec.txt").Single(candidate => candidate.Number == number);
 
-        Assert.Equal(example.Html, Render(example.Markdown));
-        Assert.NotEmpty(section);
+        await Assert.That(Render(example.Markdown)).IsEqualTo(example.Html);
+        await Assert.That(section).IsNotEmpty();
     }
 
-    [Theory]
-    [MemberData(nameof(TableExamples))]
-    public void GitHubTable_Example_GivesTheSpecifiedHtml(int number, string section)
+    [Test]
+    [MethodDataSource(nameof(TableExamples))]
+    public async Task GitHubTable_Example_GivesTheSpecifiedHtml(int number, string section)
     {
         var example = SpecExample.Load("CommonMark.gfm-tables.txt").Single(candidate => candidate.Number == number);
 
-        Assert.Equal(example.Html, Render(example.Markdown));
-        Assert.NotEmpty(section);
+        await Assert.That(Render(example.Markdown)).IsEqualTo(example.Html);
+        await Assert.That(section).IsNotEmpty();
     }
 
-    [Fact]
-    public void Spec_HasAllExamples()
+    [Test]
+    public async Task Spec_HasAllExamples()
     {
-        Assert.Equal(652, SpecExample.Load("CommonMark.spec.txt").Count);
-        Assert.Equal(8, SpecExample.Load("CommonMark.gfm-tables.txt").Count);
+        await Assert.That(SpecExample.Load("CommonMark.spec.txt").Count).IsEqualTo(652);
+        await Assert.That(SpecExample.Load("CommonMark.gfm-tables.txt").Count).IsEqualTo(8);
     }
 
     // The placeholder layer is part of every parse; no example contains double braces, so it changes nothing.
@@ -49,12 +49,12 @@ public sealed class CommonMarkConformanceTests
         return CommonMarkHtml.Render(document);
     }
 
-    private static TheoryData<int, string> Data(string resource)
+    private static IEnumerable<(int, string)> Data(string resource)
     {
-        var data = new TheoryData<int, string>();
+        var data = new List<(int, string)>();
         foreach (var example in SpecExample.Load(resource))
         {
-            data.Add(example.Number, example.Section);
+            data.Add((example.Number, example.Section));
         }
 
         return data;

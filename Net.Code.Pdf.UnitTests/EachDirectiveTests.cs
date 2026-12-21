@@ -12,28 +12,28 @@ public sealed class EachDirectiveTests
     private static string Text(DocumentTemplate template, string json) =>
         string.Concat(DocumentTemplateTests.PdfText(template.Render(Json(json))).Where(c => !char.IsWhiteSpace(c)));
 
-    [Fact]
-    public void ListAlone_RepeatsItsItems_AsOneList()
+    [Test]
+    public async Task ListAlone_RepeatsItsItems_AsOneList()
     {
         var template = DocumentTemplate.Parse("Intro\n\n:::each from=items\n1. {{ name }}\n:::\n");
 
         var text = Text(template, """{ "items": [{ "name": "Alpha" }, { "name": "Beta" }, { "name": "Gamma" }] }""");
 
-        Assert.Contains("1.Alpha2.Beta3.Gamma", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("1.Alpha2.Beta3.Gamma", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void HeadingsAndParagraphs_RepeatPerItem_InOrder()
+    [Test]
+    public async Task HeadingsAndParagraphs_RepeatPerItem_InOrder()
     {
         var template = DocumentTemplate.Parse("Intro\n\n:::each from=sections\n## {{ title }}\n\n{{ body }}\n:::\n\nOutro\n");
 
         var text = Text(template, """{ "sections": [{ "title": "One", "body": "First." }, { "title": "Two", "body": "Second." }] }""");
 
-        Assert.StartsWith("IntroOneFirst.TwoSecond.Outro", text, StringComparison.Ordinal);
+        await Assert.That(text).StartsWith("IntroOneFirst.TwoSecond.Outro", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void NestedScopes_ResolveInTheItem_ThenTheEnclosingItems_ThenTheRecord()
+    [Test]
+    public async Task NestedScopes_ResolveInTheItem_ThenTheEnclosingItems_ThenTheRecord()
     {
         const string Template = """
             Intro
@@ -56,69 +56,68 @@ public sealed class EachDirectiveTests
               { "number": "B2", "lines": [{ "name": "Pad" }] } ] }
             """);
 
-        Assert.Contains("OrderA1ItemOrderCurrencyPenA1EURInkA1EUR", text, StringComparison.Ordinal);
-        Assert.Contains("OrderB2ItemOrderCurrencyPadB2EUR", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("OrderA1ItemOrderCurrencyPenA1EURInkA1EUR", StringComparison.Ordinal);
+        await Assert.That(text).Contains("OrderB2ItemOrderCurrencyPadB2EUR", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ConditionInside_TestsTheItem()
+    [Test]
+    public async Task ConditionInside_TestsTheItem()
     {
         var template = DocumentTemplate.Parse("Intro\n\n:::each from=items\n:::if condition=\"paid\"\n{{ name }} paid.\n:::\n:::\n");
 
         var text = Text(template, """{ "items": [{ "name": "A", "paid": true }, { "name": "B", "paid": false }] }""");
 
-        Assert.Contains("Apaid.", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("Bpaid.", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("Apaid.", StringComparison.Ordinal);
+        await Assert.That(text).DoesNotContain("Bpaid.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void EmptyArray_GivesNothing()
+    [Test]
+    public async Task EmptyArray_GivesNothing()
     {
         var template = DocumentTemplate.Parse("Intro\n\n:::each from=items\n- {{ name }}\n:::\n\nOutro\n");
 
-        Assert.StartsWith("IntroOutro", Text(template, """{ "items": [] }"""), StringComparison.Ordinal);
+        await Assert.That(Text(template, """{ "items": [] }""")).StartsWith("IntroOutro", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MissingOptionalArray_GivesNothing()
+    [Test]
+    public async Task MissingOptionalArray_GivesNothing()
     {
         var template = DocumentTemplate.Parse("---\ndata:\n  items[]?:\n    name: string\n---\nIntro\n\n:::each from=items\n- {{ name }}\n:::\n\nOutro\n");
 
-        Assert.StartsWith("IntroOutro", Text(template, "{}"), StringComparison.Ordinal);
+        await Assert.That(Text(template, "{}")).StartsWith("IntroOutro", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void NotAnArray_FailsNamingTheFieldAndLine()
+    [Test]
+    public async Task NotAnArray_FailsNamingTheFieldAndLine()
     {
         var template = DocumentTemplate.Parse("Intro\n\n:::each from=items\n- {{ name }}\n:::\n");
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Json("""{ "items": "x" }""")));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Json("""{ "items": "x" }""")));
 
-        Assert.Contains("'items' must resolve to a JSON array", exception.Message, StringComparison.Ordinal);
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Message).Contains("'items' must resolve to a JSON array", StringComparison.Ordinal);
+        await Assert.That(exception.Line).IsEqualTo(3);
     }
 
-    [Theory]
-    [InlineData(":::each\n- x\n:::\n", "requires a from attribute")]
-    [InlineData(":::each from={{items}}\n- x\n:::\n", "not a placeholder")]
-    [InlineData(":::each from=items when=x\n- x\n:::\n", "when")]
-    public void BadAttributes_FailParsing(string body, string message)
+    [Test]
+    [Arguments(":::each\n- x\n:::\n", "requires a from attribute")]
+    [Arguments(":::each from={{items}}\n- x\n:::\n", "not a placeholder")]
+    [Arguments(":::each from=items when=x\n- x\n:::\n", "when")]
+    public async Task BadAttributes_FailParsing(string body, string message)
     {
-        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Intro\n\n" + body));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Intro\n\n" + body));
 
-        Assert.Contains(message, exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains(message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void DeclaredData_FromMustBeAnArray()
+    [Test]
+    public async Task DeclaredData_FromMustBeAnArray()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse("---\ndata:\n  items: string\n---\nIntro\n\n:::each from=items\n- x\n:::\n"));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\ndata:\n  items: string\n---\nIntro\n\n:::each from=items\n- x\n:::\n"));
 
-        Assert.Contains("Repeated blocks source 'items' must be an array", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("Repeated blocks source 'items' must be an array", StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Test]
     public void DeclaredData_NestedPathsResolveThroughTheItems()
     {
         const string Template = """
@@ -146,15 +145,15 @@ public sealed class EachDirectiveTests
         Assert.NotNull(template);
     }
 
-    [Fact]
-    public void InferredShape_NestsTheArrays()
+    [Test]
+    public async Task InferredShape_NestsTheArrays()
     {
         var template = DocumentTemplate.Parse("Intro\n\n:::each from=orders\n:::table rowsFrom=lines\n| Item |\n|---|\n| {{ name }} |\n:::\n:::\n");
 
-        var orders = Assert.Single(template.DataShape.Fields, field => field.Name == "orders");
-        Assert.Equal(DataFieldKind.Array, orders.Kind);
-        var lines = Assert.Single(orders.Children, field => field.Name == "lines");
-        Assert.Equal(DataFieldKind.Array, lines.Kind);
-        Assert.Contains(lines.Children, field => field.Name == "name");
+        var orders = await Assert.That(template.DataShape.Fields).HasSingleItem(field => field.Name == "orders");
+        await Assert.That(orders.Kind).IsEqualTo(DataFieldKind.Array);
+        var lines = await Assert.That(orders.Children).HasSingleItem(field => field.Name == "lines");
+        await Assert.That(lines.Kind).IsEqualTo(DataFieldKind.Array);
+        await Assert.That(lines.Children).Contains(field => field.Name == "name");
     }
 }

@@ -26,90 +26,90 @@ public sealed class DocumentTemplateTests
         :::
         """;
 
-    [Fact]
-    public void Parse_RendersAnyNumberOfRecords()
+    [Test]
+    public async Task Parse_RendersAnyNumberOfRecords()
     {
         var template = DocumentTemplate.Parse(QuoteTemplate, new TemplateOptions { Name = "quote.md" });
 
         var first = PdfText(template.Render(Quote("Q-1", "Alice")));
         var second = PdfText(template.Render(Quote("Q-2", "Bob")));
 
-        Assert.Contains("Quote Q-1", first);
-        Assert.Contains("Customer: Alice", first);
-        Assert.Contains("Quote Q-2", second);
-        Assert.Contains("Customer: Bob", second);
-        Assert.Equal("quote.md", template.Name);
+        await Assert.That(first).Contains("Quote Q-1");
+        await Assert.That(first).Contains("Customer: Alice");
+        await Assert.That(second).Contains("Quote Q-2");
+        await Assert.That(second).Contains("Customer: Bob");
+        await Assert.That(template.Name).IsEqualTo("quote.md");
     }
 
-    [Fact]
-    public void Render_PlainObject_UsesCamelCaseNames()
+    [Test]
+    public async Task Render_PlainObject_UsesCamelCaseNames()
     {
         var template = DocumentTemplate.Parse(QuoteTemplate);
 
         var record = new QuoteRecord("Q-1", new CustomerRecord("Alice"), [new LineRecord("Widget", 12.5m)]);
         var text = PdfText(template.Render(record));
 
-        Assert.Contains("Quote Q-1", text);
-        Assert.Contains("Widget", text);
-        Assert.Contains("12.50", text);
+        await Assert.That(text).Contains("Quote Q-1");
+        await Assert.That(text).Contains("Widget");
+        await Assert.That(text).Contains("12.50");
     }
 
-    [Fact]
-    public void Render_PascalCaseJson_StillBindsCaseInsensitively()
+    [Test]
+    public async Task Render_PascalCaseJson_StillBindsCaseInsensitively()
     {
         var template = DocumentTemplate.Parse("Number: {{ number }}");
         using var json = JsonDocument.Parse("""{ "Number": "Q-9" }""");
 
-        Assert.Contains("Number: Q-9", PdfText(template.Render(json.RootElement)));
+        await Assert.That(PdfText(template.Render(json.RootElement))).Contains("Number: Q-9");
     }
 
-    [Fact]
-    public void Render_ToBytes_GivesAValidPdfWithoutWritingFiles()
+    [Test]
+    public async Task Render_ToBytes_GivesAValidPdfWithoutWritingFiles()
     {
         using var scope = new TempDirectory();
         var template = DocumentTemplate.Parse(QuoteTemplate);
 
         var bytes = template.Render(Quote("Q-1", "Alice"));
 
-        Assert.True(bytes.AsSpan().StartsWith("%PDF-"u8));
+        await Assert.That(bytes.AsSpan().StartsWith("%PDF-"u8)).IsTrue();
         using var pdf = PdfDocument.Open(bytes);
-        Assert.Equal(1, pdf.NumberOfPages);
-        Assert.Equal("Quote Q-1", pdf.Information.Title);
-        Assert.Empty(Directory.GetFileSystemEntries(scope.Path));
+        await Assert.That(pdf.NumberOfPages).IsEqualTo(1);
+        await Assert.That(pdf.Information.Title).IsEqualTo("Quote Q-1");
+        await Assert.That(Directory.GetFileSystemEntries(scope.Path)).IsEmpty();
     }
 
-    [Fact]
-    public void Render_SameRecordTwice_GivesIdenticalBytes()
+    [Test]
+    public async Task Render_SameRecordTwice_GivesIdenticalBytes()
     {
         var template = DocumentTemplate.Parse(QuoteTemplate);
 
-        Assert.Equal(template.Render(Quote("Q-1", "Alice")), template.Render(Quote("Q-1", "Alice")));
+        await Assert.That(template.Render(Quote("Q-1", "Alice"))).IsEquivalentTo(template.Render(Quote("Q-1", "Alice")), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_WithCreationDate_WritesThatDate()
+    [Test]
+    public async Task Render_WithCreationDate_WritesThatDate()
     {
         var template = DocumentTemplate.Parse(QuoteTemplate);
         var settings = new RenderSettings { CreationDate = new DateTimeOffset(2026, 3, 31, 12, 0, 0, TimeSpan.Zero) };
 
         using var pdf = PdfDocument.Open(template.Render(Quote("Q-1", "Alice"), settings));
 
-        Assert.Equal("D:20260331120000Z", pdf.Information.CreationDate);
+        await Assert.That(pdf.Information.CreationDate).IsEqualTo("D:20260331120000Z");
     }
 
-    [Fact]
+    [Test]
     public async Task RenderAsync_WritesToTheCallersStream_AndLeavesItOpen()
     {
         var template = DocumentTemplate.Parse(QuoteTemplate);
         using var stream = new MemoryStream();
 
-        await template.RenderAsync(Quote("Q-1", "Alice"), stream, cancellationToken: TestContext.Current.CancellationToken);
+        await template.RenderAsync(Quote("Q-1", "Alice"), stream, cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
-        Assert.True(stream.CanWrite);
-        Assert.Contains("Quote Q-1", PdfText(stream.ToArray()));
+        await Assert.That(stream.CanWrite).IsTrue();
+        await Assert.That(PdfText(stream.ToArray())).Contains("Quote Q-1");
     }
 
-    [Fact]
+    [Test]
     public async Task RenderAsync_Cancelled_ThrowsAndLeavesTheStreamOpenAndEmpty()
     {
         var template = DocumentTemplate.Parse(QuoteTemplate);
@@ -117,15 +117,14 @@ public sealed class DocumentTemplateTests
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => template.RenderAsync(Quote("Q-1", "Alice"), stream, cancellationToken: cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => template.RenderAsync(Quote("Q-1", "Alice"), stream, cancellationToken: cancellation.Token));
 
-        Assert.True(stream.CanWrite);
-        Assert.Equal(0, stream.Length);
+        await Assert.That(stream.CanWrite).IsTrue();
+        await Assert.That(stream.Length).IsEqualTo(0);
     }
 
-    [Fact]
-    public void Render_FiftyRecordsInParallel_EachPdfHasOnlyItsOwnValues()
+    [Test]
+    public async Task Render_FiftyRecordsInParallel_EachPdfHasOnlyItsOwnValues()
     {
         var template = DocumentTemplate.Parse(QuoteTemplate);
         var results = new byte[50][];
@@ -135,113 +134,109 @@ public sealed class DocumentTemplateTests
         for (var index = 0; index < results.Length; index++)
         {
             var text = PdfText(results[index]);
-            Assert.Contains($"Quote Q-{index:00}", text);
-            Assert.Contains($"Customer: Customer{index:00}", text);
+            await Assert.That(text).Contains($"Quote Q-{index:00}");
+            await Assert.That(text).Contains($"Customer: Customer{index:00}");
             var other = (index + 1) % results.Length;
-            Assert.DoesNotContain($"Customer{other:00}", text);
+            await Assert.That(text).DoesNotContain($"Customer{other:00}");
         }
     }
 
-    [Fact]
-    public void Parse_UnsupportedDirective_FailsNamingTemplateAndLine()
+    [Test]
+    public async Task Parse_UnsupportedDirective_FailsNamingTemplateAndLine()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse("Intro\n\n:::chart\n:::\n", new TemplateOptions { Name = "quote.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Intro\n\n:::chart\n:::\n", new TemplateOptions { Name = "quote.md" }));
 
-        Assert.Contains("'quote.md'", exception.Message);
-        Assert.Contains("line 3", exception.Message);
-        Assert.Contains("chart", exception.Message);
-        Assert.Equal("quote.md", exception.TemplateName);
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Message).Contains("'quote.md'");
+        await Assert.That(exception.Message).Contains("line 3");
+        await Assert.That(exception.Message).Contains("chart");
+        await Assert.That(exception.TemplateName).IsEqualTo("quote.md");
+        await Assert.That(exception.Line).IsEqualTo(3);
         Assert.Null(exception.Record);
     }
 
-    [Fact]
-    public void Render_MissingField_FailsNamingTemplateLineAndField()
+    [Test]
+    public async Task Render_MissingField_FailsNamingTemplateLineAndField()
     {
         var template = DocumentTemplate.Parse("Intro\n\nTotal: {{ totals.grand }}\n", new TemplateOptions { Name = "quote.md" });
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { number = "Q-1" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { number = "Q-1" }));
 
-        Assert.Contains("'quote.md'", exception.Message);
-        Assert.Contains("line 3", exception.Message);
-        Assert.Contains("totals.grand", exception.Message);
-        Assert.Contains("record 1", exception.Message);
-        Assert.Equal(3, exception.Line);
-        Assert.Equal("1", exception.Record);
+        await Assert.That(exception.Message).Contains("'quote.md'");
+        await Assert.That(exception.Message).Contains("line 3");
+        await Assert.That(exception.Message).Contains("totals.grand");
+        await Assert.That(exception.Message).Contains("record 1");
+        await Assert.That(exception.Line).IsEqualTo(3);
+        await Assert.That(exception.Record).IsEqualTo("1");
     }
 
-    [Fact]
-    public void Render_WithRecordId_NamesTheRecordById()
+    [Test]
+    public async Task Render_WithRecordId_NamesTheRecordById()
     {
         var template = DocumentTemplate.Parse("Total: {{ total }}", new TemplateOptions { Name = "quote.md" });
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(new { number = "Q-1" }, new RenderSettings { RecordId = "Q-1" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { number = "Q-1" }, new RenderSettings { RecordId = "Q-1" }));
 
-        Assert.Contains("record 'Q-1'", exception.Message);
-        Assert.Equal("'Q-1'", exception.Record);
+        await Assert.That(exception.Message).Contains("record 'Q-1'");
+        await Assert.That(exception.Record).IsEqualTo("'Q-1'");
     }
 
-    [Fact]
-    public void Render_InvalidBoundDocument_FailsNamingTemplateLineAndRecord()
+    [Test]
+    public async Task Render_InvalidBoundDocument_FailsNamingTemplateLineAndRecord()
     {
         // The image path is bound from data, so it is validated per record.
         var parsed = DocumentTemplate.Parse("Intro\n\n:::image path=\"{{ logo }}\" width=2\n:::\n", new TemplateOptions { Name = "doc.md" });
-        var exception = Assert.Throws<DocumentTemplateException>(() => parsed.Render(new { logo = " " }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => parsed.Render(new { logo = " " }));
 
-        Assert.Contains("'doc.md' at line 3", exception.Message);
-        Assert.Contains("record 1", exception.Message);
-        Assert.Contains("imagePath is required", exception.Message);
+        await Assert.That(exception.Message).Contains("'doc.md' at line 3");
+        await Assert.That(exception.Message).Contains("record 1");
+        await Assert.That(exception.Message).Contains("imagePath is required");
     }
 
-    [Theory]
-    [InlineData("Intro\n\nDear {{ customer name }},", 3, "{{ customer name }}")]
-    [InlineData("Intro\n\nTotal: {{ total | number:2 }", 3, "{{ total | number:2 }")]
-    [InlineData("Intro\n\n# Ratio {{ a/b }}", 3, "{{ a/b }}")]
-    [InlineData("Intro\n\nTotal: total }} EUR", 3, "total }}")]
-    [InlineData("Intro\n\n:::table rowsFrom=rows\n| A |\n|---|\n| {{ a b }} |\n:::\n", 6, "{{ a b }}")]
-    [InlineData("---\ndocumentTitle: \"Quote {{ number\"\n---\n\nHello", 2, "{{ number")]
-    public void Parse_MalformedPlaceholder_FailsNamingLineAndFragment(string markdown, int line, string fragment)
+    [Test]
+    [Arguments("Intro\n\nDear {{ customer name }},", 3, "{{ customer name }}")]
+    [Arguments("Intro\n\nTotal: {{ total | number:2 }", 3, "{{ total | number:2 }")]
+    [Arguments("Intro\n\n# Ratio {{ a/b }}", 3, "{{ a/b }}")]
+    [Arguments("Intro\n\nTotal: total }} EUR", 3, "total }}")]
+    [Arguments("Intro\n\n:::table rowsFrom=rows\n| A |\n|---|\n| {{ a b }} |\n:::\n", 6, "{{ a b }}")]
+    [Arguments("---\ndocumentTitle: \"Quote {{ number\"\n---\n\nHello", 2, "{{ number")]
+    public async Task Parse_MalformedPlaceholder_FailsNamingLineAndFragment(string markdown, int line, string fragment)
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "doc.md" }));
 
-        Assert.Contains("Malformed placeholder", exception.Message);
-        Assert.Contains($"'{fragment}'", exception.Message);
-        Assert.Equal(line, exception.Line);
+        await Assert.That(exception.Message).Contains("Malformed placeholder");
+        await Assert.That(exception.Message).Contains($"'{fragment}'");
+        await Assert.That(exception.Line).IsEqualTo(line);
     }
 
-    [Fact]
-    public void Parse_QuotedFilterArgumentWithBraces_IsNotMalformed()
+    [Test]
+    public async Task Parse_QuotedFilterArgumentWithBraces_IsNotMalformed()
     {
         var template = DocumentTemplate.Parse("Ref: {{ reference | default:\"}}\" }} and {single} braces");
 
-        Assert.Contains("Ref: }} and {single} braces", PdfText(template.Render(new { })));
+        await Assert.That(PdfText(template.Render(new { }))).Contains("Ref: }} and {single} braces");
     }
 
-    [Fact]
-    public void Parse_IfBlocksNestedSixtyFourDeep_Render()
+    [Test]
+    public async Task Parse_IfBlocksNestedSixtyFourDeep_Render()
     {
         var template = DocumentTemplate.Parse(NestedIfs(64));
 
-        Assert.Contains("deepest", PdfText(template.Render(new { show = true })));
+        await Assert.That(PdfText(template.Render(new { show = true }))).Contains("deepest");
     }
 
-    [Fact]
-    public void Parse_IfBlocksNestedSixtyFiveDeep_FailNamingTheLine()
+    [Test]
+    public async Task Parse_IfBlocksNestedSixtyFiveDeep_FailNamingTheLine()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse(NestedIfs(65), new TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(NestedIfs(65), new TemplateOptions { Name = "doc.md" }));
 
-        Assert.Contains("nested more than 64", exception.Message);
-        Assert.Equal(66, exception.Line);
+        await Assert.That(exception.Message).Contains("nested more than 64");
+        await Assert.That(exception.Line).IsEqualTo(66);
     }
 
-    [Fact]
+    [Test]
     public void Parse_IfBlocksNestedThousandsDeep_FailWithoutOverflowingTheStack()
     {
-        Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(NestedIfs(100_000)));
+        Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(NestedIfs(100_000)));
     }
 
     /// <summary><paramref name="depth"/> nested <c>:::if</c> blocks after an intro line; the first is on line 2.</summary>
@@ -254,25 +249,24 @@ public sealed class DocumentTemplateTests
         return builder.ToString();
     }
 
-    [Fact]
+    [Test]
     public void Parse_PlaceholderInADirectiveOption_Fails()
     {
-        Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse("Intro\n\n:::paragraph fontSize={{ size }}\ntext\n:::\n"));
+        Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Intro\n\n:::paragraph fontSize={{ size }}\ntext\n:::\n"));
     }
 
-    [Fact]
-    public void Render_ParagraphDirectiveWithOnlyAnEmptyValue_DrawsNothing()
+    [Test]
+    public async Task Render_ParagraphDirectiveWithOnlyAnEmptyValue_DrawsNothing()
     {
         var template = DocumentTemplate.Parse("Intro\n\n:::paragraph\n{{ note }}\n:::\n\nOutro\n");
 
         using var pdf = PdfDocument.Open(template.Render(new { note = "" }));
 
-        Assert.StartsWith("IntroOutro", string.Concat(pdf.GetPage(1).Text.Where(c => !char.IsWhiteSpace(c))), StringComparison.Ordinal);
+        await Assert.That(string.Concat(pdf.GetPage(1).Text.Where(c => !char.IsWhiteSpace(c)))).StartsWith("IntroOutro", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_BreakTagInATableCell_SetsTheCellOnTwoLines()
+    [Test]
+    public async Task Render_BreakTagInATableCell_SetsTheCellOnTwoLines()
     {
         var template = DocumentTemplate.Parse("| Address |\n|---|\n| {{ street }}<br>{{ city }} |\n");
 
@@ -281,38 +275,36 @@ public sealed class DocumentTemplateTests
         var words = pdf.GetPage(1).GetWords().ToList();
         var street = words.First(word => word.Text == "Main");
         var city = words.First(word => word.Text == "Ghent");
-        Assert.True(city.BoundingBox.Bottom < street.BoundingBox.Bottom - 5, "the city is on the line below the street");
+        await Assert.That(city.BoundingBox.Bottom < street.BoundingBox.Bottom - 5).IsTrue().Because("the city is on the line below the street");
     }
 
-    [Fact]
-    public void Parse_ParagraphDirectiveWithoutText_FailsAtItsLine()
+    [Test]
+    public async Task Parse_ParagraphDirectiveWithoutText_FailsAtItsLine()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse("Intro\n\n:::paragraph border=true\n:::\n"));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Intro\n\n:::paragraph border=true\n:::\n"));
 
-        Assert.Contains("needs text", exception.Message);
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Message).Contains("needs text");
+        await Assert.That(exception.Line).IsEqualTo(3);
     }
 
-    [Fact]
-    public void Render_MissingImage_FailsNamingPathLineAndRecord()
+    [Test]
+    public async Task Render_MissingImage_FailsNamingPathLineAndRecord()
     {
         var template = DocumentTemplate.Parse(
             "Intro\n\n:::image path=\"{{ logo }}\" width=2\n:::\n",
             new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([]) });
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(new { logo = "images/logo.png" }, new RenderSettings { RecordId = "INV-7" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { logo = "images/logo.png" }, new RenderSettings { RecordId = "INV-7" }));
 
-        Assert.Contains("images/logo.png", exception.Message);
-        Assert.Contains("was not found", exception.Message);
-        Assert.Contains("'doc.md' at line 3", exception.Message);
-        Assert.Contains("record 'INV-7'", exception.Message);
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Message).Contains("images/logo.png");
+        await Assert.That(exception.Message).Contains("was not found");
+        await Assert.That(exception.Message).Contains("'doc.md' at line 3");
+        await Assert.That(exception.Message).Contains("record 'INV-7'");
+        await Assert.That(exception.Line).IsEqualTo(3);
     }
 
-    [Fact]
-    public void Parse_MissingFontFile_FailsNamingTheFontAndLine()
+    [Test]
+    public async Task Parse_MissingFontFile_FailsNamingTheFontAndLine()
     {
         const string template = """
             ---
@@ -326,17 +318,16 @@ public sealed class DocumentTemplateTests
             Hello
             """;
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse(template, new TemplateOptions { Name = "doc.md", Assets = InMemoryAssetProvider.Empty }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(template, new TemplateOptions { Name = "doc.md", Assets = InMemoryAssetProvider.Empty }));
 
-        var error = Assert.Single(exception.Errors);
-        Assert.Contains("fonts.Brand.regular 'fonts/brand.ttf' was not found", error);
-        Assert.Contains("'doc.md' at line 4", error);
-        Assert.Equal(4, exception.Line);
+        var error = await Assert.That(exception.Errors).HasSingleItem();
+        await Assert.That(error).Contains("fonts.Brand.regular 'fonts/brand.ttf' was not found");
+        await Assert.That(error).Contains("'doc.md' at line 4");
+        await Assert.That(exception.Line).IsEqualTo(4);
     }
 
-    [Fact]
-    public void Render_CharacterOutsideTheBmp_RendersAndExtracts()
+    [Test]
+    public async Task Render_CharacterOutsideTheBmp_RendersAndExtracts()
     {
         var font = new SyntheticTrueTypeFont();
         foreach (var codePoint in " /0123456789AB".Select(character => (int)character).Append(0x1D400))
@@ -361,11 +352,11 @@ public sealed class DocumentTemplateTests
         var bytes = template.Render(new { Symbol = "\U0001D400" });
 
         using var pdf = PdfDocument.Open(bytes);
-        Assert.Contains("A \U0001D400 B", pdf.GetPage(1).Text, StringComparison.Ordinal);
+        await Assert.That(pdf.GetPage(1).Text).Contains("A \U0001D400 B", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_SoftHyphens_AreHiddenInsideALineAndAHyphenAtABreak()
+    [Test]
+    public async Task Render_SoftHyphens_AreHiddenInsideALineAndAHyphenAtABreak()
     {
         // Helvetica at 10 pt: the paragraph's last word only fits on the first line up to its soft hyphen.
         var filler = string.Join(' ', Enumerable.Repeat("wwwww", 12));
@@ -374,52 +365,52 @@ public sealed class DocumentTemplateTests
         using var pdf = PdfDocument.Open(template.Render(new { }));
         var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToList();
 
-        Assert.Contains("Hyphen", words);
-        Assert.Contains("sep-", words);
-        Assert.Contains("aration", words);
-        Assert.DoesNotContain(words, word => word.Contains('\u00AD', StringComparison.Ordinal));
+        await Assert.That(words).Contains("Hyphen");
+        await Assert.That(words).Contains("sep-");
+        await Assert.That(words).Contains("aration");
+        await Assert.That(words).DoesNotContain(word => word.Contains('\u00AD', StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(0x0002, "doesn't permit embedding (OS/2 fsType 0x0002, restricted licence)")]
-    [InlineData(0x0200, "permits embedding only bitmaps (OS/2 fsType 0x0200)")]
-    [InlineData(0x0208, "permits embedding only bitmaps (OS/2 fsType 0x0208)")]
-    public void Parse_FontWhoseLicenceForbidsEmbedding_FailsNamingTheFont(int fsType, string expected)
+    [Test]
+    [Arguments(0x0002, "doesn't permit embedding (OS/2 fsType 0x0002, restricted licence)")]
+    [Arguments(0x0200, "permits embedding only bitmaps (OS/2 fsType 0x0200)")]
+    [Arguments(0x0208, "permits embedding only bitmaps (OS/2 fsType 0x0208)")]
+    public async Task Parse_FontWhoseLicenceForbidsEmbedding_FailsNamingTheFont(int fsType, string expected)
     {
-        var exception = Assert.Throws<DocumentTemplateException>(() => LatoTemplate(LatoWithFsType((ushort)fsType)));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => LatoTemplate(LatoWithFsType((ushort)fsType)));
 
-        Assert.Equal("doc.md", exception.TemplateName);
-        Assert.Equal(4, exception.Line);
-        Assert.Contains(exception.Errors, error => error.StartsWith("fonts.Lato.regular 'Lato-Regular.ttf' " + expected, StringComparison.Ordinal));
+        await Assert.That(exception.TemplateName).IsEqualTo("doc.md");
+        await Assert.That(exception.Line).IsEqualTo(4);
+        await Assert.That(exception.Errors).Contains(error => error.StartsWith("fonts.Lato.regular 'Lato-Regular.ttf' " + expected, StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(0x0000)]
-    [InlineData(0x0004)]
-    [InlineData(0x0008)]
-    [InlineData(0x0006)] // restricted plus preview & print (an old font): the least restrictive bit applies
-    public void Parse_FontWhoseLicenceAllowsEmbedding_IsAccepted(int fsType)
+    [Test]
+    [Arguments(0x0000)]
+    [Arguments(0x0004)]
+    [Arguments(0x0008)]
+    [Arguments(0x0006)] // restricted plus preview & print (an old font): the least restrictive bit applies
+    public async Task Parse_FontWhoseLicenceAllowsEmbedding_IsAccepted(int fsType)
     {
         var template = LatoTemplate(LatoWithFsType((ushort)fsType));
 
         using var pdf = PdfDocument.Open(template.Render(new { }));
-        Assert.Contains("Embedded", pdf.GetPage(1).Text, StringComparison.Ordinal);
+        await Assert.That(pdf.GetPage(1).Text).Contains("Embedded", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_FontThatForbidsSubsetting_EmbedsTheWholeFont()
+    [Test]
+    public async Task Render_FontThatForbidsSubsetting_EmbedsTheWholeFont()
     {
         var lato = LatoWithFsType(0x0100);
 
         var bytes = LatoTemplate(lato).Render(new { });
 
         var text = System.Text.Encoding.Latin1.GetString(bytes);
-        Assert.Contains($"/Length1 {lato.Length}", text, StringComparison.Ordinal);
-        Assert.Contains("/BaseFont /Lato-Regular", text, StringComparison.Ordinal);
-        Assert.DoesNotMatch(@"/BaseFont /[A-Z]{6}\+", text);
+        await Assert.That(text).Contains($"/Length1 {lato.Length}", StringComparison.Ordinal);
+        await Assert.That(text).Contains("/BaseFont /Lato-Regular", StringComparison.Ordinal);
+        await Assert.That(text).DoesNotMatch(@"/BaseFont /[A-Z]{6}\+");
         using var pdf = PdfDocument.Open(bytes);
-        Assert.Contains("Embedded", pdf.GetPage(1).Text, StringComparison.Ordinal);
-        Assert.Equal(bytes, LatoTemplate(lato).Render(new { }));
+        await Assert.That(pdf.GetPage(1).Text).Contains("Embedded", StringComparison.Ordinal);
+        await Assert.That(LatoTemplate(lato).Render(new { })).IsEquivalentTo(bytes, CollectionOrdering.Matching);
     }
 
     // Lato-Regular with its OS/2 fsType patched (the table checksum isn't checked by readers that matter here).
@@ -447,8 +438,8 @@ public sealed class DocumentTemplateTests
             new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("Lato-Regular.ttf", lato)]) });
     }
 
-    [Fact]
-    public void Render_FontDamagedWhereOnlyEmbeddingReadsIt_FailsAsATemplateErrorNamingTheFont()
+    [Test]
+    public async Task Render_FontDamagedWhereOnlyEmbeddingReadsIt_FailsAsATemplateErrorNamingTheFont()
     {
         // The composite glyph for 'X' refers to a glyph the font doesn't have: metrics are fine, subsetting is not.
         var font = new SyntheticTrueTypeFont();
@@ -472,176 +463,174 @@ public sealed class DocumentTemplateTests
             """,
             new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("brand.ttf", font.Build())]) });
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { }));
 
-        Assert.Equal("doc.md", exception.TemplateName);
-        Assert.Contains("Font Brand (brand.ttf) is not a readable TrueType font", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("refers to glyph 999", exception.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Rendering failed", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.TemplateName).IsEqualTo("doc.md");
+        await Assert.That(exception.Message).Contains("Font Brand (brand.ttf) is not a readable TrueType font", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("refers to glyph 999", StringComparison.Ordinal);
+        await Assert.That(exception.Message).DoesNotContain("Rendering failed", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_LayoutError_FailsNamingTemplateLineAndRecord()
+    [Test]
+    public async Task Render_LayoutError_FailsNamingTemplateLineAndRecord()
     {
         var template = DocumentTemplate.Parse(
             "Intro\n\n:::table rowsFrom=rows\n| A |\n|---|\n| {{ text }} |\n:::\n",
             new TemplateOptions { Name = "doc.md" });
         var text = string.Join(' ', Enumerable.Repeat("abcdefghij", 8000));
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { rows = new[] { new { text } } }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { rows = new[] { new { text } } }));
 
-        Assert.Contains("does not fit", exception.Message);
-        Assert.Contains("'doc.md' at line 3", exception.Message);
-        Assert.Contains("record 1", exception.Message);
+        await Assert.That(exception.Message).Contains("does not fit");
+        await Assert.That(exception.Message).Contains("'doc.md' at line 3");
+        await Assert.That(exception.Message).Contains("record 1");
     }
 
-    [Fact]
-    public void Render_RecordPrefixInATableCell_ReadsTheRecordNotTheRow()
+    [Test]
+    public async Task Render_RecordPrefixInATableCell_ReadsTheRecordNotTheRow()
     {
         var template = DocumentTemplate.Parse(
             ":::table rowsFrom=items\n| Row | Record |\n|---|---|\n| row={{ total }} | record={{ record.total }} |\n:::\n");
 
         var text = PdfText(template.Render(new { total = 99, items = new[] { new { total = 1 } } }));
 
-        Assert.Contains("row=1", text);
-        Assert.Contains("record=99", text);
+        await Assert.That(text).Contains("row=1");
+        await Assert.That(text).Contains("record=99");
     }
 
-    [Fact]
-    public void Render_RecordThatIsNotAnObject_FailsNamingTemplateAndRecord()
+    [Test]
+    public async Task Render_RecordThatIsNotAnObject_FailsNamingTemplateAndRecord()
     {
         var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(new[] { 1, 2 }, new RenderSettings { RecordId = "INV-7" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new[] { 1, 2 }, new RenderSettings { RecordId = "INV-7" }));
 
-        Assert.Contains("must be a JSON object", exception.Message);
-        Assert.Contains("'doc.md'", exception.Message);
-        Assert.Equal("doc.md", exception.TemplateName);
-        Assert.Equal("'INV-7'", exception.Record);
+        await Assert.That(exception.Message).Contains("must be a JSON object");
+        await Assert.That(exception.Message).Contains("'doc.md'");
+        await Assert.That(exception.TemplateName).IsEqualTo("doc.md");
+        await Assert.That(exception.Record).IsEqualTo("'INV-7'");
     }
 
-    [Fact]
-    public void Validate_RecordThatIsNotAnObject_IsReportedForThatRecord()
+    [Test]
+    public async Task Validate_RecordThatIsNotAnObject_IsReportedForThatRecord()
     {
         var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
 
         var result = template.Validate([new { }, 5]);
 
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("record 2", error, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("must be a JSON object", error);
+        var error = await Assert.That(result.Errors).HasSingleItem();
+        await Assert.That(error).Contains("record 2", StringComparison.OrdinalIgnoreCase);
+        await Assert.That(error).Contains("must be a JSON object");
     }
 
-    [Fact]
-    public void Validate_NullRecord_IsReportedForThatRecord()
+    [Test]
+    public async Task Validate_NullRecord_IsReportedForThatRecord()
     {
         var template = DocumentTemplate.Parse("Total: {{ total }}", new TemplateOptions { Name = "doc.md" });
 
         var result = template.Validate([new { other = 1 }, null!]);
 
-        Assert.Equal(2, result.Errors.Count);
-        Assert.Contains("record 1", result.Errors[0], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Record 2", result.Errors[1]);
-        Assert.Contains("is null", result.Errors[1]);
+        await Assert.That(result.Errors.Count).IsEqualTo(2);
+        await Assert.That(result.Errors[0]).Contains("record 1", StringComparison.OrdinalIgnoreCase);
+        await Assert.That(result.Errors[1]).Contains("Record 2");
+        await Assert.That(result.Errors[1]).Contains("is null");
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("  \n\n ")]
-    public void Parse_EmptyTemplate_FailsNamingTheTemplate(string markdown)
+    [Test]
+    [Arguments("")]
+    [Arguments("  \n\n ")]
+    public async Task Parse_EmptyTemplate_FailsNamingTheTemplate(string markdown)
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "doc.md" }));
 
-        Assert.Contains("empty", exception.Message);
-        Assert.Equal("doc.md", exception.TemplateName);
-        Assert.Equal(1, exception.Line);
+        await Assert.That(exception.Message).Contains("empty");
+        await Assert.That(exception.TemplateName).IsEqualTo("doc.md");
+        await Assert.That(exception.Line).IsEqualTo(1);
     }
 
-    [Fact]
-    public void Render_RecordThatCantBeSerialised_FailsNamingTemplateAndRecord()
+    [Test]
+    public async Task Render_RecordThatCantBeSerialised_FailsNamingTemplateAndRecord()
     {
         var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
         var cyclic = new CyclicRecord();
         cyclic.Self = cyclic;
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(cyclic));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(cyclic));
 
-        Assert.Contains("can't be serialised", exception.Message);
-        Assert.Equal("1", exception.Record);
-        Assert.IsType<JsonException>(exception.InnerException);
+        await Assert.That(exception.Message).Contains("can't be serialised");
+        await Assert.That(exception.Record).IsEqualTo("1");
+        await Assert.That(exception.InnerException).IsTypeOf<JsonException>();
     }
 
-    [Fact]
-    public void Validate_RecordThatCantBeSerialised_IsReportedForThatRecord()
+    [Test]
+    public async Task Validate_RecordThatCantBeSerialised_IsReportedForThatRecord()
     {
         var template = DocumentTemplate.Parse("Hello", new TemplateOptions { Name = "doc.md" });
 
         var result = template.Validate([new { }, new { pointer = typeof(string) }]);
 
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("record 2", error, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("can't be serialised", error);
+        var error = await Assert.That(result.Errors).HasSingleItem();
+        await Assert.That(error).Contains("record 2", StringComparison.OrdinalIgnoreCase);
+        await Assert.That(error).Contains("can't be serialised");
     }
 
-    [Fact]
-    public void Render_AssetProviderThrowingWhileValidatingImages_FailsNamingLineAndRecord()
+    [Test]
+    public async Task Render_AssetProviderThrowingWhileValidatingImages_FailsNamingLineAndRecord()
     {
         var template = DocumentTemplate.Parse(
             "Intro\n\n:::image path=\"logo.png\" width=2\n:::\n",
             new TemplateOptions { Name = "doc.md", Assets = new ThrowingAssetProvider(failingOpen: 1) });
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { }));
 
-        Assert.Equal(3, exception.Line);
-        Assert.Equal("1", exception.Record);
-        Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
+        await Assert.That(exception.Line).IsEqualTo(3);
+        await Assert.That(exception.Record).IsEqualTo("1");
+        await Assert.That(exception.InnerException).IsTypeOf<UnauthorizedAccessException>();
     }
 
-    [Fact]
-    public void Parse_AssetProviderThrowingForAFont_FailsNamingTheFontAndLine()
+    [Test]
+    public async Task Parse_AssetProviderThrowingForAFont_FailsNamingTheFontAndLine()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(
             "---\nfonts:\n  Brand:\n    regular: fonts/brand.ttf\n---\n\nHello",
             new TemplateOptions { Name = "doc.md", Assets = new ThrowingAssetProvider(failingOpen: 1) }));
 
-        Assert.Contains("fonts.Brand.regular 'fonts/brand.ttf' can't be read", exception.Message);
-        Assert.Equal(4, exception.Line);
+        await Assert.That(exception.Message).Contains("fonts.Brand.regular 'fonts/brand.ttf' can't be read");
+        await Assert.That(exception.Line).IsEqualTo(4);
     }
 
-    [Fact]
-    public void Render_UnexpectedRendererException_FailsNamingTemplateAndRecord()
+    [Test]
+    public async Task Render_UnexpectedRendererException_FailsNamingTemplateAndRecord()
     {
         var template = DocumentTemplate.Parse(
             "Intro\n\n:::image path=\"logo.png\" width=2\n:::\n",
             new TemplateOptions { Name = "doc.md", Assets = new ThrowingAssetProvider(failingOpen: 2) });
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { }));
 
-        Assert.Equal("doc.md", exception.TemplateName);
-        Assert.Equal("1", exception.Record);
-        Assert.Contains("'doc.md'", exception.Message);
-        Assert.IsType<UnauthorizedAccessException>(exception.InnerException);
+        await Assert.That(exception.TemplateName).IsEqualTo("doc.md");
+        await Assert.That(exception.Record).IsEqualTo("1");
+        await Assert.That(exception.Message).Contains("'doc.md'");
+        await Assert.That(exception.InnerException).IsTypeOf<UnauthorizedAccessException>();
     }
 
-    [Fact]
-    public void Validate_SampleRecords_ReportsEveryFailingRecord()
+    [Test]
+    public async Task Validate_SampleRecords_ReportsEveryFailingRecord()
     {
         var template = DocumentTemplate.Parse("Total: {{ total | number:2 }}", new TemplateOptions { Name = "doc.md" });
 
         var result = template.Validate([new { total = 1 }, new { other = 2 }, new { total = "abc" }]);
 
-        Assert.False(result.IsValid);
-        Assert.Equal(2, result.Errors.Count);
-        Assert.Contains("record 2", result.Errors[0]);
-        Assert.Contains("record 3", result.Errors[1]);
-        Assert.True(template.Validate([new { total = 1 }]).IsValid);
-        Assert.True(template.Validate().IsValid);
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors.Count).IsEqualTo(2);
+        await Assert.That(result.Errors[0]).Contains("record 2");
+        await Assert.That(result.Errors[1]).Contains("record 3");
+        await Assert.That(template.Validate([new { total = 1 }]).IsValid).IsTrue();
+        await Assert.That(template.Validate().IsValid).IsTrue();
     }
 
-    [Fact]
-    public void Load_ReadsTheFile_AndResolvesAssetsInItsDirectory()
+    [Test]
+    public async Task Load_ReadsTheFile_AndResolvesAssetsInItsDirectory()
     {
         using var scope = new TempDirectory();
         File.WriteAllBytes(Path.Combine(scope.Path, "logo.png"), TestPng.Build(4, 4, 8, 0, (x, y) => x * 60));
@@ -650,26 +639,26 @@ public sealed class DocumentTemplateTests
 
         var template = DocumentTemplate.Load(path);
 
-        Assert.Equal("letter.md", template.Name);
+        await Assert.That(template.Name).IsEqualTo("letter.md");
         using var pdf = PdfDocument.Open(template.Render(new { name = "Alice" }));
-        Assert.Single(pdf.GetPage(1).GetImages());
-        Assert.Contains("Hello Alice", pdf.GetPage(1).Text);
+        await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
+        await Assert.That(pdf.GetPage(1).Text).Contains("Hello Alice");
     }
 
-    [Fact]
+    [Test]
     public async Task LoadAsync_ReadsTheFile()
     {
         using var scope = new TempDirectory();
         var path = Path.Combine(scope.Path, "letter.md");
-        await File.WriteAllTextAsync(path, "Hello {{ name }}\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(path, "Hello {{ name }}\n", TestContext.Current!.Execution.CancellationToken);
 
-        var template = await DocumentTemplate.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        var template = await DocumentTemplate.LoadAsync(path, cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Contains("Hello Bob", PdfText(template.Render(new { name = "Bob" })));
+        await Assert.That(PdfText(template.Render(new { name = "Bob" }))).Contains("Hello Bob");
     }
 
-    [Fact]
-    public void Load_ImageOutsideTheTemplateDirectory_IsNotRead()
+    [Test]
+    public async Task Load_ImageOutsideTheTemplateDirectory_IsNotRead()
     {
         using var scope = new TempDirectory();
         var templates = Directory.CreateDirectory(Path.Combine(scope.Path, "templates")).FullName;
@@ -679,39 +668,41 @@ public sealed class DocumentTemplateTests
 
         var template = DocumentTemplate.Load(path);
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { image = "../secret.png" }));
-        Assert.Contains("../secret.png", exception.Message);
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { image = "../secret.png" }));
+        await Assert.That(exception.Message).Contains("../secret.png");
     }
 
-    [Fact]
-    public void FromResource_ReadsTheTemplateAndItsFontsFromTheAssembly()
+    [Test]
+    public async Task FromResource_ReadsTheTemplateAndItsFontsFromTheAssembly()
     {
         var template = DocumentTemplate.FromResource(typeof(DocumentTemplateTests).Assembly, "EmbeddedQuote.md");
 
-        Assert.Equal("EmbeddedQuote.md", template.Name);
-        Assert.IsType<EmbeddedResourceAssetProvider>(template.Assets);
+        await Assert.That(template.Name).IsEqualTo("EmbeddedQuote.md");
+        await Assert.That(template.Assets).IsTypeOf<EmbeddedResourceAssetProvider>();
         var bytes = template.Render(new { number = "Q-42", total = 1234.5m });
 
         using var pdf = PdfDocument.Open(bytes);
         var page = pdf.GetPage(1);
-        Assert.Contains("Quote Q-42", page.Text);
-        Assert.Contains("€ 1.234,50", page.Text);
-        Assert.All(page.Letters, letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
-        Assert.True(bytes.AsSpan().IndexOf("/FontFile2"u8) >= 0, "The TrueType font is not embedded.");
+        await Assert.That(page.Text).Contains("Quote Q-42");
+        await Assert.That(page.Text).Contains("€ 1.234,50");
+        foreach (var letter in page.Letters)
+        {
+            await Assert.That(letter.FontName).Contains("Lato", StringComparison.Ordinal);
+        }
+        await Assert.That(bytes.AsSpan().IndexOf("/FontFile2"u8) >= 0).IsTrue().Because("The TrueType font is not embedded.");
     }
 
-    [Fact]
+    [Test]
     public void FromResource_UnknownName_Fails()
     {
-        Assert.Throws<FileNotFoundException>(
-            () => DocumentTemplate.FromResource(typeof(DocumentTemplateTests).Assembly, "Missing.md"));
+        Assert.ThrowsExactly<FileNotFoundException>(() => DocumentTemplate.FromResource(typeof(DocumentTemplateTests).Assembly, "Missing.md"));
     }
 
-    [Fact]
-    public void Culture_DefaultsToInvariant_AndFollowsTheFrontMatter()
+    [Test]
+    public async Task Culture_DefaultsToInvariant_AndFollowsTheFrontMatter()
     {
-        Assert.Same(CultureInfo.InvariantCulture, DocumentTemplate.Parse("Hello").Culture);
-        Assert.Equal("nl-BE", DocumentTemplate.Parse("---\nculture: nl-BE\n---\n\nHello").Culture.Name);
+        await Assert.That(DocumentTemplate.Parse("Hello").Culture).IsSameReferenceAs(CultureInfo.InvariantCulture);
+        await Assert.That(DocumentTemplate.Parse("---\nculture: nl-BE\n---\n\nHello").Culture.Name).IsEqualTo("nl-BE");
     }
 
     private static JsonElement Quote(string number, string customer)

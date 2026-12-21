@@ -14,25 +14,25 @@ namespace Net.Code.Pdf.UnitTests;
 /// </summary>
 public class TemplateRenderingIntegrationTests
 {
-    [Fact]
-    public void Render_InvoiceExample_ProducesReadablePdf()
+    [Test]
+    public async Task Render_InvoiceExample_ProducesReadablePdf()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
 
         var result = RenderInvoice(output);
 
-        Assert.Equal([output], result.WrittenFiles);
+        await Assert.That(result.WrittenFiles).IsEquivalentTo([output], CollectionOrdering.Matching);
         using var pdf = PdfDocument.Open(output);
         var text = pdf.GetPage(1).Text;
-        Assert.Contains("Factuur INV-2026-001", text);
-        Assert.Contains("Starterskit", text);
-        Assert.Contains("Contoso Ltd - BE0123.456.789", text);
-        Assert.Contains("Pagina 1 van 1", text);
+        await Assert.That(text).Contains("Factuur INV-2026-001");
+        await Assert.That(text).Contains("Starterskit");
+        await Assert.That(text).Contains("Contoso Ltd - BE0123.456.789");
+        await Assert.That(text).Contains("Pagina 1 van 1");
     }
 
-    [Fact]
-    public void Render_InvoiceExample_TextReadsBackWithSpaces()
+    [Test]
+    public async Task Render_InvoiceExample_TextReadsBackWithSpaces()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -40,11 +40,11 @@ public class TemplateRenderingIntegrationTests
         RenderInvoice(output);
 
         using var pdf = PdfDocument.Open(output);
-        Assert.Contains("Bedankt voor uw vertrouwen.", pdf.GetPage(1).Text);
+        await Assert.That(pdf.GetPage(1).Text).Contains("Bedankt voor uw vertrouwen.");
     }
 
-    [Fact]
-    public void Render_InvoiceExample_FormatsValuesInDutchAndShowsTheTotals()
+    [Test]
+    public async Task Render_InvoiceExample_FormatsValuesInDutchAndShowsTheTotals()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -53,15 +53,15 @@ public class TemplateRenderingIntegrationTests
 
         using var pdf = PdfDocument.Open(output);
         var text = string.Join(' ', pdf.GetPage(1).GetWords().Select(word => word.Text)).Replace('\u00A0', ' ');
-        Assert.Contains("Factuurdatum: 10 februari 2026", text);
-        Assert.Contains("Starterskit 2 € 49,99 21% € 99,98", text);
-        Assert.Contains("Subtotaal € 118,98 Btw € 24,99 Totaal € 143,97", text);
-        Assert.Contains("Uw referentie: PO-782", text);
-        Assert.Equal("Factuur INV-2026-001", pdf.Information.Title);
+        await Assert.That(text).Contains("Factuurdatum: 10 februari 2026");
+        await Assert.That(text).Contains("Starterskit 2 € 49,99 21% € 99,98");
+        await Assert.That(text).Contains("Subtotaal € 118,98 Btw € 24,99 Totaal € 143,97");
+        await Assert.That(text).Contains("Uw referentie: PO-782");
+        await Assert.That(pdf.Information.Title).IsEqualTo("Factuur INV-2026-001");
     }
 
-    [Fact]
-    public void Render_InvoiceExample_WithTheLibraryApi_MatchesTheCli()
+    [Test]
+    public async Task Render_InvoiceExample_WithTheLibraryApi_MatchesTheCli()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -75,11 +75,11 @@ public class TemplateRenderingIntegrationTests
             });
         var record = LoadJson(ExamplePath("invoices", "data", "invoices.single.json"))[0];
 
-        Assert.Equal(File.ReadAllBytes(output), template.Render(record));
+        await Assert.That(template.Render(record)).IsEquivalentTo(File.ReadAllBytes(output), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_InvoiceExampleTwice_GivesByteIdenticalFiles()
+    [Test]
+    public async Task Render_InvoiceExampleTwice_GivesByteIdenticalFiles()
     {
         using var scope = new TempDirectory();
         var first = Path.Combine(scope.Path, "first.pdf");
@@ -88,15 +88,15 @@ public class TemplateRenderingIntegrationTests
         RenderInvoice(first);
         RenderInvoice(second);
 
-        Assert.Equal(File.ReadAllBytes(first), File.ReadAllBytes(second));
+        await Assert.That(File.ReadAllBytes(second)).IsEquivalentTo(File.ReadAllBytes(first), CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("lato", "Lato")]
-    [InlineData("helvetica", "Helvetica")]
-    [InlineData("times", "Times")]
-    [InlineData("courier", "Courier")]
-    public void Render_TypographyExample_FlowsOverPagesWithoutAHeadingAtThePageBottom(string template, string font)
+    [Test]
+    [Arguments("lato", "Lato")]
+    [Arguments("helvetica", "Helvetica")]
+    [Arguments("times", "Times")]
+    [Arguments("courier", "Courier")]
+    public async Task Render_TypographyExample_FlowsOverPagesWithoutAHeadingAtThePageBottom(string template, string font)
     {
         using var scope = new TempDirectory();
         var templatePath = ExamplePath("typography", "templates", $"typography-{template}.md");
@@ -107,18 +107,20 @@ public class TemplateRenderingIntegrationTests
             TemplateContent: content,
             TemplateName: templatePath,
             Records: LoadJson(ExamplePath("typography", "data", "sample.json")),
-            OutputPath: output), TestContext.Current.CancellationToken);
+            OutputPath: output), TestContext.Current!.Execution.CancellationToken);
 
         var headings = content.Split('\n')
             .Where(line => line.StartsWith('#'))
             .Select(line => line.TrimStart('#').Trim())
             .ToHashSet(StringComparer.Ordinal);
         using var pdf = PdfDocument.Open(output);
-        Assert.True(pdf.NumberOfPages >= 2, "The sample should flow over more than one page.");
+        await Assert.That(pdf.NumberOfPages >= 2).IsTrue().Because("The sample should flow over more than one page.");
         foreach (var page in pdf.GetPages())
         {
-            Assert.All(page.Letters.Where(letter => !string.IsNullOrWhiteSpace(letter.Value)),
-                letter => Assert.Contains(font, letter.FontName, StringComparison.Ordinal));
+            foreach (var letter in page.Letters.Where(letter => !string.IsNullOrWhiteSpace(letter.Value)))
+            {
+                await Assert.That(letter.FontName).Contains(font, StringComparison.Ordinal);
+            }
             // Lines top to bottom: the header first, the footer and page number line last.
             var lines = page.GetWords()
                 .GroupBy(word => Math.Round(word.BoundingBox.Bottom))
@@ -126,12 +128,12 @@ public class TemplateRenderingIntegrationTests
                 .Select(line => string.Join(" ", line.OrderBy(word => word.BoundingBox.Left).Select(word => word.Text)))
                 .ToList();
             var lastBodyLine = lines[^3];
-            Assert.DoesNotContain(lastBodyLine, headings);
+            await Assert.That(headings).DoesNotContain(lastBodyLine);
         }
     }
 
-    [Fact]
-    public void Render_MarkdownExample_SetsCodeInTheMonospaceFont_AndLinksEveryLink()
+    [Test]
+    public async Task Render_MarkdownExample_SetsCodeInTheMonospaceFont_AndLinksEveryLink()
     {
         using var scope = new TempDirectory();
         var templatePath = ExamplePath("markdown", "templates", "release-note.md");
@@ -142,30 +144,28 @@ public class TemplateRenderingIntegrationTests
             TemplateName: templatePath,
             Records: LoadJson(ExamplePath("markdown", "data", "release.json")),
             OutputPath: output,
-            Conformance: PdfConformance.PdfA2B), TestContext.Current.CancellationToken);
+            Conformance: PdfConformance.PdfA2B), TestContext.Current!.Execution.CancellationToken);
 
         using var pdf = PdfDocument.Open(output);
-        var page = Assert.Single(pdf.GetPages());
+        var page = await Assert.That(pdf.GetPages()).HasSingleItem();
         var words = page.GetWords().ToArray();
         string FontOf(string text) => words.First(word => word.Text == text).Letters[0].FontName ?? string.Empty;
-        Assert.Contains("JetBrainsMono", FontOf("sync.retry,"), StringComparison.Ordinal);
-        Assert.Contains("JetBrainsMono", FontOf("--verbose"), StringComparison.Ordinal);
-        Assert.Contains("Lato-Bold", FontOf("Upgrade"), StringComparison.Ordinal);
-        Assert.Contains("Lato-Italic", FontOf("Offline"), StringComparison.Ordinal);
-        Assert.Contains("•", page.Text, StringComparison.Ordinal);
-        Assert.Contains("–", page.Text, StringComparison.Ordinal);
+        await Assert.That(FontOf("sync.retry,")).Contains("JetBrainsMono", StringComparison.Ordinal);
+        await Assert.That(FontOf("--verbose")).Contains("JetBrainsMono", StringComparison.Ordinal);
+        await Assert.That(FontOf("Upgrade")).Contains("Lato-Bold", StringComparison.Ordinal);
+        await Assert.That(FontOf("Offline")).Contains("Lato-Italic", StringComparison.Ordinal);
+        await Assert.That(page.Text).Contains("•", StringComparison.Ordinal);
+        await Assert.That(page.Text).Contains("–", StringComparison.Ordinal);
 
         var links = page.GetAnnotations()
             .Select(annotation => (annotation.Action as UglyToad.PdfPig.Actions.UriAction)?.Uri)
             .OfType<string>()
             .ToArray();
-        Assert.Equal(
-            [
+        await Assert.That(links).IsEquivalentTo([
                 "https://example.com/releases/2.4.0", "https://example.com/issues/412", "https://example.com/issues/398",
                 "https://example.com/issues/405", "https://example.com/issues/421", "mailto:support@example.com",
                 "https://example.com/docs/sync",
-            ],
-            links);
+            ], CollectionOrdering.Matching);
     }
 
     private static RenderResult RenderInvoice(string output)

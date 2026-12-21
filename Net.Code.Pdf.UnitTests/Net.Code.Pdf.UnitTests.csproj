@@ -7,7 +7,7 @@
   <ItemGroup>
     <!-- PdfPig reads the rendered PDFs back as an independent reader. -->
     <PackageReference Include="PdfPig" />
-    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="TUnit" />
   </ItemGroup>
 
   <ItemGroup>
@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
+    <Using Include="TUnit.Assertions.Enums" />
   </ItemGroup>
 
   <!-- A template and its font as embedded resources, for DocumentTemplate.FromResource. -->

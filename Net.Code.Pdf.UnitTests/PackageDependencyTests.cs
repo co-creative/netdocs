@@ -9,20 +9,20 @@ namespace Net.Code.Pdf.UnitTests;
 /// </summary>
 public sealed class PackageDependencyTests
 {
-    [Fact]
-    public void TemplatingAssembly_ReferencesNoPdfLibrary()
+    [Test]
+    public async Task TemplatingAssembly_ReferencesNoPdfLibrary()
     {
         var references = typeof(DocumentTemplate).Assembly.GetReferencedAssemblies().Select(name => name.Name ?? string.Empty);
 
-        Assert.DoesNotContain(references, name => name.StartsWith("UglyToad", StringComparison.OrdinalIgnoreCase) ||
+        await Assert.That(references).DoesNotContain(name => name.StartsWith("UglyToad", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("PdfSharp", StringComparison.OrdinalIgnoreCase) || name.Contains("iText", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void TemplatingProject_HasNoPackageReferences()
+    [Test]
+    public async Task TemplatingProject_HasNoPackageReferences()
     {
         var project = XDocument.Load(TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Templating", "Net.Code.Pdf.Templating.csproj"));
 
-        Assert.Empty(project.Descendants("PackageReference"));
+        await Assert.That(project.Descendants("PackageReference")).IsEmpty();
     }
 }

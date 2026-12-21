@@ -13,49 +13,49 @@ public sealed class TemplateDiagnosticsCommandTests
 
     // ---- template validate ----
 
-    [Fact]
-    public void Validate_TemplateWithAWarning_PrintsValidThenTheWarning_AndExitsZero()
+    [Test]
+    public async Task Validate_TemplateWithAWarning_PrintsValidThenTheWarning_AndExitsZero()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", WarningTemplate);
 
         var run = Run("template", "validate", "--template", template);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         var valid = run.Output.IndexOf("Template is valid.", StringComparison.Ordinal);
         var warning = run.Output.IndexOf("line 4: SETEXT_HEADING", StringComparison.Ordinal);
-        Assert.True(valid >= 0 && warning > valid, run.Output);
+        await Assert.That(valid >= 0 && warning > valid).IsTrue().Because(run.Output);
     }
 
-    [Fact]
-    public void Validate_WarningsAsErrors_PrintsTheWarning_AndExitsOne()
+    [Test]
+    public async Task Validate_WarningsAsErrors_PrintsTheWarning_AndExitsOne()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", WarningTemplate);
 
         var run = Run("template", "validate", "--template", template, "--warnings-as-errors");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("--warnings-as-errors", run.Error, StringComparison.Ordinal);
-        Assert.Contains("line 4: SETEXT_HEADING", run.Error, StringComparison.Ordinal);
-        Assert.DoesNotContain("Template is valid.", run.Output, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("--warnings-as-errors", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("line 4: SETEXT_HEADING", StringComparison.Ordinal);
+        await Assert.That(run.Output).DoesNotContain("Template is valid.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Validate_WarningsAsErrors_WithoutWarnings_ExitsZero()
+    [Test]
+    public async Task Validate_WarningsAsErrors_WithoutWarnings_ExitsZero()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", "# Quote\n\nThanks.\n");
 
         var run = Run("template", "validate", "--template", template, "--warnings-as-errors");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal("Template is valid.", run.Output.Trim());
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output.Trim()).IsEqualTo("Template is valid.");
     }
 
-    [Fact]
-    public void Validate_ErrorsAndWarnings_PrintsBoth_AndExitsOne()
+    [Test]
+    public async Task Validate_ErrorsAndWarnings_PrintsBoth_AndExitsOne()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", WarningTemplate + "\n{{ missing }}\n");
@@ -63,29 +63,29 @@ public sealed class TemplateDiagnosticsCommandTests
 
         var run = Run("template", "validate", "--template", template, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("missing", run.Error, StringComparison.Ordinal);
-        Assert.Contains("SETEXT_HEADING", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("missing", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("SETEXT_HEADING", StringComparison.Ordinal);
     }
 
-    public static TheoryData<string> ExampleTemplates() => TemplateWarningTests.ExampleTemplates();
+    public static IEnumerable<string> ExampleTemplates() => TemplateWarningTests.ExampleTemplates();
 
     // The repository's own templates stay warning-free (design: checked with --warnings-as-errors).
-    [Theory]
-    [MemberData(nameof(ExampleTemplates))]
-    public void Validate_EveryExampleTemplate_PassesWithWarningsAsErrors(string template)
+    [Test]
+    [MethodDataSource(nameof(ExampleTemplates))]
+    public async Task Validate_EveryExampleTemplate_PassesWithWarningsAsErrors(string template)
     {
         var path = TemplateRenderingIntegrationTests.ExamplePath([.. template.Split('/')]);
 
         var run = Run("template", "validate", "--template", path, "--warnings-as-errors");
 
-        Assert.True(run.ExitCode == 0, run.Error);
+        await Assert.That(run.ExitCode == 0).IsTrue().Because(run.Error);
     }
 
     // ---- template render ----
 
-    [Fact]
-    public void Render_TemplateWithAWarning_PrintsItOnStderrOncePerRun_AndRenders()
+    [Test]
+    public async Task Render_TemplateWithAWarning_PrintsItOnStderrOncePerRun_AndRenders()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", WarningTemplate);
@@ -94,14 +94,14 @@ public sealed class TemplateDiagnosticsCommandTests
 
         var run = Run("template", "render", "--template", template, "--data", data, "--output", output, "--name", "{id}.pdf");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Single(run.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries), line => line.Contains("SETEXT_HEADING", StringComparison.Ordinal));
-        Assert.Contains("quote.md line 4: SETEXT_HEADING", run.Error, StringComparison.Ordinal);
-        Assert.Equal(3, Directory.GetFiles(output, "*.pdf").Length);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries)).HasSingleItem(line => line.Contains("SETEXT_HEADING", StringComparison.Ordinal));
+        await Assert.That(run.Error).Contains("quote.md line 4: SETEXT_HEADING", StringComparison.Ordinal);
+        await Assert.That(Directory.GetFiles(output, "*.pdf").Length).IsEqualTo(3);
     }
 
-    [Fact]
-    public void Render_TemplateWithoutWarnings_WritesNothingOnStderr()
+    [Test]
+    public async Task Render_TemplateWithoutWarnings_WritesNothingOnStderr()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", "# Quote\n");
@@ -109,31 +109,31 @@ public sealed class TemplateDiagnosticsCommandTests
 
         var run = Run("template", "render", "--template", template, "--data", data, "--output", Path.Combine(scope.Path, "quote.pdf"));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
     }
 
     // ---- template explain ----
 
-    [Fact]
-    public void Explain_DashedLineUnderText_ShowsALevelTwoHeadingAndTheWarning()
+    [Test]
+    public async Task Explain_DashedLineUnderText_ShowsALevelTwoHeadingAndTheWarning()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", WarningTemplate);
 
         var run = Run("template", "explain", "--template", template);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         var lines = run.Output.ReplaceLineEndings("\n").Split('\n');
-        Assert.Contains(lines, line => line.StartsWith("1  heading 1", StringComparison.Ordinal) && line.EndsWith("Quote", StringComparison.Ordinal));
-        Assert.Contains(lines, line => line.StartsWith("3  heading 2", StringComparison.Ordinal) && line.Contains("Total due", StringComparison.Ordinal) && line.EndsWith("warning SETEXT_HEADING", StringComparison.Ordinal));
-        Assert.Contains(lines, line => line.StartsWith("6  paragraph", StringComparison.Ordinal));
-        Assert.Contains(lines, line => line.StartsWith("- line 4: SETEXT_HEADING", StringComparison.Ordinal));
+        await Assert.That(lines).Contains(line => line.StartsWith("1  heading 1", StringComparison.Ordinal) && line.EndsWith("Quote", StringComparison.Ordinal));
+        await Assert.That(lines).Contains(line => line.StartsWith("3  heading 2", StringComparison.Ordinal) && line.Contains("Total due", StringComparison.Ordinal) && line.EndsWith("warning SETEXT_HEADING", StringComparison.Ordinal));
+        await Assert.That(lines).Contains(line => line.StartsWith("6  paragraph", StringComparison.Ordinal));
+        await Assert.That(lines).Contains(line => line.StartsWith("- line 4: SETEXT_HEADING", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Explain_ShowsEveryKindOfBlock_IndentedByNesting()
+    [Test]
+    public async Task Explain_ShowsEveryKindOfBlock_IndentedByNesting()
     {
         using var scope = new TempDirectory();
         var template = Write(
@@ -184,7 +184,7 @@ public sealed class TemplateDiagnosticsCommandTests
 
         var run = Run("template", "explain", "--template", template);
 
-        Assert.True(run.ExitCode == 0, run.Error);
+        await Assert.That(run.ExitCode == 0).IsTrue().Because(run.Error);
         string[] expected =
         [
             " 4  paragraph",
@@ -210,31 +210,31 @@ public sealed class TemplateDiagnosticsCommandTests
             string.Empty,
             "No warnings.",
         ];
-        Assert.Equal(expected, run.Output.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n'));
+        await Assert.That(run.Output.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Explain_TemplateThatDoesntParse_ExitsOneWithTheError()
+    [Test]
+    public async Task Explain_TemplateThatDoesntParse_ExitsOneWithTheError()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "bad.md", ":::banner\nText\n:::\n");
 
         var run = Run("template", "explain", "--template", template);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Unsupported directive 'banner'", run.Error, StringComparison.Ordinal);
-        Assert.Empty(run.Output);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Unsupported directive 'banner'", StringComparison.Ordinal);
+        await Assert.That(run.Output).IsEmpty();
     }
 
-    [Fact]
-    public void Explain_MissingTemplate_ExitsOne()
+    [Test]
+    public async Task Explain_MissingTemplate_ExitsOne()
     {
         using var scope = new TempDirectory();
 
         var run = Run("template", "explain", "--template", Path.Combine(scope.Path, "missing.md"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.NotEmpty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsNotEmpty();
     }
 
     private static string Write(TempDirectory scope, string name, string content)

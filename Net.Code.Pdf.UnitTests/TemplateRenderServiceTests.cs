@@ -196,8 +196,8 @@ public class TemplateRenderServiceTests
         :::
         """;
 
-    [Fact]
-    public void Render_SingleRecord_WritesOnePdfWithoutDiskIo()
+    [Test]
+    public async Task Render_SingleRecord_WritesOnePdfWithoutDiskIo()
     {
         var renderer = new StubRenderer();
         var fileSystem = new InMemoryTemplateFileSystem(Root);
@@ -219,17 +219,17 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: outputPath), TestContext.Current.CancellationToken);
+                OutputPath: outputPath), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Single(result.WrittenFiles);
-        Assert.Equal(fileSystem.NormalizePath(outputPath), result.WrittenFiles[0]);
-        Assert.Single(renderer.RenderCalls);
-        Assert.True(fileSystem.FileExists(result.WrittenFiles[0]));
-        Assert.Equal("%PDF-STUB", Encoding.ASCII.GetString(fileSystem.ReadFile(result.WrittenFiles[0])));
+        await Assert.That(result.WrittenFiles).HasSingleItem();
+        await Assert.That(result.WrittenFiles[0]).IsEqualTo(fileSystem.NormalizePath(outputPath));
+        await Assert.That(renderer.RenderCalls).HasSingleItem();
+        await Assert.That(fileSystem.FileExists(result.WrittenFiles[0])).IsTrue();
+        await Assert.That(Encoding.ASCII.GetString(fileSystem.ReadFile(result.WrittenFiles[0]))).IsEqualTo("%PDF-STUB");
     }
 
-    [Fact]
-    public void Render_MultipleRecords_WritesOnePdfPerEntryWithoutDiskIo()
+    [Test]
+    public async Task Render_MultipleRecords_WritesOnePdfPerEntryWithoutDiskIo()
     {
         var renderer = new StubRenderer();
         var fileSystem = new InMemoryTemplateFileSystem(Root);
@@ -254,73 +254,76 @@ public class TemplateRenderServiceTests
                     ]
                     """),
                 OutputPath: V("out"),
-                NamePattern: "{invoiceNo}.pdf"), TestContext.Current.CancellationToken);
+                NamePattern: "{invoiceNo}.pdf"), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(2, result.WrittenFiles.Count);
-        Assert.Contains(fileSystem.NormalizePath(V("out", "INV-1001.pdf")), result.WrittenFiles);
-        Assert.Contains(fileSystem.NormalizePath(V("out", "INV-1002.pdf")), result.WrittenFiles);
-        Assert.Equal(2, renderer.RenderCalls.Count);
-        Assert.All(result.WrittenFiles, file => Assert.True(fileSystem.FileExists(file)));
+        await Assert.That(result.WrittenFiles.Count).IsEqualTo(2);
+        await Assert.That(result.WrittenFiles).Contains(fileSystem.NormalizePath(V("out", "INV-1001.pdf")));
+        await Assert.That(result.WrittenFiles).Contains(fileSystem.NormalizePath(V("out", "INV-1002.pdf")));
+        await Assert.That(renderer.RenderCalls.Count).IsEqualTo(2);
+        foreach (var file in result.WrittenFiles)
+        {
+            await Assert.That(fileSystem.FileExists(file)).IsTrue();
+        }
     }
 
-    [Fact]
-    public void Render_NonObjectRecord_ThrowsDocumentTemplateExceptionNamingTheRecord()
+    [Test]
+    public async Task Render_NonObjectRecord_ThrowsDocumentTemplateExceptionNamingTheRecord()
     {
         var renderer = new StubRenderer();
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(renderer, fileSystem);
         var templateName = V("templates", "invoice.md");
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: templateName,
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001" }, 42]"""),
                 OutputPath: V("out"),
-                NamePattern: "{invoiceNo}.pdf"), TestContext.Current.CancellationToken));
+                NamePattern: "{invoiceNo}.pdf"), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Equal("2", exception.Record);
-        Assert.Equal(templateName, exception.TemplateName);
-        Assert.Contains("must be a JSON object", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("for record 2", exception.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Parameter", exception.Message, StringComparison.Ordinal);
-        Assert.Empty(renderer.RenderCalls);
+        await Assert.That(exception.Record).IsEqualTo("2");
+        await Assert.That(exception.TemplateName).IsEqualTo(templateName);
+        await Assert.That(exception.Message).Contains("must be a JSON object", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("for record 2", StringComparison.Ordinal);
+        await Assert.That(exception.Message).DoesNotContain("Parameter", StringComparison.Ordinal);
+        await Assert.That(renderer.RenderCalls).IsEmpty();
     }
 
-    [Fact]
-    public void Render_EmptyPayload_ThrowsDocumentTemplateException()
+    [Test]
+    public async Task Render_EmptyPayload_ThrowsDocumentTemplateException()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => service.Render(
             new RenderOptions(InvoiceMarkdownTemplate, V("templates", "invoice.md"), ParseJson("[]"), V("out", "a.pdf")),
-            TestContext.Current.CancellationToken));
+            TestContext.Current!.Execution.CancellationToken));
 
         Assert.Null(exception.Record);
-        Assert.Contains("at least one record", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("at least one record", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_InvalidTemplate_ThrowsDocumentTemplateExceptionWithTheLine()
+    [Test]
+    public async Task Render_InvalidTemplate_ThrowsDocumentTemplateExceptionWithTheLine()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => service.Render(
             new RenderOptions("Intro\n\n::: unknown\n:::\n", V("templates", "broken.md"), ParseJson("[{}]"), V("out", "a.pdf")),
-            TestContext.Current.CancellationToken));
+            TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Line).IsEqualTo(3);
         Assert.Null(exception.Record);
     }
 
-    [Fact]
-    public void Render_MultipleRecords_InvalidLaterRecord_WritesNoFiles()
+    [Test]
+    public async Task Render_MultipleRecords_InvalidLaterRecord_WritesNoFiles()
     {
         var renderer = new StubRenderer();
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(renderer, fileSystem);
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
@@ -335,22 +338,22 @@ public class TemplateRenderServiceTests
                     ]
                     """),
                 OutputPath: V("out"),
-                NamePattern: "{invoiceNo}.pdf"), TestContext.Current.CancellationToken));
+                NamePattern: "{invoiceNo}.pdf"), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Contains("record 2", exception.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("2", exception.Record);
-        Assert.Equal(18, exception.Line);
-        Assert.Empty(renderer.RenderCalls);
-        Assert.False(fileSystem.FileExists(V("out", "INV-1001.pdf")));
+        await Assert.That(exception.Message).Contains("record 2", StringComparison.OrdinalIgnoreCase);
+        await Assert.That(exception.Record).IsEqualTo("2");
+        await Assert.That(exception.Line).IsEqualTo(18);
+        await Assert.That(renderer.RenderCalls).IsEmpty();
+        await Assert.That(fileSystem.FileExists(V("out", "INV-1001.pdf"))).IsFalse();
     }
 
-    [Fact]
-    public void Render_RendererFails_LeavesNoPartialFile()
+    [Test]
+    public async Task Render_RendererFails_LeavesNoPartialFile()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var service = new TemplateRenderService(new ThrowingRenderer(), fileSystem);
 
-        Assert.Throws<InvalidOperationException>(() => service.Render(
+        Assert.ThrowsExactly<InvalidOperationException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
@@ -363,42 +366,42 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: V("out", "invoice.pdf")), TestContext.Current.CancellationToken));
+                OutputPath: V("out", "invoice.pdf")), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.False(fileSystem.FileExists(V("out", "invoice.pdf")));
-        Assert.DoesNotContain(fileSystem.Files, f => f.EndsWith(".tmp", StringComparison.Ordinal));
+        await Assert.That(fileSystem.FileExists(V("out", "invoice.pdf"))).IsFalse();
+        await Assert.That(fileSystem.Files).DoesNotContain(f => f.EndsWith(".tmp", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Render_RendererFailsWithForce_KeepsTheExistingOutput()
+    [Test]
+    public async Task Render_RendererFailsWithForce_KeepsTheExistingOutput()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var existing = "%PDF-EXISTING"u8.ToArray();
         fileSystem.SeedFile(V("out", "invoice.pdf"), existing);
         var service = new TemplateRenderService(new ThrowingRenderer(), fileSystem);
 
-        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
                 OutputPath: V("out", "invoice.pdf"),
-                Force: true), TestContext.Current.CancellationToken));
+                Force: true), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Equal("Renderer failed.", exception.Message);
-        Assert.Equal(existing, fileSystem.ReadFile(V("out", "invoice.pdf")));
-        Assert.Equal([V("out", "invoice.pdf")], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+        await Assert.That(exception.Message).IsEqualTo("Renderer failed.");
+        await Assert.That(fileSystem.ReadFile(V("out", "invoice.pdf"))).IsEquivalentTo(existing, CollectionOrdering.Matching);
+        await Assert.That(fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase))).IsEquivalentTo([V("out", "invoice.pdf")], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_BatchFailsOnALaterRecord_WritesNothingOfTheBatchAndKeepsExistingOutputs()
+    [Test]
+    public async Task Render_BatchFailsOnALaterRecord_WritesNothingOfTheBatchAndKeepsExistingOutputs()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var existing = "%PDF-EXISTING"u8.ToArray();
         fileSystem.SeedFile(V("out", "INV-1001.pdf"), existing);
         var service = new TemplateRenderService(new FailingOnCallRenderer(failingCall: 2), fileSystem);
 
-        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
@@ -411,17 +414,17 @@ public class TemplateRenderServiceTests
                     """),
                 OutputPath: V("out"),
                 NamePattern: "{invoiceNo}.pdf",
-                Force: true), TestContext.Current.CancellationToken));
+                Force: true), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Equal("Renderer failed on call 2.", exception.Message);
+        await Assert.That(exception.Message).IsEqualTo("Renderer failed on call 2.");
 
         // The first record rendered fine, but the batch failed: its existing output is kept, nothing else written.
-        Assert.Equal(existing, fileSystem.ReadFile(V("out", "INV-1001.pdf")));
-        Assert.Equal([V("out", "INV-1001.pdf")], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+        await Assert.That(fileSystem.ReadFile(V("out", "INV-1001.pdf"))).IsEquivalentTo(existing, CollectionOrdering.Matching);
+        await Assert.That(fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase))).IsEquivalentTo([V("out", "INV-1001.pdf")], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_Batch_MovesEveryFileIntoPlaceAndLeavesNoTemporaryFiles()
+    [Test]
+    public async Task Render_Batch_MovesEveryFileIntoPlaceAndLeavesNoTemporaryFiles()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         fileSystem.SeedFile(V("out", "INV-1001.pdf"), "%PDF-EXISTING"u8.ToArray());
@@ -439,37 +442,38 @@ public class TemplateRenderServiceTests
                     """),
                 OutputPath: V("out"),
                 NamePattern: "{invoiceNo}.pdf",
-                Force: true), TestContext.Current.CancellationToken);
+                Force: true), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(2, result.WrittenFiles.Count);
-        Assert.Equal(
-            [V("out", "INV-1001.pdf"), V("out", "INV-1002.pdf")],
-            fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)).Order());
-        Assert.All(result.WrittenFiles, f => Assert.Equal("%PDF-STUB"u8.ToArray(), fileSystem.ReadFile(f)));
+        await Assert.That(result.WrittenFiles.Count).IsEqualTo(2);
+        await Assert.That(fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)).Order()).IsEquivalentTo([V("out", "INV-1001.pdf"), V("out", "INV-1002.pdf")], CollectionOrdering.Matching);
+        foreach (var f in result.WrittenFiles)
+        {
+            await Assert.That(fileSystem.ReadFile(f)).IsEquivalentTo("%PDF-STUB"u8.ToArray(), CollectionOrdering.Matching);
+        }
     }
 
-    [Fact]
-    public void Render_OutputCreatedDuringRenderWithoutForce_FailsAndKeepsThatFile()
+    [Test]
+    public async Task Render_OutputCreatedDuringRenderWithoutForce_FailsAndKeepsThatFile()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var other = "%PDF-OTHER"u8.ToArray();
         var output = V("out", "invoice.pdf");
         var service = new TemplateRenderService(new CallbackRenderer(() => fileSystem.SeedFile(output, other)), fileSystem);
 
-        var exception = Assert.Throws<IOException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<IOException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
-                OutputPath: output), TestContext.Current.CancellationToken));
+                OutputPath: output), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Contains("--force", exception.Message, StringComparison.Ordinal);
-        Assert.Equal(other, fileSystem.ReadFile(output));
-        Assert.Equal([output], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+        await Assert.That(exception.Message).Contains("--force", StringComparison.Ordinal);
+        await Assert.That(fileSystem.ReadFile(output)).IsEquivalentTo(other, CollectionOrdering.Matching);
+        await Assert.That(fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase))).IsEquivalentTo([output], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_OutputCreatedDuringRenderWithForce_ReplacesThatFile()
+    [Test]
+    public async Task Render_OutputCreatedDuringRenderWithForce_ReplacesThatFile()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         var output = V("out", "invoice.pdf");
@@ -483,20 +487,20 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
                 OutputPath: output,
-                Force: true), TestContext.Current.CancellationToken);
+                Force: true), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal("%PDF-STUB"u8.ToArray(), fileSystem.ReadFile(output));
-        Assert.Equal([output], fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+        await Assert.That(fileSystem.ReadFile(output)).IsEquivalentTo("%PDF-STUB"u8.ToArray(), CollectionOrdering.Matching);
+        await Assert.That(fileSystem.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase))).IsEquivalentTo([output], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_CancelledBeforeStart_ThrowsAndWritesNothing()
+    [Test]
+    public async Task Render_CancelledBeforeStart_ThrowsAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var outputDirectory = Path.Combine(scope.Path, "out");
         var service = new TemplateRenderService();
 
-        Assert.ThrowsAny<OperationCanceledException>(() => service.Render(
+        Assert.Throws<OperationCanceledException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: Path.Combine(scope.Path, "invoice.md"),
@@ -504,18 +508,18 @@ public class TemplateRenderServiceTests
                 OutputPath: Path.Combine(outputDirectory, "invoice.pdf")),
             new CancellationToken(canceled: true)));
 
-        Assert.Empty(Directory.GetFileSystemEntries(scope.Path));
+        await Assert.That(Directory.GetFileSystemEntries(scope.Path)).IsEmpty();
     }
 
-    [Fact]
-    public void Render_CancelledDuringABatch_StopsAndRemovesTemporaryFilesAndCreatedDirectories()
+    [Test]
+    public async Task Render_CancelledDuringABatch_StopsAndRemovesTemporaryFilesAndCreatedDirectories()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
         using var cancellation = new CancellationTokenSource();
         var renderer = new CallbackRenderer(cancellation.Cancel);
         var service = new TemplateRenderService(renderer, fileSystem);
 
-        Assert.ThrowsAny<OperationCanceledException>(() => service.Render(
+        Assert.Throws<OperationCanceledException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: V("templates", "invoice.md"),
@@ -529,38 +533,37 @@ public class TemplateRenderServiceTests
                 NamePattern: "{invoiceNo}.pdf"),
             cancellation.Token));
 
-        Assert.DoesNotContain(fileSystem.Files, f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase));
-        Assert.False(fileSystem.DirectoryExists(V("out")));
+        await Assert.That(fileSystem.Files).DoesNotContain(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase));
+        await Assert.That(fileSystem.DirectoryExists(V("out"))).IsFalse();
     }
 
-    [Fact]
-    public void Render_RendererFailsWithForceOnDisk_KeepsTheExistingFileAndLeavesNoTemporaryFile()
+    [Test]
+    public async Task Render_RendererFailsWithForceOnDisk_KeepsTheExistingFileAndLeavesNoTemporaryFile()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
         File.WriteAllText(output, "existing");
         var service = new TemplateRenderService(new ThrowingRenderer(), new TemplateFileSystem());
 
-        var exception = Assert.Throws<InvalidOperationException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => service.Render(
             new RenderOptions(
                 TemplateContent: InvoiceMarkdownTemplate,
                 TemplateName: Path.Combine(scope.Path, "invoice.md"),
                 Records: ParseJson("""[{ "invoiceNo": "INV-1001", "items": [{ "description": "A", "quantity": 1, "unitPrice": 10.0, "taxRate": 21 }], "notes": "Row 1" }]"""),
                 OutputPath: output,
-                Force: true), TestContext.Current.CancellationToken));
+                Force: true), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Equal("Renderer failed.", exception.Message);
-        Assert.Equal("existing", File.ReadAllText(output));
-        Assert.Equal([output], Directory.GetFiles(scope.Path));
+        await Assert.That(exception.Message).IsEqualTo("Renderer failed.");
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("existing");
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEquivalentTo([output], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Render_MultipleRecords_WithoutNamePattern_Throws()
+    [Test]
+    public async Task Render_MultipleRecords_WithoutNamePattern_Throws()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
-        var exception = Assert.Throws<ArgumentException>(
-            () => service.Render(
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => service.Render(
                 new RenderOptions(
                     TemplateContent: InvoiceMarkdownTemplate,
                     TemplateName: V("templates", "invoice.md"),
@@ -570,13 +573,13 @@ public class TemplateRenderServiceTests
                           { "invoiceNo": "INV-002", "items": [{ "description": "Y", "quantity": 1, "unitPrice": 1, "taxRate": 21 }], "notes": "N2" }
                         ]
                         """),
-                    OutputPath: V("output")), TestContext.Current.CancellationToken));
+                    OutputPath: V("output")), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Contains("Name pattern", exception.Message, StringComparison.OrdinalIgnoreCase);
+        await Assert.That(exception.Message).Contains("Name pattern", StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Validate_InvalidTemplate_ReturnsFailure()
+    [Test]
+    public async Task Validate_InvalidTemplate_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
@@ -586,12 +589,12 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "broken.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.False(result.IsValid);
-        Assert.NotEmpty(result.Errors);
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).IsNotEmpty();
     }
 
-    [Fact]
-    public void Validate_NonArrayPayload_ReturnsFailure()
+    [Test]
+    public async Task Validate_NonArrayPayload_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
@@ -601,12 +604,12 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "invoice.md"),
                 Records: ParseJson("{\"invoiceNo\":\"INV-001\"}")));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("JSON array", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("JSON array", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Render_TemplateWithImage_WritesPdfWithoutDiskIo()
+    [Test]
+    public async Task Render_TemplateWithImage_WritesPdfWithoutDiskIo()
     {
         var renderer = new StubRenderer();
         var fileSystem = new InMemoryTemplateFileSystem(Root);
@@ -630,16 +633,16 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: V("out", "document-with-image.pdf")), TestContext.Current.CancellationToken);
+                OutputPath: V("out", "document-with-image.pdf")), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Single(result.WrittenFiles);
-        Assert.Single(renderer.RenderCalls);
-        Assert.Equal(fileSystem.NormalizePath(V("templates")), renderer.RenderCalls[0].AssetBaseDirectory);
-        Assert.True(fileSystem.FileExists(result.WrittenFiles[0]));
+        await Assert.That(result.WrittenFiles).HasSingleItem();
+        await Assert.That(renderer.RenderCalls).HasSingleItem();
+        await Assert.That(renderer.RenderCalls[0].AssetBaseDirectory).IsEqualTo(fileSystem.NormalizePath(V("templates")));
+        await Assert.That(fileSystem.FileExists(result.WrittenFiles[0])).IsTrue();
     }
 
-    [Fact]
-    public void Validate_TemplateWithMissingImage_ReturnsFailure()
+    [Test]
+    public async Task Validate_TemplateWithMissingImage_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
@@ -656,12 +659,12 @@ public class TemplateRenderServiceTests
                     ]
                     """)));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("blocks[0].imagePath", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("blocks[0].imagePath", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Validate_InvalidDocumentSpec_ReturnsFailure()
+    [Test]
+    public async Task Validate_InvalidDocumentSpec_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
@@ -671,15 +674,18 @@ public class TemplateRenderServiceTests
                 Records: ParseJson("[{\"items\":[{\"value\":\"1\"}]}]")));
 
         // The theme and block attributes are checked once per template, at parse time, before any record is bound.
-        Assert.False(result.IsValid);
-        Assert.Equal(2, result.Errors.Count);
-        Assert.Single(result.Errors, error => error.Contains("theme.accentColor", StringComparison.OrdinalIgnoreCase));
-        Assert.Single(result.Errors, error => error.Contains("paragraph.alignment", StringComparison.OrdinalIgnoreCase));
-        Assert.All(result.Errors, error => Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors.Count).IsEqualTo(2);
+        await Assert.That(result.Errors).HasSingleItem(error => error.Contains("theme.accentColor", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.Errors).HasSingleItem(error => error.Contains("paragraph.alignment", StringComparison.OrdinalIgnoreCase));
+        foreach (var error in result.Errors)
+        {
+            await Assert.That(error).DoesNotContain("record", StringComparison.OrdinalIgnoreCase);
+        }
     }
 
-    [Fact]
-    public void InvalidBlockAttribute_InAMultiRecordBatch_IsReportedOnceWithoutARecord()
+    [Test]
+    public async Task InvalidBlockAttribute_InAMultiRecordBatch_IsReportedOnceWithoutARecord()
     {
         const string template = """
             Intro {{ name }}
@@ -698,25 +704,28 @@ public class TemplateRenderServiceTests
         var records = ParseJson("""[{ "name": "a", "lines": [] }, { "name": "b", "lines": [] }, { "name": "c", "lines": [] }]""");
 
         var validation = service.Validate(new TemplateValidationOptions(template, V("templates", "t.md"), records));
-        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => service.Render(
             new RenderOptions(template, V("templates", "t.md"), records, V("out"), "{name}.pdf"),
-            TestContext.Current.CancellationToken));
+            TestContext.Current!.Execution.CancellationToken));
 
-        Assert.False(validation.IsValid);
-        Assert.Equal(3, validation.Errors.Count);
-        Assert.Single(validation.Errors, error => error.Contains("paragraph.alignment", StringComparison.Ordinal) &&
+        await Assert.That(validation.IsValid).IsFalse();
+        await Assert.That(validation.Errors.Count).IsEqualTo(3);
+        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("paragraph.alignment", StringComparison.Ordinal) &&
             error.Contains("at line 4", StringComparison.Ordinal));
-        Assert.Single(validation.Errors, error => error.Contains("paragraph.fontSize", StringComparison.Ordinal));
-        Assert.Single(validation.Errors, error => error.Contains("image.widthCm", StringComparison.Ordinal) &&
+        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("paragraph.fontSize", StringComparison.Ordinal));
+        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("image.widthCm", StringComparison.Ordinal) &&
             error.Contains("at line 9", StringComparison.Ordinal));
-        Assert.All(validation.Errors, error => Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase));
+        foreach (var error in validation.Errors)
+        {
+            await Assert.That(error).DoesNotContain("record", StringComparison.OrdinalIgnoreCase);
+        }
         Assert.Null(exception.Record);
-        Assert.Equal(4, exception.Line);
-        Assert.Empty(renderer.RenderCalls);
+        await Assert.That(exception.Line).IsEqualTo(4);
+        await Assert.That(renderer.RenderCalls).IsEmpty();
     }
 
-    [Fact]
-    public void InvalidDefaultParagraphAlignment_IsReportedOnceAtItsFrontMatterLine()
+    [Test]
+    public async Task InvalidDefaultParagraphAlignment_IsReportedOnceAtItsFrontMatterLine()
     {
         const string template = """
             ---
@@ -734,13 +743,13 @@ public class TemplateRenderServiceTests
         var validation = service.Validate(new TemplateValidationOptions(
             template, V("templates", "t.md"), ParseJson("""[{ "name": "a" }, { "name": "b" }]""")));
 
-        var error = Assert.Single(validation.Errors);
-        Assert.Contains("styles.paragraph.alignment", error, StringComparison.Ordinal);
-        Assert.Contains("at line 4", error, StringComparison.Ordinal);
+        var error = await Assert.That(validation.Errors).HasSingleItem();
+        await Assert.That(error).Contains("styles.paragraph.alignment", StringComparison.Ordinal);
+        await Assert.That(error).Contains("at line 4", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void TemplateLevelError_InAMultiRecordBatch_IsReportedOnceWithoutARecord()
+    [Test]
+    public async Task TemplateLevelError_InAMultiRecordBatch_IsReportedOnceWithoutARecord()
     {
         const string template = """
             ---
@@ -757,22 +766,25 @@ public class TemplateRenderServiceTests
         var records = ParseJson("""[{ "name": "a" }, { "name": "b" }, { "name": "c" }]""");
 
         var validation = service.Validate(new TemplateValidationOptions(template, V("templates", "t.md"), records));
-        var exception = Assert.Throws<DocumentTemplateException>(() => service.Render(
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => service.Render(
             new RenderOptions(template, V("templates", "t.md"), records, V("out"), "{name}.pdf"),
-            TestContext.Current.CancellationToken));
+            TestContext.Current!.Execution.CancellationToken));
 
-        Assert.False(validation.IsValid);
-        Assert.Equal(2, validation.Errors.Count);
-        Assert.Single(validation.Errors, error => error.Contains("theme.accentColor", StringComparison.Ordinal));
-        Assert.Single(validation.Errors, error => error.Contains("page.marginLeftCm", StringComparison.Ordinal));
-        Assert.All(validation.Errors, error => Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase));
+        await Assert.That(validation.IsValid).IsFalse();
+        await Assert.That(validation.Errors.Count).IsEqualTo(2);
+        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("theme.accentColor", StringComparison.Ordinal));
+        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("page.marginLeftCm", StringComparison.Ordinal));
+        foreach (var error in validation.Errors)
+        {
+            await Assert.That(error).DoesNotContain("record", StringComparison.OrdinalIgnoreCase);
+        }
         Assert.Null(exception.Record);
-        Assert.Equal(2, exception.Errors.Count);
-        Assert.Empty(renderer.RenderCalls);
+        await Assert.That(exception.Errors.Count).IsEqualTo(2);
+        await Assert.That(renderer.RenderCalls).IsEmpty();
     }
 
-    [Fact]
-    public void Validate_PositionedParagraphWithoutWidth_ReturnsFailure()
+    [Test]
+    public async Task Validate_PositionedParagraphWithoutWidth_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
@@ -781,12 +793,12 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "positioned.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("widthCm", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("widthCm", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Validate_PositionedParagraphWithMissingTop_ReturnsFailure()
+    [Test]
+    public async Task Validate_PositionedParagraphWithMissingTop_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
@@ -795,13 +807,13 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "positioned.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("leftCm", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(result.Errors, error => error.Contains("topCm", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("leftCm", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.Errors).Contains(error => error.Contains("topCm", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Validate_ParagraphWithInvalidFontSize_ReturnsFailure()
+    [Test]
+    public async Task Validate_ParagraphWithInvalidFontSize_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
@@ -810,12 +822,12 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "font.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("fontSize", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("fontSize", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Validate_ParagraphWithJustifyAlignment_IsValid()
+    [Test]
+    public async Task Validate_ParagraphWithJustifyAlignment_IsValid()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
@@ -824,11 +836,11 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "justify.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.True(result.IsValid);
+        await Assert.That(result.IsValid).IsTrue();
     }
 
-    [Fact]
-    public void Validate_ParagraphWithItalic_IsValid()
+    [Test]
+    public async Task Validate_ParagraphWithItalic_IsValid()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
@@ -837,11 +849,11 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "italic.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.True(result.IsValid);
+        await Assert.That(result.IsValid).IsTrue();
     }
 
-    [Fact]
-    public void Validate_ImageWithItalic_ReturnsFailure()
+    [Test]
+    public async Task Validate_ImageWithItalic_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
         var result = service.Validate(
@@ -850,12 +862,12 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "image.md"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("does not support attribute 'italic'", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("does not support attribute 'italic'", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Render_MarkdownTemplate_WritesPdfWithoutDiskIo()
+    [Test]
+    public async Task Render_MarkdownTemplate_WritesPdfWithoutDiskIo()
     {
         var renderer = new StubRenderer();
         var fileSystem = new InMemoryTemplateFileSystem(Root);
@@ -879,34 +891,30 @@ public class TemplateRenderServiceTests
                       }
                     ]
                     """),
-                OutputPath: V("out", "invoice.md.pdf")), TestContext.Current.CancellationToken);
+                OutputPath: V("out", "invoice.md.pdf")), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Single(result.WrittenFiles);
-        Assert.Single(renderer.RenderCalls);
+        await Assert.That(result.WrittenFiles).HasSingleItem();
+        await Assert.That(renderer.RenderCalls).HasSingleItem();
 
         var spec = renderer.RenderCalls[0].Spec;
-        Assert.Equal("Invoice INV-MD-001", spec.DocumentTitle);
-        Assert.Equal("A4", spec.Page?.Size);
-        Assert.Equal("Arial", spec.Theme?.FontName);
-        Assert.Contains(spec.Blocks, block => block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(spec.Blocks, block => block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase));
+        await Assert.That(spec.DocumentTitle).IsEqualTo("Invoice INV-MD-001");
+        await Assert.That(spec.Page?.Size).IsEqualTo("A4");
+        await Assert.That(spec.Theme?.FontName).IsEqualTo("Arial");
+        await Assert.That(spec.Blocks).Contains(block => block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase));
+        await Assert.That(spec.Blocks).Contains(block => block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase));
 
-        var table = Assert.Single(
-            spec.Blocks,
-            block => block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase));
+        var table = await Assert.That(spec.Blocks).HasSingleItem(block => block.Type.Equals(DocumentBlockTypes.Table, StringComparison.OrdinalIgnoreCase));
         Assert.NotNull(table.Rows);
-        Assert.Equal(2, table.Rows!.Count);
+        await Assert.That(table.Rows!.Count).IsEqualTo(2);
 
-        Assert.Single(
-            spec.Blocks,
-            block =>
+        await Assert.That(spec.Blocks).HasSingleItem(block =>
                 block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase) &&
                 block.Text?.Contains("Payment terms", StringComparison.OrdinalIgnoreCase) == true);
-        Assert.Equal("justify", spec.Styles["paragraph"].Alignment, StringComparer.OrdinalIgnoreCase);
+        await Assert.That(spec.Styles["paragraph"].Alignment).IsEqualTo("justify", StringComparer.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Validate_MarkdownTemplateWithInvalidDirective_ReturnsFailure()
+    [Test]
+    public async Task Validate_MarkdownTemplateWithInvalidDirective_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
@@ -915,12 +923,12 @@ public class TemplateRenderServiceTests
                 TemplateContent: MarkdownTemplateWithInvalidDirective,
                 TemplateName: V("templates", "invalid-template.md")));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("left/leftCm", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("left/leftCm", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Validate_MarkdownTemplateWithMissingRowsSource_ReturnsFailure()
+    [Test]
+    public async Task Validate_MarkdownTemplateWithMissingRowsSource_ReturnsFailure()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
@@ -937,12 +945,12 @@ public class TemplateRenderServiceTests
                     ]
                     """)));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("unknownRows", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("unknownRows", StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public void Validate_SbnTemplate_ReturnsUnsupportedFormat()
+    [Test]
+    public async Task Validate_SbnTemplate_ReturnsUnsupportedFormat()
     {
         var service = new TemplateRenderService(new StubRenderer(), new InMemoryTemplateFileSystem(Root));
 
@@ -952,8 +960,8 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "legacy.sbn"),
                 Records: ParseJson("[{\"id\":1}]")));
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("Only Markdown templates", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("Only Markdown templates", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string V(params string[] parts) => Path.Combine([Root, .. parts]);

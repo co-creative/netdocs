@@ -70,28 +70,28 @@ public sealed class EdgeCaseGeneratorTests
 
     private static JsonObject Base() => JsonNode.Parse(Sample.GetRawText())!.AsObject();
 
-    [Fact]
-    public void Cases_InvoiceDeclaration_IncludeTheSpecCasesEachVaryingOneThing()
+    [Test]
+    public async Task Cases_InvoiceDeclaration_IncludeTheSpecCasesEachVaryingOneThing()
     {
         var cases = Cases(Invoice, Sample);
 
         var expected = Base();
         expected["customer"]!["name"] = EdgeCaseGenerator.LongText;
-        Assert.True(JsonNode.DeepEquals(expected, Strip(Case(cases, "long customer.name"))));
+        await Assert.That(JsonNode.DeepEquals(expected, Strip(Case(cases, "long customer.name")))).IsTrue();
 
         expected = Base();
         expected["customer"]!["name"] = EdgeCaseGenerator.UnbrokenText;
-        Assert.True(JsonNode.DeepEquals(expected, Strip(Case(cases, "unbroken customer.name"))));
+        await Assert.That(JsonNode.DeepEquals(expected, Strip(Case(cases, "unbroken customer.name")))).IsTrue();
 
         expected = Base();
         expected["items"] = new JsonArray();
-        Assert.True(JsonNode.DeepEquals(expected, Strip(Case(cases, "empty items"))));
+        await Assert.That(JsonNode.DeepEquals(expected, Strip(Case(cases, "empty items")))).IsTrue();
 
         var many = Case(cases, "many items")["items"]!.AsArray();
-        Assert.Equal(EdgeCaseOptions.DefaultManyItems, many.Count);
-        Assert.Equal("Kit", (string?)many[0]!["description"]);
-        Assert.Equal("Support", (string?)many[1]!["description"]);
-        Assert.Equal("Kit", (string?)many[2]!["description"]);
+        await Assert.That(many.Count).IsEqualTo(EdgeCaseOptions.DefaultManyItems);
+        await Assert.That((string?)many[0]!["description"]).IsEqualTo("Kit");
+        await Assert.That((string?)many[1]!["description"]).IsEqualTo("Support");
+        await Assert.That((string?)many[2]!["description"]).IsEqualTo("Kit");
 
         // A variation below an array applies to every item.
         expected = Base();
@@ -100,29 +100,28 @@ public sealed class EdgeCaseGeneratorTests
             item!["amount"] = -1234.56m;
         }
 
-        Assert.True(JsonNode.DeepEquals(expected, Strip(Case(cases, "negative items[].amount"))));
+        await Assert.That(JsonNode.DeepEquals(expected, Strip(Case(cases, "negative items[].amount")))).IsTrue();
     }
 
-    [Fact]
-    public void Cases_SameTemplateAndSample_AreByteIdentical()
+    [Test]
+    public async Task Cases_SameTemplateAndSample_AreByteIdentical()
     {
         var template = DocumentTemplate.Parse(Invoice);
 
         var first = template.GenerateEdgeCases(Sample);
         var second = DocumentTemplate.Parse(Invoice).GenerateEdgeCases(Sample);
 
-        Assert.Equal(first, second);
-        Assert.DoesNotContain("\r", first, StringComparison.Ordinal);
-        Assert.StartsWith("[\n  {\n    \"$case\": ", first, StringComparison.Ordinal);
+        await Assert.That(second).IsEqualTo(first);
+        await Assert.That(first).DoesNotContain("\r", StringComparison.Ordinal);
+        await Assert.That(first).StartsWith("[\n  {\n    \"$case\": ", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Cases_FollowTheShapeOrderAndTheVariationOrder()
+    [Test]
+    public async Task Cases_FollowTheShapeOrderAndTheVariationOrder()
     {
         var names = Names(Cases(Invoice, Sample));
 
-        Assert.Equal(
-            [
+        await Assert.That(names).IsEquivalentTo([
                 "long invoiceNo", "unbroken invoiceNo", "empty invoiceNo", "non-ASCII invoiceNo",
                 "year start issueDate", "year end issueDate", "leap day issueDate",
                 "year start sentAt", "year end sentAt", "leap day sentAt", "null sentAt",
@@ -135,64 +134,63 @@ public sealed class EdgeCaseGeneratorTests
                 "zero items[].amount", "negative items[].amount", "large items[].amount", "decimals items[].amount",
                 "empty tags", "many tags",
                 "long tags[]", "unbroken tags[]", "empty tags[]", "non-ASCII tags[]",
-            ],
-            names);
+            ], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Cases_Values_AreTheFixedValuesOfEachType()
+    [Test]
+    public async Task Cases_Values_AreTheFixedValuesOfEachType()
     {
         var cases = Cases(Invoice, Sample);
 
-        Assert.Contains(" ", EdgeCaseGenerator.LongText, StringComparison.Ordinal);
-        Assert.True(EdgeCaseGenerator.LongText.Length >= 200);
-        Assert.DoesNotContain(" ", EdgeCaseGenerator.UnbrokenText, StringComparison.Ordinal);
-        Assert.True(EdgeCaseGenerator.UnbrokenText.Length >= 100);
-        Assert.Equal(string.Empty, (string?)Case(cases, "empty invoiceNo")["invoiceNo"]);
+        await Assert.That(EdgeCaseGenerator.LongText).Contains(" ", StringComparison.Ordinal);
+        await Assert.That(EdgeCaseGenerator.LongText.Length >= 200).IsTrue();
+        await Assert.That(EdgeCaseGenerator.UnbrokenText).DoesNotContain(" ", StringComparison.Ordinal);
+        await Assert.That(EdgeCaseGenerator.UnbrokenText.Length >= 100).IsTrue();
+        await Assert.That((string?)Case(cases, "empty invoiceNo")["invoiceNo"]).IsEqualTo(string.Empty);
         var nonAscii = (string)Case(cases, "non-ASCII invoiceNo")["invoiceNo"]!;
         foreach (var expected in new[] { "é", "ß", "Ł", "ő", "Ελληνικά", "Кириллица", "漢" })
         {
-            Assert.Contains(expected, nonAscii, StringComparison.Ordinal);
+            await Assert.That(nonAscii).Contains(expected, StringComparison.Ordinal);
         }
 
-        Assert.Equal(0m, (decimal)Case(cases, "zero items[].amount")["items"]![0]!["amount"]!);
-        Assert.Equal(1234567890.12m, (decimal)Case(cases, "large items[].amount")["items"]![0]!["amount"]!);
-        Assert.Equal(3.14159265358979m, (decimal)Case(cases, "decimals items[].amount")["items"]![1]!["amount"]!);
-        Assert.Equal(1234567890, (int)Case(cases, "large items[].quantity")["items"]![0]!["quantity"]!);
-        Assert.Equal("2024-01-01", (string?)Case(cases, "year start issueDate")["issueDate"]);
-        Assert.Equal("2024-12-31", (string?)Case(cases, "year end issueDate")["issueDate"]);
-        Assert.Equal("2024-02-29", (string?)Case(cases, "leap day issueDate")["issueDate"]);
-        Assert.Equal("2024-02-29T12:00:00", (string?)Case(cases, "leap day sentAt")["sentAt"]);
-        Assert.Equal(JsonValueKind.Null, Case(cases, "null reference")["reference"]?.GetValueKind() ?? JsonValueKind.Null);
-        Assert.True(Case(cases, "null reference").ContainsKey("reference"));
+        await Assert.That((decimal)Case(cases, "zero items[].amount")["items"]![0]!["amount"]!).IsEqualTo(0m);
+        await Assert.That((decimal)Case(cases, "large items[].amount")["items"]![0]!["amount"]!).IsEqualTo(1234567890.12m);
+        await Assert.That((decimal)Case(cases, "decimals items[].amount")["items"]![1]!["amount"]!).IsEqualTo(3.14159265358979m);
+        await Assert.That((int)Case(cases, "large items[].quantity")["items"]![0]!["quantity"]!).IsEqualTo(1234567890);
+        await Assert.That((string?)Case(cases, "year start issueDate")["issueDate"]).IsEqualTo("2024-01-01");
+        await Assert.That((string?)Case(cases, "year end issueDate")["issueDate"]).IsEqualTo("2024-12-31");
+        await Assert.That((string?)Case(cases, "leap day issueDate")["issueDate"]).IsEqualTo("2024-02-29");
+        await Assert.That((string?)Case(cases, "leap day sentAt")["sentAt"]).IsEqualTo("2024-02-29T12:00:00");
+        await Assert.That(Case(cases, "null reference")["reference"]?.GetValueKind() ?? JsonValueKind.Null).IsEqualTo(JsonValueKind.Null);
+        await Assert.That(Case(cases, "null reference").ContainsKey("reference")).IsTrue();
     }
 
-    [Fact]
-    public void Cases_OptionalFields_AreMissingAndNull()
+    [Test]
+    public async Task Cases_OptionalFields_AreMissingAndNull()
     {
         var sample = Base();
         sample["reference"] = "PO-1";
 
         var cases = Cases(Invoice, sample);
 
-        Assert.False(Case(cases, "missing reference").ContainsKey("reference"));
+        await Assert.That(Case(cases, "missing reference").ContainsKey("reference")).IsFalse();
         Assert.Null(Case(cases, "null reference")["reference"]);
         // The sample has no 'sentAt', so 'missing sentAt' would be the sample itself.
-        Assert.DoesNotContain("missing sentAt", Names(cases));
+        await Assert.That(Names(cases)).DoesNotContain("missing sentAt");
     }
 
-    [Fact]
-    public void Cases_VariationGivingTheBase_IsLeftOut()
+    [Test]
+    public async Task Cases_VariationGivingTheBase_IsLeftOut()
     {
         var names = Names(Cases(Invoice, Sample));
 
         // 'tags' has one item in the sample, so 'single tags' is the sample; 'items' has two.
-        Assert.DoesNotContain("single tags", names);
-        Assert.Contains("single items", names);
+        await Assert.That(names).DoesNotContain("single tags");
+        await Assert.That(names).Contains("single items");
     }
 
-    [Fact]
-    public void Cases_WithoutSample_StartFromTheMinimalRecord()
+    [Test]
+    public async Task Cases_WithoutSample_StartFromTheMinimalRecord()
     {
         var cases = Cases(Invoice);
 
@@ -206,43 +204,43 @@ public sealed class EdgeCaseGeneratorTests
             }
             """)!.AsObject();
         expected["invoiceNo"] = EdgeCaseGenerator.LongText;
-        Assert.True(JsonNode.DeepEquals(expected, Strip(Case(cases, "long invoiceNo"))));
-        Assert.DoesNotContain("missing reference", Names(cases));
-        Assert.Contains("null reference", Names(cases));
-        Assert.DoesNotContain("single items", Names(cases));
+        await Assert.That(JsonNode.DeepEquals(expected, Strip(Case(cases, "long invoiceNo")))).IsTrue();
+        await Assert.That(Names(cases)).DoesNotContain("missing reference");
+        await Assert.That(Names(cases)).Contains("null reference");
+        await Assert.That(Names(cases)).DoesNotContain("single items");
     }
 
-    [Fact]
-    public void Cases_DeclaredShape_EveryCaseMatchesTheDeclaration()
+    [Test]
+    public async Task Cases_DeclaredShape_EveryCaseMatchesTheDeclaration()
     {
         var template = DocumentTemplate.Parse(Invoice);
 
         foreach (var sample in new object?[] { null, Sample })
         {
             var cases = JsonDocument.Parse(template.GenerateEdgeCases(sample)).RootElement;
-            Assert.True(cases.GetArrayLength() > 30);
+            await Assert.That(cases.GetArrayLength() > 30).IsTrue();
             foreach (var record in cases.EnumerateArray())
             {
-                Assert.Empty(DataRecordValidator.Validate(template.DataShape, record));
+                await Assert.That(DataRecordValidator.Validate(template.DataShape, record)).IsEmpty();
             }
         }
     }
 
-    [Fact]
-    public void Cases_VariationBelowAMissingArrayOrObject_CreatesItWithItsRequiredFields()
+    [Test]
+    public async Task Cases_VariationBelowAMissingArrayOrObject_CreatesItWithItsRequiredFields()
     {
         var sample = JsonNode.Parse("""{ "invoiceNo": "INV-1", "issueDate": "2026-02-10" }""")!;
 
         var cases = Cases(Invoice, sample);
 
         var record = Case(cases, "negative items[].amount");
-        Assert.Equal(-1234.56m, (decimal)record["items"]![0]!["amount"]!);
-        Assert.Equal("A", (string?)record["items"]![0]!["description"]);
-        Assert.Equal(EdgeCaseGenerator.LongText, (string?)Case(cases, "long customer.name")["customer"]!["name"]);
+        await Assert.That((decimal)record["items"]![0]!["amount"]!).IsEqualTo(-1234.56m);
+        await Assert.That((string?)record["items"]![0]!["description"]).IsEqualTo("A");
+        await Assert.That((string?)Case(cases, "long customer.name")["customer"]!["name"]).IsEqualTo(EdgeCaseGenerator.LongText);
     }
 
-    [Fact]
-    public void Cases_SampleCaseFieldAndSpelling_AreReplacedAndKept()
+    [Test]
+    public async Task Cases_SampleCaseFieldAndSpelling_AreReplacedAndKept()
     {
         var sample = Base();
         sample["$case"] = "old";
@@ -251,14 +249,14 @@ public sealed class EdgeCaseGeneratorTests
 
         var record = Case(Cases(Invoice, sample), "long customer.name");
 
-        Assert.Equal("$case", record.First().Key);
-        Assert.Equal(EdgeCaseGenerator.LongText, (string?)record["Customer"]!["Name"]);
-        Assert.False(record.ContainsKey("customer"));
-        Assert.True(record.ContainsKey("extra"));
+        await Assert.That(record.First().Key).IsEqualTo("$case");
+        await Assert.That((string?)record["Customer"]!["Name"]).IsEqualTo(EdgeCaseGenerator.LongText);
+        await Assert.That(record.ContainsKey("customer")).IsFalse();
+        await Assert.That(record.ContainsKey("extra")).IsTrue();
     }
 
-    [Fact]
-    public void Cases_InferredShape_VaryAnyFieldsByTheirFilters()
+    [Test]
+    public async Task Cases_InferredShape_VaryAnyFieldsByTheirFilters()
     {
         const string template = """
             # {{ title }}
@@ -268,18 +266,18 @@ public sealed class EdgeCaseGeneratorTests
 
         var names = Names(Cases(template));
 
-        Assert.Contains("long title", names);
-        Assert.Contains("empty title", names);
+        await Assert.That(names).Contains("long title");
+        await Assert.That(names).Contains("empty title");
         // 'total' is a number by its filter: no string cases, so no empty one.
-        Assert.Contains("negative total", names);
-        Assert.DoesNotContain("empty total", names);
-        Assert.DoesNotContain("long total", names);
-        Assert.Contains("leap day due", names);
-        Assert.DoesNotContain(names, name => name.EndsWith(" mixed", StringComparison.Ordinal));
+        await Assert.That(names).Contains("negative total");
+        await Assert.That(names).DoesNotContain("empty total");
+        await Assert.That(names).DoesNotContain("long total");
+        await Assert.That(names).Contains("leap day due");
+        await Assert.That(names).DoesNotContain(name => name.EndsWith(" mixed", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Cases_FieldOnlyUsedAsConditionOrImagePath_GetsNoTextCases()
+    [Test]
+    public async Task Cases_FieldOnlyUsedAsConditionOrImagePath_GetsNoTextCases()
     {
         const string template = """
             # Report
@@ -299,14 +297,14 @@ public sealed class EdgeCaseGeneratorTests
 
         var names = Names(Cases(template));
 
-        Assert.DoesNotContain(names, name => name.EndsWith(" flag", StringComparison.Ordinal));
-        Assert.DoesNotContain(names, name => name.EndsWith(" logo", StringComparison.Ordinal));
-        Assert.Contains("long name", names);
-        Assert.Contains("empty both", names);
+        await Assert.That(names).DoesNotContain(name => name.EndsWith(" flag", StringComparison.Ordinal));
+        await Assert.That(names).DoesNotContain(name => name.EndsWith(" logo", StringComparison.Ordinal));
+        await Assert.That(names).Contains("long name");
+        await Assert.That(names).Contains("empty both");
     }
 
-    [Fact]
-    public void Cases_DeclaredAnyFieldUnderANumberFilter_GetsNumberCases()
+    [Test]
+    public async Task Cases_DeclaredAnyFieldUnderANumberFilter_GetsNumberCases()
     {
         const string template = """
             ---
@@ -316,23 +314,23 @@ public sealed class EdgeCaseGeneratorTests
             {{ amount | number:2 }}
             """;
 
-        Assert.Equal(["zero amount", "negative amount", "large amount", "decimals amount"], Names(Cases(template)));
+        await Assert.That(Names(Cases(template))).IsEquivalentTo(["zero amount", "negative amount", "large amount", "decimals amount"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Cases_ManyItemsOption_SetsTheItemCount()
+    [Test]
+    public async Task Cases_ManyItemsOption_SetsTheItemCount()
     {
         var cases = Cases(Invoice, Sample, new EdgeCaseOptions { ManyItems = 3 });
 
-        Assert.Equal(3, Case(cases, "many items")["items"]!.AsArray().Count);
+        await Assert.That(Case(cases, "many items")["items"]!.AsArray().Count).IsEqualTo(3);
     }
 
-    [Fact]
+    [Test]
     public void Cases_InvalidArguments_Throw()
     {
         var template = DocumentTemplate.Parse(Invoice);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => template.GenerateEdgeCases(options: new EdgeCaseOptions { ManyItems = 1 }));
-        Assert.Throws<ArgumentException>(() => template.GenerateEdgeCases(JsonDocument.Parse("[1]").RootElement));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => template.GenerateEdgeCases(options: new EdgeCaseOptions { ManyItems = 1 }));
+        Assert.ThrowsExactly<ArgumentException>(() => template.GenerateEdgeCases(JsonDocument.Parse("[1]").RootElement));
     }
 }

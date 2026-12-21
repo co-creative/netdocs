@@ -9,7 +9,7 @@ namespace Net.Code.Pdf.UnitTests;
 /// Runs the CLI commands in-process and checks their exit codes and their stdout/stderr messages. The commands
 /// write to <see cref="Console"/>, which is process-wide, so these tests don't run in parallel with anything else.
 /// </summary>
-[Collection(ConsoleCollection.Name)]
+[NotInParallel]
 public sealed class CommandLineTests
 {
     private const string InvalidTemplate = """
@@ -24,8 +24,8 @@ public sealed class CommandLineTests
 
     // ---- merge ----
 
-    [Fact]
-    public void Merge_ValidInputs_ReturnsZeroAndWritesOutput()
+    [Test]
+    public async Task Merge_ValidInputs_ReturnsZeroAndWritesOutput()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 2);
@@ -34,14 +34,14 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge([first, second], output));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Contains($"Merged 2 files into '{output}'.", run.Output);
-        Assert.Equal(3, PageCount(output));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output).Contains($"Merged 2 files into '{output}'.");
+        await Assert.That(PageCount(output)).IsEqualTo(3);
     }
 
-    [Fact]
-    public void Merge_OutputWithoutExtension_AddsPdfExtension()
+    [Test]
+    public async Task Merge_OutputWithoutExtension_AddsPdfExtension()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -50,12 +50,12 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(
             () => new PdfCommands().Merge([first, second], Path.Combine(scope.Path, "merged")));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(2, PageCount(Path.Combine(scope.Path, "merged.pdf")));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(PageCount(Path.Combine(scope.Path, "merged.pdf"))).IsEqualTo(2);
     }
 
-    [Fact]
-    public void Merge_SingleInput_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Merge_SingleInput_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -63,14 +63,14 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge([first], output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Merge requires at least two input files.", run.Error);
-        Assert.Empty(run.Output);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Merge requires at least two input files.");
+        await Assert.That(run.Output).IsEmpty();
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Merge_MissingInput_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Merge_MissingInput_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -79,13 +79,13 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge([first, missing], output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Input file was not found: '{missing}'.", run.Error);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Input file was not found: '{missing}'.");
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Merge_CorruptInput_ReturnsOneAndWritesNothing()
+    [Test]
+    public async Task Merge_CorruptInput_ReturnsOneAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -95,13 +95,13 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge([first, corrupt], output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.NotEmpty(run.Error.Trim());
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error.Trim()).IsNotEmpty();
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Merge_ExistingOutputWithoutForce_ReturnsOneAndKeepsOutput()
+    [Test]
+    public async Task Merge_ExistingOutputWithoutForce_ReturnsOneAndKeepsOutput()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -111,13 +111,13 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge([first, second], output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Output file already exists: '{output}'. Use --force to overwrite.", run.Error);
-        Assert.Equal(original, File.ReadAllBytes(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Output file already exists: '{output}'. Use --force to overwrite.");
+        await Assert.That(File.ReadAllBytes(output)).IsEquivalentTo(original, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Merge_ExistingOutputWithForce_ReturnsZeroAndOverwrites()
+    [Test]
+    public async Task Merge_ExistingOutputWithForce_ReturnsZeroAndOverwrites()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -126,13 +126,13 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge([first, second], output, force: true));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Equal(2, PageCount(output));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(PageCount(output)).IsEqualTo(2);
     }
 
-    [Fact]
-    public void Merge_OutputIsAnInput_ReturnsOneEvenWithForce()
+    [Test]
+    public async Task Merge_OutputIsAnInput_ReturnsOneEvenWithForce()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -140,15 +140,15 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge([first, second], first, force: true));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Output path cannot overwrite an input file: '{first}'.", run.Error);
-        Assert.Equal(1, PageCount(first));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Output path cannot overwrite an input file: '{first}'.");
+        await Assert.That(PageCount(first)).IsEqualTo(1);
     }
 
     // ---- split ----
 
-    [Fact]
-    public void Split_ValidRanges_ReturnsZeroAndListsOutputs()
+    [Test]
+    public async Task Split_ValidRanges_ReturnsZeroAndListsOutputs()
     {
         using var scope = new TempDirectory();
         var input = CreatePdf(scope, "input.pdf", 5);
@@ -164,21 +164,24 @@ public sealed class CommandLineTests
             output: Path.Combine(scope.Path, "part.pdf"),
             suffixes: "a,b"));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Contains("Created 2 files:", run.Output);
-        Assert.All(expected, path => Assert.Contains(path, run.Output));
-        Assert.Equal(2, PageCount(expected[0]));
-        Assert.Equal(3, PageCount(expected[1]));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output).Contains("Created 2 files:");
+        foreach (var path in expected)
+        {
+            await Assert.That(run.Output).Contains(path);
+        }
+        await Assert.That(PageCount(expected[0])).IsEqualTo(2);
+        await Assert.That(PageCount(expected[1])).IsEqualTo(3);
     }
 
-    [Theory]
-    [InlineData("a", "Suffix count (1) must match range count (2)")]
-    [InlineData("a,b,c", "Suffix count (3) must match range count (2)")]
-    [InlineData("a,A", "Duplicate suffix 'A' is not allowed")]
-    [InlineData("a,,b", "Suffix list contains an empty value")]
-    [InlineData("a,...", "Suffix '...' is empty without its trailing dots and spaces")]
-    public void Split_InvalidSuffixes_ReturnsOneWithMessageOnStderrAndWritesNothing(string suffixes, string message)
+    [Test]
+    [Arguments("a", "Suffix count (1) must match range count (2)")]
+    [Arguments("a,b,c", "Suffix count (3) must match range count (2)")]
+    [Arguments("a,A", "Duplicate suffix 'A' is not allowed")]
+    [Arguments("a,,b", "Suffix list contains an empty value")]
+    [Arguments("a,...", "Suffix '...' is empty without its trailing dots and spaces")]
+    public async Task Split_InvalidSuffixes_ReturnsOneWithMessageOnStderrAndWritesNothing(string suffixes, string message)
     {
         using var scope = new TempDirectory();
         var input = CreatePdf(scope, "input.pdf", 3);
@@ -189,52 +192,52 @@ public sealed class CommandLineTests
             output: Path.Combine(scope.Path, "part.pdf"),
             suffixes: suffixes));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains(message, run.Error, StringComparison.Ordinal);
-        Assert.Empty(run.Output);
-        Assert.Equal([input], Directory.GetFiles(scope.Path));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains(message, StringComparison.Ordinal);
+        await Assert.That(run.Output).IsEmpty();
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEquivalentTo([input], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Split_InvalidRanges_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Split_InvalidRanges_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var input = CreatePdf(scope, "input.pdf", 2);
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Split(input, "abc"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.NotEmpty(run.Error.Trim());
-        Assert.Empty(run.Output);
-        Assert.Equal([input], Directory.GetFiles(scope.Path));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error.Trim()).IsNotEmpty();
+        await Assert.That(run.Output).IsEmpty();
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEquivalentTo([input], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Split_RangeBeyondDocument_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Split_RangeBeyondDocument_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var input = CreatePdf(scope, "input.pdf", 2);
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Split(input, "1-3"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("outside the document page count (2)", run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("outside the document page count (2)");
     }
 
-    [Fact]
-    public void Split_MissingInput_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Split_MissingInput_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var missing = Path.Combine(scope.Path, "missing.pdf");
 
         var run = ConsoleCapture.Run(() => new PdfCommands().Split(missing, "1-"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Input file was not found: '{missing}'.", run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Input file was not found: '{missing}'.");
     }
 
-    [Fact]
-    public void Split_ExistingOutputWithoutForce_ReturnsOneAndKeepsOutput()
+    [Test]
+    public async Task Split_ExistingOutputWithoutForce_ReturnsOneAndKeepsOutput()
     {
         using var scope = new TempDirectory();
         var input = CreatePdf(scope, "input.pdf", 3);
@@ -245,13 +248,13 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(
             () => new PdfCommands().Split(input, "1-2", output: Path.Combine(scope.Path, "part.pdf")));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Output file already exists: '{existing}'. Use --force to overwrite.", run.Error);
-        Assert.Equal(original, File.ReadAllBytes(existing));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Output file already exists: '{existing}'. Use --force to overwrite.");
+        await Assert.That(File.ReadAllBytes(existing)).IsEquivalentTo(original, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Split_ExistingOutputWithForce_ReturnsZeroAndOverwrites()
+    [Test]
+    public async Task Split_ExistingOutputWithForce_ReturnsZeroAndOverwrites()
     {
         using var scope = new TempDirectory();
         var input = CreatePdf(scope, "input.pdf", 3);
@@ -260,15 +263,15 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(
             () => new PdfCommands().Split(input, "1-2", output: Path.Combine(scope.Path, "part.pdf"), force: true));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Equal(2, PageCount(existing));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(PageCount(existing)).IsEqualTo(2);
     }
 
     // ---- template render ----
 
-    [Fact]
-    public void Render_SingleRecord_ReturnsZeroAndWritesPdf()
+    [Test]
+    public async Task Render_SingleRecord_ReturnsZeroAndWritesPdf()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -276,15 +279,15 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Contains("Created 1 file(s):", run.Output);
-        Assert.Contains(output, run.Output);
-        Assert.Equal(1, PageCount(output));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output).Contains("Created 1 file(s):");
+        await Assert.That(run.Output).Contains(output);
+        await Assert.That(PageCount(output)).IsEqualTo(1);
     }
 
-    [Fact]
-    public void Render_BatchWithNamePattern_ReturnsZeroAndWritesOneFilePerRecord()
+    [Test]
+    public async Task Render_BatchWithNamePattern_ReturnsZeroAndWritesOneFilePerRecord()
     {
         using var scope = new TempDirectory();
         var outputDirectory = Path.Combine(scope.Path, "out");
@@ -292,15 +295,15 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.batch.json"), outputDirectory, name: "{invoiceNo}.pdf"));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         var files = Directory.GetFiles(outputDirectory, "*.pdf");
-        Assert.True(files.Length > 1);
-        Assert.Contains($"Created {files.Length} file(s):", run.Output);
+        await Assert.That(files.Length > 1).IsTrue();
+        await Assert.That(run.Output).Contains($"Created {files.Length} file(s):");
     }
 
-    [Fact]
-    public void Render_DataFromStdin_ReturnsZeroAndWritesPdf()
+    [Test]
+    public async Task Render_DataFromStdin_ReturnsZeroAndWritesPdf()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -310,13 +313,13 @@ public sealed class CommandLineTests
             () => new TemplateCommands().Render(InvoiceTemplate, "-", output),
             input: json);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.True(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(File.Exists(output)).IsTrue();
     }
 
-    [Fact]
-    public void Render_MissingTemplate_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Render_MissingTemplate_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var missing = Path.Combine(scope.Path, "missing.md");
@@ -325,14 +328,14 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             missing, InvoiceData("invoices.single.json"), output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Input file was not found: '{missing}'.", run.Error);
-        Assert.Empty(run.Output);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Input file was not found: '{missing}'.");
+        await Assert.That(run.Output).IsEmpty();
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Render_InvalidJson_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Render_InvalidJson_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var data = Path.Combine(scope.Path, "data.json");
@@ -341,13 +344,13 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(InvoiceTemplate, data, output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Invalid JSON payload:", run.Error);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Invalid JSON payload:");
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Render_NonArrayPayload_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Render_NonArrayPayload_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var data = Path.Combine(scope.Path, "data.json");
@@ -356,13 +359,13 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(InvoiceTemplate, data, output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Data payload root must be a JSON array, not Object", run.Error);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Data payload root must be a JSON array, not Object");
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Render_ExistingOutputWithoutForce_ReturnsOneAndKeepsOutput()
+    [Test]
+    public async Task Render_ExistingOutputWithoutForce_ReturnsOneAndKeepsOutput()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -371,13 +374,13 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Output file already exists: '{output}'. Use --force to overwrite.", run.Error);
-        Assert.Equal("existing", File.ReadAllText(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Output file already exists: '{output}'. Use --force to overwrite.");
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("existing");
     }
 
-    [Fact]
-    public void Render_ExistingOutputWithForce_ReturnsZeroAndOverwrites()
+    [Test]
+    public async Task Render_ExistingOutputWithForce_ReturnsZeroAndOverwrites()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -386,36 +389,36 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output, force: true));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Equal(1, PageCount(output));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(PageCount(output)).IsEqualTo(1);
     }
 
     // ---- template validate ----
 
-    [Fact]
-    public void Validate_ValidTemplate_ReturnsZero()
+    [Test]
+    public async Task Validate_ValidTemplate_ReturnsZero()
     {
         var run = ConsoleCapture.Run(() => new TemplateCommands().Validate(InvoiceTemplate));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Contains("Template is valid.", run.Output);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output).Contains("Template is valid.");
     }
 
-    [Fact]
-    public void Validate_ValidTemplateWithData_ReturnsZero()
+    [Test]
+    public async Task Validate_ValidTemplateWithData_ReturnsZero()
     {
         var run = ConsoleCapture.Run(
             () => new TemplateCommands().Validate(InvoiceTemplate, InvoiceData("invoices.batch.json")));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Contains("Template is valid.", run.Output);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output).Contains("Template is valid.");
     }
 
-    [Fact]
-    public void Validate_InvalidTemplate_ReturnsOneWithErrorsOnStderr()
+    [Test]
+    public async Task Validate_InvalidTemplate_ReturnsOneWithErrorsOnStderr()
     {
         using var scope = new TempDirectory();
         var template = Path.Combine(scope.Path, "invalid.md");
@@ -423,14 +426,14 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Validate(template));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Template validation failed:", run.Error);
-        Assert.Contains("- ", run.Error);
-        Assert.Empty(run.Output);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Template validation failed:");
+        await Assert.That(run.Error).Contains("- ");
+        await Assert.That(run.Output).IsEmpty();
     }
 
-    [Fact]
-    public void Validate_NonMarkdownTemplate_ReturnsOneWithErrorsOnStderr()
+    [Test]
+    public async Task Validate_NonMarkdownTemplate_ReturnsOneWithErrorsOnStderr()
     {
         using var scope = new TempDirectory();
         var template = Path.Combine(scope.Path, "invoice.sbn");
@@ -438,24 +441,24 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Validate(template));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Template validation failed:", run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Template validation failed:");
     }
 
-    [Fact]
-    public void Validate_MissingTemplate_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Validate_MissingTemplate_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var missing = Path.Combine(scope.Path, "missing.md");
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Validate(missing));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains($"Input file was not found: '{missing}'.", run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains($"Input file was not found: '{missing}'.");
     }
 
-    [Fact]
-    public void Validate_DataNotMatchingTemplate_ReturnsOneWithErrorsOnStderr()
+    [Test]
+    public async Task Validate_DataNotMatchingTemplate_ReturnsOneWithErrorsOnStderr()
     {
         using var scope = new TempDirectory();
         var data = Path.Combine(scope.Path, "data.json");
@@ -463,15 +466,15 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Validate(InvoiceTemplate, data));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Template validation failed:", run.Error);
-        Assert.Contains("Each record in the data payload array must be a JSON object; record 1 is Number", run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Template validation failed:");
+        await Assert.That(run.Error).Contains("Each record in the data payload array must be a JSON object; record 1 is Number");
     }
 
     // ---- template render --conformance ----
 
-    [Fact]
-    public void Render_WithConformancePdfA3b_EveryOutputDeclaresPdfA3b()
+    [Test]
+    public async Task Render_WithConformancePdfA3b_EveryOutputDeclaresPdfA3b()
     {
         using var scope = new TempDirectory();
         var outputDirectory = Path.Combine(scope.Path, "out");
@@ -483,20 +486,20 @@ public sealed class CommandLineTests
             name: "{invoiceNo}.pdf",
             conformance: "pdfa-3b"));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         var files = Directory.GetFiles(outputDirectory, "*.pdf");
-        Assert.True(files.Length > 1);
-        Assert.All(files, file =>
+        await Assert.That(files.Length > 1).IsTrue();
+        foreach (var file in files)
         {
             using var pdf = new PdfArchiveReader(File.ReadAllBytes(file));
-            Assert.Equal("3B", pdf.PdfAIdentification);
+            await Assert.That(pdf.PdfAIdentification).IsEqualTo("3B");
             Assert.NotNull(pdf.OutputIntent);
-        });
+        }
     }
 
-    [Fact]
-    public void Render_WithConformancePdfA2b_DeclaresPdfA2b()
+    [Test]
+    public async Task Render_WithConformancePdfA2b_DeclaresPdfA2b()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -504,13 +507,13 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output, conformance: "PDFA-2B"));
 
-        Assert.Equal(0, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
         using var pdf = new PdfArchiveReader(File.ReadAllBytes(output));
-        Assert.Equal("2B", pdf.PdfAIdentification);
+        await Assert.That(pdf.PdfAIdentification).IsEqualTo("2B");
     }
 
-    [Fact]
-    public void Render_WithConformanceAndAStandardFont_ReturnsOneAndWritesNothing()
+    [Test]
+    public async Task Render_WithConformanceAndAStandardFont_ReturnsOneAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var template = Path.Combine(scope.Path, "plain.md");
@@ -521,14 +524,14 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(template, data, output, conformance: "pdfa-2b"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("PDF/A-2b requires every font to be embedded", run.Error);
-        Assert.Contains("Helvetica", run.Error);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("PDF/A-2b requires every font to be embedded");
+        await Assert.That(run.Error).Contains("Helvetica");
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Render_WithAnUnknownConformance_ReturnsOneWithMessageOnStderr()
+    [Test]
+    public async Task Render_WithAnUnknownConformance_ReturnsOneWithMessageOnStderr()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "invoice.pdf");
@@ -536,13 +539,13 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
             InvoiceTemplate, InvoiceData("invoices.single.json"), output, conformance: "pdfa-1b"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("Unknown conformance level 'pdfa-1b'; use one of none, pdfa-2b, pdfa-3b.", run.Error);
-        Assert.False(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("Unknown conformance level 'pdfa-1b'; use one of none, pdfa-2b, pdfa-3b.");
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Validate_WithConformanceAndAStandardFont_ReturnsOne()
+    [Test]
+    public async Task Validate_WithConformanceAndAStandardFont_ReturnsOne()
     {
         using var scope = new TempDirectory();
         var template = Path.Combine(scope.Path, "plain.md");
@@ -550,15 +553,15 @@ public sealed class CommandLineTests
 
         var run = ConsoleCapture.Run(() => new TemplateCommands().Validate(template, conformance: "pdfa-3b"));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("PDF/A-3b requires every font to be embedded", run.Error);
-        Assert.Equal(0, ConsoleCapture.Run(() => new TemplateCommands().Validate(InvoiceTemplate, conformance: "pdfa-3b")).ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("PDF/A-3b requires every font to be embedded");
+        await Assert.That(ConsoleCapture.Run(() => new TemplateCommands().Validate(InvoiceTemplate, conformance: "pdfa-3b")).ExitCode).IsEqualTo(0);
     }
 
     // ---- cancellation ----
 
-    [Fact]
-    public void Split_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
+    [Test]
+    public async Task Split_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var input = CreatePdf(scope, "input.pdf", 3);
@@ -566,13 +569,13 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new PdfCommands().Split(
             input, "1,2-", cancellationToken: new CancellationToken(canceled: true)));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Equal("Cancelled.", run.Error.Trim());
-        Assert.Equal([input], Directory.GetFileSystemEntries(scope.Path));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error.Trim()).IsEqualTo("Cancelled.");
+        await Assert.That(Directory.GetFileSystemEntries(scope.Path)).IsEquivalentTo([input], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Merge_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
+    [Test]
+    public async Task Merge_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 1);
@@ -581,13 +584,13 @@ public sealed class CommandLineTests
         var run = ConsoleCapture.Run(() => new PdfCommands().Merge(
             [first, second], Path.Combine(scope.Path, "merged.pdf"), cancellationToken: new CancellationToken(canceled: true)));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Equal("Cancelled.", run.Error.Trim());
-        Assert.Equal(2, Directory.GetFileSystemEntries(scope.Path).Length);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error.Trim()).IsEqualTo("Cancelled.");
+        await Assert.That(Directory.GetFileSystemEntries(scope.Path).Length).IsEqualTo(2);
     }
 
-    [Fact]
-    public void Render_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
+    [Test]
+    public async Task Render_Cancelled_ReturnsOneWithCancelledOnStderrAndWritesNothing()
     {
         using var scope = new TempDirectory();
 
@@ -598,12 +601,12 @@ public sealed class CommandLineTests
             name: "{invoiceNo}.pdf",
             cancellationToken: new CancellationToken(canceled: true)));
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Equal("Cancelled.", run.Error.Trim());
-        Assert.Empty(Directory.GetFileSystemEntries(scope.Path));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error.Trim()).IsEqualTo("Cancelled.");
+        await Assert.That(Directory.GetFileSystemEntries(scope.Path)).IsEmpty();
     }
 
-    [Fact]
+    [Test]
     public async Task RunAsync_Cancelled_PassesTheTokenToTheActionAndReturnsOne()
     {
         using var scope = new TempDirectory();
@@ -616,9 +619,9 @@ public sealed class CommandLineTests
             new InvocationConfiguration { Output = output, Error = error },
             cancellationToken: new CancellationToken(canceled: true));
 
-        Assert.Equal(1, exitCode);
-        Assert.Equal("Cancelled.", error.ToString().Trim());
-        Assert.Equal([input], Directory.GetFileSystemEntries(scope.Path));
+        await Assert.That(exitCode).IsEqualTo(1);
+        await Assert.That(error.ToString().Trim()).IsEqualTo("Cancelled.");
+        await Assert.That(Directory.GetFileSystemEntries(scope.Path)).IsEquivalentTo([input], CollectionOrdering.Matching);
     }
 
     // ---- helpers ----
@@ -663,12 +666,6 @@ public sealed class CommandLineTests
     }
 }
 
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class ConsoleCollection
-{
-    public const string Name = "Console";
-}
-
 /// <summary>Runs an action with stdin, stdout and stderr redirected, and restores the console afterwards.</summary>
 internal static class ConsoleCapture
 {
@@ -681,9 +678,13 @@ internal static class ConsoleCapture
         using var error = new StringWriter();
         using var reader = new StringReader(input);
 
+        // The commands write to Console, so the capture replaces its writers (and restores them below); the tests
+        // that use it run alone ([NotInParallel]).
+#pragma warning disable TUnit0055
         Console.SetOut(output);
         Console.SetError(error);
         Console.SetIn(reader);
+#pragma warning restore TUnit0055
         try
         {
             var exitCode = command();
@@ -691,8 +692,10 @@ internal static class ConsoleCapture
         }
         finally
         {
+#pragma warning disable TUnit0055
             Console.SetOut(originalOut);
             Console.SetError(originalError);
+#pragma warning restore TUnit0055
             Console.SetIn(originalIn);
         }
     }

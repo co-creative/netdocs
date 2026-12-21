@@ -12,147 +12,147 @@ public sealed class NameSuggestionTests
 {
     // ---- The helper ----
 
-    [Theory]
-    [InlineData("rowsfrom", "rowsFrom")]
-    [InlineData("ROWSFROM", "rowsFrom")]
-    [InlineData("currncy", "currency")]
-    [InlineData("custmer", "customer")]
-    [InlineData("tabel", "table")]
-    [InlineData("nubmer", "number")]
-    [InlineData("dat", "date")]
-    public void Find_ReturnsTheCandidate_SameLettersOrAtMostTwoEditsAway(string name, string expected)
+    [Test]
+    [Arguments("rowsfrom", "rowsFrom")]
+    [Arguments("ROWSFROM", "rowsFrom")]
+    [Arguments("currncy", "currency")]
+    [Arguments("custmer", "customer")]
+    [Arguments("tabel", "table")]
+    [Arguments("nubmer", "number")]
+    [Arguments("dat", "date")]
+    public async Task Find_ReturnsTheCandidate_SameLettersOrAtMostTwoEditsAway(string name, string expected)
     {
-        Assert.Equal(expected, NameSuggestion.Find(name, ["rowsFrom", "currency", "customer", "table", "number", "date", "default"]));
+        await Assert.That(NameSuggestion.Find(name, ["rowsFrom", "currency", "customer", "table", "number", "date", "default"])).IsEqualTo(expected);
     }
 
-    [Theory]
-    [InlineData("banner")]
-    [InlineData("rowsFrom")]
-    [InlineData("x")]
-    [InlineData("")]
-    [InlineData("completelydifferent")]
+    [Test]
+    [Arguments("banner")]
+    [Arguments("rowsFrom")]
+    [Arguments("x")]
+    [Arguments("")]
+    [Arguments("completelydifferent")]
     public void Find_ReturnsNull_WhenNothingIsCloseOrTheNameIsKnown(string name)
     {
         Assert.Null(NameSuggestion.Find(name, ["rowsFrom", "table", "id", "paragraph", "image", "spacer", "pageBreak", "if"]));
     }
 
-    [Fact]
+    [Test]
     public void Find_ReturnsNull_OnATie()
     {
         Assert.Null(NameSuggestion.Find("cat", ["bat", "hat"]));
     }
 
-    [Fact]
-    public void Find_PrefersSameLetters_OverACloserEdit()
+    [Test]
+    public async Task Find_PrefersSameLetters_OverACloserEdit()
     {
-        Assert.Equal("Name", NameSuggestion.Find("name", ["Name", "names"]));
+        await Assert.That(NameSuggestion.Find("name", ["Name", "names"])).IsEqualTo("Name");
     }
 
-    [Theory]
-    [InlineData("abc", "abc", 0)]
-    [InlineData("abc", "acb", 1)]
-    [InlineData("abc", "ab", 1)]
-    [InlineData("abc", "xbc", 1)]
-    [InlineData("kitten", "sitting", 3)]
-    [InlineData("", "abc", 3)]
-    public void Distance_CountsInsertionsDeletionsSubstitutionsAndTranspositions(string a, string b, int expected)
+    [Test]
+    [Arguments("abc", "abc", 0)]
+    [Arguments("abc", "acb", 1)]
+    [Arguments("abc", "ab", 1)]
+    [Arguments("abc", "xbc", 1)]
+    [Arguments("kitten", "sitting", 3)]
+    [Arguments("", "abc", 3)]
+    public async Task Distance_CountsInsertionsDeletionsSubstitutionsAndTranspositions(string a, string b, int expected)
     {
-        Assert.Equal(expected, NameSuggestion.Distance(a, b));
+        await Assert.That(NameSuggestion.Distance(a, b)).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void DidYouMean_IsEmptyWithoutASuggestion()
+    [Test]
+    public async Task DidYouMean_IsEmptyWithoutASuggestion()
     {
-        Assert.Equal(" Did you mean 'table'?", NameSuggestion.DidYouMean("tabel", ["table"]));
-        Assert.Equal(string.Empty, NameSuggestion.DidYouMean("banner", ["table"]));
+        await Assert.That(NameSuggestion.DidYouMean("tabel", ["table"])).IsEqualTo(" Did you mean 'table'?");
+        await Assert.That(NameSuggestion.DidYouMean("banner", ["table"])).IsEqualTo(string.Empty);
     }
 
     // ---- Directive attributes ----
 
-    [Fact]
-    public void MisspeltAttribute_ByCase_FailsSuggestingTheAttribute()
+    [Test]
+    public async Task MisspeltAttribute_ByCase_FailsSuggestingTheAttribute()
     {
         var error = ParseError(":::table rowsfrom=lines\n| A |\n|---|\n| {{ a }} |\n:::\n");
 
-        Assert.Contains("'rowsfrom'", error.Message, StringComparison.Ordinal);
-        Assert.EndsWith("Did you mean 'rowsFrom'?", error.Message, StringComparison.Ordinal);
-        Assert.Equal(1, error.Line);
+        await Assert.That(error.Message).Contains("'rowsfrom'", StringComparison.Ordinal);
+        await Assert.That(error.Message).EndsWith("Did you mean 'rowsFrom'?", StringComparison.Ordinal);
+        await Assert.That(error.Line).IsEqualTo(1);
     }
 
-    [Theory]
-    [InlineData(":::paragraph fontsize=12\nText\n:::\n", "fontSize")]
-    [InlineData(":::image pth=logo.png\n:::\n", "path")]
-    [InlineData(":::spacer spacingcm=1\n:::\n", "spacingCm")]
-    [InlineData(":::if conditon=a\nText\n:::\n", "condition")]
-    public void MisspeltAttribute_OfEveryDirective_IsSuggested(string body, string expected)
+    [Test]
+    [Arguments(":::paragraph fontsize=12\nText\n:::\n", "fontSize")]
+    [Arguments(":::image pth=logo.png\n:::\n", "path")]
+    [Arguments(":::spacer spacingcm=1\n:::\n", "spacingCm")]
+    [Arguments(":::if conditon=a\nText\n:::\n", "condition")]
+    public async Task MisspeltAttribute_OfEveryDirective_IsSuggested(string body, string expected)
     {
-        Assert.Contains($"Did you mean '{expected}'?", ParseError(body).Message, StringComparison.Ordinal);
+        await Assert.That(ParseError(body).Message).Contains($"Did you mean '{expected}'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void UnknownAttribute_NothingClose_ListsTheAllowedOnes()
+    [Test]
+    public async Task UnknownAttribute_NothingClose_ListsTheAllowedOnes()
     {
         var error = ParseError(":::spacer colour=red\n:::\n");
 
-        Assert.Contains("Allowed: spacingCm, spacing.", error.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Did you mean", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Allowed: spacingCm, spacing.", StringComparison.Ordinal);
+        await Assert.That(error.Message).DoesNotContain("Did you mean", StringComparison.Ordinal);
     }
 
     // ---- Directive names ----
 
-    [Fact]
-    public void MisspeltDirective_IsSuggested()
+    [Test]
+    public async Task MisspeltDirective_IsSuggested()
     {
         var error = ParseError(":::tabel\n| A |\n|---|\n| a |\n:::\n");
 
-        Assert.Contains("'tabel'", error.Message, StringComparison.Ordinal);
-        Assert.EndsWith("Did you mean 'table'?", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("'tabel'", StringComparison.Ordinal);
+        await Assert.That(error.Message).EndsWith("Did you mean 'table'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MisspeltPageBreak_SuggestsItsWrittenName()
+    [Test]
+    public async Task MisspeltPageBreak_SuggestsItsWrittenName()
     {
-        Assert.EndsWith("Did you mean 'pageBreak'?", ParseError(":::pagebrake\n:::\n").Message, StringComparison.Ordinal);
+        await Assert.That(ParseError(":::pagebrake\n:::\n").Message).EndsWith("Did you mean 'pageBreak'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void UnknownDirective_NothingClose_ListsTheDirectives_AndSuggestsNone()
+    [Test]
+    public async Task UnknownDirective_NothingClose_ListsTheDirectives_AndSuggestsNone()
     {
         var error = ParseError(":::banner\nText\n:::\n");
 
-        Assert.Contains("Supported directives: paragraph, image, spacer, pageBreak, table, if, each.", error.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("Did you mean", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Supported directives: paragraph, image, spacer, pageBreak, table, if, each.", StringComparison.Ordinal);
+        await Assert.That(error.Message).DoesNotContain("Did you mean", StringComparison.Ordinal);
     }
 
     // ---- Filters ----
 
-    [Fact]
-    public void MisspeltFilter_IsSuggested()
+    [Test]
+    public async Task MisspeltFilter_IsSuggested()
     {
         var error = ParseError("Total: {{ total | currncy:EUR }}\n");
 
-        Assert.Contains("'currncy'", error.Message, StringComparison.Ordinal);
-        Assert.EndsWith("Did you mean 'currency'?", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("'currncy'", StringComparison.Ordinal);
+        await Assert.That(error.Message).EndsWith("Did you mean 'currency'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void UnknownFilter_NothingClose_SuggestsNone()
+    [Test]
+    public async Task UnknownFilter_NothingClose_SuggestsNone()
     {
-        Assert.DoesNotContain("Did you mean", ParseError("{{ total | uppercase }}\n").Message, StringComparison.Ordinal);
+        await Assert.That(ParseError("{{ total | uppercase }}\n").Message).DoesNotContain("Did you mean", StringComparison.Ordinal);
     }
 
     // ---- Front matter keys ----
 
-    [Theory]
-    [InlineData("cultre: nl-BE\n", "culture")]
-    [InlineData("page:\n  sise: A4\n", "size")]
-    [InlineData("theme:\n  fontname: Times\n", null)]
-    [InlineData("theme:\n  fontSise: 10\n", "fontSize")]
-    [InlineData("thme:\n  fontSize: 10\n", "theme")]
-    [InlineData("markdown:\n  brakes: false\n", "breaks")]
-    [InlineData("styles:\n  paragraph:\n    alignmnt: left\n", "alignment")]
-    [InlineData("fonts:\n  Lato:\n    reguler: Lato.ttf\n", "regular")]
-    public void MisspeltFrontMatterKey_IsSuggestedFromItsLevel(string frontMatter, string? expected)
+    [Test]
+    [Arguments("cultre: nl-BE\n", "culture")]
+    [Arguments("page:\n  sise: A4\n", "size")]
+    [Arguments("theme:\n  fontname: Times\n", null)]
+    [Arguments("theme:\n  fontSise: 10\n", "fontSize")]
+    [Arguments("thme:\n  fontSize: 10\n", "theme")]
+    [Arguments("markdown:\n  brakes: false\n", "breaks")]
+    [Arguments("styles:\n  paragraph:\n    alignmnt: left\n", "alignment")]
+    [Arguments("fonts:\n  Lato:\n    reguler: Lato.ttf\n", "regular")]
+    public async Task MisspeltFrontMatterKey_IsSuggestedFromItsLevel(string frontMatter, string? expected)
     {
         if (expected is null)
         {
@@ -161,91 +161,91 @@ public sealed class NameSuggestionTests
             return;
         }
 
-        Assert.EndsWith($"Did you mean '{expected}'?", ParseError($"---\n{frontMatter}---\nBody\n").Message, StringComparison.Ordinal);
+        await Assert.That(ParseError($"---\n{frontMatter}---\nBody\n").Message).EndsWith($"Did you mean '{expected}'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void UnknownFrontMatterKey_NothingClose_SuggestsNone()
+    [Test]
+    public async Task UnknownFrontMatterKey_NothingClose_SuggestsNone()
     {
-        Assert.DoesNotContain("Did you mean", ParseError("---\nlayout: wide\n---\nBody\n").Message, StringComparison.Ordinal);
+        await Assert.That(ParseError("---\nlayout: wide\n---\nBody\n").Message).DoesNotContain("Did you mean", StringComparison.Ordinal);
     }
 
     // ---- Record fields ----
 
-    [Fact]
-    public void MisspeltField_IsSuggestedForThatRecord()
+    [Test]
+    public async Task MisspeltField_IsSuggestedForThatRecord()
     {
         var template = DocumentTemplate.Parse("Dear {{ custmer.name }},\n");
 
-        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { Customer = new { Name = "Ada" } }));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { Customer = new { Name = "Ada" } }));
 
-        Assert.Contains("'custmer.name'", error.Message, StringComparison.Ordinal);
-        Assert.Contains("Did you mean 'customer'?", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("'custmer.name'", StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Did you mean 'customer'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MisspeltNestedField_IsSuggestedFromTheObjectWalked()
+    [Test]
+    public async Task MisspeltNestedField_IsSuggestedFromTheObjectWalked()
     {
         var template = DocumentTemplate.Parse("Dear {{ customer.nmae }},\n");
 
-        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { customer = new { name = "Ada" } }));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { customer = new { name = "Ada" } }));
 
-        Assert.Contains("Did you mean 'name'?", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Did you mean 'name'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Suggestion_DependsOnTheRecord()
+    [Test]
+    public async Task Suggestion_DependsOnTheRecord()
     {
         var template = DocumentTemplate.Parse("Dear {{ custmer }},\n");
         var records = JsonDocument.Parse("""[{ "customer": "Ada" }, { "other": "Bob" }]""").RootElement.EnumerateArray().Cast<object>();
 
         var result = template.Validate(records.ToList());
 
-        Assert.Equal(2, result.Errors.Count);
-        Assert.Contains("Did you mean 'customer'?", result.Errors[0], StringComparison.Ordinal);
-        Assert.DoesNotContain("Did you mean", result.Errors[1], StringComparison.Ordinal);
+        await Assert.That(result.Errors.Count).IsEqualTo(2);
+        await Assert.That(result.Errors[0]).Contains("Did you mean 'customer'?", StringComparison.Ordinal);
+        await Assert.That(result.Errors[1]).DoesNotContain("Did you mean", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MisspeltConditionPath_IsSuggested()
+    [Test]
+    public async Task MisspeltConditionPath_IsSuggested()
     {
         var template = DocumentTemplate.Parse(":::if condition=discnt\nDiscount\n:::\n");
 
-        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { discount = true }));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { discount = true }));
 
-        Assert.Contains("Did you mean 'discount'?", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Did you mean 'discount'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MisspeltRowsSource_IsSuggested()
+    [Test]
+    public async Task MisspeltRowsSource_IsSuggested()
     {
         var template = DocumentTemplate.Parse(":::table rowsFrom=lnes\n| A |\n|---|\n| {{ a }} |\n:::\n");
 
-        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { lines = new[] { new { a = 1 } } }));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { lines = new[] { new { a = 1 } } }));
 
-        Assert.Contains("Did you mean 'lines'?", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Did you mean 'lines'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MisspeltFieldInATableRow_IsSuggestedFromTheRow()
+    [Test]
+    public async Task MisspeltFieldInATableRow_IsSuggestedFromTheRow()
     {
         var template = DocumentTemplate.Parse(":::table rowsFrom=lines\n| A |\n|---|\n| {{ amout }} |\n:::\n");
 
-        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { lines = new[] { new { amount = 1 } } }));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { lines = new[] { new { amount = 1 } } }));
 
-        Assert.Contains("Did you mean 'amount'?", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Did you mean 'amount'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void MissingField_NothingClose_SuggestsNone()
+    [Test]
+    public async Task MissingField_NothingClose_SuggestsNone()
     {
         var template = DocumentTemplate.Parse("{{ reference }}\n");
 
-        var error = Assert.Throws<DocumentTemplateException>(() => template.Render(new { total = 1 }));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { total = 1 }));
 
-        Assert.DoesNotContain("Did you mean", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Message).DoesNotContain("Did you mean", StringComparison.Ordinal);
     }
 
     private static DocumentTemplateException ParseError(string markdown) =>
-        Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown));
+        Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown));
 }

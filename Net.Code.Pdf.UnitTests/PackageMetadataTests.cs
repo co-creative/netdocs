@@ -11,26 +11,26 @@ public sealed class PackageMetadataTests
     private static readonly XDocument Project =
         XDocument.Load(TemplateRenderingIntegrationTests.ExamplePath("..", "Net.Code.Pdf.Templating", "Net.Code.Pdf.Templating.csproj"));
 
-    [Fact]
-    public void Repository_HasAnMitLicenceFile()
+    [Test]
+    public async Task Repository_HasAnMitLicenceFile()
     {
         var licence = File.ReadAllText(TemplateRenderingIntegrationTests.ExamplePath("..", "LICENSE"));
 
-        Assert.StartsWith("MIT License", licence, StringComparison.Ordinal);
+        await Assert.That(licence).StartsWith("MIT License", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void TemplatingPackage_DeclaresTheMitLicenceExpression()
+    [Test]
+    public async Task TemplatingPackage_DeclaresTheMitLicenceExpression()
     {
-        Assert.Equal("MIT", Project.Descendants("PackageLicenseExpression").Single().Value);
+        await Assert.That(Project.Descendants("PackageLicenseExpression").Single().Value).IsEqualTo("MIT");
     }
 
-    [Theory]
-    [InlineData("ADOBE-CORE14-NOTICE.txt")]
-    [InlineData("sRGB2014-LICENSE.txt")]
-    public void TemplatingPackage_PacksTheBundledNotices(string notice)
+    [Test]
+    [Arguments("ADOBE-CORE14-NOTICE.txt")]
+    [Arguments("sRGB2014-LICENSE.txt")]
+    public async Task TemplatingPackage_PacksTheBundledNotices(string notice)
     {
-        Assert.Contains(Project.Descendants("None"), item =>
+        await Assert.That(Project.Descendants("None")).Contains(item =>
             (string?)item.Attribute("Pack") == "true" &&
             ((string?)item.Attribute("Include"))?.EndsWith(notice, StringComparison.Ordinal) == true);
     }

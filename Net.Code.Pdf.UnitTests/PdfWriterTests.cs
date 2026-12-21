@@ -10,35 +10,35 @@ namespace Net.Code.Pdf.UnitTests;
 /// <summary>The PDF object writer: object syntax, cross-reference table, trailer and determinism.</summary>
 public sealed partial class PdfWriterTests
 {
-    [Theory]
-    [InlineData(0d, "0")]
-    [InlineData(1d, "1")]
-    [InlineData(-2.5d, "-2.5")]
-    [InlineData(0.000001d, "0")]
-    [InlineData(0.123456789d, "0.12346")]
-    [InlineData(841.8898d, "841.8898")]
-    [InlineData(1e20d, "100000000000000000000")]
-    [InlineData(-0.000004d, "0")]
-    public void Real_IsInvariantWithoutExponent(double value, string expected)
+    [Test]
+    [Arguments(0d, "0")]
+    [Arguments(1d, "1")]
+    [Arguments(-2.5d, "-2.5")]
+    [Arguments(0.000001d, "0")]
+    [Arguments(0.123456789d, "0.12346")]
+    [Arguments(841.8898d, "841.8898")]
+    [Arguments(1e20d, "100000000000000000000")]
+    [Arguments(-0.000004d, "0")]
+    public async Task Real_IsInvariantWithoutExponent(double value, string expected)
     {
-        Assert.Equal(expected, new PdfReal(value).ToString());
+        await Assert.That(new PdfReal(value).ToString()).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void Real_NegativeZero_IsZero()
+    [Test]
+    public async Task Real_NegativeZero_IsZero()
     {
-        Assert.Equal("0", new PdfReal(-0d).ToString());
-        Assert.Equal("0", new PdfReal(double.NegativeZero).ToString());
+        await Assert.That(new PdfReal(-0d).ToString()).IsEqualTo("0");
+        await Assert.That(new PdfReal(double.NegativeZero).ToString()).IsEqualTo("0");
     }
 
-    [Fact]
-    public void Real_UnderAnotherCulture_StaysInvariant()
+    [Test]
+    public async Task Real_UnderAnotherCulture_StaysInvariant()
     {
         var previous = System.Globalization.CultureInfo.CurrentCulture;
         try
         {
             System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("nl-BE");
-            Assert.Equal("1234.5", new PdfReal(1234.5).ToString());
+            await Assert.That(new PdfReal(1234.5).ToString()).IsEqualTo("1234.5");
         }
         finally
         {
@@ -46,44 +46,44 @@ public sealed partial class PdfWriterTests
         }
     }
 
-    [Theory]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
+    [Test]
+    [Arguments(double.NaN)]
+    [Arguments(double.PositiveInfinity)]
     public void Real_NotFinite_IsRejected(double value)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PdfReal(value).ToString());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PdfReal(value).ToString());
     }
 
-    [Theory]
-    [InlineData("Type", "/Type")]
-    [InlineData("A#B", "/A#23B")]
-    [InlineData("A B", "/A#20B")]
-    [InlineData("a(b)c<d>e[f]g{h}i/j%k", "/a#28b#29c#3Cd#3Ee#5Bf#5Dg#7Bh#7Di#2Fj#25k")]
-    [InlineData("Café", "/Caf#C3#A9")]
-    [InlineData("tab\there", "/tab#09here")]
-    [InlineData("del\u007f", "/del#7F")]
-    public void Name_EscapesDelimitersWhitespaceHashAndNonAscii(string value, string expected)
+    [Test]
+    [Arguments("Type", "/Type")]
+    [Arguments("A#B", "/A#23B")]
+    [Arguments("A B", "/A#20B")]
+    [Arguments("a(b)c<d>e[f]g{h}i/j%k", "/a#28b#29c#3Cd#3Ee#5Bf#5Dg#7Bh#7Di#2Fj#25k")]
+    [Arguments("Café", "/Caf#C3#A9")]
+    [Arguments("tab\there", "/tab#09here")]
+    [Arguments("del\u007f", "/del#7F")]
+    public async Task Name_EscapesDelimitersWhitespaceHashAndNonAscii(string value, string expected)
     {
-        Assert.Equal(expected, new PdfName(value).ToString());
+        await Assert.That(new PdfName(value).ToString()).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void LiteralString_EscapesBackslashParenthesesAndLineEnds()
+    [Test]
+    public async Task LiteralString_EscapesBackslashParenthesesAndLineEnds()
     {
         var text = new PdfString("a(b)c\\d\re\nf"u8);
 
-        Assert.Equal(@"(a\(b\)c\\d\re\nf)", text.ToString());
+        await Assert.That(text.ToString()).IsEqualTo(@"(a\(b\)c\\d\re\nf)");
     }
 
-    [Fact]
-    public void TextString_NonAscii_IsUtf16BigEndianWithByteOrderMark()
+    [Test]
+    public async Task TextString_NonAscii_IsUtf16BigEndianWithByteOrderMark()
     {
-        Assert.Equal("(Plain)", PdfString.FromText("Plain").ToString());
-        Assert.Equal([0xFE, 0xFF, 0x00, 0x43, 0x00, 0xE9, 0xD8, 0x35, 0xDC, 0x00], PdfString.FromText("Cé\U0001D400").Bytes.ToArray());
+        await Assert.That(PdfString.FromText("Plain").ToString()).IsEqualTo("(Plain)");
+        await Assert.That(PdfString.FromText("Cé\U0001D400").Bytes.ToArray()).IsEquivalentTo(new byte[] { 0xFE, 0xFF, 0x00, 0x43, 0x00, 0xE9, 0xD8, 0x35, 0xDC, 0x00 }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Containers_KeepInsertionOrder()
+    [Test]
+    public async Task Containers_KeepInsertionOrder()
     {
         var dictionary = new PdfDictionary
         {
@@ -97,72 +97,72 @@ public sealed partial class PdfWriterTests
         };
         dictionary["Count"] = 4;
 
-        Assert.Equal("<</Type /Page/Count 4/Scale 0.5/Visible true/Nothing null/Id <01AB>/Kids [1 2.25 /X]>>", dictionary.ToString());
+        await Assert.That(dictionary.ToString()).IsEqualTo("<</Type /Page/Count 4/Scale 0.5/Visible true/Nothing null/Id <01AB>/Kids [1 2.25 /X]>>");
     }
 
-    [Fact]
-    public void Document_XrefOffsetsPointToTheirObjects()
+    [Test]
+    public async Task Document_XrefOffsetsPointToTheirObjects()
     {
         var bytes = WriteSample();
         var text = Encoding.Latin1.GetString(bytes);
 
-        Assert.StartsWith("%PDF-1.7\n%", text, StringComparison.Ordinal);
-        Assert.True(bytes[10] > 127 && bytes[11] > 127 && bytes[12] > 127 && bytes[13] > 127, "No binary comment.");
+        await Assert.That(text).StartsWith("%PDF-1.7\n%", StringComparison.Ordinal);
+        await Assert.That(bytes[10] > 127 && bytes[11] > 127 && bytes[12] > 127 && bytes[13] > 127).IsTrue().Because("No binary comment.");
 
         var startXref = int.Parse(XrefStart().Match(text).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Equal("xref\n", text.Substring(startXref, 5));
+        await Assert.That(text.Substring(startXref, 5)).IsEqualTo("xref\n");
 
         var lines = text[startXref..].Split('\n');
         var count = int.Parse(lines[1].Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Equal("0000000000 65535 f ", lines[2]);
+        await Assert.That(lines[2]).IsEqualTo("0000000000 65535 f ");
         for (var number = 1; number < count; number++)
         {
             var entry = lines[2 + number];
-            Assert.Equal(19, entry.Length);
-            Assert.EndsWith(" 00000 n ", entry, StringComparison.Ordinal);
+            await Assert.That(entry.Length).IsEqualTo(19);
+            await Assert.That(entry).EndsWith(" 00000 n ", StringComparison.Ordinal);
             var offset = int.Parse(entry[..10], System.Globalization.CultureInfo.InvariantCulture);
-            Assert.StartsWith($"{number} 0 obj\n", text[offset..], StringComparison.Ordinal);
+            await Assert.That(text[offset..]).StartsWith($"{number} 0 obj\n", StringComparison.Ordinal);
         }
 
-        Assert.Contains($"/Size {count}", text, StringComparison.Ordinal);
-        Assert.EndsWith("%%EOF\n", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains($"/Size {count}", StringComparison.Ordinal);
+        await Assert.That(text).EndsWith("%%EOF\n", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Document_IdIsTheMd5OfEverythingBeforeTheTrailer()
+    [Test]
+    public async Task Document_IdIsTheMd5OfEverythingBeforeTheTrailer()
     {
         var bytes = WriteSample();
         var trailer = bytes.AsSpan().LastIndexOf("trailer"u8);
         var expected = Convert.ToHexString(MD5.HashData(bytes.AsSpan(0, trailer)));
 
-        Assert.Contains($"/ID [<{expected}> <{expected}>]", Encoding.Latin1.GetString(bytes), StringComparison.Ordinal);
+        await Assert.That(Encoding.Latin1.GetString(bytes)).Contains($"/ID [<{expected}> <{expected}>]", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Document_SameInput_GivesSameBytes()
+    [Test]
+    public async Task Document_SameInput_GivesSameBytes()
     {
-        Assert.Equal(WriteSample(), WriteSample());
-        Assert.NotEqual(WriteSample(), WriteSample("Other text"));
+        await Assert.That(WriteSample()).IsEquivalentTo(WriteSample(), CollectionOrdering.Matching);
+        await Assert.That(WriteSample("Other text")).IsNotEquivalentTo(WriteSample(), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Document_PdfPigOpensItAndExtractsStandardFontText()
+    [Test]
+    public async Task Document_PdfPigOpensItAndExtractsStandardFontText()
     {
         using var pdf = PdfDocument.Open(WriteSample("Hello (PDF) world"));
 
-        Assert.Equal(1, pdf.NumberOfPages);
+        await Assert.That(pdf.NumberOfPages).IsEqualTo(1);
         var page = pdf.GetPage(1);
-        Assert.Equal(595, page.Width, 0);
-        Assert.Equal("Hello (PDF) world", page.Text);
-        Assert.Equal("Sample", pdf.Information.Title);
+        await Assert.That(Math.Round(page.Width, 0)).IsEqualTo(Math.Round((double)(595), 0));
+        await Assert.That(page.Text).IsEqualTo("Hello (PDF) world");
+        await Assert.That(pdf.Information.Title).IsEqualTo("Sample");
         var letter = page.Letters[0];
-        Assert.Equal(72, letter.StartBaseLine.X, 2);
-        Assert.Equal(700, letter.StartBaseLine.Y, 2);
-        Assert.Contains("Helvetica", letter.FontName, StringComparison.Ordinal);
+        await Assert.That(Math.Round(letter.StartBaseLine.X, 2)).IsEqualTo(Math.Round((double)(72), 2));
+        await Assert.That(Math.Round(letter.StartBaseLine.Y, 2)).IsEqualTo(Math.Round((double)(700), 2));
+        await Assert.That(letter.FontName).Contains("Helvetica", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Stream_IsDeflatedWithLengthAndFilter()
+    [Test]
+    public async Task Stream_IsDeflatedWithLengthAndFilter()
     {
         using var output = new MemoryStream();
         var writer = new PdfWriter(output);
@@ -173,53 +173,53 @@ public sealed partial class PdfWriterTests
         var text = Encoding.Latin1.GetString(output.ToArray());
 
         var compressed = PdfWriter.Deflate(data);
-        Assert.Contains($"1 0 obj\n<</Filter /FlateDecode/Length {compressed.Length}>>\nstream\n", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains($"1 0 obj\n<</Filter /FlateDecode/Length {compressed.Length}>>\nstream\n", StringComparison.Ordinal);
         using (var inflate = new ZLibStream(new MemoryStream(compressed), CompressionMode.Decompress))
         using (var inflated = new MemoryStream())
         {
             inflate.CopyTo(inflated);
-            Assert.Equal(data, inflated.ToArray());
+            await Assert.That(inflated.ToArray()).IsEquivalentTo(data, CollectionOrdering.Matching);
         }
 
-        Assert.Contains("2 0 obj\n<</Filter /DCTDecode/Length 3>>\nstream\n\u0001\u0002\u0003\nendstream\nendobj\n", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("2 0 obj\n<</Filter /DCTDecode/Length 3>>\nstream\n\u0001\u0002\u0003\nendstream\nendobj\n", StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("Filter")]
-    [InlineData("DecodeParms")]
-    public void Stream_ToCompressWithItsOwnFilter_IsRejected(string key)
+    [Test]
+    [Arguments("Filter")]
+    [Arguments("DecodeParms")]
+    public async Task Stream_ToCompressWithItsOwnFilter_IsRejected(string key)
     {
         // The writer only deflates unfiltered data; filtered data (DCT, PNG scanlines) is written as is.
         var dictionary = new PdfDictionary { [key] = PdfName.Of("DCTDecode") };
 
-        var exception = Assert.Throws<ArgumentException>(() => new PdfStream(dictionary, new byte[] { 1, 2, 3 }));
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => new PdfStream(dictionary, new byte[] { 1, 2, 3 }));
 
-        Assert.Contains("compress: false", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("compress: false", StringComparison.Ordinal);
     }
 
-    public static TheoryData<string, int> LongTexts => new()
-    {
-        { "short text", 10 },
-        { new string('a', 40_000), 32_767 },
-        { new string('\u00E9', 20_000), 16_382 },
+    public static IEnumerable<(string, int)> LongTexts() =>
+    [
+        ("short text", 10),
+        (new string('a', 40_000), 32_767),
+        (new string('\u00E9', 20_000), 16_382),
         // U+1F600 pairs after one ASCII character: the 16382nd code unit is a high surrogate and is dropped with its pair.
-        { "x" + string.Concat(Enumerable.Repeat("\U0001F600", 10_000)), 16_381 },
-    };
+        ("x" + string.Concat(Enumerable.Repeat("\U0001F600", 10_000)), 16_381),
+    ];
 
-    [Theory]
-    [MemberData(nameof(LongTexts))]
-    public void TruncateText_KeepsTheEncodedStringWithinThePdfALimit(string text, int expectedLength)
+    [Test]
+    [MethodDataSource(nameof(LongTexts))]
+    public async Task TruncateText_KeepsTheEncodedStringWithinThePdfALimit(string text, int expectedLength)
     {
         var truncated = PdfString.TruncateText(text);
 
-        Assert.Equal(expectedLength, truncated.Length);
-        Assert.StartsWith(truncated, text, StringComparison.Ordinal);
-        Assert.False(char.IsHighSurrogate(truncated[^1]));
-        Assert.True(PdfString.FromText(truncated).Bytes.Length <= PdfString.MaxLength);
-        Assert.Equal(truncated, PdfString.TruncateText(truncated));
+        await Assert.That(truncated.Length).IsEqualTo(expectedLength);
+        await Assert.That(text).StartsWith(truncated, StringComparison.Ordinal);
+        await Assert.That(char.IsHighSurrogate(truncated[^1])).IsFalse();
+        await Assert.That(PdfString.FromText(truncated).Bytes.Length <= PdfString.MaxLength).IsTrue();
+        await Assert.That(PdfString.TruncateText(truncated)).IsEqualTo(truncated);
     }
 
-    [Fact]
+    [Test]
     public void Writer_RejectsMisuse()
     {
         using var output = new MemoryStream();
@@ -227,29 +227,29 @@ public sealed partial class PdfWriterTests
         var allocated = writer.Allocate();
         var catalog = writer.Add(new PdfDictionary());
 
-        Assert.Throws<InvalidOperationException>(() => writer.Write(catalog, new PdfDictionary()));
-        Assert.Throws<InvalidOperationException>(() => writer.Finish(catalog));
-        Assert.Throws<InvalidOperationException>(() => new PdfArray { new PdfStream(new PdfDictionary(), Array.Empty<byte>()) }.ToString());
-        Assert.Throws<ArgumentException>(() => writer.Write(allocated, catalog));
+        Assert.ThrowsExactly<InvalidOperationException>(() => writer.Write(catalog, new PdfDictionary()));
+        Assert.ThrowsExactly<InvalidOperationException>(() => writer.Finish(catalog));
+        Assert.ThrowsExactly<InvalidOperationException>(() => new PdfArray { new PdfStream(new PdfDictionary(), Array.Empty<byte>()) }.ToString());
+        Assert.ThrowsExactly<ArgumentException>(() => writer.Write(allocated, catalog));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => writer.Write(allocated, PdfArray.Of(double.NaN)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => writer.Write(allocated, PdfArray.Of(double.NaN)));
         writer.Write(allocated, PdfNull.Instance);
         writer.Finish(catalog);
-        Assert.Throws<InvalidOperationException>(() => writer.Allocate());
+        Assert.ThrowsExactly<InvalidOperationException>(() => writer.Allocate());
     }
 
-    [Fact]
-    public void Writer_DoesNotCloseTheStream()
+    [Test]
+    public async Task Writer_DoesNotCloseTheStream()
     {
         using var output = new MemoryStream();
         var writer = new PdfWriter(output);
         writer.Finish(writer.Add(new PdfDictionary()));
 
-        Assert.True(output.CanWrite);
+        await Assert.That(output.CanWrite).IsTrue();
     }
 
-    [Fact]
-    public void ContentBuilder_WritesOperators()
+    [Test]
+    public async Task ContentBuilder_WritesOperators()
     {
         var content = new PdfContentBuilder()
             .SetStrokeColor(255, 0, 0)
@@ -268,19 +268,17 @@ public sealed partial class PdfWriterTests
             .DrawImage("Im1", 10, 20, 100, 50)
             .ToArray();
 
-        Assert.Equal(
-            "1 0 0 RG\n0 0.50196 1 rg\n0.75 w\n10 20 m\n30 40 l\nS\n1 2 3 4 re\nf\n1 2 3 4 re\nS\nBT\n/F1 12 Tf\n" +
-            "72 700 Td\n<000101AB> Tj\n(\\(x\\)) Tj\n1 0 0 1 5 6 Tm\nET\nq\n100 0 0 50 10 20 cm\n/Im1 Do\nQ\n",
-            Encoding.ASCII.GetString(content));
+        await Assert.That(Encoding.ASCII.GetString(content)).IsEqualTo("1 0 0 RG\n0 0.50196 1 rg\n0.75 w\n10 20 m\n30 40 l\nS\n1 2 3 4 re\nf\n1 2 3 4 re\nS\nBT\n/F1 12 Tf\n" +
+            "72 700 Td\n<000101AB> Tj\n(\\(x\\)) Tj\n1 0 0 1 5 6 Tm\nET\nq\n100 0 0 50 10 20 cm\n/Im1 Do\nQ\n");
     }
 
-    [Fact]
+    [Test]
     public void ContentBuilder_Unbalanced_IsRejected()
     {
-        Assert.Throws<InvalidOperationException>(() => new PdfContentBuilder().RestoreState());
-        Assert.Throws<InvalidOperationException>(() => new PdfContentBuilder().EndText());
-        Assert.Throws<InvalidOperationException>(() => new PdfContentBuilder().SaveState().ToArray());
-        Assert.Throws<InvalidOperationException>(() => new PdfContentBuilder().BeginText().BeginText());
+        Assert.ThrowsExactly<InvalidOperationException>(() => new PdfContentBuilder().RestoreState());
+        Assert.ThrowsExactly<InvalidOperationException>(() => new PdfContentBuilder().EndText());
+        Assert.ThrowsExactly<InvalidOperationException>(() => new PdfContentBuilder().SaveState().ToArray());
+        Assert.ThrowsExactly<InvalidOperationException>(() => new PdfContentBuilder().BeginText().BeginText());
     }
 
     private static byte[] WriteSample(string text = "Hello world")

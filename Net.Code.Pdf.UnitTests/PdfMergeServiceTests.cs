@@ -6,22 +6,22 @@ namespace Net.Code.Pdf.UnitTests;
 
 public sealed class PdfMergeServiceTests
 {
-    [Fact]
-    public void Merge_CopiesEveryPageInOrder()
+    [Test]
+    public async Task Merge_CopiesEveryPageInOrder()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 2, width: 200);
         var second = CreatePdf(scope, "second.pdf", 1, width: 300);
         var output = Path.Combine(scope.Path, "merged.pdf");
 
-        new PdfMergeService().Merge([first, second], output, cancellationToken: TestContext.Current.CancellationToken);
+        new PdfMergeService().Merge([first, second], output, cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
         using var merged = PdfDocument.Open(output);
-        Assert.Equal([200d, 200d, 300d], merged.GetPages().Select(page => page.Width));
+        await Assert.That(merged.GetPages().Select(page => page.Width)).IsEquivalentTo([200d, 200d, 300d], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Merge_CancelledBetweenPages_StopsAtTheNextPageAndWritesNothing()
+    [Test]
+    public async Task Merge_CancelledBetweenPages_StopsAtTheNextPageAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var first = CreatePdf(scope, "first.pdf", 3, width: 200);
@@ -35,11 +35,10 @@ public sealed class PdfMergeServiceTests
             cancellation.Cancel();
         });
 
-        Assert.ThrowsAny<OperationCanceledException>(
-            () => service.Merge([first, second], output, cancellationToken: cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() => service.Merge([first, second], output, cancellationToken: cancellation.Token));
 
-        Assert.Equal(1, copied);
-        Assert.Equal(["first.pdf", "second.pdf"], Directory.GetFiles(scope.Path).Select(Path.GetFileName).Order());
+        await Assert.That(copied).IsEqualTo(1);
+        await Assert.That(Directory.GetFiles(scope.Path).Select(Path.GetFileName).Order()).IsEquivalentTo(new string?[] { "first.pdf", "second.pdf" }, CollectionOrdering.Matching);
     }
 
     private static string CreatePdf(TempDirectory scope, string fileName, int pages, double width)

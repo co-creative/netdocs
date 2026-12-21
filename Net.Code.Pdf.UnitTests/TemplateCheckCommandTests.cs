@@ -48,28 +48,28 @@ public sealed class TemplateCheckCommandTests
         return (template, data);
     }
 
-    [Fact]
-    public void Check_InvoiceExample_PrintsTheSummaryAndReturnsZero()
+    [Test]
+    public async Task Check_InvoiceExample_PrintsTheSummaryAndReturnsZero()
     {
         var run = Cli.Run("template", "check", "--template", InvoiceTemplate, "--data", InvoiceData("invoices.batch.json"));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Equal("2 record(s): 10 check(s) passed, 0 failed, 0 skipped.", run.Output.Trim());
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output.Trim()).IsEqualTo("2 record(s): 10 check(s) passed, 0 failed, 0 skipped.");
     }
 
-    [Fact]
-    public void Check_LetterheadExample_Passes()
+    [Test]
+    public async Task Check_LetterheadExample_Passes()
     {
         var run = Cli.Run("template", "check", "--template", LetterTemplate, "--data",
             TemplateRenderingIntegrationTests.ExamplePath("letterhead", "data", "letter.json"));
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
     }
 
-    [Fact]
-    public void Check_FailingRecord_PrintsOneLinePerFailedCheckAndReturnsOne()
+    [Test]
+    public async Task Check_FailingRecord_PrintsOneLinePerFailedCheckAndReturnsOne()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
@@ -77,60 +77,60 @@ public sealed class TemplateCheckCommandTests
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsEmpty();
         var lines = run.Output.Trim().Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
-        Assert.Equal(2, lines.Length);
-        Assert.StartsWith("record 3, check \"fits one page\": 2 pages, max 1 (page 2, line ", lines[0], StringComparison.Ordinal);
-        Assert.Equal("4 record(s): 7 check(s) passed, 1 failed, 0 skipped.", lines[1]);
-        Assert.Equal(before, Directory.GetFiles(scope.Path));
+        await Assert.That(lines.Length).IsEqualTo(2);
+        await Assert.That(lines[0]).StartsWith("record 3, check \"fits one page\": 2 pages, max 1 (page 2, line ", StringComparison.Ordinal);
+        await Assert.That(lines[1]).IsEqualTo("4 record(s): 7 check(s) passed, 1 failed, 0 skipped.");
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEquivalentTo(before, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Check_FormatJson_PrintsTheResultsAsJson()
+    [Test]
+    public async Task Check_FormatJson_PrintsTheResultsAsJson()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data, "--format", "json");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsEmpty();
         using var json = JsonDocument.Parse(run.Output);
         var root = json.RootElement;
-        Assert.Equal(1, root.GetProperty("checkVersion").GetInt32());
-        Assert.Equal("list.md", root.GetProperty("template").GetString());
+        await Assert.That(root.GetProperty("checkVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(root.GetProperty("template").GetString()).IsEqualTo("list.md");
         var records = root.GetProperty("records");
-        Assert.Equal(4, records.GetArrayLength());
-        Assert.Equal(2, records[2].GetProperty("index").GetInt32());
-        Assert.Equal(JsonValueKind.Null, records[2].GetProperty("record").ValueKind);
-        Assert.Equal(2, records[2].GetProperty("pages").GetInt32());
-        Assert.False(records[2].GetProperty("passed").GetBoolean());
+        await Assert.That(records.GetArrayLength()).IsEqualTo(4);
+        await Assert.That(records[2].GetProperty("index").GetInt32()).IsEqualTo(2);
+        await Assert.That(records[2].GetProperty("record").ValueKind).IsEqualTo(JsonValueKind.Null);
+        await Assert.That(records[2].GetProperty("pages").GetInt32()).IsEqualTo(2);
+        await Assert.That(records[2].GetProperty("passed").GetBoolean()).IsFalse();
         var result = records[2].GetProperty("results")[0];
-        Assert.Equal("fits one page", result.GetProperty("name").GetString());
-        Assert.Equal("failed", result.GetProperty("outcome").GetString());
+        await Assert.That(result.GetProperty("name").GetString()).IsEqualTo("fits one page");
+        await Assert.That(result.GetProperty("outcome").GetString()).IsEqualTo("failed");
         var summary = root.GetProperty("summary");
-        Assert.Equal(4, summary.GetProperty("records").GetInt32());
-        Assert.Equal(8, summary.GetProperty("checks").GetInt32());
-        Assert.Equal(7, summary.GetProperty("passed").GetInt32());
-        Assert.Equal(1, summary.GetProperty("failed").GetInt32());
-        Assert.Equal(0, summary.GetProperty("skipped").GetInt32());
+        await Assert.That(summary.GetProperty("records").GetInt32()).IsEqualTo(4);
+        await Assert.That(summary.GetProperty("checks").GetInt32()).IsEqualTo(8);
+        await Assert.That(summary.GetProperty("passed").GetInt32()).IsEqualTo(7);
+        await Assert.That(summary.GetProperty("failed").GetInt32()).IsEqualTo(1);
+        await Assert.That(summary.GetProperty("skipped").GetInt32()).IsEqualTo(0);
     }
 
-    [Fact]
-    public void Check_UnknownFormat_IsAnError()
+    [Test]
+    public async Task Check_UnknownFormat_IsAnError()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data, "--format", "xml");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("xml", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("xml", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Check_TemplateWithoutChecks_SaysSoAndReturnsZero()
+    [Test]
+    public async Task Check_TemplateWithoutChecks_SaysSoAndReturnsZero()
     {
         using var scope = new TempDirectory();
         var template = Path.Combine(scope.Path, "plain.md");
@@ -140,12 +140,12 @@ public sealed class TemplateCheckCommandTests
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal("plain.md has no checks (no 'checks:' in its front matter).", run.Output.Trim());
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output.Trim()).IsEqualTo("plain.md has no checks (no 'checks:' in its front matter).");
     }
 
-    [Fact]
-    public void Check_InvalidTemplate_WritesTheErrorToStderr()
+    [Test]
+    public async Task Check_InvalidTemplate_WritesTheErrorToStderr()
     {
         using var scope = new TempDirectory();
         var template = Path.Combine(scope.Path, "bad.md");
@@ -155,14 +155,14 @@ public sealed class TemplateCheckCommandTests
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Empty(run.Output);
-        Assert.Contains("line 3", run.Error, StringComparison.Ordinal);
-        Assert.Contains("Did you mean 'onPage'?", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Output).IsEmpty();
+        await Assert.That(run.Error).Contains("line 3", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("Did you mean 'onPage'?", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_WithCheck_FailingRecord_WritesNothingAndReportsOnStderr()
+    [Test]
+    public async Task Render_WithCheck_FailingRecord_WritesNothingAndReportsOnStderr()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
@@ -171,14 +171,14 @@ public sealed class TemplateCheckCommandTests
         var run = Cli.Run("template", "render", "--template", template, "--data", data, "--output", output,
             "--name", "{name}.pdf", "--check");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Empty(run.Output);
-        Assert.Contains("record 3, check \"fits one page\": 2 pages, max 1", run.Error, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any());
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Output).IsEmpty();
+        await Assert.That(run.Error).Contains("record 3, check \"fits one page\": 2 pages, max 1", StringComparison.Ordinal);
+        await Assert.That(Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any()).IsFalse();
     }
 
-    [Fact]
-    public void Render_WithCheck_PassingRecords_Renders()
+    [Test]
+    public async Task Render_WithCheck_PassingRecords_Renders()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope, longRecord: 0);
@@ -187,12 +187,12 @@ public sealed class TemplateCheckCommandTests
         var run = Cli.Run("template", "render", "--template", template, "--data", data, "--output", output,
             "--name", "{name}.pdf", "--check");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(4, Directory.GetFiles(output, "*.pdf").Length);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(Directory.GetFiles(output, "*.pdf").Length).IsEqualTo(4);
     }
 
-    [Fact]
-    public void Render_WithoutCheck_DoesntRunTheChecks()
+    [Test]
+    public async Task Render_WithoutCheck_DoesntRunTheChecks()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
@@ -201,8 +201,8 @@ public sealed class TemplateCheckCommandTests
         var run = Cli.Run("template", "render", "--template", template, "--data", data, "--output", output,
             "--name", "{name}.pdf");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(4, Directory.GetFiles(output, "*.pdf").Length);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(Directory.GetFiles(output, "*.pdf").Length).IsEqualTo(4);
     }
 
     private static class Cli

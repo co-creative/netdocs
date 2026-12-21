@@ -28,24 +28,23 @@ public sealed class AssetConfinementTests
 
     // ---- library ----
 
-    [Fact]
-    public void Load_DataPathEscapingTheTemplateDirectory_FailsNamingRecordAndPath()
+    [Test]
+    public async Task Load_DataPathEscapingTheTemplateDirectory_FailsNamingRecordAndPath()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
         var template = DocumentTemplate.Load(templatePath);
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(Json("""{ "logo": "../assets/logo.png" }""")));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Json("""{ "logo": "../assets/logo.png" }""")));
 
-        Assert.Equal("1", exception.Record);
-        Assert.Equal(3, exception.Line);
-        Assert.Contains("'../assets/logo.png'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("outside the asset root", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Record).IsEqualTo("1");
+        await Assert.That(exception.Line).IsEqualTo(3);
+        await Assert.That(exception.Message).Contains("'../assets/logo.png'", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("outside the asset root", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Load_DataPathInsideTheRoot_Renders()
+    [Test]
+    public async Task Load_DataPathInsideTheRoot_Renders()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
@@ -54,11 +53,11 @@ public sealed class AssetConfinementTests
 
         using var pdf = PdfDocument.Open(template.Render(Json("""{ "logo": "inside.png" }""")));
 
-        Assert.Single(pdf.GetPage(1).GetImages());
+        await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
     }
 
-    [Fact]
-    public void DataUri_FromData_IsUnaffected()
+    [Test]
+    public async Task DataUri_FromData_IsUnaffected()
     {
         using var scope = new TempDirectory();
         var template = DocumentTemplate.Load(Layout(scope, DataPathTemplate));
@@ -66,13 +65,13 @@ public sealed class AssetConfinementTests
 
         using var pdf = PdfDocument.Open(template.Render(Json($$"""{ "logo": "{{uri}}" }""")));
 
-        Assert.Single(pdf.GetPage(1).GetImages());
+        await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
     }
 
     // ---- CLI ----
 
-    [Fact]
-    public void Render_LiteralParentPathInTheTemplate_StillWorks()
+    [Test]
+    public async Task Render_LiteralParentPathInTheTemplate_StillWorks()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, LiteralParentPathTemplate);
@@ -81,12 +80,12 @@ public sealed class AssetConfinementTests
 
         var run = Cli.Run("template", "render", "--template", templatePath, "--data", data, "--output", output);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.True(File.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(File.Exists(output)).IsTrue();
     }
 
-    [Fact]
-    public void Render_DataPathEscapingTheTemplateDirectory_ReturnsOneNamingRecordAndPath()
+    [Test]
+    public async Task Render_DataPathEscapingTheTemplateDirectory_ReturnsOneNamingRecordAndPath()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
@@ -96,16 +95,16 @@ public sealed class AssetConfinementTests
         var run = Cli.Run(
             "template", "render", "--template", templatePath, "--data", data, "--output", output, "--name", "{id}.pdf");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("'../assets/logo.png'", run.Error, StringComparison.Ordinal);
-        Assert.Contains("outside the asset root", run.Error, StringComparison.Ordinal);
-        Assert.Contains("--assets", run.Error, StringComparison.Ordinal);
-        Assert.Contains("record 2", run.Error, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("'../assets/logo.png'", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("outside the asset root", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("--assets", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("record 2", StringComparison.Ordinal);
+        await Assert.That(Directory.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Render_DataPathWithAnAbsolutePath_ReturnsOne()
+    [Test]
+    public async Task Render_DataPathWithAnAbsolutePath_ReturnsOne()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
@@ -115,13 +114,13 @@ public sealed class AssetConfinementTests
         var run = Cli.Run(
             "template", "validate", "--template", templatePath, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("outside the asset root", run.Error, StringComparison.Ordinal);
-        Assert.Contains("record 1", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("outside the asset root", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("record 1", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_WithAssetsOption_AllowsDataPathsInsideThatRoot()
+    [Test]
+    public async Task Render_WithAssetsOption_AllowsDataPathsInsideThatRoot()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
@@ -134,14 +133,14 @@ public sealed class AssetConfinementTests
             "template", "render", "--template", templatePath, "--data", data, "--output", output,
             "--assets", scope.Path);
 
-        Assert.Equal(0, validate.ExitCode);
-        Assert.Equal(0, render.ExitCode);
+        await Assert.That(validate.ExitCode).IsEqualTo(0);
+        await Assert.That(render.ExitCode).IsEqualTo(0);
         using var pdf = PdfDocument.Open(output);
-        Assert.Single(pdf.GetPage(1).GetImages());
+        await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
     }
 
-    [Fact]
-    public void Render_WithAssetsOption_StillRejectsDataPathsOutsideThatRoot()
+    [Test]
+    public async Task Render_WithAssetsOption_StillRejectsDataPathsOutsideThatRoot()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
@@ -150,12 +149,12 @@ public sealed class AssetConfinementTests
         var run = Cli.Run(
             "template", "validate", "--template", templatePath, "--data", data, "--assets", scope.Path);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("'../../secret.png'", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("'../../secret.png'", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_WithAMissingAssetsDirectory_ReturnsOne()
+    [Test]
+    public async Task Render_WithAMissingAssetsDirectory_ReturnsOne()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
@@ -166,13 +165,13 @@ public sealed class AssetConfinementTests
             "template", "render", "--template", templatePath, "--data", data,
             "--output", Path.Combine(scope.Path, "out.pdf"), "--assets", missing);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains(missing, run.Error, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(scope.Path, "out.pdf")));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains(missing, StringComparison.Ordinal);
+        await Assert.That(File.Exists(Path.Combine(scope.Path, "out.pdf"))).IsFalse();
     }
 
-    [Fact]
-    public void Validate_DataPathWithAPrefixOfTheRoot_IsOutside()
+    [Test]
+    public async Task Validate_DataPathWithAPrefixOfTheRoot_IsOutside()
     {
         // "templates2" starts with "templates" but isn't inside it.
         using var scope = new TempDirectory();
@@ -183,15 +182,15 @@ public sealed class AssetConfinementTests
 
         var run = Cli.Run("template", "validate", "--template", templatePath, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("outside the asset root", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("outside the asset root", StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(@"C:\Windows\win.ini")]
-    [InlineData(@"\\server\share\logo.png")]
-    [InlineData(@"..\assets\logo.png")]
-    public void Validate_WindowsStylePathsOutsideTheRoot_AreOutsideOnWindows(string path)
+    [Test]
+    [Arguments(@"C:\Windows\win.ini")]
+    [Arguments(@"\\server\share\logo.png")]
+    [Arguments(@"..\assets\logo.png")]
+    public async Task Validate_WindowsStylePathsOutsideTheRoot_AreOutsideOnWindows(string path)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -204,12 +203,12 @@ public sealed class AssetConfinementTests
 
         var run = Cli.Run("template", "validate", "--template", templatePath, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("outside the asset root", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("outside the asset root", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Validate_DataPathThroughASymbolicLinkLeavingTheRoot_IsOutside()
+    [Test]
+    public async Task Validate_DataPathThroughASymbolicLinkLeavingTheRoot_IsOutside()
     {
         using var scope = new TempDirectory();
         var templatePath = Layout(scope, DataPathTemplate);
@@ -227,8 +226,8 @@ public sealed class AssetConfinementTests
 
         var run = Cli.Run("template", "validate", "--template", templatePath, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("outside the asset root", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("outside the asset root", StringComparison.Ordinal);
     }
 
     // scope/templates/t.md, scope/assets/logo.png

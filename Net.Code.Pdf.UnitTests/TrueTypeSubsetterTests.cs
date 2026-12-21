@@ -7,9 +7,9 @@ namespace Net.Code.Pdf.UnitTests;
 /// <summary>Font subsets keep glyph ids and metrics, hold only the used outlines and have valid checksums.</summary>
 public sealed class TrueTypeSubsetterTests
 {
-    [Theory]
-    [MemberData(nameof(TrueTypeFileTests.LatoFaces), MemberType = typeof(TrueTypeFileTests))]
-    public void LatoSubset_ParsesBackWithTheSameGlyphIdsAndTheWidthsOfTheKeptGlyphs(string face)
+    [Test]
+    [MethodDataSource(typeof(TrueTypeFileTests), nameof(TrueTypeFileTests.LatoFaces))]
+    public async Task LatoSubset_ParsesBackWithTheSameGlyphIdsAndTheWidthsOfTheKeptGlyphs(string face)
     {
         var original = TrueTypeFile.Parse(TrueTypeFileTests.Lato(face));
         var used = "Café – 12 €, Ångström".EnumerateRunes().Select(rune => original.GetGlyphId(rune.Value)).ToArray();
@@ -17,38 +17,41 @@ public sealed class TrueTypeSubsetterTests
         var bytes = TrueTypeSubsetter.Subset(original, used);
         var subset = TrueTypeFile.Parse(bytes, requireCharacterMap: false);
 
-        Assert.True(bytes.Length < original.Data.Length / 4, $"Subset {bytes.Length} of {original.Data.Length} bytes.");
-        Assert.Equal(original.NumGlyphs, subset.NumGlyphs);
-        Assert.Equal(original.UnitsPerEm, subset.UnitsPerEm);
-        Assert.Equal(original.Ascender, subset.Ascender);
+        await Assert.That(bytes.Length < original.Data.Length / 4).IsTrue().Because($"Subset {bytes.Length} of {original.Data.Length} bytes.");
+        await Assert.That(subset.NumGlyphs).IsEqualTo(original.NumGlyphs);
+        await Assert.That(subset.UnitsPerEm).IsEqualTo(original.UnitsPerEm);
+        await Assert.That(subset.Ascender).IsEqualTo(original.Ascender);
         var kept = TrueTypeSubsetter.Closure(original, used);
         for (var glyph = 0; glyph < original.NumGlyphs; glyph++)
         {
             // Dropped glyphs have zero metrics, except the last long metric, whose width the glyphs after it share.
             var keepsWidth = kept.Contains((ushort)glyph) || glyph == original.NumberOfHMetrics - 1;
-            Assert.Equal(keepsWidth ? original.GetAdvanceWidth(glyph) : 0, subset.GetAdvanceWidth(glyph));
+            await Assert.That(subset.GetAdvanceWidth(glyph)).IsEqualTo(keepsWidth ? original.GetAdvanceWidth(glyph) : 0);
             var expected = kept.Contains((ushort)glyph) ? original.GetGlyph(glyph).ToArray() : [];
-            Assert.Equal(expected, subset.GetGlyph(glyph).ToArray());
+            await Assert.That(subset.GetGlyph(glyph).ToArray()).IsEquivalentTo(expected, CollectionOrdering.Matching);
         }
 
-        AssertValidTableDirectory(bytes, ["glyf", "head", "hhea", "hmtx", "loca", "maxp"]);
+        await AssertValidTableDirectory(bytes, ["glyf", "head", "hhea", "hmtx", "loca", "maxp"]);
     }
 
-    [Fact]
-    public void Subset_KeepsHintingTablesWhenPresent()
+    [Test]
+    public async Task Subset_KeepsHintingTablesWhenPresent()
     {
         var original = TrueTypeFile.Parse(TrueTypeFileTests.Lato());
         var bytes = TrueTypeSubsetter.Subset(original, [original.GetGlyphId('A')]);
         var expected = new[] { "cvt ", "fpgm", "prep" }.Where(tag => original.TryGetTable(tag, out _));
 
-        var tags = AssertValidTableDirectory(bytes, ["glyf", "head", "hhea", "hmtx", "loca", "maxp"]);
-        Assert.All(expected, tag => Assert.Contains(tag, tags));
-        Assert.DoesNotContain("cmap", tags);
-        Assert.DoesNotContain("name", tags);
+        var tags = await AssertValidTableDirectory(bytes, ["glyf", "head", "hhea", "hmtx", "loca", "maxp"]);
+        foreach (var tag in expected)
+        {
+            await Assert.That(tags).Contains(tag);
+        }
+        await Assert.That(tags).DoesNotContain("cmap");
+        await Assert.That(tags).DoesNotContain("name");
     }
 
-    [Fact]
-    public void Subset_KeepsCompositeComponentsRecursively()
+    [Test]
+    public async Task Subset_KeepsCompositeComponentsRecursively()
     {
         var builder = new SyntheticTrueTypeFont { LongLoca = true };
         var a = builder.Map('A');
@@ -60,43 +63,43 @@ public sealed class TrueTypeSubsetterTests
 
         var subset = TrueTypeFile.Parse(TrueTypeSubsetter.Subset(original, [outer]), requireCharacterMap: false);
 
-        Assert.Equal([0, a, inner, middle, outer], TrueTypeSubsetter.Closure(original, [outer]).Select(glyph => (int)glyph));
-        Assert.Equal(0, subset.IndexToLocFormat);
-        Assert.Empty(subset.GetGlyph(unused).ToArray());
+        await Assert.That(TrueTypeSubsetter.Closure(original, [outer]).Select(glyph => (int)glyph)).IsEquivalentTo(new int[] { 0, a, inner, middle, outer }, CollectionOrdering.Matching);
+        await Assert.That(subset.IndexToLocFormat).IsEqualTo(0);
+        await Assert.That(subset.GetGlyph(unused).ToArray()).IsEmpty();
         foreach (var glyph in new[] { 0, a, inner, middle, outer })
         {
-            Assert.Equal(original.GetGlyph(glyph).ToArray(), subset.GetGlyph(glyph).ToArray());
+            await Assert.That(subset.GetGlyph(glyph).ToArray()).IsEquivalentTo(original.GetGlyph(glyph).ToArray(), CollectionOrdering.Matching);
         }
     }
 
-    [Fact]
-    public void Subset_DependsOnTheGlyphSetOnly()
+    [Test]
+    public async Task Subset_DependsOnTheGlyphSetOnly()
     {
         var original = TrueTypeFile.Parse(TrueTypeFileTests.Lato());
         ushort[] glyphs = [original.GetGlyphId('b'), original.GetGlyphId('a'), original.GetGlyphId('b')];
         ushort[] reordered = [original.GetGlyphId('a'), original.GetGlyphId('b')];
 
-        Assert.Equal(TrueTypeSubsetter.Subset(original, glyphs), TrueTypeSubsetter.Subset(original, reordered));
+        await Assert.That(TrueTypeSubsetter.Subset(original, reordered)).IsEquivalentTo(TrueTypeSubsetter.Subset(original, glyphs), CollectionOrdering.Matching);
         var tag = TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, glyphs));
-        Assert.Matches("^[A-Z]{6}$", tag);
-        Assert.Equal(tag, TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, reordered)));
-        Assert.NotEqual(tag, TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, [original.GetGlyphId('c')])));
+        await Assert.That(tag).Matches("^[A-Z]{6}$");
+        await Assert.That(TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, reordered))).IsEqualTo(tag);
+        await Assert.That(TrueTypeSubsetter.SubsetTag(TrueTypeSubsetter.Subset(original, [original.GetGlyphId('c')]))).IsNotEqualTo(tag);
     }
 
-    [Fact]
-    public void SubsetTag_DiffersBetweenFacesWithTheSameGlyphSet()
+    [Test]
+    public async Task SubsetTag_DiffersBetweenFacesWithTheSameGlyphSet()
     {
         // Lato-Regular and Lato-Bold have the same glyph order: the same glyph ids are different outlines.
         var regular = TrueTypeFile.Parse(TrueTypeFileTests.Lato());
         var bold = TrueTypeFile.Parse(TrueTypeFileTests.Lato("Lato-Bold.ttf"));
         ushort[] glyphs = [regular.GetGlyphId('a'), regular.GetGlyphId('b')];
-        Assert.Equal(glyphs, new[] { bold.GetGlyphId('a'), bold.GetGlyphId('b') });
+        await Assert.That(new[] { bold.GetGlyphId('a'), bold.GetGlyphId('b') }).IsEquivalentTo(glyphs, CollectionOrdering.Matching);
 
-        var regularTag = Assert.Single(BaseFontTags(PdfType0FontTests.WriteDocument(regular, ["ab"])));
-        var boldTag = Assert.Single(BaseFontTags(PdfType0FontTests.WriteDocument(bold, ["ab"])));
+        var regularTag = await Assert.That(BaseFontTags(PdfType0FontTests.WriteDocument(regular, ["ab"]))).HasSingleItem();
+        var boldTag = await Assert.That(BaseFontTags(PdfType0FontTests.WriteDocument(bold, ["ab"]))).HasSingleItem();
 
-        Assert.NotEqual(regularTag, boldTag);
-        Assert.Equal(regularTag, Assert.Single(BaseFontTags(PdfType0FontTests.WriteDocument(regular, ["ba"]))));
+        await Assert.That(boldTag).IsNotEqualTo(regularTag);
+        await Assert.That(await Assert.That(BaseFontTags(PdfType0FontTests.WriteDocument(regular, ["ba"]))).HasSingleItem()).IsEqualTo(regularTag);
     }
 
     private static IEnumerable<string> BaseFontTags(byte[] pdf)
@@ -107,24 +110,24 @@ public sealed class TrueTypeSubsetterTests
             .Distinct();
     }
 
-    [Fact]
+    [Test]
     public void Subset_GlyphOutsideTheFont_IsRejected()
     {
         var original = TrueTypeFile.Parse(new SyntheticTrueTypeFont().Build());
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => TrueTypeSubsetter.Subset(original, [5]));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TrueTypeSubsetter.Subset(original, [5]));
     }
 
     /// <summary>Checks the directory (sorted, search fields), every table checksum and the whole-font checksum.</summary>
-    private static List<string> AssertValidTableDirectory(byte[] font, string[] required)
+    private static async Task<List<string>> AssertValidTableDirectory(byte[] font, string[] required)
     {
         int count = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
         var searchRange = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(6));
         var entrySelector = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(8));
         var rangeShift = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(10));
-        Assert.Equal(16 << entrySelector, searchRange);
-        Assert.True(searchRange <= count * 16 && searchRange * 2 > count * 16);
-        Assert.Equal((count * 16) - searchRange, rangeShift);
+        await Assert.That(searchRange).IsEqualTo(16 << entrySelector);
+        await Assert.That(searchRange <= count * 16 && searchRange * 2 > count * 16).IsTrue();
+        await Assert.That(rangeShift).IsEqualTo((count * 16) - searchRange);
 
         var tags = new List<string>();
         for (var i = 0; i < count; i++)
@@ -134,20 +137,23 @@ public sealed class TrueTypeSubsetterTests
             var checksum = BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(record + 4));
             var offset = (int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(record + 8));
             var length = (int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(record + 12));
-            Assert.Equal(0, offset % 4);
+            await Assert.That(offset % 4).IsEqualTo(0);
             var table = font.AsSpan(offset, length).ToArray();
             if (tag == "head")
             {
                 BinaryPrimitives.WriteUInt32BigEndian(table.AsSpan(8), 0);
             }
 
-            Assert.Equal(TrueTypeSubsetter.Checksum(table), checksum);
+            await Assert.That(checksum).IsEqualTo(TrueTypeSubsetter.Checksum(table));
             tags.Add(tag);
         }
 
-        Assert.Equal(tags.Order(StringComparer.Ordinal), tags);
-        Assert.All(required, tag => Assert.Contains(tag, tags));
-        Assert.Equal(0xB1B0AFBA, TrueTypeSubsetter.Checksum(font));
+        await Assert.That(tags).IsEquivalentTo(tags.Order(StringComparer.Ordinal), CollectionOrdering.Matching);
+        foreach (var tag in required)
+        {
+            await Assert.That(tags).Contains(tag);
+        }
+        await Assert.That(TrueTypeSubsetter.Checksum(font)).IsEqualTo(0xB1B0AFBA);
         return tags;
     }
 }

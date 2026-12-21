@@ -40,62 +40,65 @@ public sealed class PdfArchivingTests
 
     // ---- Requirement: Conformance level ----
 
-    [Fact]
-    public void Render_InvoiceAsPdfA3b_DeclaresPdfA3bWithOutputIntentAndEmbeddedFonts()
+    [Test]
+    public async Task Render_InvoiceAsPdfA3b_DeclaresPdfA3bWithOutputIntentAndEmbeddedFonts()
     {
         var bytes = Invoice().Render(InvoiceRecord(), new RenderSettings { Conformance = PdfConformance.PdfA3B });
 
         using var pdf = new PdfArchiveReader(bytes);
-        Assert.Equal("3B", pdf.PdfAIdentification);
-        Assert.Equal("Factuur INV-2026-001", pdf.XmpTitle);
-        Assert.Equal("Factuur INV-2026-001", pdf.Document.Information.Title);
-        Assert.Contains("<xmp:CreateDate>2000-01-01T00:00:00Z</xmp:CreateDate>", pdf.XmpText);
+        await Assert.That(pdf.PdfAIdentification).IsEqualTo("3B");
+        await Assert.That(pdf.XmpTitle).IsEqualTo("Factuur INV-2026-001");
+        await Assert.That(pdf.Document.Information.Title).IsEqualTo("Factuur INV-2026-001");
+        await Assert.That(pdf.XmpText).Contains("<xmp:CreateDate>2000-01-01T00:00:00Z</xmp:CreateDate>");
 
-        var intent = Assert.IsType<DictionaryToken>(pdf.OutputIntent);
-        Assert.Equal("GTS_PDFA1", ((NameToken)intent.Data["S"]).Data);
-        Assert.Equal("sRGB IEC61966-2.1", ((StringToken)intent.Data["OutputConditionIdentifier"]).Data);
-        Assert.True(intent.Data.ContainsKey("DestOutputProfile"));
+        var intent = (await Assert.That(pdf.OutputIntent).IsTypeOf<DictionaryToken>())!;
+        await Assert.That(((NameToken)intent.Data["S"]).Data).IsEqualTo("GTS_PDFA1");
+        await Assert.That(((StringToken)intent.Data["OutputConditionIdentifier"]).Data).IsEqualTo("sRGB IEC61966-2.1");
+        await Assert.That(intent.Data.ContainsKey("DestOutputProfile")).IsTrue();
 
-        Assert.NotEmpty(pdf.Fonts);
-        Assert.All(pdf.Fonts, font => Assert.True(font.Embedded, $"{font.Name} is not embedded."));
+        await Assert.That(pdf.Fonts).IsNotEmpty();
+        foreach (var font in pdf.Fonts)
+        {
+            await Assert.That(font.Embedded).IsTrue().Because($"{font.Name} is not embedded.");
+        }
     }
 
-    [Fact]
-    public void Render_InvoiceAsPdfA2b_DeclaresPdfA2b()
+    [Test]
+    public async Task Render_InvoiceAsPdfA2b_DeclaresPdfA2b()
     {
         var bytes = Invoice().Render(InvoiceRecord(), new RenderSettings { Conformance = PdfConformance.PdfA2B });
 
         using var pdf = new PdfArchiveReader(bytes);
-        Assert.Equal("2B", pdf.PdfAIdentification);
+        await Assert.That(pdf.PdfAIdentification).IsEqualTo("2B");
         Assert.NotNull(pdf.OutputIntent);
-        Assert.Contains("Factuur INV-2026-001", DocumentTemplateTests.PdfText(bytes));
+        await Assert.That(DocumentTemplateTests.PdfText(bytes)).Contains("Factuur INV-2026-001");
     }
 
-    [Fact]
-    public void Render_WithoutConformance_HasNoXmpOrOutputIntent()
+    [Test]
+    public async Task Render_WithoutConformance_HasNoXmpOrOutputIntent()
     {
         var bytes = Invoice().Render(InvoiceRecord());
 
         using var pdf = new PdfArchiveReader(bytes);
         Assert.Null(pdf.Xmp);
         Assert.Null(pdf.OutputIntent);
-        Assert.Equal(1, pdf.TrailerCount);
+        await Assert.That(pdf.TrailerCount).IsEqualTo(1);
     }
 
-    [Fact]
-    public void FrontMatterConformance_AppliesUnlessSettingsOverrideIt()
+    [Test]
+    public async Task FrontMatterConformance_AppliesUnlessSettingsOverrideIt()
     {
         var template = InvoiceWithFrontMatter("conformance: pdfa-3b");
 
-        Assert.Equal(PdfConformance.PdfA3B, template.Conformance);
+        await Assert.That(template.Conformance).IsEqualTo(PdfConformance.PdfA3B);
         using (var pdf = new PdfArchiveReader(template.Render(InvoiceRecord())))
         {
-            Assert.Equal("3B", pdf.PdfAIdentification);
+            await Assert.That(pdf.PdfAIdentification).IsEqualTo("3B");
         }
 
         using (var pdf = new PdfArchiveReader(template.Render(InvoiceRecord(), new RenderSettings { Conformance = PdfConformance.PdfA2B })))
         {
-            Assert.Equal("2B", pdf.PdfAIdentification);
+            await Assert.That(pdf.PdfAIdentification).IsEqualTo("2B");
         }
 
         using (var pdf = new PdfArchiveReader(template.Render(InvoiceRecord(), new RenderSettings { Conformance = PdfConformance.None })))
@@ -104,10 +107,10 @@ public sealed class PdfArchivingTests
         }
     }
 
-    [Fact]
-    public void FrontMatterConformance_UnknownLevel_FailsParsingWithItsLine()
+    [Test]
+    public async Task FrontMatterConformance_UnknownLevel_FailsParsingWithItsLine()
     {
-        var ex = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("""
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("""
             ---
             documentTitle: "X"
             conformance: pdfa-1b
@@ -116,41 +119,39 @@ public sealed class PdfArchivingTests
             Text
             """));
 
-        Assert.Equal(3, ex.Line);
-        Assert.Contains("conformance 'pdfa-1b' is not a known conformance level", ex.Message);
-        Assert.Contains("none, pdfa-2b, pdfa-3b", ex.Message);
+        await Assert.That(ex.Line).IsEqualTo(3);
+        await Assert.That(ex.Message).Contains("conformance 'pdfa-1b' is not a known conformance level");
+        await Assert.That(ex.Message).Contains("none, pdfa-2b, pdfa-3b");
     }
 
-    [Fact]
-    public void StandardFont_AsPdfA2b_FailsBeforeRenderingNamingHelvetica()
+    [Test]
+    public async Task StandardFont_AsPdfA2b_FailsBeforeRenderingNamingHelvetica()
     {
         var template = DocumentTemplate.Parse(HelveticaTemplate, new TemplateOptions { Name = "plain.md" });
 
-        var ex = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(new { Number = "1" }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { Number = "1" }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
 
-        var error = Assert.Single(ex.Errors);
-        Assert.Contains("PDF/A-2b requires every font to be embedded", error);
-        Assert.Contains("Helvetica", error);
-        Assert.Equal(4, ex.Line);
+        var error = await Assert.That(ex.Errors).HasSingleItem();
+        await Assert.That(error).Contains("PDF/A-2b requires every font to be embedded");
+        await Assert.That(error).Contains("Helvetica");
+        await Assert.That(ex.Line).IsEqualTo(4);
     }
 
-    [Fact]
-    public void StandardFontByDefault_AsPdfA3b_FailsNamingHelvetica()
+    [Test]
+    public async Task StandardFontByDefault_AsPdfA3b_FailsNamingHelvetica()
     {
         var template = DocumentTemplate.Parse("# Plain");
 
-        var ex = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA3B }));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA3B }));
 
-        Assert.Contains("theme.fontName is not set, so the standard font Helvetica is used", ex.Message);
-        Assert.Contains("PDF/A-3b requires every font to be embedded", ex.Message);
+        await Assert.That(ex.Message).Contains("theme.fontName is not set, so the standard font Helvetica is used");
+        await Assert.That(ex.Message).Contains("PDF/A-3b requires every font to be embedded");
     }
 
-    [Fact]
-    public void StandardFont_WithFrontMatterConformance_FailsParsing()
+    [Test]
+    public async Task StandardFont_WithFrontMatterConformance_FailsParsing()
     {
-        var ex = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("""
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("""
             ---
             conformance: pdfa-2b
             theme:
@@ -160,37 +161,37 @@ public sealed class PdfArchivingTests
             Text
             """));
 
-        Assert.Contains("theme.fontName 'Arial' is the standard font Helvetica", ex.Message);
-        Assert.Contains("every font to be embedded", ex.Message);
-        Assert.Equal(4, ex.Line);
+        await Assert.That(ex.Message).Contains("theme.fontName 'Arial' is the standard font Helvetica");
+        await Assert.That(ex.Message).Contains("every font to be embedded");
+        await Assert.That(ex.Line).IsEqualTo(4);
     }
 
-    [Fact]
-    public void Validate_WithSettings_ReportsConformanceErrors()
+    [Test]
+    public async Task Validate_WithSettings_ReportsConformanceErrors()
     {
         var template = DocumentTemplate.Parse(HelveticaTemplate);
 
         var result = template.Validate([new { Number = "1" }], new RenderSettings { Conformance = PdfConformance.PdfA2B });
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("every font to be embedded", StringComparison.Ordinal));
-        Assert.True(template.Validate([new { Number = "1" }]).IsValid);
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("every font to be embedded", StringComparison.Ordinal));
+        await Assert.That(template.Validate([new { Number = "1" }]).IsValid).IsTrue();
     }
 
-    [Fact]
-    public void ConformanceNames_ParseAndFormat()
+    [Test]
+    public async Task ConformanceNames_ParseAndFormat()
     {
-        Assert.Equal(PdfConformance.PdfA2B, PdfConformanceNames.Parse("pdfa-2b"));
-        Assert.Equal(PdfConformance.PdfA3B, PdfConformanceNames.Parse(" PDFA-3B "));
-        Assert.Equal(PdfConformance.None, PdfConformanceNames.Parse("none"));
-        Assert.False(PdfConformanceNames.TryParse("pdfa-1b", out _));
-        Assert.Throws<ArgumentException>(() => PdfConformanceNames.Parse("pdf/a-3"));
-        Assert.Equal("pdfa-3b", PdfConformanceNames.ToName(PdfConformance.PdfA3B));
-        Assert.Equal("PDF/A-2b", PdfConformanceNames.ToDisplayName(PdfConformance.PdfA2B));
+        await Assert.That(PdfConformanceNames.Parse("pdfa-2b")).IsEqualTo(PdfConformance.PdfA2B);
+        await Assert.That(PdfConformanceNames.Parse(" PDFA-3B ")).IsEqualTo(PdfConformance.PdfA3B);
+        await Assert.That(PdfConformanceNames.Parse("none")).IsEqualTo(PdfConformance.None);
+        await Assert.That(PdfConformanceNames.TryParse("pdfa-1b", out _)).IsFalse();
+        Assert.ThrowsExactly<ArgumentException>(() => PdfConformanceNames.Parse("pdf/a-3"));
+        await Assert.That(PdfConformanceNames.ToName(PdfConformance.PdfA3B)).IsEqualTo("pdfa-3b");
+        await Assert.That(PdfConformanceNames.ToDisplayName(PdfConformance.PdfA2B)).IsEqualTo("PDF/A-2b");
     }
 
-    [Fact]
-    public void TemplateRenderService_AppliesTheConformanceToEveryRecord()
+    [Test]
+    public async Task TemplateRenderService_AppliesTheConformanceToEveryRecord()
     {
         using var scope = new TempDirectory();
         var templatePath = TemplateRenderingIntegrationTests.ExamplePath("invoices", "templates", "invoice.md");
@@ -203,43 +204,43 @@ public sealed class PdfArchivingTests
             Records: records.RootElement.Clone(),
             OutputPath: scope.Path,
             NamePattern: "{invoiceNo}.pdf",
-            Conformance: PdfConformance.PdfA2B), TestContext.Current.CancellationToken);
+            Conformance: PdfConformance.PdfA2B), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.True(result.WrittenFiles.Count > 1);
-        Assert.All(result.WrittenFiles, file =>
+        await Assert.That(result.WrittenFiles.Count > 1).IsTrue();
+        foreach (var file in result.WrittenFiles)
         {
             using var pdf = new PdfArchiveReader(File.ReadAllBytes(file));
-            Assert.Equal("2B", pdf.PdfAIdentification);
-        });
+            await Assert.That(pdf.PdfAIdentification).IsEqualTo("2B");
+        }
     }
 
-    [Fact]
-    public void TemplateRenderService_ConformanceWithAStandardFont_FailsBeforeWritingAndValidateReportsIt()
+    [Test]
+    public async Task TemplateRenderService_ConformanceWithAStandardFont_FailsBeforeWritingAndValidateReportsIt()
     {
         using var scope = new TempDirectory();
         var templatePath = Path.Combine(scope.Path, "plain.md");
         using var records = JsonDocument.Parse("""[{ "number": "1" }]""");
         var service = new TemplateRenderService();
 
-        var ex = Assert.Throws<DocumentTemplateException>(() => service.Render(new RenderOptions(
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => service.Render(new RenderOptions(
             TemplateContent: HelveticaTemplate,
             TemplateName: templatePath,
             Records: records.RootElement.Clone(),
             OutputPath: Path.Combine(scope.Path, "plain.pdf"),
-            Conformance: PdfConformance.PdfA3B), TestContext.Current.CancellationToken));
+            Conformance: PdfConformance.PdfA3B), TestContext.Current!.Execution.CancellationToken));
         var validation = service.Validate(new TemplateValidationOptions(
             HelveticaTemplate, templatePath, Conformance: PdfConformance.PdfA2B));
 
-        Assert.Contains("PDF/A-3b requires every font to be embedded", ex.Message);
-        Assert.Empty(Directory.GetFiles(scope.Path));
-        Assert.False(validation.IsValid);
-        Assert.Contains("PDF/A-2b requires every font to be embedded", Assert.Single(validation.Errors));
+        await Assert.That(ex.Message).Contains("PDF/A-3b requires every font to be embedded");
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEmpty();
+        await Assert.That(validation.IsValid).IsFalse();
+        await Assert.That(await Assert.That(validation.Errors).HasSingleItem()).Contains("PDF/A-2b requires every font to be embedded");
     }
 
     // ---- Requirement: File attachments ----
 
-    [Fact]
-    public void UblInvoiceAttachment_IsListedAssociatedAndExtractableByteForByte()
+    [Test]
+    public async Task UblInvoiceAttachment_IsListedAssociatedAndExtractableByteForByte()
     {
         // The UBL invoice of example/archiving, which the CI conformance job validates with veraPDF.
         var xml = File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("archiving", "invoice.ubl.xml"));
@@ -259,37 +260,37 @@ public sealed class PdfArchivingTests
         var bytes = Invoice().Render(InvoiceRecord(), settings);
 
         using var pdf = new PdfArchiveReader(bytes);
-        Assert.Equal("3B", pdf.PdfAIdentification);
+        await Assert.That(pdf.PdfAIdentification).IsEqualTo("3B");
 
-        var (name, content) = Assert.Single(pdf.EmbeddedFiles);
-        Assert.Equal("invoice.xml", name);
-        Assert.Equal(xml, content);
+        var (name, content) = await Assert.That(pdf.EmbeddedFiles).HasSingleItem();
+        await Assert.That(name).IsEqualTo("invoice.xml");
+        await Assert.That(content).IsEquivalentTo(xml, CollectionOrdering.Matching);
 
-        var specification = Assert.Single(pdf.AssociatedFiles);
-        Assert.Equal("Filespec", ((NameToken)specification.Data["Type"]).Data);
-        Assert.Equal("invoice.xml", PdfArchiveReader.TextOf(specification.Data["F"]));
-        Assert.Equal("invoice.xml", PdfArchiveReader.TextOf(specification.Data["UF"]));
-        Assert.Equal("UBL 2.1 invoice", PdfArchiveReader.TextOf(specification.Data["Desc"]));
-        Assert.Equal("Alternative", ((NameToken)specification.Data["AFRelationship"]).Data);
+        var specification = await Assert.That(pdf.AssociatedFiles).HasSingleItem();
+        await Assert.That(((NameToken)specification.Data["Type"]).Data).IsEqualTo("Filespec");
+        await Assert.That(PdfArchiveReader.TextOf(specification.Data["F"])).IsEqualTo("invoice.xml");
+        await Assert.That(PdfArchiveReader.TextOf(specification.Data["UF"])).IsEqualTo("invoice.xml");
+        await Assert.That(PdfArchiveReader.TextOf(specification.Data["Desc"])).IsEqualTo("UBL 2.1 invoice");
+        await Assert.That(((NameToken)specification.Data["AFRelationship"]).Data).IsEqualTo("Alternative");
 
         var stream = pdf.EmbeddedFileOf(specification);
-        Assert.Equal("EmbeddedFile", ((NameToken)stream.StreamDictionary.Data["Type"]).Data);
-        Assert.Equal("application/xml", ((NameToken)stream.StreamDictionary.Data["Subtype"]).Data);
-        Assert.Equal(xml, pdf.Decode(stream));
+        await Assert.That(((NameToken)stream.StreamDictionary.Data["Type"]).Data).IsEqualTo("EmbeddedFile");
+        await Assert.That(((NameToken)stream.StreamDictionary.Data["Subtype"]).Data).IsEqualTo("application/xml");
+        await Assert.That(pdf.Decode(stream)).IsEquivalentTo(xml, CollectionOrdering.Matching);
 
         var parameters = (DictionaryToken)pdf.Resolve(stream.StreamDictionary.Data["Params"]);
-        Assert.Equal(xml.Length, ((NumericToken)parameters.Data["Size"]).Int);
-        Assert.Equal(MD5.HashData(xml), ((HexToken)parameters.Data["CheckSum"]).Bytes.ToArray());
-        Assert.Equal("D:20000101000000Z", ((StringToken)parameters.Data["ModDate"]).Data);
+        await Assert.That(((NumericToken)parameters.Data["Size"]).Int).IsEqualTo(xml.Length);
+        await Assert.That(((HexToken)parameters.Data["CheckSum"]).Bytes.ToArray()).IsEquivalentTo(MD5.HashData(xml), CollectionOrdering.Matching);
+        await Assert.That(((StringToken)parameters.Data["ModDate"]).Data).IsEqualTo("D:20000101000000Z");
     }
 
-    [Theory]
-    [InlineData(AttachmentRelationship.Source, "Source")]
-    [InlineData(AttachmentRelationship.Data, "Data")]
-    [InlineData(AttachmentRelationship.Alternative, "Alternative")]
-    [InlineData(AttachmentRelationship.Supplement, "Supplement")]
-    [InlineData(AttachmentRelationship.Unspecified, "Unspecified")]
-    public void Attachment_WritesItsRelationship(AttachmentRelationship relationship, string expected)
+    [Test]
+    [Arguments(AttachmentRelationship.Source, "Source")]
+    [Arguments(AttachmentRelationship.Data, "Data")]
+    [Arguments(AttachmentRelationship.Alternative, "Alternative")]
+    [Arguments(AttachmentRelationship.Supplement, "Supplement")]
+    [Arguments(AttachmentRelationship.Unspecified, "Unspecified")]
+    public async Task Attachment_WritesItsRelationship(AttachmentRelationship relationship, string expected)
     {
         var settings = new RenderSettings
         {
@@ -299,11 +300,11 @@ public sealed class PdfArchivingTests
 
         using var pdf = new PdfArchiveReader(Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Equal(expected, ((NameToken)Assert.Single(pdf.AssociatedFiles).Data["AFRelationship"]).Data);
+        await Assert.That(((NameToken)(await Assert.That(pdf.AssociatedFiles).HasSingleItem()).Data["AFRelationship"]).Data).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void SeveralAttachments_KeepTheirOrderInAfAndAreSortedInTheNameTree()
+    [Test]
+    public async Task SeveralAttachments_KeepTheirOrderInAfAndAreSortedInTheNameTree()
     {
         var csv = Encoding.UTF8.GetBytes("nr;bedrag\n1;10,00\n");
         var settings = new RenderSettings
@@ -323,26 +324,24 @@ public sealed class PdfArchivingTests
 
         using var pdf = new PdfArchiveReader(Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Equal(
-            ["zeta.txt", "données.csv", "alpha.bin"],
-            pdf.AssociatedFiles.Select(spec => PdfArchiveReader.TextOf(spec.Data["UF"])));
-        Assert.Equal(["alpha.bin", "zeta.txt", "données.csv"], pdf.NameTreeKeys);
+        await Assert.That(pdf.AssociatedFiles.Select(spec => PdfArchiveReader.TextOf(spec.Data["UF"]))).IsEquivalentTo(["zeta.txt", "données.csv", "alpha.bin"], CollectionOrdering.Matching);
+        await Assert.That(pdf.NameTreeKeys).IsEquivalentTo(["alpha.bin", "zeta.txt", "données.csv"], CollectionOrdering.Matching);
 
         var files = pdf.EmbeddedFiles.ToDictionary(file => file.Name, file => file.Bytes);
-        Assert.Equal(csv, files["données.csv"]);
-        Assert.Equal(new byte[] { 0, 1, 2, 255 }, files["alpha.bin"]);
-        Assert.Equal("z"u8.ToArray(), files["zeta.txt"]);
+        await Assert.That(files["données.csv"]).IsEquivalentTo(csv, CollectionOrdering.Matching);
+        await Assert.That(files["alpha.bin"]).IsEquivalentTo(new byte[] { 0, 1, 2, 255 }, CollectionOrdering.Matching);
+        await Assert.That(files["zeta.txt"]).IsEquivalentTo("z"u8.ToArray(), CollectionOrdering.Matching);
 
         var csvParameters = (DictionaryToken)pdf.Resolve(
             pdf.EmbeddedFileOf(pdf.AssociatedFiles[1]).StreamDictionary.Data["Params"]);
-        Assert.Equal("D:20260301110000Z", ((StringToken)csvParameters.Data["ModDate"]).Data);
+        await Assert.That(((StringToken)csvParameters.Data["ModDate"]).Data).IsEqualTo("D:20260301110000Z");
         var zetaParameters = (DictionaryToken)pdf.Resolve(
             pdf.EmbeddedFileOf(pdf.AssociatedFiles[0]).StreamDictionary.Data["Params"]);
-        Assert.Equal("D:20260210093000Z", ((StringToken)zetaParameters.Data["ModDate"]).Data);
+        await Assert.That(((StringToken)zetaParameters.Data["ModDate"]).Data).IsEqualTo("D:20260210093000Z");
     }
 
-    [Fact]
-    public void Attachment_WithoutConformance_IsEmbeddedInAPlainPdf()
+    [Test]
+    public async Task Attachment_WithoutConformance_IsEmbeddedInAPlainPdf()
     {
         var xml = Encoding.UTF8.GetBytes(UblInvoice);
         var settings = new RenderSettings { Attachments = [new PdfAttachment("invoice.xml", xml, "application/xml")] };
@@ -351,14 +350,14 @@ public sealed class PdfArchivingTests
 
         using var pdf = new PdfArchiveReader(bytes);
         Assert.Null(pdf.Xmp);
-        Assert.Equal(xml, Assert.Single(pdf.EmbeddedFiles).Bytes);
-        Assert.Single(pdf.AssociatedFiles);
-        Assert.Equal(1, pdf.TrailerCount);
-        Assert.Contains("Factuur INV-2026-001", DocumentTemplateTests.PdfText(bytes));
+        await Assert.That((await Assert.That(pdf.EmbeddedFiles).HasSingleItem()).Bytes).IsEquivalentTo(xml, CollectionOrdering.Matching);
+        await Assert.That(pdf.AssociatedFiles).HasSingleItem();
+        await Assert.That(pdf.TrailerCount).IsEqualTo(1);
+        await Assert.That(DocumentTemplateTests.PdfText(bytes)).Contains("Factuur INV-2026-001");
     }
 
-    [Fact]
-    public void Attachment_WithPdfA2b_FailsStatingThatAttachmentsRequirePdfA3b()
+    [Test]
+    public async Task Attachment_WithPdfA2b_FailsStatingThatAttachmentsRequirePdfA3b()
     {
         var settings = new RenderSettings
         {
@@ -366,13 +365,13 @@ public sealed class PdfArchivingTests
             Attachments = [new PdfAttachment("invoice.xml", Encoding.UTF8.GetBytes(UblInvoice), "application/xml")]
         };
 
-        var ex = Assert.Throws<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Contains("Attachments require PDF/A-3b or no conformance level", ex.Message);
+        await Assert.That(ex.Message).Contains("Attachments require PDF/A-3b or no conformance level");
     }
 
-    [Fact]
-    public void Attachments_WithTheSameFileName_AreRejected()
+    [Test]
+    public async Task Attachments_WithTheSameFileName_AreRejected()
     {
         var settings = new RenderSettings
         {
@@ -383,41 +382,39 @@ public sealed class PdfArchivingTests
             ]
         };
 
-        var ex = Assert.Throws<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Contains(
-            "attachments[1]: the file name 'Invoice.XML' is already used by attachments[0]; attachment file names must be unique.",
-            ex.Message);
+        await Assert.That(ex.Message).Contains("attachments[1]: the file name 'Invoice.XML' is already used by attachments[0]; attachment file names must be unique.");
     }
 
-    [Theory]
-    [InlineData("", "application/xml", "the file name is empty")]
-    [InlineData("data/invoice.xml", "application/xml", "must be a plain file name")]
-    [InlineData("invoice.xml", "xml", "is not a 'type/subtype' MIME type")]
-    [InlineData("invoice.xml", "text/xml; charset=utf-8", "is not a 'type/subtype' MIME type")]
-    public void Attachment_WithAnInvalidNameOrMimeType_IsRejected(string fileName, string mimeType, string expected)
+    [Test]
+    [Arguments("", "application/xml", "the file name is empty")]
+    [Arguments("data/invoice.xml", "application/xml", "must be a plain file name")]
+    [Arguments("invoice.xml", "xml", "is not a 'type/subtype' MIME type")]
+    [Arguments("invoice.xml", "text/xml; charset=utf-8", "is not a 'type/subtype' MIME type")]
+    public async Task Attachment_WithAnInvalidNameOrMimeType_IsRejected(string fileName, string mimeType, string expected)
     {
         var settings = new RenderSettings { Attachments = [new PdfAttachment(fileName, "x"u8.ToArray(), mimeType)] };
 
-        var ex = Assert.Throws<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Contains(expected, ex.Message);
+        await Assert.That(ex.Message).Contains(expected);
     }
 
-    [Fact]
-    public void Attachment_WithAnUnknownRelationship_IsRejected()
+    [Test]
+    public async Task Attachment_WithAnUnknownRelationship_IsRejected()
     {
         var settings = new RenderSettings
         {
             Attachments = [new PdfAttachment("a.txt", "x"u8.ToArray(), "text/plain") { Relationship = (AttachmentRelationship)42 }]
         };
 
-        var ex = Assert.Throws<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Contains("the relationship 42 is not a known relationship", ex.Message);
+        await Assert.That(ex.Message).Contains("the relationship 42 is not a known relationship");
     }
 
-    [Fact]
+    [Test]
     public async Task Attachment_FromStream_ReadsTheWholeStream()
     {
         var xml = Encoding.UTF8.GetBytes(UblInvoice);
@@ -426,38 +423,41 @@ public sealed class PdfArchivingTests
 
         var fromStream = PdfAttachment.FromStream("invoice.xml", syncStream, "application/xml");
         var fromStreamAsync = await PdfAttachment.FromStreamAsync(
-            "copy.xml", asyncStream, "application/xml", TestContext.Current.CancellationToken);
+            "copy.xml", asyncStream, "application/xml", TestContext.Current!.Execution.CancellationToken);
 
         using var output = new MemoryStream();
         await Invoice().RenderAsync(
             InvoiceRecord(),
             output,
             new RenderSettings { Conformance = PdfConformance.PdfA3B, Attachments = [fromStream, fromStreamAsync] },
-            TestContext.Current.CancellationToken);
+            TestContext.Current!.Execution.CancellationToken);
 
         using var pdf = new PdfArchiveReader(output.ToArray());
-        Assert.All(pdf.EmbeddedFiles, file => Assert.Equal(xml, file.Bytes));
-        Assert.Equal(2, pdf.EmbeddedFiles.Count);
+        foreach (var file in pdf.EmbeddedFiles)
+        {
+            await Assert.That(file.Bytes).IsEquivalentTo(xml, CollectionOrdering.Matching);
+        }
+        await Assert.That(pdf.EmbeddedFiles.Count).IsEqualTo(2);
     }
 
     // ---- Requirement: Custom XMP metadata ----
 
-    [Fact]
-    public void CustomXmp_PropertyAppearsNextToThePdfAIdentification()
+    [Test]
+    public async Task CustomXmp_PropertyAppearsNextToThePdfAIdentification()
     {
         var settings = new RenderSettings { Conformance = PdfConformance.PdfA3B, XmpMetadata = ExampleXmp() };
 
         using var pdf = new PdfArchiveReader(Invoice().Render(InvoiceRecord(), settings));
 
         XNamespace ex = "urn:example:invoice#";
-        Assert.Equal("INVOICE", pdf.Xmp!.Descendants(ex + "DocumentType").Single().Value);
-        Assert.Equal("3B", pdf.PdfAIdentification);
-        Assert.Contains("<ex:DocumentType>INVOICE</ex:DocumentType>", pdf.XmpText);
-        Assert.Contains("<pdfaSchema:prefix>ex</pdfaSchema:prefix>", pdf.XmpText);
+        await Assert.That(pdf.Xmp!.Descendants(ex + "DocumentType").Single().Value).IsEqualTo("INVOICE");
+        await Assert.That(pdf.PdfAIdentification).IsEqualTo("3B");
+        await Assert.That(pdf.XmpText).Contains("<ex:DocumentType>INVOICE</ex:DocumentType>");
+        await Assert.That(pdf.XmpText).Contains("<pdfaSchema:prefix>ex</pdfaSchema:prefix>");
     }
 
-    [Fact]
-    public void CustomXmp_MutatingTheOriginalOrTheReturnedDocument_DoesNotChangeRendering()
+    [Test]
+    public async Task CustomXmp_MutatingTheOriginalOrTheReturnedDocument_DoesNotChangeRendering()
     {
         var xmp = ExampleXmp();
         var settings = new RenderSettings { Conformance = PdfConformance.PdfA3B, XmpMetadata = xmp };
@@ -467,13 +467,13 @@ public sealed class PdfArchivingTests
         xmp.Descendants(ex + "DocumentType").Single().Value = "CHANGED-ORIGINAL";
         settings.XmpMetadata!.Descendants(ex + "DocumentType").Single().Value = "CHANGED-RETURNED";
 
-        Assert.Equal("INVOICE", settings.XmpMetadata!.Descendants(ex + "DocumentType").Single().Value);
-        Assert.Equal(before, Invoice().Render(InvoiceRecord(), settings));
-        Assert.Equal(before, Invoice().Render(InvoiceRecord(), settings with { }));
+        await Assert.That(settings.XmpMetadata!.Descendants(ex + "DocumentType").Single().Value).IsEqualTo("INVOICE");
+        await Assert.That(Invoice().Render(InvoiceRecord(), settings)).IsEquivalentTo(before, CollectionOrdering.Matching);
+        await Assert.That(Invoice().Render(InvoiceRecord(), settings with { })).IsEquivalentTo(before, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void CustomXmp_LibraryEntriesWinOnConflict()
+    [Test]
+    public async Task CustomXmp_LibraryEntriesWinOnConflict()
     {
         var xmp = XDocument.Parse("""
             <x:xmpmeta xmlns:x="adobe:ns:meta/">
@@ -495,19 +495,19 @@ public sealed class PdfArchivingTests
 
         using var pdf = new PdfArchiveReader(Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Equal("3B", pdf.PdfAIdentification);
-        Assert.Equal("Factuur INV-2026-001", pdf.XmpTitle);
-        Assert.DoesNotContain("Caller", pdf.XmpText);
-        Assert.DoesNotContain("1999-01-01", pdf.XmpText);
-        Assert.DoesNotContain("pdfaid:part=\"1\"", pdf.XmpText);
-        Assert.Contains("<pdf:Producer>Net.Code.Pdf.Templating</pdf:Producer>", pdf.XmpText);
-        Assert.Equal("Net.Code.Pdf.Templating", pdf.Document.Information.Producer);
-        Assert.Contains("Contoso", pdf.XmpText);
-        Assert.Contains("ex:Profile=\"BASIC\"", pdf.XmpText);
+        await Assert.That(pdf.PdfAIdentification).IsEqualTo("3B");
+        await Assert.That(pdf.XmpTitle).IsEqualTo("Factuur INV-2026-001");
+        await Assert.That(pdf.XmpText).DoesNotContain("Caller");
+        await Assert.That(pdf.XmpText).DoesNotContain("1999-01-01");
+        await Assert.That(pdf.XmpText).DoesNotContain("pdfaid:part=\"1\"");
+        await Assert.That(pdf.XmpText).Contains("<pdf:Producer>Net.Code.Pdf.Templating</pdf:Producer>");
+        await Assert.That(pdf.Document.Information.Producer).IsEqualTo("Net.Code.Pdf.Templating");
+        await Assert.That(pdf.XmpText).Contains("Contoso");
+        await Assert.That(pdf.XmpText).Contains("ex:Profile=\"BASIC\"");
     }
 
-    [Fact]
-    public void CustomXmp_WithAnRdfRoot_IsMerged()
+    [Test]
+    public async Task CustomXmp_WithAnRdfRoot_IsMerged()
     {
         var xmp = XDocument.Parse("""
             <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -521,11 +521,11 @@ public sealed class PdfArchivingTests
             InvoiceRecord(),
             new RenderSettings { Conformance = PdfConformance.PdfA2B, XmpMetadata = xmp }));
 
-        Assert.Contains("<ex:DocumentType>INVOICE</ex:DocumentType>", pdf.XmpText);
+        await Assert.That(pdf.XmpText).Contains("<ex:DocumentType>INVOICE</ex:DocumentType>");
     }
 
-    [Fact]
-    public void StandardHeadingFont_AsPdfA2b_FailsNamingTheKey()
+    [Test]
+    public async Task StandardHeadingFont_AsPdfA2b_FailsNamingTheKey()
     {
         var template = DocumentTemplate.Parse(
             """
@@ -544,14 +544,13 @@ public sealed class PdfArchivingTests
             """,
             InvoiceOptions());
 
-        var ex = Assert.Throws<DocumentTemplateException>(
-            () => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { }, new RenderSettings { Conformance = PdfConformance.PdfA2B }));
 
-        Assert.Contains("styles.heading.fontName 'Times' is the standard font", ex.Message, StringComparison.Ordinal);
+        await Assert.That(ex.Message).Contains("styles.heading.fontName 'Times' is the standard font", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void LongTitleAndDescription_AreShortenedToThePdfAStringLimit()
+    [Test]
+    public async Task LongTitleAndDescription_AreShortenedToThePdfAStringLimit()
     {
         var template = DocumentTemplate.Parse(
             """
@@ -579,16 +578,16 @@ public sealed class PdfArchivingTests
 
         using var pdf = new PdfArchiveReader(bytes);
         var infoTitle = pdf.Document.Information.Title!;
-        Assert.Equal(16_382, infoTitle.Length);
-        Assert.StartsWith(infoTitle, title, StringComparison.Ordinal);
-        Assert.Equal(infoTitle, pdf.XmpTitle);
-        var specification = Assert.Single(pdf.AssociatedFiles);
-        Assert.Equal(description[..32_767], PdfArchiveReader.TextOf(specification.Data["Desc"]));
-        Assert.Equal(bytes, template.Render(new { Title = title }, settings));
+        await Assert.That(infoTitle.Length).IsEqualTo(16_382);
+        await Assert.That(title).StartsWith(infoTitle, StringComparison.Ordinal);
+        await Assert.That(pdf.XmpTitle).IsEqualTo(infoTitle);
+        var specification = await Assert.That(pdf.AssociatedFiles).HasSingleItem();
+        await Assert.That(PdfArchiveReader.TextOf(specification.Data["Desc"])).IsEqualTo(description[..32_767]);
+        await Assert.That(template.Render(new { Title = title }, settings)).IsEquivalentTo(bytes, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Title_WithAControlCharacter_IsLeftOutOfTheXmpTitle()
+    [Test]
+    public async Task Title_WithAControlCharacter_IsLeftOutOfTheXmpTitle()
     {
         var template = DocumentTemplate.Parse(
             """
@@ -609,11 +608,11 @@ public sealed class PdfArchivingTests
             new { Number = "Q\u00071" },
             new RenderSettings { Conformance = PdfConformance.PdfA3B }));
 
-        Assert.Equal("Quote Q1", pdf.XmpTitle);
+        await Assert.That(pdf.XmpTitle).IsEqualTo("Quote Q1");
     }
 
-    [Fact]
-    public void CustomXmp_DescriptionsGetTheEmptyAboutOfThePacket()
+    [Test]
+    public async Task CustomXmp_DescriptionsGetTheEmptyAboutOfThePacket()
     {
         // XMP requires every rdf:Description in a packet to describe the same resource.
         var xmp = XDocument.Parse(
@@ -630,13 +629,16 @@ public sealed class PdfArchivingTests
 
         var rdf = XNamespace.Get("http://www.w3.org/1999/02/22-rdf-syntax-ns#");
         var descriptions = packet.Descendants(rdf + "Description").ToList();
-        Assert.Equal(3, descriptions.Count);
-        Assert.All(descriptions, description => Assert.Equal(string.Empty, description.Attribute(rdf + "about")?.Value));
-        Assert.DoesNotContain("uuid:6f3c0f4e-1", packet.ToString(), StringComparison.Ordinal);
+        await Assert.That(descriptions.Count).IsEqualTo(3);
+        foreach (var description in descriptions)
+        {
+            await Assert.That(description.Attribute(rdf + "about")?.Value).IsEqualTo(string.Empty);
+        }
+        await Assert.That(packet.ToString()).DoesNotContain("uuid:6f3c0f4e-1", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void XmpTitle_WithUnpairedSurrogates_DropsThemAndKeepsValidPairs()
+    [Test]
+    public async Task XmpTitle_WithUnpairedSurrogates_DropsThemAndKeepsValidPairs()
     {
         // A lone high surrogate, a lone low surrogate and a valid pair (U+1F600). Library callers can pass such a
         // title in a template string; record values can't, as JSON serialisation replaces lone surrogates.
@@ -644,49 +646,46 @@ public sealed class PdfArchivingTests
 
         var text = xmp.ToString(SaveOptions.DisableFormatting);
 
-        Assert.Contains("\">Q1-\uD83D\uDE00</rdf:li>", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("\">Q1-\uD83D\uDE00</rdf:li>", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void XmpPacket_HoldsTheIdentificationAndProducerWithUnixLineEnds()
+    [Test]
+    public async Task XmpPacket_HoldsTheIdentificationAndProducerWithUnixLineEnds()
     {
         var packet = Encoding.UTF8.GetString(XmpMetadataWriter.BuildPacket(
             "Title", PdfRenderSettings.DefaultCreationDate, PdfConformance.PdfA3B, "Producer 1", ExampleXmp()));
 
-        Assert.StartsWith("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n", packet, StringComparison.Ordinal);
-        Assert.EndsWith("\n<?xpacket end=\"r\"?>", packet, StringComparison.Ordinal);
-        Assert.DoesNotContain('\r', packet);
-        Assert.Contains("<pdfaid:part>3</pdfaid:part>", packet, StringComparison.Ordinal);
-        Assert.Contains("<pdfaid:conformance>B</pdfaid:conformance>", packet, StringComparison.Ordinal);
-        Assert.Contains("<pdf:Producer>Producer 1</pdf:Producer>", packet, StringComparison.Ordinal);
-        Assert.Contains("<dc:format>application/pdf</dc:format>", packet, StringComparison.Ordinal);
-        Assert.Contains("<ex:DocumentType>INVOICE</ex:DocumentType>", packet, StringComparison.Ordinal);
+        await Assert.That(packet).StartsWith("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n", StringComparison.Ordinal);
+        await Assert.That(packet).EndsWith("\n<?xpacket end=\"r\"?>", StringComparison.Ordinal);
+        await Assert.That(packet).DoesNotContain("\r");
+        await Assert.That(packet).Contains("<pdfaid:part>3</pdfaid:part>", StringComparison.Ordinal);
+        await Assert.That(packet).Contains("<pdfaid:conformance>B</pdfaid:conformance>", StringComparison.Ordinal);
+        await Assert.That(packet).Contains("<pdf:Producer>Producer 1</pdf:Producer>", StringComparison.Ordinal);
+        await Assert.That(packet).Contains("<dc:format>application/pdf</dc:format>", StringComparison.Ordinal);
+        await Assert.That(packet).Contains("<ex:DocumentType>INVOICE</ex:DocumentType>", StringComparison.Ordinal);
         Assert.NotNull(XDocument.Parse(packet[packet.IndexOf("<x:xmpmeta", StringComparison.Ordinal)..packet.LastIndexOf("<?xpacket", StringComparison.Ordinal)]));
     }
 
-    [Fact]
-    public void OutputIntentProfile_IsTheUnmodifiedIccSRgb2014Profile()
+    [Test]
+    public async Task OutputIntentProfile_IsTheUnmodifiedIccSRgb2014Profile()
     {
         var profile = PdfArchiveObjects.SRgbProfile.ToArray();
 
-        Assert.Equal(3024, profile.Length);
-        Assert.Equal("acsp"u8.ToArray(), profile[36..40]);
-        Assert.Equal(
-            "384B832DE3412066743B52A75EE906B6FB9FB8D9E09E936FC2C43223815C6E0A",
-            Convert.ToHexString(SHA256.HashData(profile)));
+        await Assert.That(profile.Length).IsEqualTo(3024);
+        await Assert.That(profile[36..40]).IsEquivalentTo("acsp"u8.ToArray(), CollectionOrdering.Matching);
+        await Assert.That(Convert.ToHexString(SHA256.HashData(profile))).IsEqualTo("384B832DE3412066743B52A75EE906B6FB9FB8D9E09E936FC2C43223815C6E0A");
     }
 
-    [Fact]
-    public void CustomXmp_WithoutConformance_IsRejected()
+    [Test]
+    public async Task CustomXmp_WithoutConformance_IsRejected()
     {
-        var ex = Assert.Throws<DocumentTemplateException>(
-            () => Invoice().Render(InvoiceRecord(), new RenderSettings { XmpMetadata = ExampleXmp() }));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), new RenderSettings { XmpMetadata = ExampleXmp() }));
 
-        Assert.Contains("XMP metadata requires a conformance level", ex.Message);
+        await Assert.That(ex.Message).Contains("XMP metadata requires a conformance level");
     }
 
-    [Fact]
-    public void CustomXmp_WithoutRdf_IsRejected()
+    [Test]
+    public async Task CustomXmp_WithoutRdf_IsRejected()
     {
         var settings = new RenderSettings
         {
@@ -694,15 +693,15 @@ public sealed class PdfArchivingTests
             XmpMetadata = XDocument.Parse("<metadata><type>INVOICE</type></metadata>")
         };
 
-        var ex = Assert.Throws<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
+        var ex = Assert.ThrowsExactly<DocumentTemplateException>(() => Invoice().Render(InvoiceRecord(), settings));
 
-        Assert.Contains("XMP metadata must contain an rdf:RDF element", ex.Message);
+        await Assert.That(ex.Message).Contains("XMP metadata must contain an rdf:RDF element");
     }
 
     // ---- Requirement: Deterministic archival output ----
 
-    [Fact]
-    public void PdfA3bWithAnAttachment_RenderedTwice_IsByteIdentical()
+    [Test]
+    public async Task PdfA3bWithAnAttachment_RenderedTwice_IsByteIdentical()
     {
         RenderSettings Settings() => new()
         {
@@ -721,11 +720,11 @@ public sealed class PdfArchivingTests
         var first = Invoice().Render(InvoiceRecord(), Settings());
         var second = Invoice().Render(InvoiceRecord(), Settings());
 
-        Assert.Equal(first, second);
+        await Assert.That(second).IsEquivalentTo(first, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void PdfWithAnAttachment_IsWrittenInOnePassWithAContentDerivedId()
+    [Test]
+    public async Task PdfWithAnAttachment_IsWrittenInOnePassWithAContentDerivedId()
     {
         var settings = new RenderSettings
         {
@@ -741,9 +740,9 @@ public sealed class PdfArchivingTests
 
         // Attachments are written with the pages: one cross-reference section, one trailer, one /ID.
         var identifiers = pdf.TrailerIdentifiers();
-        Assert.Single(identifiers);
-        Assert.DoesNotContain("00000000000000000000000000000000", identifiers);
-        Assert.NotEqual(identifiers[0], otherPdf.TrailerIdentifiers()[0]);
+        await Assert.That(identifiers).HasSingleItem();
+        await Assert.That(identifiers).DoesNotContain("00000000000000000000000000000000");
+        await Assert.That(otherPdf.TrailerIdentifiers()[0]).IsNotEqualTo(identifiers[0]);
     }
 
     // ---- helpers ----

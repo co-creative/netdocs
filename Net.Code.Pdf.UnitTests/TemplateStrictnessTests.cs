@@ -31,31 +31,31 @@ public sealed class TemplateStrictnessTests
         :::
         """;
 
-    [Fact]
-    public void Condition_MissingField_FailsNamingTemplateLineRecordAndField()
+    [Test]
+    public async Task Condition_MissingField_FailsNamingTemplateLineRecordAndField()
     {
         var template = DocumentTemplate.Parse(ConditionTemplate, new TemplateOptions { Name = "quote.md" });
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Json("""{ "number": "Q-1" }""")));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Json("""{ "number": "Q-1" }""")));
 
-        Assert.Equal("quote.md", exception.TemplateName);
-        Assert.Equal(3, exception.Line);
-        Assert.Equal("1", exception.Record);
-        Assert.Contains("'quote.md'", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("line 3", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("record 1", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("'discount'", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.TemplateName).IsEqualTo("quote.md");
+        await Assert.That(exception.Line).IsEqualTo(3);
+        await Assert.That(exception.Record).IsEqualTo("1");
+        await Assert.That(exception.Message).Contains("'quote.md'", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("line 3", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("record 1", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("'discount'", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Condition_EmptyArray_IsFalse()
+    [Test]
+    public async Task Condition_EmptyArray_IsFalse()
     {
         var template = DocumentTemplate.Parse(ItemsTemplate);
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "items": [] }""")));
 
-        Assert.DoesNotContain("Has items.", text, StringComparison.Ordinal);
-        Assert.Contains("No items.", text, StringComparison.Ordinal);
+        await Assert.That(text).DoesNotContain("Has items.", StringComparison.Ordinal);
+        await Assert.That(text).Contains("No items.", StringComparison.Ordinal);
     }
 
     // ---- A data-driven table over an empty array shows its header only ----
@@ -70,120 +70,119 @@ public sealed class TemplateStrictnessTests
         After the table.
         """;
 
-    [Fact]
-    public void RowsFrom_EmptyArray_RendersTheHeaderOnly()
+    [Test]
+    public async Task RowsFrom_EmptyArray_RendersTheHeaderOnly()
     {
         var text = DocumentTemplateTests.PdfText(DocumentTemplate.Parse(EmptyRowsTemplate).Render(Json("""{ "items": [] }""")));
 
-        Assert.Contains("Item", text, StringComparison.Ordinal);
-        Assert.Contains("After the table.", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("Item", StringComparison.Ordinal);
+        await Assert.That(text).Contains("After the table.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void RowsFrom_EmptyArray_WithoutHeaderRow_RendersNoTableText()
+    [Test]
+    public async Task RowsFrom_EmptyArray_WithoutHeaderRow_RendersNoTableText()
     {
         var template = DocumentTemplate.Parse(EmptyRowsTemplate.Replace(":::table rowsFrom=items", ":::table rowsFrom=items header=false", StringComparison.Ordinal));
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "items": [] }""")));
 
-        Assert.DoesNotContain("Item", text, StringComparison.Ordinal);
-        Assert.Contains("After the table.", text, StringComparison.Ordinal);
+        await Assert.That(text).DoesNotContain("Item", StringComparison.Ordinal);
+        await Assert.That(text).Contains("After the table.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void RowsFrom_EmptyDeclaredRequiredArray_RendersTheHeaderOnly()
+    [Test]
+    public async Task RowsFrom_EmptyDeclaredRequiredArray_RendersTheHeaderOnly()
     {
         var template = DocumentTemplate.Parse("---\ndata:\n  items[]:\n    name: string\n    amount: number\n---\n\n" + EmptyRowsTemplate);
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "items": [] }""")));
 
-        Assert.Contains("Amount", text, StringComparison.Ordinal);
-        Assert.Contains("After the table.", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("Amount", StringComparison.Ordinal);
+        await Assert.That(text).Contains("After the table.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void StaticTable_WithoutRows_StillFails()
+    [Test]
+    public async Task StaticTable_WithoutRows_StillFails()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("| Item |\n|------|\n"));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("| Item |\n|------|\n"));
 
-        Assert.Contains("at least one row", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("at least one row", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Condition_NonEmptyArray_IsTrue()
+    [Test]
+    public async Task Condition_NonEmptyArray_IsTrue()
     {
         var template = DocumentTemplate.Parse(ItemsTemplate);
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "items": [{ "name": "A" }] }""")));
 
-        Assert.Contains("Has items.", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("No items.", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("Has items.", StringComparison.Ordinal);
+        await Assert.That(text).DoesNotContain("No items.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Condition_Null_IsFalse()
+    [Test]
+    public async Task Condition_Null_IsFalse()
     {
         var template = DocumentTemplate.Parse(ConditionTemplate);
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "discount": null }""")));
 
-        Assert.DoesNotContain("Discount applies.", text, StringComparison.Ordinal);
+        await Assert.That(text).DoesNotContain("Discount applies.", StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("\"yes\"", true)]
-    [InlineData("\"\"", false)]
-    [InlineData("\"false\"", false)]
-    [InlineData("{ \"amount\": 1 }", true)]
-    [InlineData("{}", true)]
-    public void Condition_StringsAndObjects_HaveATruthValue(string value, bool shown)
+    [Test]
+    [Arguments("\"yes\"", true)]
+    [Arguments("\"\"", false)]
+    [Arguments("\"false\"", false)]
+    [Arguments("{ \"amount\": 1 }", true)]
+    [Arguments("{}", true)]
+    public async Task Condition_StringsAndObjects_HaveATruthValue(string value, bool shown)
     {
         var template = DocumentTemplate.Parse(ConditionTemplate);
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json($$"""{ "discount": {{value}} }""")));
 
-        Assert.Equal(shown, text.Contains("Discount applies.", StringComparison.Ordinal));
+        await Assert.That(text.Contains("Discount applies.", StringComparison.Ordinal)).IsEqualTo(shown);
     }
 
-    [Theory]
-    [InlineData("status == 'paid'", "\"paid\"", true)]
-    [InlineData("status == \"paid\"", "\"open\"", false)]
-    [InlineData("status != 'paid'", "\"open\"", true)]
-    [InlineData("status == 3", "3.0", true)]
-    [InlineData("status == true", "\"true\"", false)]
-    [InlineData("status == null", "null", true)]
-    [InlineData("status != null", "\"x\"", true)]
-    public void Condition_ComparesWithALiteral(string condition, string value, bool shown)
+    [Test]
+    [Arguments("status == 'paid'", "\"paid\"", true)]
+    [Arguments("status == \"paid\"", "\"open\"", false)]
+    [Arguments("status != 'paid'", "\"open\"", true)]
+    [Arguments("status == 3", "3.0", true)]
+    [Arguments("status == true", "\"true\"", false)]
+    [Arguments("status == null", "null", true)]
+    [Arguments("status != null", "\"x\"", true)]
+    public async Task Condition_ComparesWithALiteral(string condition, string value, bool shown)
     {
         var template = DocumentTemplate.Parse($"Intro\n\n:::if condition=\"{condition.Replace("\"", "'", StringComparison.Ordinal)}\"\nShown.\n:::\n");
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json($$"""{ "status": {{value}} }""")));
 
-        Assert.Equal(shown, text.Contains("Shown.", StringComparison.Ordinal));
+        await Assert.That(text.Contains("Shown.", StringComparison.Ordinal)).IsEqualTo(shown);
     }
 
-    [Theory]
-    [InlineData("status == paid")]
-    [InlineData("status ==")]
-    [InlineData("a b")]
-    public void Condition_NotAnExpression_FailsParsingAtItsLine(string condition)
+    [Test]
+    [Arguments("status == paid")]
+    [Arguments("status ==")]
+    [Arguments("a b")]
+    public async Task Condition_NotAnExpression_FailsParsingAtItsLine(string condition)
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse($"Intro\n\n:::if condition=\"{condition}\"\nShown.\n:::\n"));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse($"Intro\n\n:::if condition=\"{condition}\"\nShown.\n:::\n"));
 
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Line).IsEqualTo(3);
     }
 
-    [Fact]
-    public void Validate_ConditionOnMissingField_ReportsTheField()
+    [Test]
+    public async Task Validate_ConditionOnMissingField_ReportsTheField()
     {
         var template = DocumentTemplate.Parse(ConditionTemplate, new TemplateOptions { Name = "quote.md" });
 
         var result = template.Validate([Json("""{ "discount": true }"""), Json("{}")]);
 
-        var error = Assert.Single(result.Errors);
-        Assert.Contains("record 2", error, StringComparison.Ordinal);
-        Assert.Contains("'discount'", error, StringComparison.Ordinal);
+        var error = await Assert.That(result.Errors).HasSingleItem();
+        await Assert.That(error).Contains("record 2", StringComparison.Ordinal);
+        await Assert.That(error).Contains("'discount'", StringComparison.Ordinal);
     }
 
     // ---- default filter ----
@@ -192,36 +191,36 @@ public sealed class TemplateStrictnessTests
         Reference: [{{ reference | default:"-" }}]
         """;
 
-    [Theory]
-    [InlineData("""{ "reference": null }""", "Reference: [-]")]
-    [InlineData("{}", "Reference: [-]")]
-    [InlineData("""{ "reference": "" }""", "Reference: [-]")]
-    [InlineData("""{ "reference": "R-1" }""", "Reference: [R-1]")]
-    [InlineData("""{ "reference": 0 }""", "Reference: [0]")]
-    [InlineData("""{ "reference": false }""", "Reference: [false]")]
-    public void Default_AppliesToNullMissingAndEmptyText(string record, string expected)
+    [Test]
+    [Arguments("""{ "reference": null }""", "Reference: [-]")]
+    [Arguments("{}", "Reference: [-]")]
+    [Arguments("""{ "reference": "" }""", "Reference: [-]")]
+    [Arguments("""{ "reference": "R-1" }""", "Reference: [R-1]")]
+    [Arguments("""{ "reference": 0 }""", "Reference: [0]")]
+    [Arguments("""{ "reference": false }""", "Reference: [false]")]
+    public async Task Default_AppliesToNullMissingAndEmptyText(string record, string expected)
     {
         var template = DocumentTemplate.Parse(DefaultTemplate);
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json(record)));
 
-        Assert.Contains(expected, text, StringComparison.Ordinal);
+        await Assert.That(text).Contains(expected, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Default_DoesNotApplyToWhitespace()
+    [Test]
+    public async Task Default_DoesNotApplyToWhitespace()
     {
         var template = DocumentTemplate.Parse(DefaultTemplate);
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "reference": "   " }""")));
 
-        Assert.DoesNotContain("[-]", text, StringComparison.Ordinal);
+        await Assert.That(text).DoesNotContain("[-]", StringComparison.Ordinal);
     }
 
     // ---- literal braces ----
 
-    [Fact]
-    public void EscapedBraces_InTextHeadingsAndTableCells_WriteLiteralBraces()
+    [Test]
+    public async Task EscapedBraces_InTextHeadingsAndTableCells_WriteLiteralBraces()
     {
         const string markdown = """
             ---
@@ -247,17 +246,17 @@ public sealed class TemplateStrictnessTests
         var bytes = template.Render(Json("""{ "name": "Ada", "lines": [{ "item": "A1" }] }"""));
         var text = DocumentTemplateTests.PdfText(bytes);
 
-        Assert.Contains("Heading {{ h }}", text, StringComparison.Ordinal);
-        Assert.Contains("Use {{ name }} to print Ada.", text, StringComparison.Ordinal);
-        Assert.Contains("Directive {{body}}", text, StringComparison.Ordinal);
-        Assert.Contains("Head {{x}}", text, StringComparison.Ordinal);
-        Assert.Contains("Cell {{ item }} A1", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("Heading {{ h }}", StringComparison.Ordinal);
+        await Assert.That(text).Contains("Use {{ name }} to print Ada.", StringComparison.Ordinal);
+        await Assert.That(text).Contains("Directive {{body}}", StringComparison.Ordinal);
+        await Assert.That(text).Contains("Head {{x}}", StringComparison.Ordinal);
+        await Assert.That(text).Contains("Cell {{ item }} A1", StringComparison.Ordinal);
         using var pdf = PdfDocument.Open(bytes);
-        Assert.True(pdf.Information.Title is "Title {{ raw }} Ada", pdf.Information.Title);
+        await Assert.That(pdf.Information.Title is "Title {{ raw }} Ada").IsTrue().Because(pdf.Information.Title ?? string.Empty);
     }
 
-    [Fact]
-    public void EscapedBraces_InAnImagePath_AreLiteral()
+    [Test]
+    public async Task EscapedBraces_InAnImagePath_AreLiteral()
     {
         var png = TestPng.Build(4, 4, 8, 0, (x, y) => x * 60);
         var assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("{{logo}}.png", png)]);
@@ -267,25 +266,25 @@ public sealed class TemplateStrictnessTests
 
         using var pdf = PdfDocument.Open(template.Render(Json("{}")));
 
-        Assert.Single(pdf.GetPage(1).GetImages());
+        await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
     }
 
-    [Fact]
-    public void EscapedBraces_AreNotMalformedPlaceholders_ButUnescapedLeftoversStillAre()
+    [Test]
+    public async Task EscapedBraces_AreNotMalformedPlaceholders_ButUnescapedLeftoversStillAre()
     {
         _ = DocumentTemplate.Parse("Only \\{{ and \\}} here, and \\{{ not a path \\}} too.");
 
-        var stray = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Text\n\nBad }} here"));
-        Assert.Contains("Malformed placeholder", stray.Message, StringComparison.Ordinal);
-        Assert.Equal(3, stray.Line);
+        var stray = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Text\n\nBad }} here"));
+        await Assert.That(stray.Message).Contains("Malformed placeholder", StringComparison.Ordinal);
+        await Assert.That(stray.Line).IsEqualTo(3);
 
         // Both braces of a literal pair need the backslash.
-        var halfEscaped = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Write \\{{ name }} here"));
-        Assert.Contains("Malformed placeholder", halfEscaped.Message, StringComparison.Ordinal);
+        var halfEscaped = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Write \\{{ name }} here"));
+        await Assert.That(halfEscaped.Message).Contains("Malformed placeholder", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void DoubleBackslash_BeforeBraces_WritesOneBackslashAndKeepsThePlaceholder()
+    [Test]
+    public async Task DoubleBackslash_BeforeBraces_WritesOneBackslashAndKeepsThePlaceholder()
     {
         var template = DocumentTemplate.Parse(
             "Path C:\\out\\\\{{ file }} and \\\\\\{{ literal \\}} and a\\\\b end",
@@ -294,11 +293,11 @@ public sealed class TemplateStrictnessTests
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "file": "x.pdf" }""")));
 
         // \\{{ file }} -> \ + value; \\\{{ -> \ + literal {{; \\ elsewhere is CommonMark's escaped backslash.
-        Assert.Contains(@"Path C:\out\x.pdf and \{{ literal }} and a\b end", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains(@"Path C:\out\x.pdf and \{{ literal }} and a\b end", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void DoubleBackslash_BeforeBraces_WorksInTitleTableCellsAndImagePaths()
+    [Test]
+    public async Task DoubleBackslash_BeforeBraces_WorksInTitleTableCellsAndImagePaths()
     {
         // A quoted front matter or attribute value already reads \\ as one backslash, so it needs \\\\ there; in a
         // table cell (Markdown) \\ is an escaped backslash, as in a paragraph.
@@ -324,34 +323,34 @@ public sealed class TemplateStrictnessTests
 
         var bytes = template.Render(Json("""{ "name": "Ada", "logo": "a.png", "lines": [{ "item": "x" }] }"""));
 
-        Assert.Contains(@"C:\x", DocumentTemplateTests.PdfText(bytes), StringComparison.Ordinal);
+        await Assert.That(DocumentTemplateTests.PdfText(bytes)).Contains(@"C:\x", StringComparison.Ordinal);
         using var pdf = PdfDocument.Open(bytes);
-        Assert.True(pdf.Information.Title is @"Dir \Ada", pdf.Information.Title);
-        Assert.Single(pdf.GetPage(1).GetImages());
+        await Assert.That(pdf.Information.Title is @"Dir \Ada").IsTrue().Because(pdf.Information.Title ?? string.Empty);
+        await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
     }
 
-    [Fact]
-    public void DoubleBackslash_BeforeAStrayClosingBrace_StillFailsAsMalformed()
+    [Test]
+    public async Task DoubleBackslash_BeforeAStrayClosingBrace_StillFailsAsMalformed()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("Bad \\\\}} here"));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Bad \\\\}} here"));
 
-        Assert.Contains("Malformed placeholder", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("Malformed placeholder", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void RecordValues_WithBraces_RenderVerbatim()
+    [Test]
+    public async Task RecordValues_WithBraces_RenderVerbatim()
     {
         var template = DocumentTemplate.Parse("Note: {{ note }}");
 
         var text = DocumentTemplateTests.PdfText(template.Render(Json("""{ "note": "a {{ b }} \\{{ c \\}} d" }""")));
 
-        Assert.Contains(@"Note: a {{ b }} \{{ c \}} d", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains(@"Note: a {{ b }} \{{ c \}} d", StringComparison.Ordinal);
     }
 
     // ---- template-level validation ----
 
-    [Fact]
-    public void Parse_InvalidTheme_FailsOnceWithoutARecord()
+    [Test]
+    public async Task Parse_InvalidTheme_FailsOnceWithoutARecord()
     {
         const string markdown = """
             ---
@@ -362,18 +361,17 @@ public sealed class TemplateStrictnessTests
             Hello
             """;
 
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "t.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown, new TemplateOptions { Name = "t.md" }));
 
         Assert.Null(exception.Record);
-        Assert.Equal(3, exception.Line);
-        var error = Assert.Single(exception.Errors);
-        Assert.Contains("theme.accentColor", error, StringComparison.Ordinal);
-        Assert.DoesNotContain("record", error, StringComparison.OrdinalIgnoreCase);
+        await Assert.That(exception.Line).IsEqualTo(3);
+        var error = await Assert.That(exception.Errors).HasSingleItem();
+        await Assert.That(error).Contains("theme.accentColor", StringComparison.Ordinal);
+        await Assert.That(error).DoesNotContain("record", StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Parse_InvalidThemeAndMissingFontFile_ReportsBoth()
+    [Test]
+    public async Task Parse_InvalidThemeAndMissingFontFile_ReportsBoth()
     {
         const string markdown = """
             ---
@@ -388,11 +386,11 @@ public sealed class TemplateStrictnessTests
             Hello
             """;
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(markdown));
 
-        Assert.Equal(2, exception.Errors.Count);
-        Assert.Contains(exception.Errors, error => error.Contains("theme.accentColor", StringComparison.Ordinal));
-        Assert.Contains(exception.Errors, error => error.Contains("fonts.Body.regular", StringComparison.Ordinal));
+        await Assert.That(exception.Errors.Count).IsEqualTo(2);
+        await Assert.That(exception.Errors).Contains(error => error.Contains("theme.accentColor", StringComparison.Ordinal));
+        await Assert.That(exception.Errors).Contains(error => error.Contains("fonts.Body.regular", StringComparison.Ordinal));
     }
 
     private static object Json(string json)

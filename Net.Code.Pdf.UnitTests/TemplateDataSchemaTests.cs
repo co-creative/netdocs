@@ -39,8 +39,8 @@ public sealed class TemplateDataSchemaTests
 
     // ---- Inference ----
 
-    [Fact]
-    public void Inferred_FromFiltersAndRows()
+    [Test]
+    public async Task Inferred_FromFiltersAndRows()
     {
         var template = DocumentTemplate.Parse("""
             Date: {{ issueDate | date }}
@@ -54,32 +54,32 @@ public sealed class TemplateDataSchemaTests
 
         using var schema = JsonDocument.Parse(template.DataSchema);
         var properties = schema.RootElement.GetProperty("properties");
-        Assert.Equal("string", properties.GetProperty("issueDate").GetProperty("type").GetString());
-        Assert.Equal("date", properties.GetProperty("issueDate").GetProperty("format").GetString());
+        await Assert.That(properties.GetProperty("issueDate").GetProperty("type").GetString()).IsEqualTo("string");
+        await Assert.That(properties.GetProperty("issueDate").GetProperty("format").GetString()).IsEqualTo("date");
         var items = properties.GetProperty("items");
-        Assert.Equal("array", items.GetProperty("type").GetString());
-        Assert.Equal("object", items.GetProperty("items").GetProperty("type").GetString());
-        Assert.Equal("number", items.GetProperty("items").GetProperty("properties").GetProperty("amount").GetProperty("type").GetString());
-        Assert.Equal(["issueDate", "items"], schema.RootElement.GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+        await Assert.That(items.GetProperty("type").GetString()).IsEqualTo("array");
+        await Assert.That(items.GetProperty("items").GetProperty("type").GetString()).IsEqualTo("object");
+        await Assert.That(items.GetProperty("items").GetProperty("properties").GetProperty("amount").GetProperty("type").GetString()).IsEqualTo("number");
+        await Assert.That(schema.RootElement.GetProperty("required").EnumerateArray().Select(name => name.GetString())).IsEquivalentTo(new string?[] { "issueDate", "items" }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Inferred_PathsBecomeObjects_InTemplateOrder()
+    [Test]
+    public async Task Inferred_PathsBecomeObjects_InTemplateOrder()
     {
         var shape = Infer("{{ customer.name }} {{ invoiceNo }} {{ customer.address.city }}\n");
 
-        Assert.Equal(["customer", "invoiceNo"], shape.Fields.Select(field => field.Name));
+        await Assert.That(shape.Fields.Select(field => field.Name)).IsEquivalentTo(["customer", "invoiceNo"], CollectionOrdering.Matching);
         var customer = shape.Fields[0];
-        Assert.Equal(DataFieldKind.Object, customer.Kind);
-        Assert.Equal(["name", "address"], customer.Children.Select(child => child.Name));
-        Assert.Equal(DataFieldKind.Any, customer.Children[0].Kind);
-        Assert.Equal(DataFieldKind.Object, customer.Children[1].Kind);
-        Assert.Equal("city", Assert.Single(customer.Children[1].Children).Name);
-        Assert.False(shape.Declared);
+        await Assert.That(customer.Kind).IsEqualTo(DataFieldKind.Object);
+        await Assert.That(customer.Children.Select(child => child.Name)).IsEquivalentTo(["name", "address"], CollectionOrdering.Matching);
+        await Assert.That(customer.Children[0].Kind).IsEqualTo(DataFieldKind.Any);
+        await Assert.That(customer.Children[1].Kind).IsEqualTo(DataFieldKind.Object);
+        await Assert.That((await Assert.That(customer.Children[1].Children).HasSingleItem()).Name).IsEqualTo("city");
+        await Assert.That(shape.Declared).IsFalse();
     }
 
-    [Fact]
-    public void Inferred_RowPathsGoToTheItem_RecordPrefixedOnesToTheRecord_AndTheHeaderToTheRecord()
+    [Test]
+    public async Task Inferred_RowPathsGoToTheItem_RecordPrefixedOnesToTheRecord_AndTheHeaderToTheRecord()
     {
         var shape = Infer("""
             :::table rowsFrom=items
@@ -89,42 +89,42 @@ public sealed class TemplateDataSchemaTests
             :::
             """);
 
-        Assert.Equal(["items", "heading", "currency"], shape.Fields.Select(field => field.Name));
+        await Assert.That(shape.Fields.Select(field => field.Name)).IsEquivalentTo(["items", "heading", "currency"], CollectionOrdering.Matching);
         var items = shape.Fields[0];
-        Assert.Equal((DataFieldKind.Array, DataFieldKind.Object), (items.Kind, items.ItemKind));
-        Assert.Equal("description", Assert.Single(items.Children).Name);
+        await Assert.That((items.Kind, items.ItemKind)).IsEqualTo((DataFieldKind.Array, DataFieldKind.Object));
+        await Assert.That((await Assert.That(items.Children).HasSingleItem()).Name).IsEqualTo("description");
     }
 
-    [Fact]
-    public void Inferred_NumericSegmentsIndexArrays()
+    [Test]
+    public async Task Inferred_NumericSegmentsIndexArrays()
     {
         var shape = Infer("{{ items.0.amount | number }} {{ tags.1 }}\n");
 
-        var items = Field(shape, "items");
-        Assert.Equal((DataFieldKind.Array, DataFieldKind.Object), (items.Kind, items.ItemKind));
-        Assert.Equal(DataFieldKind.Number, Assert.Single(items.Children).Kind);
-        var tags = Field(shape, "tags");
-        Assert.Equal((DataFieldKind.Array, DataFieldKind.Any), (tags.Kind, tags.ItemKind));
+        var items = await Field(shape, "items");
+        await Assert.That((items.Kind, items.ItemKind)).IsEqualTo((DataFieldKind.Array, DataFieldKind.Object));
+        await Assert.That((await Assert.That(items.Children).HasSingleItem()).Kind).IsEqualTo(DataFieldKind.Number);
+        var tags = await Field(shape, "tags");
+        await Assert.That((tags.Kind, tags.ItemKind)).IsEqualTo((DataFieldKind.Array, DataFieldKind.Any));
     }
 
-    [Fact]
-    public void Inferred_TypesFromFilters_UnfilteredUsesAddNone_AndConflictsGiveAny()
+    [Test]
+    public async Task Inferred_TypesFromFilters_UnfilteredUsesAddNone_AndConflictsGiveAny()
     {
         var shape = Infer("""
             {{ total | currency:EUR }} {{ total }} {{ rate | percent }} {{ count | number:0 }}
             {{ due | date:d MMMM yyyy }} {{ mixed | date }} {{ mixed | currency:EUR }} {{ plain }}
             """);
 
-        Assert.Equal(DataFieldKind.Number, Field(shape, "total").Kind);
-        Assert.Equal(DataFieldKind.Number, Field(shape, "rate").Kind);
-        Assert.Equal(DataFieldKind.Number, Field(shape, "count").Kind);
-        Assert.Equal(DataFieldKind.Date, Field(shape, "due").Kind);
-        Assert.Equal(DataFieldKind.Any, Field(shape, "mixed").Kind);
-        Assert.Equal(DataFieldKind.Any, Field(shape, "plain").Kind);
+        await Assert.That((await Field(shape, "total")).Kind).IsEqualTo(DataFieldKind.Number);
+        await Assert.That((await Field(shape, "rate")).Kind).IsEqualTo(DataFieldKind.Number);
+        await Assert.That((await Field(shape, "count")).Kind).IsEqualTo(DataFieldKind.Number);
+        await Assert.That((await Field(shape, "due")).Kind).IsEqualTo(DataFieldKind.Date);
+        await Assert.That((await Field(shape, "mixed")).Kind).IsEqualTo(DataFieldKind.Any);
+        await Assert.That((await Field(shape, "plain")).Kind).IsEqualTo(DataFieldKind.Any);
     }
 
-    [Fact]
-    public void Inferred_OptionalWhenEveryUseIsUnderAnIfOrHasDefault()
+    [Test]
+    public async Task Inferred_OptionalWhenEveryUseIsUnderAnIfOrHasDefault()
     {
         var shape = Infer("""
             {{ reference | default:"-" }} {{ name }} {{ both | default:"" }}
@@ -136,19 +136,19 @@ public sealed class TemplateDataSchemaTests
             {{ customer.name }}
             """);
 
-        Assert.True(Field(shape, "reference").Optional);
-        Assert.False(Field(shape, "name").Optional);
-        Assert.True(Field(shape, "both").Optional);
-        Assert.False(Field(shape, "showNote").Optional);
-        Assert.True(Field(shape, "note").Optional);
-        var customer = Field(shape, "customer");
-        Assert.False(customer.Optional);
-        Assert.True(customer.Children[0].Optional);
-        Assert.False(customer.Children[1].Optional);
+        await Assert.That((await Field(shape, "reference")).Optional).IsTrue();
+        await Assert.That((await Field(shape, "name")).Optional).IsFalse();
+        await Assert.That((await Field(shape, "both")).Optional).IsTrue();
+        await Assert.That((await Field(shape, "showNote")).Optional).IsFalse();
+        await Assert.That((await Field(shape, "note")).Optional).IsTrue();
+        var customer = await Field(shape, "customer");
+        await Assert.That(customer.Optional).IsFalse();
+        await Assert.That(customer.Children[0].Optional).IsTrue();
+        await Assert.That(customer.Children[1].Optional).IsFalse();
     }
 
-    [Fact]
-    public void Inferred_FieldsOfATableUnderAnIf_AreOptional()
+    [Test]
+    public async Task Inferred_FieldsOfATableUnderAnIf_AreOptional()
     {
         var shape = Infer("""
             :::if condition=showItems
@@ -160,26 +160,26 @@ public sealed class TemplateDataSchemaTests
             :::
             """);
 
-        var items = Field(shape, "items");
-        Assert.Equal(DataFieldKind.Array, items.Kind);
-        Assert.True(items.Optional);
-        Assert.True(Assert.Single(items.Children).Optional);
-        Assert.True(Field(shape, "currency").Optional);
-        Assert.False(Field(shape, "showItems").Optional);
+        var items = await Field(shape, "items");
+        await Assert.That(items.Kind).IsEqualTo(DataFieldKind.Array);
+        await Assert.That(items.Optional).IsTrue();
+        await Assert.That((await Assert.That(items.Children).HasSingleItem()).Optional).IsTrue();
+        await Assert.That((await Field(shape, "currency")).Optional).IsTrue();
+        await Assert.That((await Field(shape, "showItems")).Optional).IsFalse();
     }
 
-    [Fact]
-    public void Inferred_RowFieldsOfATableOutsideAnIf_AreRequired()
+    [Test]
+    public async Task Inferred_RowFieldsOfATableOutsideAnIf_AreRequired()
     {
         var shape = Infer(":::table rowsFrom=items\n| A |\n|---|\n| {{ amount | number }} |\n:::\n");
 
-        var items = Field(shape, "items");
-        Assert.False(items.Optional);
-        Assert.False(Assert.Single(items.Children).Optional);
+        var items = await Field(shape, "items");
+        await Assert.That(items.Optional).IsFalse();
+        await Assert.That((await Assert.That(items.Children).HasSingleItem()).Optional).IsFalse();
     }
 
-    [Fact]
-    public void Inferred_ConditionAndRowsFromOnOneField_StayAnArray()
+    [Test]
+    public async Task Inferred_ConditionAndRowsFromOnOneField_StayAnArray()
     {
         var shape = Infer("""
             Intro
@@ -193,11 +193,11 @@ public sealed class TemplateDataSchemaTests
             :::
             """);
 
-        Assert.Equal(DataFieldKind.Array, Field(shape, "lines").Kind);
+        await Assert.That((await Field(shape, "lines")).Kind).IsEqualTo(DataFieldKind.Array);
     }
 
-    [Fact]
-    public void Inferred_IncludesImagePathsLinksAndTheDocumentTitle()
+    [Test]
+    public async Task Inferred_IncludesImagePathsLinksAndTheDocumentTitle()
     {
         var shape = Infer("""
             ---
@@ -208,26 +208,25 @@ public sealed class TemplateDataSchemaTests
             See [the site]({{ site.url }}).
             """);
 
-        Assert.Equal(["invoiceNo", "logo", "site"], shape.Fields.Select(field => field.Name));
+        await Assert.That(shape.Fields.Select(field => field.Name)).IsEquivalentTo(["invoiceNo", "logo", "site"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Inferred_ShapeIsNotEnforced()
+    [Test]
+    public async Task Inferred_ShapeIsNotEnforced()
     {
         var template = DocumentTemplate.Parse("{{ total | currency:EUR }} {{ name | default:\"-\" }}\n");
 
-        Assert.NotEmpty(template.Render(new { Total = 12.5m, Extra = "x" }));
+        await Assert.That(template.Render(new { Total = 12.5m, Extra = "x" })).IsNotEmpty();
     }
 
     // ---- JSON Schema ----
 
-    [Fact]
-    public void DeclaredSchema_IsJsonSchema202012_WithTypesFormatsRequiredAndNullableOptionals()
+    [Test]
+    public async Task DeclaredSchema_IsJsonSchema202012_WithTypesFormatsRequiredAndNullableOptionals()
     {
         var template = DocumentTemplate.Parse(DeclaredInvoice);
 
-        Assert.Equal(
-            """
+        await Assert.That(template.DataSchema).IsEqualTo("""
             {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -325,40 +324,43 @@ public sealed class TemplateDataSchemaTests
               ]
             }
 
-            """.Replace("\r\n", "\n", StringComparison.Ordinal),
-            template.DataSchema);
+            """.Replace("\r\n", "\n", StringComparison.Ordinal));
     }
 
     // The exported schema accepts for 'any' exactly what the record check accepts: a required 'any' field and an item
     // of an 'any' array take every value but null; an optional 'any' field takes anything, also null or nothing.
-    [Theory]
-    [InlineData("""{ "required": 1, "list": [1] }""", true)]
-    [InlineData("""{ "required": "x", "list": [], "optional": null }""", true)]
-    [InlineData("""{ "required": { "a": 1 }, "list": [{}], "optional": [1] }""", true)]
-    [InlineData("""{ "required": null, "list": [] }""", false)]
-    [InlineData("""{ "list": [] }""", false)]
-    [InlineData("""{ "required": 1, "list": [null] }""", false)]
-    public void AnySchema_AcceptsWhatTheRecordCheckAccepts(string record, bool valid)
+    [Test]
+    [Arguments("""{ "required": 1, "list": [1] }""", true)]
+    [Arguments("""{ "required": "x", "list": [], "optional": null }""", true)]
+    [Arguments("""{ "required": { "a": 1 }, "list": [{}], "optional": [1] }""", true)]
+    [Arguments("""{ "required": null, "list": [] }""", false)]
+    [Arguments("""{ "list": [] }""", false)]
+    [Arguments("""{ "required": 1, "list": [null] }""", false)]
+    public async Task AnySchema_AcceptsWhatTheRecordCheckAccepts(string record, bool valid)
     {
         var template = DocumentTemplate.Parse("---\ndata:\n  required: any\n  optional: any?\n  list[]: any\n---\nText\n");
         using var json = JsonDocument.Parse(record);
         using var schema = JsonDocument.Parse(template.DataSchema);
         var properties = schema.RootElement.GetProperty("properties");
 
-        Assert.Equal(valid, template.Validate([json.RootElement]).IsValid);
-        Assert.Equal(valid, AcceptsAny(properties, "required", json.RootElement) &&
-            AcceptsAny(properties, "optional", json.RootElement) &&
-            json.RootElement.GetProperty("list").EnumerateArray().All(item => AcceptsValue(properties.GetProperty("list").GetProperty("items"), item)));
-        Assert.Equal(["required", "list"], schema.RootElement.GetProperty("required").EnumerateArray().Select(name => name.GetString()));
+        await Assert.That(template.Validate([json.RootElement]).IsValid).IsEqualTo(valid);
+        var accepted = await AcceptsAny(properties, "required", json.RootElement) && await AcceptsAny(properties, "optional", json.RootElement);
+        foreach (var item in json.RootElement.GetProperty("list").EnumerateArray())
+        {
+            accepted = accepted && await AcceptsValue(properties.GetProperty("list").GetProperty("items"), item);
+        }
+
+        await Assert.That(accepted).IsEqualTo(valid);
+        await Assert.That(schema.RootElement.GetProperty("required").EnumerateArray().Select(name => name.GetString())).IsEquivalentTo(new string?[] { "required", "list" }, CollectionOrdering.Matching);
     }
 
     // The two 'any' forms the writer uses: {} (anything) and {"not": {"type": "null"}}.
-    private static bool AcceptsAny(JsonElement properties, string name, JsonElement record)
+    private static async Task<bool> AcceptsAny(JsonElement properties, string name, JsonElement record)
     {
-        return record.TryGetProperty(name, out var value) ? AcceptsValue(properties.GetProperty(name), value) : name != "required";
+        return record.TryGetProperty(name, out var value) ? await AcceptsValue(properties.GetProperty(name), value) : name != "required";
     }
 
-    private static bool AcceptsValue(JsonElement schema, JsonElement value)
+    private static async Task<bool> AcceptsValue(JsonElement schema, JsonElement value)
     {
         var keywords = schema.EnumerateObject().Select(property => property.Name).ToList();
         if (keywords.Count == 0)
@@ -366,35 +368,35 @@ public sealed class TemplateDataSchemaTests
             return true;
         }
 
-        Assert.Equal(["not"], keywords);
-        Assert.Equal("""{"type":"null"}""", JsonSerializer.Serialize(schema.GetProperty("not")));
+        await Assert.That(keywords).IsEquivalentTo(["not"], CollectionOrdering.Matching);
+        await Assert.That(JsonSerializer.Serialize(schema.GetProperty("not"))).IsEqualTo("""{"type":"null"}""");
         return value.ValueKind != JsonValueKind.Null;
     }
 
-    [Fact]
-    public void DataSchema_IsTheSameForEveryParse()
+    [Test]
+    public async Task DataSchema_IsTheSameForEveryParse()
     {
-        Assert.Equal(DocumentTemplate.Parse(DeclaredInvoice).DataSchema, DocumentTemplate.Parse(DeclaredInvoice).DataSchema);
-        Assert.DoesNotContain("\r", DocumentTemplate.Parse(DeclaredInvoice).DataSchema, StringComparison.Ordinal);
+        await Assert.That(DocumentTemplate.Parse(DeclaredInvoice).DataSchema).IsEqualTo(DocumentTemplate.Parse(DeclaredInvoice).DataSchema);
+        await Assert.That(DocumentTemplate.Parse(DeclaredInvoice).DataSchema).DoesNotContain("\r", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void DataFileSchema_IsAnArrayOfRecords_WithSchemaOnlyAtTheRoot()
+    [Test]
+    public async Task DataFileSchema_IsAnArrayOfRecords_WithSchemaOnlyAtTheRoot()
     {
         using var schema = JsonDocument.Parse(DocumentTemplate.Parse(DeclaredInvoice).DataFileSchema());
 
-        Assert.Equal(DataSchemaWriter.SchemaUri, schema.RootElement.GetProperty("$schema").GetString());
-        Assert.Equal("array", schema.RootElement.GetProperty("type").GetString());
+        await Assert.That(schema.RootElement.GetProperty("$schema").GetString()).IsEqualTo(DataSchemaWriter.SchemaUri);
+        await Assert.That(schema.RootElement.GetProperty("type").GetString()).IsEqualTo("array");
         var items = schema.RootElement.GetProperty("items");
-        Assert.False(items.TryGetProperty("$schema", out _));
-        Assert.Equal("object", items.GetProperty("type").GetString());
-        Assert.True(items.GetProperty("properties").TryGetProperty("invoiceNo", out _));
+        await Assert.That(items.TryGetProperty("$schema", out _)).IsFalse();
+        await Assert.That(items.GetProperty("type").GetString()).IsEqualTo("object");
+        await Assert.That(items.GetProperty("properties").TryGetProperty("invoiceNo", out _)).IsTrue();
     }
 
     // ---- template schema ----
 
-    [Fact]
-    public void SchemaCommand_WithOutput_WritesTheArraySchemaWithTheDeclaredProperties()
+    [Test]
+    public async Task SchemaCommand_WithOutput_WritesTheArraySchemaWithTheDeclaredProperties()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "invoice.md", DeclaredInvoice);
@@ -402,42 +404,42 @@ public sealed class TemplateDataSchemaTests
 
         var run = Run("template", "schema", "--template", template, "--output", output);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         using var schema = JsonDocument.Parse(File.ReadAllText(output));
-        Assert.Equal("array", schema.RootElement.GetProperty("type").GetString());
+        await Assert.That(schema.RootElement.GetProperty("type").GetString()).IsEqualTo("array");
         var items = schema.RootElement.GetProperty("items");
-        Assert.Equal("integer", items.GetProperty("properties").GetProperty("count").GetProperty("type").GetString());
-        Assert.Contains("invoiceNo", items.GetProperty("required").EnumerateArray().Select(name => name.GetString()));
-        Assert.Contains(output, run.Output, StringComparison.Ordinal);
+        await Assert.That(items.GetProperty("properties").GetProperty("count").GetProperty("type").GetString()).IsEqualTo("integer");
+        await Assert.That(items.GetProperty("required").EnumerateArray().Select(name => name.GetString())).Contains("invoiceNo");
+        await Assert.That(run.Output).Contains(output, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void SchemaCommand_WithoutOutput_WritesToStandardOutput()
+    [Test]
+    public async Task SchemaCommand_WithoutOutput_WritesToStandardOutput()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "invoice.md", DeclaredInvoice);
 
         var run = Run("template", "schema", "--template", template);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(DocumentTemplate.Parse(DeclaredInvoice).DataFileSchema(), run.Output.Replace("\r\n", "\n", StringComparison.Ordinal));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output.Replace("\r\n", "\n", StringComparison.Ordinal)).IsEqualTo(DocumentTemplate.Parse(DeclaredInvoice).DataFileSchema());
     }
 
-    [Fact]
-    public void SchemaCommand_Record_WritesTheSchemaOfOneRecord()
+    [Test]
+    public async Task SchemaCommand_Record_WritesTheSchemaOfOneRecord()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "invoice.md", DeclaredInvoice);
 
         var run = Run("template", "schema", "--template", template, "--record");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(DocumentTemplate.Parse(DeclaredInvoice).DataSchema, run.Output.Replace("\r\n", "\n", StringComparison.Ordinal));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output.Replace("\r\n", "\n", StringComparison.Ordinal)).IsEqualTo(DocumentTemplate.Parse(DeclaredInvoice).DataSchema);
     }
 
-    [Fact]
-    public void SchemaCommand_ExistingOutput_FailsWithoutForce_AndIsOverwrittenWithForce()
+    [Test]
+    public async Task SchemaCommand_ExistingOutput_FailsWithoutForce_AndIsOverwrittenWithForce()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "invoice.md", DeclaredInvoice);
@@ -445,47 +447,47 @@ public sealed class TemplateDataSchemaTests
 
         var refused = Run("template", "schema", "--template", template, "--output", output);
 
-        Assert.Equal(1, refused.ExitCode);
-        Assert.Contains("--force", refused.Error, StringComparison.Ordinal);
-        Assert.Equal("keep", File.ReadAllText(output));
+        await Assert.That(refused.ExitCode).IsEqualTo(1);
+        await Assert.That(refused.Error).Contains("--force", StringComparison.Ordinal);
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("keep");
 
         var forced = Run("template", "schema", "--template", template, "--output", output, "--force", "--record");
 
-        Assert.Equal(0, forced.ExitCode);
-        Assert.Equal(DocumentTemplate.Parse(DeclaredInvoice).DataSchema, File.ReadAllText(output));
+        await Assert.That(forced.ExitCode).IsEqualTo(0);
+        await Assert.That(File.ReadAllText(output)).IsEqualTo(DocumentTemplate.Parse(DeclaredInvoice).DataSchema);
     }
 
-    [Fact]
-    public void SchemaCommand_WithoutDeclaration_WritesTheInferredSchema()
+    [Test]
+    public async Task SchemaCommand_WithoutDeclaration_WritesTheInferredSchema()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", "Total: {{ total | currency:EUR }}\n");
 
         var run = Run("template", "schema", "--template", template, "--record");
 
-        Assert.Equal(0, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
         using var schema = JsonDocument.Parse(run.Output);
-        Assert.Equal("number", schema.RootElement.GetProperty("properties").GetProperty("total").GetProperty("type").GetString());
+        await Assert.That(schema.RootElement.GetProperty("properties").GetProperty("total").GetProperty("type").GetString()).IsEqualTo("number");
     }
 
-    [Fact]
-    public void SchemaCommand_InvalidTemplate_ExitsOneWithTheError()
+    [Test]
+    public async Task SchemaCommand_InvalidTemplate_ExitsOneWithTheError()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "bad.md", "---\ndata:\n  total: money\n---\nBody\n");
 
         var run = Run("template", "schema", "--template", template);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("'money'", run.Error, StringComparison.Ordinal);
-        Assert.Empty(run.Output);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("'money'", StringComparison.Ordinal);
+        await Assert.That(run.Output).IsEmpty();
     }
 
     // ---- Examples ----
 
-    public static TheoryData<string, string> ExampleTemplatesAndData()
+    public static IEnumerable<(string, string)> ExampleTemplatesAndData()
     {
-        var data = new TheoryData<string, string>();
+        var data = new List<(string, string)>();
         foreach (var example in Directory.GetDirectories(TemplateRenderingIntegrationTests.ExamplePath()).Order(StringComparer.Ordinal))
         {
             var templates = Path.Combine(example, "templates");
@@ -503,9 +505,9 @@ public sealed class TemplateDataSchemaTests
                 string[] files = File.Exists(own) ? [own] : Directory.GetFiles(records, "*.json");
                 foreach (var file in files.Order(StringComparer.Ordinal))
                 {
-                    data.Add(
+                    data.Add((
                         string.Join('/', Path.GetFileName(example), "templates", Path.GetFileName(template)),
-                        string.Join('/', Path.GetFileName(example), "data", Path.GetFileName(file)));
+                        string.Join('/', Path.GetFileName(example), "data", Path.GetFileName(file))));
                 }
             }
         }
@@ -513,9 +515,9 @@ public sealed class TemplateDataSchemaTests
         return data;
     }
 
-    [Theory]
-    [MemberData(nameof(ExampleTemplatesAndData))]
-    public void EveryExamplesRecords_PassTheTemplatesDataDeclaration(string template, string data)
+    [Test]
+    [MethodDataSource(nameof(ExampleTemplatesAndData))]
+    public async Task EveryExamplesRecords_PassTheTemplatesDataDeclaration(string template, string data)
     {
         var example = TemplateRenderingIntegrationTests.ExamplePath(template.Split('/')[0]);
         var parsed = DocumentTemplate.Load(
@@ -525,11 +527,11 @@ public sealed class TemplateDataSchemaTests
 
         var result = parsed.Validate(records.RootElement.EnumerateArray().Select(record => (object)record.Clone()).ToList());
 
-        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
+        await Assert.That(result.IsValid).IsTrue().Because(string.Join(Environment.NewLine, result.Errors));
     }
 
-    [Fact]
-    public void InvoiceExample_DeclaresItsData()
+    [Test]
+    public async Task InvoiceExample_DeclaresItsData()
     {
         var invoice = DocumentTemplate.Load(
             TemplateRenderingIntegrationTests.ExamplePath("invoices", "templates", "invoice.md"),
@@ -540,13 +542,13 @@ public sealed class TemplateDataSchemaTests
                     TemplateRenderingIntegrationTests.ExamplePath("invoices", "templates"))
             });
 
-        Assert.True(invoice.DataShape.Declared);
-        Assert.Contains(invoice.DataShape.Fields, field => field.Name == "items" && field.Kind == DataFieldKind.Array);
+        await Assert.That(invoice.DataShape.Declared).IsTrue();
+        await Assert.That(invoice.DataShape.Fields).Contains(field => field.Name == "items" && field.Kind == DataFieldKind.Array);
     }
 
     private static DataShape Infer(string markdown) => DocumentTemplate.Parse(markdown).DataShape;
 
-    private static DataField Field(DataShape shape, string name) => Assert.Single(shape.Fields, field => field.Name == name);
+    private static async Task<DataField> Field(DataShape shape, string name) => await Assert.That(shape.Fields).HasSingleItem(field => field.Name == name);
 
     private static string Write(TempDirectory scope, string name, string content)
     {

@@ -48,56 +48,59 @@ public sealed class SnapshotCommandTests
     private static string[] Files(string directory) =>
         Directory.GetFiles(directory).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray()!;
 
-    [Fact]
-    public void FirstRun_ReportsEveryPageAdded_WritesReceivedPagesAndTheReview_AndReturnsOne()
+    [Test]
+    public async Task FirstRun_ReportsEveryPageAdded_WritesReceivedPagesAndTheReview_AndReturnsOne()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
 
         var run = Snapshot(template, data, approved);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Contains("added     R1.page-1.svg", run.Output, StringComparison.Ordinal);
-        Assert.Contains("2 page(s): 0 unchanged, 0 changed, 2 added, 0 removed.", run.Output, StringComparison.Ordinal);
-        Assert.Contains("Review: " + Path.Combine(approved, "review.html"), run.Output, StringComparison.Ordinal);
-        Assert.Equal(["R1.page-1.received.svg", "R2.page-1.received.svg", "review.html"], Files(approved));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.Output).Contains("added     R1.page-1.svg", StringComparison.Ordinal);
+        await Assert.That(run.Output).Contains("2 page(s): 0 unchanged, 0 changed, 2 added, 0 removed.", StringComparison.Ordinal);
+        await Assert.That(run.Output).Contains("Review: " + Path.Combine(approved, "review.html"), StringComparison.Ordinal);
+        await Assert.That(Files(approved)).IsEquivalentTo(["R1.page-1.received.svg", "R2.page-1.received.svg", "review.html"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Approve_ThenRunAgain_ReturnsZeroAndWritesNothing()
+    [Test]
+    public async Task Approve_ThenRunAgain_ReturnsZeroAndWritesNothing()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
         Snapshot(template, data, approved);
 
         var approval = Snapshot(template, data, approved, "--approve");
-        Assert.Equal(0, approval.ExitCode);
-        Assert.Equal(["R1.page-1.svg", "R2.page-1.svg"], Files(approved));
+        await Assert.That(approval.ExitCode).IsEqualTo(0);
+        await Assert.That(Files(approved)).IsEquivalentTo(["R1.page-1.svg", "R2.page-1.svg"], CollectionOrdering.Matching);
         var before = Directory.GetFiles(approved).ToDictionary(path => path, File.ReadAllBytes);
 
         var run = Snapshot(template, data, approved);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal("2 page(s): 2 unchanged, 0 changed, 0 added, 0 removed.", run.Output.Trim());
-        Assert.Equal(before.Keys.Order(), Directory.GetFiles(approved).Order());
-        Assert.All(before, file => Assert.Equal(file.Value, File.ReadAllBytes(file.Key)));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output.Trim()).IsEqualTo("2 page(s): 2 unchanged, 0 changed, 0 added, 0 removed.");
+        await Assert.That(Directory.GetFiles(approved).Order()).IsEquivalentTo(before.Keys.Order(), CollectionOrdering.Matching);
+        foreach (var file in before)
+        {
+            await Assert.That(File.ReadAllBytes(file.Key)).IsEquivalentTo(file.Value, CollectionOrdering.Matching);
+        }
     }
 
-    [Fact]
-    public void Approve_WithoutAnEarlierRun_CreatesTheFolder()
+    [Test]
+    public async Task Approve_WithoutAnEarlierRun_CreatesTheFolder()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
 
         var run = Snapshot(template, data, approved, "--approve");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(["R1.page-1.svg", "R2.page-1.svg"], Files(approved));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(Files(approved)).IsEquivalentTo(["R1.page-1.svg", "R2.page-1.svg"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void FooterChange_ReportsEveryPageChanged_AndNeverTouchesTheApprovedPages()
+    [Test]
+    public async Task FooterChange_ReportsEveryPageChanged_AndNeverTouchesTheApprovedPages()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
@@ -108,19 +111,20 @@ public sealed class SnapshotCommandTests
         var first = Snapshot(template, data, approved);
         var second = Snapshot(template, data, approved);
 
-        Assert.Equal(1, first.ExitCode);
-        Assert.Contains("changed   R1.page-1.svg", first.Output, StringComparison.Ordinal);
-        Assert.Contains("changed   R2.page-1.svg", first.Output, StringComparison.Ordinal);
-        Assert.Equal(first.Output, second.Output);
-        Assert.Equal(
-            ["R1.page-1.received.svg", "R1.page-1.svg", "R2.page-1.received.svg", "R2.page-1.svg", "review.html"],
-            Files(approved));
-        Assert.All(before, file => Assert.Equal(file.Value, File.ReadAllBytes(file.Key)));
-        Assert.Contains("Footer B", File.ReadAllText(Path.Combine(approved, "R1.page-1.received.svg")), StringComparison.Ordinal);
+        await Assert.That(first.ExitCode).IsEqualTo(1);
+        await Assert.That(first.Output).Contains("changed   R1.page-1.svg", StringComparison.Ordinal);
+        await Assert.That(first.Output).Contains("changed   R2.page-1.svg", StringComparison.Ordinal);
+        await Assert.That(second.Output).IsEqualTo(first.Output);
+        await Assert.That(Files(approved)).IsEquivalentTo(["R1.page-1.received.svg", "R1.page-1.svg", "R2.page-1.received.svg", "R2.page-1.svg", "review.html"], CollectionOrdering.Matching);
+        foreach (var file in before)
+        {
+            await Assert.That(File.ReadAllBytes(file.Key)).IsEquivalentTo(file.Value, CollectionOrdering.Matching);
+        }
+        await Assert.That(File.ReadAllText(Path.Combine(approved, "R1.page-1.received.svg"))).Contains("Footer B", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ChangeReverted_DeletesTheReceivedPagesAndTheReview()
+    [Test]
+    public async Task ChangeReverted_DeletesTheReceivedPagesAndTheReview()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
@@ -131,32 +135,32 @@ public sealed class SnapshotCommandTests
 
         var run = Snapshot(template, data, approved);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(["R1.page-1.svg", "R2.page-1.svg"], Files(approved));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(Files(approved)).IsEquivalentTo(["R1.page-1.svg", "R2.page-1.svg"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void FewerPages_ReportsTheRemovedPage_AndApprovalDeletesIt()
+    [Test]
+    public async Task FewerPages_ReportsTheRemovedPage_AndApprovalDeletesIt()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope, lines: 80);
         Snapshot(template, data, approved, "--approve");
-        Assert.Contains("R1.page-2.svg", Files(approved));
+        await Assert.That(Files(approved)).Contains("R1.page-2.svg");
         WriteData(data, lines: 2);
 
         var run = Snapshot(template, data, approved);
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("removed   R1.page-2.svg", run.Output, StringComparison.Ordinal);
-        Assert.Contains("R1.page-2.svg", Files(approved));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Output).Contains("removed   R1.page-2.svg", StringComparison.Ordinal);
+        await Assert.That(Files(approved)).Contains("R1.page-2.svg");
 
         var approval = Snapshot(template, data, approved, "--approve");
-        Assert.Equal(0, approval.ExitCode);
-        Assert.Equal(["R1.page-1.svg", "R2.page-1.svg"], Files(approved));
-        Assert.Equal(0, Snapshot(template, data, approved).ExitCode);
+        await Assert.That(approval.ExitCode).IsEqualTo(0);
+        await Assert.That(Files(approved)).IsEquivalentTo(["R1.page-1.svg", "R2.page-1.svg"], CollectionOrdering.Matching);
+        await Assert.That(Snapshot(template, data, approved).ExitCode).IsEqualTo(0);
     }
 
-    [Fact]
-    public void RecordThatLeftTheData_IsReportedRemoved_AndApprovalDeletesItsPages()
+    [Test]
+    public async Task RecordThatLeftTheData_IsReportedRemoved_AndApprovalDeletesItsPages()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
@@ -166,17 +170,17 @@ public sealed class SnapshotCommandTests
         File.WriteAllText(data, JsonSerializer.Serialize(new[] { new { name = "R1", lines = new[] { new { amount = 1 } } } }));
 
         var run = Snapshot(template, data, approved);
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("removed   R2.page-1.svg", run.Output, StringComparison.Ordinal);
-        Assert.Contains("R2.page-1.svg", Files(approved));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Output).Contains("removed   R2.page-1.svg", StringComparison.Ordinal);
+        await Assert.That(Files(approved)).Contains("R2.page-1.svg");
 
-        Assert.Equal(0, Snapshot(template, data, approved, "--approve").ExitCode);
-        Assert.Equal(["R1.page-1.svg", "README.md"], Files(approved));
-        Assert.Equal(0, Snapshot(template, data, approved).ExitCode);
+        await Assert.That(Snapshot(template, data, approved, "--approve").ExitCode).IsEqualTo(0);
+        await Assert.That(Files(approved)).IsEquivalentTo(["R1.page-1.svg", "README.md"], CollectionOrdering.Matching);
+        await Assert.That(Snapshot(template, data, approved).ExitCode).IsEqualTo(0);
     }
 
-    [Fact]
-    public void ReviewPage_IsOfflineAndShowsTheLayoutEventsOfAChangedPage()
+    [Test]
+    public async Task ReviewPage_IsOfflineAndShowsTheLayoutEventsOfAChangedPage()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope, lines: 80);
@@ -186,30 +190,30 @@ public sealed class SnapshotCommandTests
         Snapshot(template, data, approved);
 
         var review = File.ReadAllText(Path.Combine(approved, "review.html"));
-        Assert.DoesNotContain("http:", review, StringComparison.Ordinal);
-        Assert.DoesNotContain("https:", review, StringComparison.Ordinal);
-        Assert.DoesNotContain("<link", review, StringComparison.Ordinal);
-        Assert.Contains("data:image/svg+xml;base64,", review, StringComparison.Ordinal);
-        Assert.Contains("mix-blend-mode:difference", review, StringComparison.Ordinal);
-        Assert.Contains("HEADER_REPEATED", review, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"state changed\">changed</span>", review, StringComparison.Ordinal);
+        await Assert.That(review).DoesNotContain("http:", StringComparison.Ordinal);
+        await Assert.That(review).DoesNotContain("https:", StringComparison.Ordinal);
+        await Assert.That(review).DoesNotContain("<link", StringComparison.Ordinal);
+        await Assert.That(review).Contains("data:image/svg+xml;base64,", StringComparison.Ordinal);
+        await Assert.That(review).Contains("mix-blend-mode:difference", StringComparison.Ordinal);
+        await Assert.That(review).Contains("HEADER_REPEATED", StringComparison.Ordinal);
+        await Assert.That(review).Contains("<span class=\"state changed\">changed</span>", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void SeveralRecordsWithoutName_FailsWithExitCodeOne()
+    [Test]
+    public async Task SeveralRecordsWithoutName_FailsWithExitCodeOne()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
 
         var run = Cli.Run("template", "snapshot", "--template", template, "--data", data, "--approved", approved);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("--name", run.Error, StringComparison.Ordinal);
-        Assert.False(Directory.Exists(approved));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("--name", StringComparison.Ordinal);
+        await Assert.That(Directory.Exists(approved)).IsFalse();
     }
 
-    [Fact]
-    public void OneRecordWithoutName_IsNamedAfterTheTemplate()
+    [Test]
+    public async Task OneRecordWithoutName_IsNamedAfterTheTemplate()
     {
         using var scope = new TempDirectory();
         var (template, _, approved) = Write(scope);
@@ -218,21 +222,21 @@ public sealed class SnapshotCommandTests
 
         var run = Cli.Run("template", "snapshot", "--template", template, "--data", data, "--approved", approved, "--approve");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal(["list.page-1.svg"], Files(approved));
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(Files(approved)).IsEquivalentTo(["list.page-1.svg"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void InvoiceExample_ApprovedThenUnchanged_ReturnsZero()
+    [Test]
+    public async Task InvoiceExample_ApprovedThenUnchanged_ReturnsZero()
     {
         using var scope = new TempDirectory();
         var approved = Path.Combine(scope.Path, "snapshots");
 
-        Assert.Equal(0, Cli.Run("template", "snapshot", "--template", InvoiceTemplate, "--data", InvoiceData, "--approved", approved, "--name", "{invoiceNo}", "--approve").ExitCode);
+        await Assert.That(Cli.Run("template", "snapshot", "--template", InvoiceTemplate, "--data", InvoiceData, "--approved", approved, "--name", "{invoiceNo}", "--approve").ExitCode).IsEqualTo(0);
         var run = Cli.Run("template", "snapshot", "--template", InvoiceTemplate, "--data", InvoiceData, "--approved", approved, "--name", "{invoiceNo}");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Equal("2 page(s): 2 unchanged, 0 changed, 0 added, 0 removed.", run.Output.Trim());
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output.Trim()).IsEqualTo("2 page(s): 2 unchanged, 0 changed, 0 added, 0 removed.");
     }
 
     private static class Cli

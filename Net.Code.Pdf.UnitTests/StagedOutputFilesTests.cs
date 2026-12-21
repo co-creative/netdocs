@@ -4,8 +4,8 @@ namespace Net.Code.Pdf.UnitTests;
 
 public sealed class StagedOutputFilesTests
 {
-    [Fact]
-    public void Commit_TargetCreatedAfterStagingWithoutForce_FailsAndKeepsTheTarget()
+    [Test]
+    public async Task Commit_TargetCreatedAfterStagingWithoutForce_FailsAndKeepsTheTarget()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "out.pdf");
@@ -19,16 +19,16 @@ public sealed class StagedOutputFilesTests
 
             File.WriteAllText(output, "other");
 
-            var exception = Assert.Throws<IOException>(staging.Commit);
-            Assert.Contains("--force", exception.Message, StringComparison.Ordinal);
+            var exception = Assert.ThrowsExactly<IOException>(staging.Commit);
+            await Assert.That(exception.Message).Contains("--force", StringComparison.Ordinal);
         }
 
-        Assert.Equal("other", File.ReadAllText(output));
-        Assert.Equal([output], Directory.GetFiles(scope.Path));
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("other");
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEquivalentTo([output], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Commit_TargetCreatedAfterStagingWithForce_ReplacesTheTarget()
+    [Test]
+    public async Task Commit_TargetCreatedAfterStagingWithForce_ReplacesTheTarget()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "out.pdf");
@@ -44,12 +44,12 @@ public sealed class StagedOutputFilesTests
             staging.Commit();
         }
 
-        Assert.Equal("%PDF-NEW", File.ReadAllText(output));
-        Assert.Equal([output], Directory.GetFiles(scope.Path));
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("%PDF-NEW");
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEquivalentTo([output], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Commit_SecondOfThreeMovesFails_RestoresReplacedOutputsAndLeavesNoTemporaryFiles()
+    [Test]
+    public async Task Commit_SecondOfThreeMovesFails_RestoresReplacedOutputsAndLeavesNoTemporaryFiles()
     {
         var memory = new InMemoryTemplateFileSystem(Root);
         string[] outputs = [V("out", "a.pdf"), V("out", "b.pdf"), V("out", "c.pdf")];
@@ -61,17 +61,17 @@ public sealed class StagedOutputFilesTests
         {
             Stage(staging, outputs);
 
-            Assert.Throws<IOException>(staging.Commit);
+            Assert.ThrowsExactly<IOException>(staging.Commit);
         }
 
-        Assert.Equal("%PDF-OLD-A"u8.ToArray(), memory.ReadFile(outputs[0]));
-        Assert.Equal("%PDF-OLD-B"u8.ToArray(), memory.ReadFile(outputs[1]));
-        Assert.False(memory.FileExists(outputs[2]));
-        Assert.Equal([outputs[0], outputs[1]], memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)).Order());
+        await Assert.That(memory.ReadFile(outputs[0])).IsEquivalentTo("%PDF-OLD-A"u8.ToArray(), CollectionOrdering.Matching);
+        await Assert.That(memory.ReadFile(outputs[1])).IsEquivalentTo("%PDF-OLD-B"u8.ToArray(), CollectionOrdering.Matching);
+        await Assert.That(memory.FileExists(outputs[2])).IsFalse();
+        await Assert.That(memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)).Order()).IsEquivalentTo([outputs[0], outputs[1]], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Commit_WithDeletions_DeletesTheFilesAndSkipsMissingOnes()
+    [Test]
+    public async Task Commit_WithDeletions_DeletesTheFilesAndSkipsMissingOnes()
     {
         var memory = new InMemoryTemplateFileSystem(Root);
         memory.SeedFile(V("out", "old.svg"), "old"u8.ToArray());
@@ -84,11 +84,11 @@ public sealed class StagedOutputFilesTests
             staging.Commit();
         }
 
-        Assert.Equal([V("out", "new.svg")], memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+        await Assert.That(memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase))).IsEquivalentTo([V("out", "new.svg")], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Commit_MoveFailsAfterADeletion_RestoresTheDeletedFile()
+    [Test]
+    public async Task Commit_MoveFailsAfterADeletion_RestoresTheDeletedFile()
     {
         var memory = new InMemoryTemplateFileSystem(Root);
         string[] outputs = [V("out", "a.svg"), V("out", "b.svg")];
@@ -100,15 +100,15 @@ public sealed class StagedOutputFilesTests
             Stage(staging, outputs);
             staging.Delete(V("out", "old.svg"));
 
-            Assert.Throws<IOException>(staging.Commit);
+            Assert.ThrowsExactly<IOException>(staging.Commit);
         }
 
-        Assert.Equal("old"u8.ToArray(), memory.ReadFile(V("out", "old.svg")));
-        Assert.Equal([V("out", "old.svg")], memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase)));
+        await Assert.That(memory.ReadFile(V("out", "old.svg"))).IsEquivalentTo("old"u8.ToArray(), CollectionOrdering.Matching);
+        await Assert.That(memory.Files.Where(f => f.StartsWith(V("out"), StringComparison.OrdinalIgnoreCase))).IsEquivalentTo([V("out", "old.svg")], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Commit_MoveFails_RemovesTheDirectoriesItCreated()
+    [Test]
+    public async Task Commit_MoveFails_RemovesTheDirectoriesItCreated()
     {
         var memory = new InMemoryTemplateFileSystem(Root);
         string[] outputs = [V("new", "sub", "a.pdf"), V("new", "sub", "b.pdf"), V("new", "sub", "c.pdf")];
@@ -118,16 +118,16 @@ public sealed class StagedOutputFilesTests
         {
             Stage(staging, outputs);
 
-            Assert.Throws<IOException>(staging.Commit);
+            Assert.ThrowsExactly<IOException>(staging.Commit);
         }
 
-        Assert.DoesNotContain(memory.Files, f => f.StartsWith(V("new"), StringComparison.OrdinalIgnoreCase));
-        Assert.False(memory.DirectoryExists(V("new")));
-        Assert.True(memory.DirectoryExists(Root));
+        await Assert.That(memory.Files).DoesNotContain(f => f.StartsWith(V("new"), StringComparison.OrdinalIgnoreCase));
+        await Assert.That(memory.DirectoryExists(V("new"))).IsFalse();
+        await Assert.That(memory.DirectoryExists(Root)).IsTrue();
     }
 
-    [Fact]
-    public void Dispose_WithoutCommit_RemovesTheDirectoriesItCreatedButKeepsExistingOnes()
+    [Test]
+    public async Task Dispose_WithoutCommit_RemovesTheDirectoriesItCreatedButKeepsExistingOnes()
     {
         using var scope = new TempDirectory();
         var existing = Path.Combine(scope.Path, "existing");
@@ -138,13 +138,13 @@ public sealed class StagedOutputFilesTests
             Stage(staging, [Path.Combine(existing, "a.pdf"), Path.Combine(scope.Path, "new", "sub", "b.pdf")]);
         }
 
-        Assert.True(Directory.Exists(existing));
-        Assert.Empty(Directory.GetFiles(existing));
-        Assert.False(Directory.Exists(Path.Combine(scope.Path, "new")));
+        await Assert.That(Directory.Exists(existing)).IsTrue();
+        await Assert.That(Directory.GetFiles(existing)).IsEmpty();
+        await Assert.That(Directory.Exists(Path.Combine(scope.Path, "new"))).IsFalse();
     }
 
-    [Fact]
-    public void Commit_ReplacingWithForce_LeavesNoBackupFiles()
+    [Test]
+    public async Task Commit_ReplacingWithForce_LeavesNoBackupFiles()
     {
         using var scope = new TempDirectory();
         var output = Path.Combine(scope.Path, "out.pdf");
@@ -156,8 +156,8 @@ public sealed class StagedOutputFilesTests
             staging.Commit();
         }
 
-        Assert.Equal("%PDF-NEW", File.ReadAllText(output));
-        Assert.Equal([output], Directory.GetFiles(scope.Path));
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("%PDF-NEW");
+        await Assert.That(Directory.GetFiles(scope.Path)).IsEquivalentTo([output], CollectionOrdering.Matching);
     }
 
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "netpdf-virtual");

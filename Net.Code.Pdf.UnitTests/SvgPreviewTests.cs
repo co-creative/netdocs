@@ -17,87 +17,96 @@ public sealed partial class SvgPreviewTests
     private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
     private static readonly SvgPaintOptions Preview = new() { SourceAttributes = true, SharedFonts = true };
 
-    [Fact]
-    public void SourceAttributes_GiveEveryTextItsLine_AndThePlaceholderRangesWithTheirDataPaths()
+    [Test]
+    public async Task SourceAttributes_GiveEveryTextItsLine_AndThePlaceholderRangesWithTheirDataPaths()
     {
         var template = DocumentTemplate.Parse("# Title\n\nHello {{ name }}, from {{ city }}.\n");
 
-        var preview = template.Preview(Record("""{ "name": "Ann", "city": "Ghent" }"""), RenderSettings.Default, new SvgPaintOptions { SourceAttributes = true }, TestContext.Current.CancellationToken);
+        var preview = template.Preview(Record("""{ "name": "Ann", "city": "Ghent" }"""), RenderSettings.Default, new SvgPaintOptions { SourceAttributes = true }, TestContext.Current!.Execution.CancellationToken);
 
-        var texts = XDocument.Parse(Assert.Single(preview.Svg.Pages)).Descendants(Svg + "text").ToArray();
-        var title = Assert.Single(texts, text => text.Value == "Title");
-        Assert.Equal("1", title.Attribute("data-line")!.Value);
+        var texts = XDocument.Parse(await Assert.That(preview.Svg.Pages).HasSingleItem()).Descendants(Svg + "text").ToArray();
+        var title = await Assert.That(texts).HasSingleItem(text => text.Value == "Title");
+        await Assert.That(title.Attribute("data-line")!.Value).IsEqualTo("1");
         Assert.Null(title.Attribute("data-segments"));
-        var hello = Assert.Single(texts, text => text.Value.StartsWith("Hello", StringComparison.Ordinal));
-        Assert.Equal("3", hello.Attribute("data-line")!.Value);
+        var hello = await Assert.That(texts).HasSingleItem(text => text.Value.StartsWith("Hello", StringComparison.Ordinal));
+        await Assert.That(hello.Attribute("data-line")!.Value).IsEqualTo("3");
         var segments = JsonDocument.Parse(hello.Attribute("data-segments")!.Value).RootElement.EnumerateArray()
             .Select(segment => (Offset: segment[0].GetInt32(), Length: segment[1].GetInt32(), Path: segment[2].GetString()))
             .ToArray();
-        Assert.Equal([(6, 3, "name"), (16, 5, "city")], segments);
-        Assert.Equal("Ann", hello.Value.Substring(segments[0].Offset, segments[0].Length));
+        await Assert.That(segments).IsEquivalentTo(new (int Offset, int Length, string? Path)[] { (6, 3, "name"), (16, 5, "city") }, CollectionOrdering.Matching);
+        await Assert.That(hello.Value.Substring(segments[0].Offset, segments[0].Length)).IsEqualTo("Ann");
     }
 
-    [Fact]
-    public void SourceAttributes_AreJsonInsideWellFormedXml()
+    [Test]
+    public async Task SourceAttributes_AreJsonInsideWellFormedXml()
     {
         var template = DocumentTemplate.Parse("{{ a }}\n");
-        var preview = template.Preview(Record("""{ "a": "x" }"""), RenderSettings.Default, new SvgPaintOptions { SourceAttributes = true }, TestContext.Current.CancellationToken);
+        var preview = template.Preview(Record("""{ "a": "x" }"""), RenderSettings.Default, new SvgPaintOptions { SourceAttributes = true }, TestContext.Current!.Execution.CancellationToken);
 
         // Parses as XML and the attribute as JSON.
         var text = XDocument.Parse(preview.Svg.Pages[0]).Descendants(Svg + "text").Single(text => text.Attribute("data-segments") is not null);
-        Assert.Equal("a", JsonDocument.Parse(text.Attribute("data-segments")!.Value).RootElement[0][2].GetString());
+        await Assert.That(JsonDocument.Parse(text.Attribute("data-segments")!.Value).RootElement[0][2].GetString()).IsEqualTo("a");
     }
 
-    [Fact]
+    [Test]
     public async Task DefaultOptions_WriteTheSnapshotForm()
     {
         var template = LoadExample("letterhead", "letterhead.md");
         var record = Records("letterhead", "letter.json")[0];
 
-        var snapshot = await template.RenderSvgPagesAsync(record, cancellationToken: TestContext.Current.CancellationToken);
-        var preview = template.Preview(record, RenderSettings.Default, SvgPaintOptions.Default, TestContext.Current.CancellationToken);
+        var snapshot = await template.RenderSvgPagesAsync(record, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+        var preview = template.Preview(record, RenderSettings.Default, SvgPaintOptions.Default, TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(snapshot, preview.Svg.Pages);
-        Assert.Empty(preview.Svg.FontFaces);
-        Assert.DoesNotContain("data-line", snapshot[0], StringComparison.Ordinal);
+        await Assert.That(preview.Svg.Pages).IsEquivalentTo(snapshot, CollectionOrdering.Matching);
+        await Assert.That(preview.Svg.FontFaces).IsEmpty();
+        await Assert.That(snapshot[0]).DoesNotContain("data-line", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void SharedFonts_WriteTheFacesOnce_AndEveryFamilyAPageUsesIsAmongThem()
+    [Test]
+    public async Task SharedFonts_WriteTheFacesOnce_AndEveryFamilyAPageUsesIsAmongThem()
     {
         var template = LoadExample("invoices", "invoice.md");
         var record = Records("invoices", "invoices.batch.json").MaxBy(record => record.GetProperty("items").GetArrayLength());
 
-        var preview = template.Preview(record, RenderSettings.Default, Preview, TestContext.Current.CancellationToken);
+        var preview = template.Preview(record, RenderSettings.Default, Preview, TestContext.Current!.Execution.CancellationToken);
 
-        Assert.All(preview.Svg.Pages, page => Assert.DoesNotContain("@font-face", page, StringComparison.Ordinal));
+        foreach (var page in preview.Svg.Pages)
+        {
+            await Assert.That(page).DoesNotContain("@font-face", StringComparison.Ordinal);
+        }
         var families = FaceFamilies().Matches(preview.Svg.FontFaces).Select(match => match.Groups[1].Value).ToArray();
-        Assert.Equal(2, families.Length);
-        Assert.All(families, family => Assert.Matches("^np-[0-9a-f]{8}$", family));
+        await Assert.That(families.Length).IsEqualTo(2);
+        foreach (var family in families)
+        {
+            await Assert.That(family).Matches("^np-[0-9a-f]{8}$");
+        }
         var used = preview.Svg.Pages
             .SelectMany(page => XDocument.Parse(page).Descendants(Svg + "text"))
             .Select(text => text.Attribute("font-family")!.Value)
             .Distinct();
-        Assert.All(used, family => Assert.Contains(family, families));
-        Assert.False(preview.Svg.UsesStandardFonts);
+        foreach (var family in used)
+        {
+            await Assert.That(families).Contains(family);
+        }
+        await Assert.That(preview.Svg.UsesStandardFonts).IsFalse();
     }
 
-    [Fact]
-    public void SharedFonts_KeepTheirFamilyName_WhenAnotherFontComesFirst()
+    [Test]
+    public async Task SharedFonts_KeepTheirFamilyName_WhenAnotherFontComesFirst()
     {
         const string FrontMatter = "---\nfonts:\n  Lato:\n    regular: ../fonts/Lato-Regular.ttf\n    bold: ../fonts/Lato-Bold.ttf\ntheme:\n  fontName: Lato\n---\n";
         string FamilyOfPlain(string body)
         {
             var template = DocumentTemplate.Parse(FrontMatter + body, Options("invoices"));
-            var page = template.Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current.CancellationToken).Svg.Pages[0];
+            var page = template.Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current!.Execution.CancellationToken).Svg.Pages[0];
             return XDocument.Parse(page).Descendants(Svg + "text").First(text => text.Value.Contains("plain", StringComparison.Ordinal)).Attribute("font-family")!.Value;
         }
 
-        Assert.Equal(FamilyOfPlain("plain **bold**\n"), FamilyOfPlain("**bold**\n\nplain\n"));
+        await Assert.That(FamilyOfPlain("**bold**\n\nplain\n")).IsEqualTo(FamilyOfPlain("plain **bold**\n"));
     }
 
-    [Fact]
-    public void FontCache_ReusesTheRule_WhileTheCharactersStayTheSame()
+    [Test]
+    public async Task FontCache_ReusesTheRule_WhileTheCharactersStayTheSame()
     {
         var cache = new SvgFontFaceCache();
         var calls = 0;
@@ -107,47 +116,47 @@ public sealed partial class SvgPreviewTests
             return "rule" + calls;
         }
 
-        Assert.Equal("rule1", cache.GetOrAdd("np-1", 10, [65, 66], Create));
-        Assert.Equal("rule1", cache.GetOrAdd("np-1", 10, [65, 66], Create));
-        Assert.Equal("rule2", cache.GetOrAdd("np-1", 10, [65, 66, 67], Create));
-        Assert.Equal(2, calls);
+        await Assert.That(cache.GetOrAdd("np-1", 10, [65, 66], Create)).IsEqualTo("rule1");
+        await Assert.That(cache.GetOrAdd("np-1", 10, [65, 66], Create)).IsEqualTo("rule1");
+        await Assert.That(cache.GetOrAdd("np-1", 10, [65, 66, 67], Create)).IsEqualTo("rule2");
+        await Assert.That(calls).IsEqualTo(2);
     }
 
-    [Fact]
-    public void FontCache_GivesTheSameFacesAsWithout()
+    [Test]
+    public async Task FontCache_GivesTheSameFacesAsWithout()
     {
         var template = LoadExample("letterhead", "letterhead.md");
         var record = Records("letterhead", "letter.json")[0];
         var cached = Preview with { FontCache = new SvgFontFaceCache() };
 
-        var expected = template.Preview(record, RenderSettings.Default, Preview, TestContext.Current.CancellationToken).Svg.FontFaces;
+        var expected = template.Preview(record, RenderSettings.Default, Preview, TestContext.Current!.Execution.CancellationToken).Svg.FontFaces;
 
-        Assert.Equal(expected, template.Preview(record, RenderSettings.Default, cached, TestContext.Current.CancellationToken).Svg.FontFaces);
-        Assert.Equal(expected, template.Preview(record, RenderSettings.Default, cached, TestContext.Current.CancellationToken).Svg.FontFaces);
+        await Assert.That(template.Preview(record, RenderSettings.Default, cached, TestContext.Current!.Execution.CancellationToken).Svg.FontFaces).IsEqualTo(expected);
+        await Assert.That(template.Preview(record, RenderSettings.Default, cached, TestContext.Current!.Execution.CancellationToken).Svg.FontFaces).IsEqualTo(expected);
     }
 
-    [Theory]
-    [InlineData("---\ntheme:\n  fontName: Helvetica\n---\nText\n")]
-    [InlineData("Text\n")]
-    public void UsesStandardFonts_WhenAStandardFontWritesText(string text)
+    [Test]
+    [Arguments("---\ntheme:\n  fontName: Helvetica\n---\nText\n")]
+    [Arguments("Text\n")]
+    public async Task UsesStandardFonts_WhenAStandardFontWritesText(string text)
     {
-        var preview = DocumentTemplate.Parse(text).Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current.CancellationToken);
+        var preview = DocumentTemplate.Parse(text).Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current!.Execution.CancellationToken);
 
-        Assert.True(preview.Svg.UsesStandardFonts);
-        Assert.Empty(preview.Svg.FontFaces);
+        await Assert.That(preview.Svg.UsesStandardFonts).IsTrue();
+        await Assert.That(preview.Svg.FontFaces).IsEmpty();
     }
 
-    [Fact]
-    public void Preview_GivesTheLayoutReportAndTheChecks_OfTheSameLayout()
+    [Test]
+    public async Task Preview_GivesTheLayoutReportAndTheChecks_OfTheSameLayout()
     {
         var template = DocumentTemplate.Parse("---\nchecks:\n  - pages: { max: 1 }\n---\nHello\n");
 
-        var preview = template.Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current.CancellationToken);
+        var preview = template.Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(preview.Svg.Pages.Count, preview.Report.Pages.Count);
-        var check = Assert.Single(preview.Checks!.Results);
-        Assert.Equal(CheckOutcome.Passed, check.Outcome);
-        Assert.Null(DocumentTemplate.Parse("Hello\n").Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current.CancellationToken).Checks);
+        await Assert.That(preview.Report.Pages.Count).IsEqualTo(preview.Svg.Pages.Count);
+        var check = await Assert.That(preview.Checks!.Results).HasSingleItem();
+        await Assert.That(check.Outcome).IsEqualTo(CheckOutcome.Passed);
+        Assert.Null(DocumentTemplate.Parse("Hello\n").Preview(Record("{}"), RenderSettings.Default, Preview, TestContext.Current!.Execution.CancellationToken).Checks);
     }
 
     private static JsonElement Record(string json) => JsonDocument.Parse(json).RootElement.Clone();

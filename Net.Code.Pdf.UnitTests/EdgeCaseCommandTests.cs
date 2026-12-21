@@ -49,8 +49,8 @@ public sealed class EdgeCaseCommandTests
     private static string[] Lines(string output) =>
         output.Trim().Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
 
-    [Fact]
-    public void Cases_WritesAJsonArrayThatRenderAccepts()
+    [Test]
+    public async Task Cases_WritesAJsonArrayThatRenderAccepts()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
@@ -58,15 +58,15 @@ public sealed class EdgeCaseCommandTests
 
         var run = Cli.Run("template", "cases", "--template", template, "--sample", data, "--output", output);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         using var cases = JsonDocument.Parse(File.ReadAllText(output));
         var count = cases.RootElement.GetArrayLength();
-        Assert.Equal($"Created {output} with {count} case(s).", run.Output.Trim());
-        Assert.Equal("long customer.name", cases.RootElement[0].GetProperty("$case").GetString());
-        Assert.Equal("Contoso", cases.RootElement.EnumerateArray()
+        await Assert.That(run.Output.Trim()).IsEqualTo($"Created {output} with {count} case(s).");
+        await Assert.That(cases.RootElement[0].GetProperty("$case").GetString()).IsEqualTo("long customer.name");
+        await Assert.That(cases.RootElement.EnumerateArray()
             .Single(record => record.GetProperty("$case").GetString() == "negative items[].amount")
-            .GetProperty("customer").GetProperty("name").GetString());
+            .GetProperty("customer").GetProperty("name").GetString()).IsEqualTo("Contoso");
 
         // The cases that bind are records render accepts; the name pattern can use the case.
         var renderable = Path.Combine(scope.Path, "renderable.json");
@@ -74,12 +74,12 @@ public sealed class EdgeCaseCommandTests
             .Where(record => !record.GetProperty("$case").GetString()!.StartsWith("non-ASCII", StringComparison.Ordinal))));
         var pdfs = Path.Combine(scope.Path, "pdfs");
         var render = Cli.Run("template", "render", "--template", template, "--data", renderable, "--output", pdfs, "--name", "{$case}");
-        Assert.Equal(0, render.ExitCode);
-        Assert.Equal(count - 1, Directory.GetFiles(pdfs, "*.pdf").Length);
+        await Assert.That(render.ExitCode).IsEqualTo(0);
+        await Assert.That(Directory.GetFiles(pdfs, "*.pdf").Length).IsEqualTo(count - 1);
     }
 
-    [Fact]
-    public void Cases_ExistingOutput_IsOnlyOverwrittenWithForce()
+    [Test]
+    public async Task Cases_ExistingOutput_IsOnlyOverwrittenWithForce()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
@@ -88,17 +88,17 @@ public sealed class EdgeCaseCommandTests
 
         var run = Cli.Run("template", "cases", "--template", template, "--sample", data, "--output", output);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("--force", run.Error, StringComparison.Ordinal);
-        Assert.Equal("keep", File.ReadAllText(output));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("--force", StringComparison.Ordinal);
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("keep");
 
         var forced = Cli.Run("template", "cases", "--template", template, "--output", output, "--force");
-        Assert.Equal(0, forced.ExitCode);
-        Assert.StartsWith("[", File.ReadAllText(output), StringComparison.Ordinal);
+        await Assert.That(forced.ExitCode).IsEqualTo(0);
+        await Assert.That(File.ReadAllText(output)).StartsWith("[", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Cases_Many_SetsTheItemCountOfTheManyCase()
+    [Test]
+    public async Task Cases_Many_SetsTheItemCountOfTheManyCase()
     {
         using var scope = new TempDirectory();
         var (template, _) = Write(scope);
@@ -106,83 +106,86 @@ public sealed class EdgeCaseCommandTests
 
         var run = Cli.Run("template", "cases", "--template", template, "--output", output, "--many", "7");
 
-        Assert.Equal(0, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
         using var cases = JsonDocument.Parse(File.ReadAllText(output));
         var many = cases.RootElement.EnumerateArray().Single(record => record.GetProperty("$case").GetString() == "many items");
-        Assert.Equal(7, many.GetProperty("items").GetArrayLength());
-        Assert.Equal(1, Cli.Run("template", "cases", "--template", template, "--output", output, "--force", "--many", "1").ExitCode);
+        await Assert.That(many.GetProperty("items").GetArrayLength()).IsEqualTo(7);
+        await Assert.That(Cli.Run("template", "cases", "--template", template, "--output", output, "--force", "--many", "1").ExitCode).IsEqualTo(1);
     }
 
-    [Fact]
-    public void CheckCases_UnbrokenName_IsAnOverflowOfThatCase()
+    [Test]
+    public async Task CheckCases_UnbrokenName_IsAnOverflowOfThatCase()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data, "--cases");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Empty(run.Error);
-        var line = Assert.Single(Lines(run.Output), line => line.StartsWith("case \"unbroken customer.name\"", StringComparison.Ordinal));
-        Assert.StartsWith("case \"unbroken customer.name\", check \"no overflow\": OVERFLOW: ", line, StringComparison.Ordinal);
-        Assert.Contains("(page 1, line 13, customer.name)", line, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).IsEmpty();
+        var line = await Assert.That(Lines(run.Output)).HasSingleItem(line => line.StartsWith("case \"unbroken customer.name\"", StringComparison.Ordinal));
+        await Assert.That(line).StartsWith("case \"unbroken customer.name\", check \"no overflow\": OVERFLOW: ", StringComparison.Ordinal);
+        await Assert.That(line).Contains("(page 1, line 13, customer.name)", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void CheckCases_CharacterOutsideWinAnsi_FailsThatCaseAndTheOthersStillRun()
+    [Test]
+    public async Task CheckCases_CharacterOutsideWinAnsi_FailsThatCaseAndTheOthersStillRun()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
         var output = Path.Combine(scope.Path, "cases.json");
-        Assert.Equal(0, Cli.Run("template", "cases", "--template", template, "--sample", data, "--output", output).ExitCode);
+        await Assert.That(Cli.Run("template", "cases", "--template", template, "--sample", data, "--output", output).ExitCode).IsEqualTo(0);
         using var cases = JsonDocument.Parse(File.ReadAllText(output));
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data, "--cases");
 
         var lines = Lines(run.Output);
-        var invalid = Assert.Single(lines, line => line.StartsWith("case \"non-ASCII customer.name\": invalid: ", StringComparison.Ordinal));
-        Assert.Contains("'Ł' (U+0141)", invalid, StringComparison.Ordinal);
-        Assert.StartsWith($"{cases.RootElement.GetArrayLength()} case(s): ", lines[^1], StringComparison.Ordinal);
-        Assert.EndsWith(" case(s) invalid.", lines[^1], StringComparison.Ordinal);
-        Assert.Equal(1, run.ExitCode);
+        var invalid = await Assert.That(lines).HasSingleItem(line => line.StartsWith("case \"non-ASCII customer.name\": invalid: ", StringComparison.Ordinal));
+        await Assert.That(invalid).Contains("'Ł' (U+0141)", StringComparison.Ordinal);
+        await Assert.That(lines[^1]).StartsWith($"{cases.RootElement.GetArrayLength()} case(s): ", StringComparison.Ordinal);
+        await Assert.That(lines[^1]).EndsWith(" case(s) invalid.", StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
     }
 
-    [Fact]
-    public void CheckCases_FormatJson_NamesEachCaseAndCarriesTheError()
+    [Test]
+    public async Task CheckCases_FormatJson_NamesEachCaseAndCarriesTheError()
     {
         using var scope = new TempDirectory();
         var (template, _) = Write(scope);
 
         var run = Cli.Run("template", "check", "--template", template, "--cases", "--format", "json");
 
-        Assert.Equal(1, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
         using var json = JsonDocument.Parse(run.Output);
         var records = json.RootElement.GetProperty("records").EnumerateArray().ToList();
-        Assert.All(records, record => Assert.False(string.IsNullOrEmpty(record.GetProperty("record").GetString())));
+        foreach (var record in records)
+        {
+            await Assert.That(string.IsNullOrEmpty(record.GetProperty("record").GetString())).IsFalse();
+        }
         var nonAscii = records.Single(record => record.GetProperty("record").GetString() == "non-ASCII customer.name");
-        Assert.False(nonAscii.GetProperty("passed").GetBoolean());
-        Assert.Contains("U+0141", nonAscii.GetProperty("error").GetString(), StringComparison.Ordinal);
-        Assert.Equal(0, nonAscii.GetProperty("pages").GetInt32());
-        Assert.Equal(JsonValueKind.Null, records.Single(record => record.GetProperty("record").GetString() == "long customer.name").GetProperty("error").ValueKind);
+        await Assert.That(nonAscii.GetProperty("passed").GetBoolean()).IsFalse();
+        await Assert.That(nonAscii.GetProperty("error").GetString()).Contains("U+0141", StringComparison.Ordinal);
+        await Assert.That(nonAscii.GetProperty("pages").GetInt32()).IsEqualTo(0);
+        await Assert.That(records.Single(record => record.GetProperty("record").GetString() == "long customer.name").GetProperty("error").ValueKind).IsEqualTo(JsonValueKind.Null);
         var summary = json.RootElement.GetProperty("summary");
-        Assert.Equal(records.Count(record => record.GetProperty("error").ValueKind == JsonValueKind.String), summary.GetProperty("errors").GetInt32());
-        Assert.True(summary.GetProperty("errors").GetInt32() > 0);
+        await Assert.That(summary.GetProperty("errors").GetInt32()).IsEqualTo(records.Count(record => record.GetProperty("error").ValueKind == JsonValueKind.String));
+        await Assert.That(summary.GetProperty("errors").GetInt32() > 0).IsTrue();
     }
 
-    [Fact]
-    public void Check_WithoutDataOrCases_IsAnError()
+    [Test]
+    public async Task Check_WithoutDataOrCases_IsAnError()
     {
         using var scope = new TempDirectory();
         var (template, _) = Write(scope);
 
         var run = Cli.Run("template", "check", "--template", template);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("--data", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("--data", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Check_RecordThatDoesNotBind_StillStopsTheRunWithoutCases()
+    [Test]
+    public async Task Check_RecordThatDoesNotBind_StillStopsTheRunWithoutCases()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
@@ -190,12 +193,12 @@ public sealed class EdgeCaseCommandTests
 
         var run = Cli.Run("template", "check", "--template", template, "--data", data);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("U+0141", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("U+0141", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void SnapshotCases_NamesPagesAfterTheCaseAndReportsInvalidCases()
+    [Test]
+    public async Task SnapshotCases_NamesPagesAfterTheCaseAndReportsInvalidCases()
     {
         using var scope = new TempDirectory();
         var (template, data) = Write(scope);
@@ -203,26 +206,24 @@ public sealed class EdgeCaseCommandTests
 
         var run = Cli.Run("template", "snapshot", "--template", template, "--data", data, "--cases", "--approved", approved, "--approve");
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("case \"non-ASCII customer.name\": invalid: ", run.Output, StringComparison.Ordinal);
-        Assert.True(File.Exists(Path.Combine(approved, "invoice.long-customer.name.page-1.svg")));
-        Assert.True(File.Exists(Path.Combine(approved, "invoice.negative-items.amount.page-1.svg")));
-        Assert.False(File.Exists(Path.Combine(approved, "invoice.non-ascii-customer.name.page-1.svg")));
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Output).Contains("case \"non-ASCII customer.name\": invalid: ", StringComparison.Ordinal);
+        await Assert.That(File.Exists(Path.Combine(approved, "invoice.long-customer.name.page-1.svg"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(approved, "invoice.negative-items.amount.page-1.svg"))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(approved, "invoice.non-ascii-customer.name.page-1.svg"))).IsFalse();
 
         // Approved: a second run has nothing changed, but the invalid cases still fail it.
         var again = Cli.Run("template", "snapshot", "--template", template, "--data", data, "--cases", "--approved", approved);
-        Assert.Equal(1, again.ExitCode);
-        Assert.Contains(" 0 changed, 0 added, 0 removed.", again.Output, StringComparison.Ordinal);
+        await Assert.That(again.ExitCode).IsEqualTo(1);
+        await Assert.That(again.Output).Contains(" 0 changed, 0 added, 0 removed.", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void CaseFileNames_AreSanitizedAndUnique()
+    [Test]
+    public async Task CaseFileNames_AreSanitizedAndUnique()
     {
         var names = TemplateRenderService.CaseFileNames("invoice", ["negative items[].amount", "long customer.name", "Long customer.name", "non-ASCII x"]);
 
-        Assert.Equal(
-            ["invoice.negative-items.amount", "invoice.long-customer.name", "invoice.long-customer.name-2", "invoice.non-ascii-x"],
-            names);
+        await Assert.That(names).IsEquivalentTo(["invoice.negative-items.amount", "invoice.long-customer.name", "invoice.long-customer.name-2", "invoice.non-ascii-x"], CollectionOrdering.Matching);
     }
 
     private static class Cli

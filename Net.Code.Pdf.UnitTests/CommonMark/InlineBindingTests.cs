@@ -20,111 +20,99 @@ public sealed class InlineBindingTests
     private static List<DocumentBlockSpec> Bind(string body, string json = "{}") =>
         Compiler(body).Bind(JsonDocument.Parse(json).RootElement, new RecordReference(0, null), CultureInfo.InvariantCulture).Spec.Blocks;
 
-    private static List<(string Text, bool Bold, bool Italic, bool Code, string? Link)> Spans(string body, string json = "{}") =>
-        Assert.Single(Bind(body, json)).Spans!.Select(span => (span.Text, span.Bold, span.Italic, span.Code, span.Link)).ToList();
+    private static async Task<List<(string Text, bool Bold, bool Italic, bool Code, string? Link)>> Spans(string body, string json = "{}") =>
+        (await Assert.That(Bind(body, json)).HasSingleItem()).Spans!.Select(span => (span.Text, span.Bold, span.Italic, span.Code, span.Link)).ToList();
 
-    [Fact]
-    public void Emphasis_GivesBoldAndItalicSpans_AndThePlainText()
+    [Test]
+    public async Task Emphasis_GivesBoldAndItalicSpans_AndThePlainText()
     {
-        var block = Assert.Single(Bind("Pay *before* the **due date**"));
+        var block = await Assert.That(Bind("Pay *before* the **due date**")).HasSingleItem();
 
-        Assert.Equal("Pay before the due date", block.Text);
-        Assert.Equal(
-            [("Pay ", false, false), ("before", false, true), (" the ", false, false), ("due date", true, false)],
-            block.Spans!.Select(span => (span.Text, span.Bold, span.Italic)));
+        await Assert.That(block.Text).IsEqualTo("Pay before the due date");
+        await Assert.That(block.Spans!.Select(span => (span.Text, span.Bold, span.Italic))).IsEquivalentTo(new (string Text, bool Bold, bool Italic)[] { ("Pay ", false, false), ("before", false, true), (" the ", false, false), ("due date", true, false) }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void BoldPlaceholder_ValueIsBold()
+    [Test]
+    public async Task BoldPlaceholder_ValueIsBold()
     {
-        Assert.Equal([("Robin", true, false, false, null)], Spans("**{{ name }}**", """{ "name": "Robin" }"""));
+        await Assert.That(await Spans("**{{ name }}**", """{ "name": "Robin" }""")).IsEquivalentTo(new (string Text, bool Bold, bool Italic, bool Code, string? Link)[] { ("Robin", true, false, false, null) }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void PlaceholderInsideAWord_ValueIsBoldBetweenTheLetters()
+    [Test]
+    public async Task PlaceholderInsideAWord_ValueIsBoldBetweenTheLetters()
     {
-        Assert.Equal(
-            [("a", false, false, false, null), ("Z", true, false, false, null), ("b", false, false, false, null)],
-            Spans("a**{{ x }}**b", """{ "x": "Z" }"""));
+        await Assert.That(await Spans("a**{{ x }}**b", """{ "x": "Z" }""")).IsEquivalentTo(new (string Text, bool Bold, bool Italic, bool Code, string? Link)[] { ("a", false, false, false, null), ("Z", true, false, false, null), ("b", false, false, false, null) }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void MarkdownCharactersInAValue_PrintLiterally()
+    [Test]
+    public async Task MarkdownCharactersInAValue_PrintLiterally()
     {
-        Assert.Equal([("Note: *urgent* <b>", false, false, false, null)], Spans("Note: {{ note }}", """{ "note": "*urgent* <b>" }"""));
+        await Assert.That(await Spans("Note: {{ note }}", """{ "note": "*urgent* <b>" }""")).IsEquivalentTo(new (string Text, bool Bold, bool Italic, bool Code, string? Link)[] { ("Note: *urgent* <b>", false, false, false, null) }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void CodeSpanAndHardBreak()
+    [Test]
+    public async Task CodeSpanAndHardBreak()
     {
-        Assert.Equal(
-            [("see ", false, false, false, null), ("ref", false, false, true, null), ("\nnext", false, false, false, null)],
-            Spans("see `ref`\\\nnext"));
+        await Assert.That(await Spans("see `ref`\\\nnext")).IsEquivalentTo(new (string Text, bool Bold, bool Italic, bool Code, string? Link)[] { ("see ", false, false, false, null), ("ref", false, false, true, null), ("\nnext", false, false, false, null) }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void PlaceholderLinkDestination_IsBound()
+    [Test]
+    public async Task PlaceholderLinkDestination_IsBound()
     {
-        Assert.Equal(
-            [("Pay online", false, false, false, "https://pay.example/123")],
-            Spans("[Pay online]({{ paymentUrl }})", """{ "paymentUrl": "https://pay.example/123" }"""));
+        await Assert.That(await Spans("[Pay online]({{ paymentUrl }})", """{ "paymentUrl": "https://pay.example/123" }""")).IsEquivalentTo(new (string Text, bool Bold, bool Italic, bool Code, string? Link)[] { ("Pay online", false, false, false, "https://pay.example/123") }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void UnsafeLinkFromTheData_FailsNamingRecordLineAndScheme()
+    [Test]
+    public async Task UnsafeLinkFromTheData_FailsNamingRecordLineAndScheme()
     {
         var compiler = Compiler("Intro\n\n[Pay]({{ url }})");
 
-        var error = Assert.Throws<DocumentTemplateException>(() => compiler.Bind(
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => compiler.Bind(
             JsonDocument.Parse("""{ "url": "javascript:alert(1)" }""").RootElement,
             new RecordReference(1, null),
             CultureInfo.InvariantCulture));
 
-        Assert.Equal(6, error.Line);
-        Assert.Contains("record 2", error.Message, StringComparison.Ordinal);
-        Assert.Contains("'javascript'", error.Message, StringComparison.Ordinal);
+        await Assert.That(error.Line).IsEqualTo(6);
+        await Assert.That(error.Message).Contains("record 2", StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("'javascript'", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void EmptyAfterBinding_GivesNoBlock()
+    [Test]
+    public async Task EmptyAfterBinding_GivesNoBlock()
     {
-        Assert.Empty(Bind("**{{ note }}**", """{ "note": "" }"""));
+        await Assert.That(Bind("**{{ note }}**", """{ "note": "" }""")).IsEmpty();
     }
 
-    [Theory]
-    [InlineData("Total {{ amount | nosuchfilter }}")]
-    [InlineData("[pay](https://x.test/{{ id | nosuchfilter }})")]
-    public void UnknownFilter_FailsWhenTheTemplateIsParsed(string body)
+    [Test]
+    [Arguments("Total {{ amount | nosuchfilter }}")]
+    [Arguments("[pay](https://x.test/{{ id | nosuchfilter }})")]
+    public async Task UnknownFilter_FailsWhenTheTemplateIsParsed(string body)
     {
-        var error = Assert.Throws<DocumentTemplateException>(() => Compiler(body));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => Compiler(body));
 
-        Assert.Equal(4, error.Line);
+        await Assert.That(error.Line).IsEqualTo(4);
     }
 
-    [Theory]
-    [InlineData("Bad {{ not a path! }} here")]
-    [InlineData("Bad }} here")]
-    [InlineData("`{{ x`")]
-    public void LeftoverBraces_AreMalformedPlaceholders(string body)
+    [Test]
+    [Arguments("Bad {{ not a path! }} here")]
+    [Arguments("Bad }} here")]
+    [Arguments("`{{ x`")]
+    public async Task LeftoverBraces_AreMalformedPlaceholders(string body)
     {
-        var error = Assert.Throws<DocumentTemplateException>(() => Compiler($"Intro\n\n{body}"));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => Compiler($"Intro\n\n{body}"));
 
-        Assert.Contains("Malformed placeholder", error.Message, StringComparison.Ordinal);
-        Assert.Equal(6, error.Line);
+        await Assert.That(error.Message).Contains("Malformed placeholder", StringComparison.Ordinal);
+        await Assert.That(error.Line).IsEqualTo(6);
     }
 
-    [Fact]
-    public void Spans_ReachTheLayoutBlock_WithTheBlocksOwnStyleAdded()
+    [Test]
+    public async Task Spans_ReachTheLayoutBlock_WithTheBlocksOwnStyleAdded()
     {
         var blocks = LayoutBlockMapper.Map(Bind("# Title *here*\n\n[a **b**](https://x.test)"), 10, new StandardFontMetrics(StandardFont.Helvetica));
 
-        var heading = Assert.IsType<TextBlock>(blocks[0]);
-        Assert.Equal(
-            [("Title ", new FontStyle(true, false)), ("here", new FontStyle(true, true))],
-            heading.Spans.Select(span => (span.Text, span.Style)));
-        var paragraph = Assert.IsType<TextBlock>(blocks[1]);
-        Assert.Equal(
-            [("a ", FontStyle.Regular, "https://x.test"), ("b", new FontStyle(true, false), "https://x.test")],
-            paragraph.Spans.Select(span => (span.Text, span.Style, span.Link)));
+        var heading = (await Assert.That(blocks[0]).IsTypeOf<TextBlock>())!;
+        await Assert.That(heading.Spans.Select(span => (span.Text, span.Style))).IsEquivalentTo(new (string Text, FontStyle Style)[] { ("Title ", new FontStyle(true, false)), ("here", new FontStyle(true, true)) }, CollectionOrdering.Matching);
+        var paragraph = (await Assert.That(blocks[1]).IsTypeOf<TextBlock>())!;
+        await Assert.That(paragraph.Spans.Select(span => (span.Text, span.Style, span.Link))).IsEquivalentTo(new (string Text, FontStyle Style, string? Link)[] { ("a ", FontStyle.Regular, "https://x.test"), ("b", new FontStyle(true, false), "https://x.test") }, CollectionOrdering.Matching);
     }
 }

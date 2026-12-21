@@ -15,11 +15,11 @@ public sealed class ElementStyleTests
         return [.. document.GetPage(1).Letters];
     }
 
-    private static Letter[] Of(IReadOnlyList<Letter> letters, string word)
+    private static async Task<Letter[]> Of(IReadOnlyList<Letter> letters, string word)
     {
         var text = string.Concat(letters.Select(letter => letter.Value));
         var start = text.IndexOf(word, StringComparison.Ordinal);
-        Assert.True(start >= 0, $"'{word}' is not on the page: {text}");
+        await Assert.That(start >= 0).IsTrue().Because($"'{word}' is not on the page: {text}");
         return [.. letters.Skip(start).Take(word.Length)];
     }
 
@@ -29,30 +29,39 @@ public sealed class ElementStyleTests
         return (Math.Round(r, 2), Math.Round(g, 2), Math.Round(b, 2));
     }
 
-    private static double Size(IReadOnlyList<Letter> letters, string word) => Math.Round(Of(letters, word)[0].PointSize, 1);
+    private static async Task<double> Size(IReadOnlyList<Letter> letters, string word) => Math.Round((await Of(letters, word))[0].PointSize, 1);
 
     private static DocumentTemplateException ParseFails(string frontMatter) =>
-        Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse($"---\n{frontMatter}---\n# Title\n"));
+        Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse($"---\n{frontMatter}---\n# Title\n"));
 
-    [Fact]
-    public void WithoutStyles_HeadingsHaveTheBuiltInSizes_ToLevelFive()
+    [Test]
+    public async Task WithoutStyles_HeadingsHaveTheBuiltInSizes_ToLevelFive()
     {
         var letters = Letters("# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\nBody\n");
 
-        Assert.Equal([18, 14, 12, 11, 10, 10], new[] { "One", "Two", "Three", "Four", "Five", "Body" }.Select(word => Size(letters, word)));
-        Assert.All(Of(letters, "Five"), letter => Assert.Contains("Bold", letter.FontName, StringComparison.Ordinal));
+        var sizes = new List<double>();
+        foreach (var word in new[] { "One", "Two", "Three", "Four", "Five", "Body" })
+        {
+            sizes.Add(await Size(letters, word));
+        }
+
+        await Assert.That(sizes).IsEquivalentTo([18d, 14d, 12d, 11d, 10d, 10d], CollectionOrdering.Matching);
+        foreach (var letter in await Of(letters, "Five"))
+        {
+            await Assert.That(letter.FontName).Contains("Bold", StringComparison.Ordinal);
+        }
     }
 
-    [Fact]
-    public void HeadingLevelSix_FailsValidation()
+    [Test]
+    public async Task HeadingLevelSix_FailsValidation()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("###### Six\n"));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("###### Six\n"));
 
-        Assert.Contains("level must be between 1 and 5", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("level must be between 1 and 5", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void LevelStyle_OverridesHeading_KeyByKey()
+    [Test]
+    public async Task LevelStyle_OverridesHeading_KeyByKey()
     {
         const string Template = """
             ---
@@ -73,64 +82,73 @@ public sealed class ElementStyleTests
 
         var letters = Letters(Template);
 
-        Assert.Equal(26, Size(letters, "Title"));
-        Assert.All(Of(letters, "Title"), letter =>
+        await Assert.That(await Size(letters, "Title")).IsEqualTo(26);
+        foreach (var letter in await Of(letters, "Title"))
         {
-            Assert.Equal((0.6, 0.0, 0.0), Rgb(letter));
-            Assert.Contains("Times-Bold", letter.FontName, StringComparison.Ordinal);
-        });
-        Assert.Equal(9, Size(letters, "Sub"));
-        Assert.All(Of(letters, "Sub"), letter =>
+            await Assert.That(Rgb(letter)).IsEqualTo((0.6, 0.0, 0.0));
+            await Assert.That(letter.FontName).Contains("Times-Bold", StringComparison.Ordinal);
+        }
+        await Assert.That(await Size(letters, "Sub")).IsEqualTo(9);
+        foreach (var letter in await Of(letters, "Sub"))
         {
-            Assert.Equal((0.2, 0.4, 0.6), Rgb(letter));
-            Assert.Contains("Times-Italic", letter.FontName, StringComparison.Ordinal);
-        });
-        Assert.All(Of(letters, "Body"), letter => Assert.Contains("Helvetica", letter.FontName, StringComparison.Ordinal));
+            await Assert.That(Rgb(letter)).IsEqualTo((0.2, 0.4, 0.6));
+            await Assert.That(letter.FontName).Contains("Times-Italic", StringComparison.Ordinal);
+        }
+        foreach (var letter in await Of(letters, "Body"))
+        {
+            await Assert.That(letter.FontName).Contains("Helvetica", StringComparison.Ordinal);
+        }
     }
 
-    [Fact]
-    public void StyledHeading_StaysAHeadingInATaggedPdf()
+    [Test]
+    public async Task StyledHeading_StaysAHeadingInATaggedPdf()
     {
         var bytes = DocumentTemplate.Parse("---\nstyles:\n  h1: { fontSize: 30 }\n---\n# Title\n\n#### Four\n").Render(new { }, new RenderSettings { Tagged = true });
 
         var text = System.Text.Encoding.Latin1.GetString(bytes);
-        Assert.Contains("/S /H1", text, StringComparison.Ordinal);
-        Assert.Contains("/S /H4", text, StringComparison.Ordinal);
+        await Assert.That(text).Contains("/S /H1", StringComparison.Ordinal);
+        await Assert.That(text).Contains("/S /H4", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void HeadingCode_StaysInTheCodeFont()
+    [Test]
+    public async Task HeadingCode_StaysInTheCodeFont()
     {
         var letters = Letters("---\nstyles:\n  heading:\n    fontName: Times\n---\n# Title `code`\n");
 
-        Assert.All(Of(letters, "code"), letter => Assert.Contains("Courier", letter.FontName, StringComparison.Ordinal));
+        foreach (var letter in await Of(letters, "code"))
+        {
+            await Assert.That(letter.FontName).Contains("Courier", StringComparison.Ordinal);
+        }
     }
 
-    [Fact]
-    public void Paragraph_TakesItsStyle_AndTheThemeTextColourBelowIt()
+    [Test]
+    public async Task Paragraph_TakesItsStyle_AndTheThemeTextColourBelowIt()
     {
         var letters = Letters("---\ntheme:\n  textColor: \"#336699\"\nstyles:\n  paragraph: { fontSize: 12, italic: true }\n---\n# Title\n\nBody\n");
 
-        Assert.Equal(12, Size(letters, "Body"));
-        Assert.All(Of(letters, "Body"), letter =>
+        await Assert.That(await Size(letters, "Body")).IsEqualTo(12);
+        foreach (var letter in await Of(letters, "Body"))
         {
-            Assert.Equal((0.2, 0.4, 0.6), Rgb(letter));
-            Assert.Contains("Oblique", letter.FontName, StringComparison.Ordinal);
-        });
-        Assert.All(Of(letters, "Title"), letter => Assert.Equal((0.2, 0.4, 0.6), Rgb(letter)));
+            await Assert.That(Rgb(letter)).IsEqualTo((0.2, 0.4, 0.6));
+            await Assert.That(letter.FontName).Contains("Oblique", StringComparison.Ordinal);
+        }
+        foreach (var letter in await Of(letters, "Title"))
+        {
+            await Assert.That(Rgb(letter)).IsEqualTo((0.2, 0.4, 0.6));
+        }
     }
 
-    [Fact]
-    public void ParagraphDirective_OverridesTheStyle()
+    [Test]
+    public async Task ParagraphDirective_OverridesTheStyle()
     {
         var letters = Letters("---\nstyles:\n  paragraph: { fontSize: 12 }\n---\nIntro\n\n:::paragraph fontSize=8\nSmall\n:::\n");
 
-        Assert.Equal(12, Size(letters, "Intro"));
-        Assert.Equal(8, Size(letters, "Small"));
+        await Assert.That(await Size(letters, "Intro")).IsEqualTo(12);
+        await Assert.That(await Size(letters, "Small")).IsEqualTo(8);
     }
 
-    [Fact]
-    public void ListAndQuote_StyleTheirParagraphs_InnermostLast()
+    [Test]
+    public async Task ListAndQuote_StyleTheirParagraphs_InnermostLast()
     {
         const string Template = """
             ---
@@ -149,38 +167,41 @@ public sealed class ElementStyleTests
 
         var letters = Letters(Template);
 
-        Assert.All(Of(letters, "Plain"), letter => Assert.Equal((0.0, 0.0, 0.0), Rgb(letter)));
-        Assert.All(Of(letters, "Quoted"), letter =>
+        foreach (var letter in await Of(letters, "Plain"))
         {
-            Assert.Equal((0.6, 0.0, 0.0), Rgb(letter));
-            Assert.Contains("Oblique", letter.FontName, StringComparison.Ordinal);
-        });
-        Assert.All(Of(letters, "Listed"), letter =>
+            await Assert.That(Rgb(letter)).IsEqualTo((0.0, 0.0, 0.0));
+        }
+        foreach (var letter in await Of(letters, "Quoted"))
         {
-            Assert.Equal((0.33, 0.33, 0.33), Rgb(letter));
-            Assert.Contains("Oblique", letter.FontName, StringComparison.Ordinal);
-        });
-        Assert.Equal(9, Size(letters, "Item"));
+            await Assert.That(Rgb(letter)).IsEqualTo((0.6, 0.0, 0.0));
+            await Assert.That(letter.FontName).Contains("Oblique", StringComparison.Ordinal);
+        }
+        foreach (var letter in await Of(letters, "Listed"))
+        {
+            await Assert.That(Rgb(letter)).IsEqualTo((0.33, 0.33, 0.33));
+            await Assert.That(letter.FontName).Contains("Oblique", StringComparison.Ordinal);
+        }
+        await Assert.That(await Size(letters, "Item")).IsEqualTo(9);
         var marker = letters.First(letter => letter.Value == "\u2022");
-        Assert.Equal((0.33, 0.33, 0.33), Rgb(marker));
-        Assert.Equal(9, Math.Round(marker.PointSize, 1));
+        await Assert.That(Rgb(marker)).IsEqualTo((0.33, 0.33, 0.33));
+        await Assert.That(Math.Round(marker.PointSize, 1)).IsEqualTo(9);
     }
 
-    [Fact]
-    public void Code_TakesItsStyle()
+    [Test]
+    public async Task Code_TakesItsStyle()
     {
         var letters = Letters("---\nstyles:\n  code: { fontSize: 8, color: \"#336699\", fontName: Times }\n---\nIntro\n\n```\nprint\n```\n");
 
-        Assert.Equal(8, Size(letters, "print"));
-        Assert.All(Of(letters, "print"), letter =>
+        await Assert.That(await Size(letters, "print")).IsEqualTo(8);
+        foreach (var letter in await Of(letters, "print"))
         {
-            Assert.Equal((0.2, 0.4, 0.6), Rgb(letter));
-            Assert.Contains("Times", letter.FontName, StringComparison.Ordinal);
-        });
+            await Assert.That(Rgb(letter)).IsEqualTo((0.2, 0.4, 0.6));
+            await Assert.That(letter.FontName).Contains("Times", StringComparison.Ordinal);
+        }
     }
 
-    [Fact]
-    public void TableHeaderAndBody_TakeTheirStyles()
+    [Test]
+    public async Task TableHeaderAndBody_TakeTheirStyles()
     {
         const string Template = """
             ---
@@ -198,42 +219,45 @@ public sealed class ElementStyleTests
         using var document = PdfDocument.Open(bytes);
         var letters = document.GetPage(1).Letters;
 
-        Assert.Equal(11, Size(letters, "Name"));
-        Assert.All(Of(letters, "Name"), letter =>
+        await Assert.That(await Size(letters, "Name")).IsEqualTo(11);
+        foreach (var letter in await Of(letters, "Name"))
         {
-            Assert.Equal((0.0, 0.0, 0.0), Rgb(letter));
-            Assert.DoesNotContain("Bold", letter.FontName, StringComparison.Ordinal);
-        });
-        Assert.Equal(8, Size(letters, "Pen"));
-        Assert.All(Of(letters, "Pen"), letter => Assert.Equal((0.2, 0.4, 0.6), Rgb(letter)));
+            await Assert.That(Rgb(letter)).IsEqualTo((0.0, 0.0, 0.0));
+            await Assert.That(letter.FontName).DoesNotContain("Bold", StringComparison.Ordinal);
+        }
+        await Assert.That(await Size(letters, "Pen")).IsEqualTo(8);
+        foreach (var letter in await Of(letters, "Pen"))
+        {
+            await Assert.That(Rgb(letter)).IsEqualTo((0.2, 0.4, 0.6));
+        }
         var content = System.Text.Encoding.Latin1.GetString(document.GetPage(1).Operations
             .Select(operation => operation.ToString()).SelectMany(text => System.Text.Encoding.Latin1.GetBytes(text + "\n")).ToArray());
-        Assert.Contains("93333", content, StringComparison.Ordinal);
+        await Assert.That(content).Contains("93333", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Spacing_MovesTheNextBlockDown()
+    [Test]
+    public async Task Spacing_MovesTheNextBlockDown()
     {
         var plain = Letters("# Title\n\nBody\n");
         var spaced = Letters("---\nstyles:\n  h1: { spaceAfter: 2 }\n---\n# Title\n\nBody\n");
 
-        var gap = Of(plain, "Body")[0].StartBaseLine.Y - Of(spaced, "Body")[0].StartBaseLine.Y;
-        Assert.InRange(gap, (2 - 0.25) * 72 / 2.54 - 0.5, (2 - 0.25) * 72 / 2.54 + 0.5);
+        var gap = (await Of(plain, "Body"))[0].StartBaseLine.Y - (await Of(spaced, "Body"))[0].StartBaseLine.Y;
+        await Assert.That(gap).IsBetween((2 - 0.25) * 72 / 2.54 - 0.5, (2 - 0.25) * 72 / 2.54 + 0.5);
     }
 
-    [Fact]
-    public void HeadingAlignment_CentersHeadings_AndLeavesParagraphs()
+    [Test]
+    public async Task HeadingAlignment_CentersHeadings_AndLeavesParagraphs()
     {
         var letters = Letters("---\nstyles:\n  heading:\n    alignment: center\n---\n# Title\n\nBody\n");
 
-        var title = Of(letters, "Title");
+        var title = await Of(letters, "Title");
         var center = (title[0].StartBaseLine.X + title[^1].EndBaseLine.X) / 2;
-        Assert.InRange(center, (595.28 / 2) - 2, (595.28 / 2) + 2);
-        Assert.InRange(Of(letters, "Body")[0].StartBaseLine.X, 0, 80);
+        await Assert.That(center).IsBetween((595.28 / 2) - 2, (595.28 / 2) + 2);
+        await Assert.That((await Of(letters, "Body"))[0].StartBaseLine.X).IsBetween(0, 80);
     }
 
-    [Fact]
-    public void Brand_SetsStyles_AndTheTemplateOverridesThemPropertyByProperty()
+    [Test]
+    public async Task Brand_SetsStyles_AndTheTemplateOverridesThemPropertyByProperty()
     {
         var assets = new Templating.Assets.InMemoryAssetProvider(new Dictionary<string, byte[]>
         {
@@ -242,47 +266,49 @@ public sealed class ElementStyleTests
         var template = DocumentTemplate.Parse("---\nbrand: brand.yml\nstyles:\n  h1:\n    fontSize: 20\n---\n# Title\n", new TemplateOptions { Assets = assets });
 
         using var document = PdfDocument.Open(template.Render(new { }));
-        var title = Of([.. document.GetPage(1).Letters], "Title");
-        Assert.Equal(20, Math.Round(title[0].PointSize, 1));
-        Assert.All(title, letter => Assert.Equal((0.2, 0.4, 0.6), Rgb(letter)));
-        Assert.True(title[0].StartBaseLine.X > 300, "The brand's heading alignment puts the title on the right.");
+        var title = await Of([.. document.GetPage(1).Letters], "Title");
+        await Assert.That(Math.Round(title[0].PointSize, 1)).IsEqualTo(20);
+        foreach (var letter in title)
+        {
+            await Assert.That(Rgb(letter)).IsEqualTo((0.2, 0.4, 0.6));
+        }
+        await Assert.That(title[0].StartBaseLine.X > 300).IsTrue().Because("The brand's heading alignment puts the title on the right.");
     }
 
-    [Theory]
-    [InlineData("theme:\n  headingColor: \"#000000\"\n", "theme.headingColor moved to styles.heading.color")]
-    [InlineData("theme:\n  headingFontName: Times\n", "theme.headingFontName moved to styles.heading.fontName")]
-    [InlineData("defaults:\n  paragraph:\n    alignment: left\n", "styles.paragraph.alignment")]
-    [InlineData("styles:\n  h6:\n    fontSize: 9\n", "Unsupported front matter section 'styles.h6'")]
-    [InlineData("styles:\n  code:\n    bold: true\n", "styles.code doesn't take 'bold'")]
-    [InlineData("styles:\n  table:\n    body:\n      background: \"#EEEEEE\"\n", "styles.table.body doesn't take 'background'")]
-    [InlineData("styles:\n  h1: { size: 9 }\n", "styles.h1 doesn't take 'size'")]
-    [InlineData("styles:\n  h1:\n    bold: maybe\n", "styles.h1.bold takes 'true' or 'false'")]
-    [InlineData("styles:\n  h1:\n    fontSize: 0\n", "styles.h1.fontSize must be greater than zero")]
-    [InlineData("styles:\n  h1:\n    color: red\n", "styles.h1.color must be in #RRGGBB format")]
-    [InlineData("styles:\n  quote:\n    alignment: middle\n", "styles.quote.alignment")]
-    [InlineData("styles:\n  paragraph:\n    spaceAfter: -1\n", "styles.paragraph.spaceAfter can't be negative")]
-    [InlineData("styles:\n  h1:\n    fontName: Nope\n", "styles.h1.fontName 'Nope'")]
-    public void InvalidStyle_FailsParsing(string frontMatter, string message)
+    [Test]
+    [Arguments("theme:\n  headingColor: \"#000000\"\n", "theme.headingColor moved to styles.heading.color")]
+    [Arguments("theme:\n  headingFontName: Times\n", "theme.headingFontName moved to styles.heading.fontName")]
+    [Arguments("defaults:\n  paragraph:\n    alignment: left\n", "styles.paragraph.alignment")]
+    [Arguments("styles:\n  h6:\n    fontSize: 9\n", "Unsupported front matter section 'styles.h6'")]
+    [Arguments("styles:\n  code:\n    bold: true\n", "styles.code doesn't take 'bold'")]
+    [Arguments("styles:\n  table:\n    body:\n      background: \"#EEEEEE\"\n", "styles.table.body doesn't take 'background'")]
+    [Arguments("styles:\n  h1: { size: 9 }\n", "styles.h1 doesn't take 'size'")]
+    [Arguments("styles:\n  h1:\n    bold: maybe\n", "styles.h1.bold takes 'true' or 'false'")]
+    [Arguments("styles:\n  h1:\n    fontSize: 0\n", "styles.h1.fontSize must be greater than zero")]
+    [Arguments("styles:\n  h1:\n    color: red\n", "styles.h1.color must be in #RRGGBB format")]
+    [Arguments("styles:\n  quote:\n    alignment: middle\n", "styles.quote.alignment")]
+    [Arguments("styles:\n  paragraph:\n    spaceAfter: -1\n", "styles.paragraph.spaceAfter can't be negative")]
+    [Arguments("styles:\n  h1:\n    fontName: Nope\n", "styles.h1.fontName 'Nope'")]
+    public async Task InvalidStyle_FailsParsing(string frontMatter, string message)
     {
         var exception = ParseFails(frontMatter);
 
-        Assert.Contains(message, exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains(message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void InvalidStyle_IsReportedAtItsLine()
+    [Test]
+    public async Task InvalidStyle_IsReportedAtItsLine()
     {
         var exception = ParseFails("styles:\n  h1: { fontSize: 9 }\n  h2:\n    color: red\n");
 
-        Assert.Equal(5, exception.Line);
+        await Assert.That(exception.Line).IsEqualTo(5);
     }
 
-    [Fact]
-    public void StandardStyleFont_WithTextOutsideWinAnsi_FailsNamingTheStyle()
+    [Test]
+    public async Task StandardStyleFont_WithTextOutsideWinAnsi_FailsNamingTheStyle()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse("---\nstyles:\n  h2:\n    fontName: Times\n---\n## \u0141\u00f3d\u017a\n").Render(new { }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\nstyles:\n  h2:\n    fontName: Times\n---\n## \u0141\u00f3d\u017a\n").Render(new { }));
 
-        Assert.Contains("styles.h2.fontName", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("styles.h2.fontName", StringComparison.Ordinal);
     }
 }

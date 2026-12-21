@@ -27,139 +27,138 @@ public sealed class TemplateFormattingTests
           fontName: Lato
         """;
 
-    [Theory]
-    [InlineData("nl-BE", "EUR", "1234.5", "€ 1.234,50")]
-    [InlineData("fr-BE", "EUR", "1234.5", "1 234,50 €")]
-    [InlineData("en-GB", "GBP", "1234.5", "£1,234.50")]
-    [InlineData("en-GB", "EUR", "1234.5", "€1,234.50")]
-    public void Currency_UsesTheCultureAndTheCurrencySymbol(string culture, string currency, string amount, string expected)
+    [Test]
+    [Arguments("nl-BE", "EUR", "1234.5", "€ 1.234,50")]
+    [Arguments("fr-BE", "EUR", "1234.5", "1 234,50 €")]
+    [Arguments("en-GB", "GBP", "1234.5", "£1,234.50")]
+    [Arguments("en-GB", "EUR", "1234.5", "€1,234.50")]
+    public async Task Currency_UsesTheCultureAndTheCurrencySymbol(string culture, string currency, string amount, string expected)
     {
         var text = RenderLato(culture, $"Total: {{{{ total | currency:{currency} }}}}", $$"""{ "total": {{amount}} }""");
 
-        Assert.Contains($"Total: {expected}", text);
+        await Assert.That(text).Contains($"Total: {expected}");
     }
 
-    [Theory]
-    [InlineData("fr-BE", "10 février 2026")]
-    [InlineData("nl-BE", "10 februari 2026")]
-    [InlineData("en-GB", "10 February 2026")]
-    public void Date_WithFormat_UsesTheCulturesMonthNames(string culture, string expected)
+    [Test]
+    [Arguments("fr-BE", "10 février 2026")]
+    [Arguments("nl-BE", "10 februari 2026")]
+    [Arguments("en-GB", "10 February 2026")]
+    public async Task Date_WithFormat_UsesTheCulturesMonthNames(string culture, string expected)
     {
         var text = RenderLato(culture, "Date: {{ issueDate | date:d MMMM yyyy }}", """{ "issueDate": "2026-02-10" }""");
 
-        Assert.Contains($"Date: {expected}", text);
+        await Assert.That(text).Contains($"Date: {expected}");
     }
 
-    [Theory]
-    [InlineData("nl-BE")]
-    [InlineData("fr-BE")]
-    [InlineData("en-GB")]
-    public void Date_WithoutFormat_UsesTheCulturesShortDate(string culture)
+    [Test]
+    [Arguments("nl-BE")]
+    [Arguments("fr-BE")]
+    [Arguments("en-GB")]
+    public async Task Date_WithoutFormat_UsesTheCulturesShortDate(string culture)
     {
         var expected = new DateTime(2026, 2, 10).ToString("d", CultureInfo.GetCultureInfo(culture));
 
         var text = RenderLato(culture, "Date: {{ issueDate | date }}", """{ "issueDate": "2026-02-10T14:30:00" }""");
 
-        Assert.Contains($"Date: {expected}", text);
+        await Assert.That(text).Contains($"Date: {expected}");
     }
 
-    [Fact]
-    public void Date_WithOffset_IsPrintedAsWritten()
+    [Test]
+    public async Task Date_WithOffset_IsPrintedAsWritten()
     {
         var text = RenderAscii("Time: {{ at | date:yyyy-MM-dd HH:mm }}", """{ "at": "2026-02-10T23:30:00+05:00" }""");
 
-        Assert.Contains("Time: 2026-02-10 23:30", text);
+        await Assert.That(text).Contains("Time: 2026-02-10 23:30");
     }
 
-    [Theory]
-    [InlineData("yyyy-MM-dd HH:mm zzz")]
-    [InlineData("HH:mm z")]
-    [InlineData("HH:mmK")]
-    public void Date_OffsetSpecifierWithoutAnOffsetInTheValue_FailsNamingLineAndRecord(string format)
+    [Test]
+    [Arguments("yyyy-MM-dd HH:mm zzz")]
+    [Arguments("HH:mm z")]
+    [Arguments("HH:mmK")]
+    public async Task Date_OffsetSpecifierWithoutAnOffsetInTheValue_FailsNamingLineAndRecord(string format)
     {
         var template = DocumentTemplate.Parse($"Intro\n\nTime: {{{{ at | date:{format} }}}}", new TemplateOptions { Name = "doc.md" });
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(Record("""{ "at": "2026-02-10T23:30:00" }""")));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(Record("""{ "at": "2026-02-10T23:30:00" }""")));
 
-        Assert.Contains("offset", exception.Message);
-        Assert.Contains("'at'", exception.Message);
-        Assert.Equal(3, exception.Line);
-        Assert.Equal("1", exception.Record);
+        await Assert.That(exception.Message).Contains("offset");
+        await Assert.That(exception.Message).Contains("'at'");
+        await Assert.That(exception.Line).IsEqualTo(3);
+        await Assert.That(exception.Record).IsEqualTo("1");
     }
 
-    [Theory]
-    [InlineData("HH:mm 'z'", "Time: 23:30 z")]
-    [InlineData("HH:mm \\z", "Time: 23:30 z")]
-    public void Date_QuotedOrEscapedZ_IsALiteral(string format, string expected)
+    [Test]
+    [Arguments("HH:mm 'z'", "Time: 23:30 z")]
+    [Arguments("HH:mm \\z", "Time: 23:30 z")]
+    public async Task Date_QuotedOrEscapedZ_IsALiteral(string format, string expected)
     {
         var text = RenderAscii($"Time: {{{{ at | date:\"{format}\" }}}}", """{ "at": "2026-02-10T23:30:00" }""");
 
-        Assert.Contains(expected, text);
+        await Assert.That(text).Contains(expected);
     }
 
-    [Fact]
-    public void Date_UniversalFullFormat_FailsWhenParsing()
+    [Test]
+    public async Task Date_UniversalFullFormat_FailsWhenParsing()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse("Intro\n\nTime: {{ at | date:U }}", new TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Intro\n\nTime: {{ at | date:U }}", new TemplateOptions { Name = "doc.md" }));
 
-        Assert.Contains("format 'U'", exception.Message);
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Message).Contains("format 'U'");
+        await Assert.That(exception.Line).IsEqualTo(3);
     }
 
-    [Fact]
-    public void Date_OffsetSpecifierWithAnOffsetInTheValue_PrintsThatOffset()
+    [Test]
+    public async Task Date_OffsetSpecifierWithAnOffsetInTheValue_PrintsThatOffset()
     {
         var text = RenderAscii("Time: {{ at | date:yyyy-MM-dd HH:mm zzz }}", """{ "at": "2026-02-10T23:30:00+05:00" }""");
 
-        Assert.Contains("Time: 2026-02-10 23:30 +05:00", text);
+        await Assert.That(text).Contains("Time: 2026-02-10 23:30 +05:00");
     }
 
-    [Theory]
-    [InlineData("nl-BE", "1.234,57")]
-    [InlineData("en-GB", "1,234.57")]
-    public void Number_WithDecimals_UsesTheCulturesSeparators(string culture, string expected)
+    [Test]
+    [Arguments("nl-BE", "1.234,57")]
+    [Arguments("en-GB", "1,234.57")]
+    public async Task Number_WithDecimals_UsesTheCulturesSeparators(string culture, string expected)
     {
         var text = RenderLato(culture, "Value: {{ value | number:2 }}", """{ "value": 1234.567 }""");
 
-        Assert.Contains($"Value: {expected}", text);
+        await Assert.That(text).Contains($"Value: {expected}");
     }
 
-    [Fact]
-    public void Number_InFrenchBelgium_GroupsWithASpace()
+    [Test]
+    public async Task Number_InFrenchBelgium_GroupsWithASpace()
     {
         var text = RenderLato("fr-BE", "Value: {{ value | number:2 }}", """{ "value": 1234.5 }""");
 
-        Assert.Contains("Value: 1 234,50", text);
+        await Assert.That(text).Contains("Value: 1 234,50");
     }
 
-    [Fact]
-    public void Number_WithoutDecimals_KeepsTheValuesOwnDecimals()
+    [Test]
+    public async Task Number_WithoutDecimals_KeepsTheValuesOwnDecimals()
     {
         var text = RenderAscii("A {{ a | number }} B {{ b | number }}", """{ "a": 3, "b": 1234.50 }""");
 
-        Assert.Contains("A 3 B 1,234.50", text);
+        await Assert.That(text).Contains("A 3 B 1,234.50");
     }
 
-    [Fact]
-    public void Number_FromANumericString_IsFormatted()
+    [Test]
+    public async Task Number_FromANumericString_IsFormatted()
     {
-        Assert.Contains("Value: 19.00", RenderAscii("Value: {{ value | number:2 }}", """{ "value": "19" }"""));
+        await Assert.That(RenderAscii("Value: {{ value | number:2 }}", """{ "value": "19" }""")).Contains("Value: 19.00");
     }
 
-    [Fact]
-    public void Number_IsReadAsDecimal_WithoutBinaryRounding()
+    [Test]
+    public async Task Number_IsReadAsDecimal_WithoutBinaryRounding()
     {
-        Assert.Contains("Value: 0.30", RenderAscii("Value: {{ value | number:2 }}", """{ "value": 0.295 }"""));
-        Assert.Contains("Value: 1.01", RenderAscii("Value: {{ value | number:2 }}", """{ "value": 1.005 }"""));
+        await Assert.That(RenderAscii("Value: {{ value | number:2 }}", """{ "value": 0.295 }""")).Contains("Value: 0.30");
+        await Assert.That(RenderAscii("Value: {{ value | number:2 }}", """{ "value": 1.005 }""")).Contains("Value: 1.01");
     }
 
-    [Theory]
-    [InlineData("nl-BE", "0.21", null)]
-    [InlineData("fr-BE", "0.21", null)]
-    [InlineData("en-GB", "0.21", null)]
-    [InlineData("nl-BE", "0.0625", 2)]
-    public void Percent_MultipliesByAHundred_InTheCulture(string culture, string value, int? decimals)
+    [Test]
+    [Arguments("nl-BE", "0.21", null)]
+    [Arguments("fr-BE", "0.21", null)]
+    [Arguments("en-GB", "0.21", null)]
+    [Arguments("nl-BE", "0.0625", 2)]
+    public async Task Percent_MultipliesByAHundred_InTheCulture(string culture, string value, int? decimals)
     {
         var number = decimal.Parse(value, CultureInfo.InvariantCulture);
         var format = "P" + (decimals ?? 0).ToString(CultureInfo.InvariantCulture);
@@ -168,95 +167,93 @@ public sealed class TemplateFormattingTests
 
         var text = RenderLato(culture, $"Rate: {{{{ rate | {filter} }}}}", $$"""{ "rate": {{value}} }""");
 
-        Assert.Contains($"Rate: {expected}", text);
-        Assert.Contains(decimals is null ? "21" : (culture == "nl-BE" ? "6,25" : "6.25"), expected);
+        await Assert.That(text).Contains($"Rate: {expected}");
+        await Assert.That(expected).Contains(decimals is null ? "21" : (culture == "nl-BE" ? "6,25" : "6.25"));
     }
 
-    [Fact]
-    public void Percent_WithoutCulture_IsInvariant()
+    [Test]
+    public async Task Percent_WithoutCulture_IsInvariant()
     {
-        Assert.Contains("Rate: 21 %", RenderAscii("Rate: {{ rate | percent }}", """{ "rate": 0.21 }"""));
+        await Assert.That(RenderAscii("Rate: {{ rate | percent }}", """{ "rate": 0.21 }""")).Contains("Rate: 21 %");
     }
 
-    [Theory]
-    [InlineData("""{ "reference": null }""")]
-    [InlineData("""{ }""")]
-    public void Default_ReplacesAMissingOrNullValue(string record)
+    [Test]
+    [Arguments("""{ "reference": null }""")]
+    [Arguments("""{ }""")]
+    public async Task Default_ReplacesAMissingOrNullValue(string record)
     {
-        Assert.Contains("Reference: -", RenderAscii("Reference: {{ reference | default:\"-\" }}", record));
+        await Assert.That(RenderAscii("Reference: {{ reference | default:\"-\" }}", record)).Contains("Reference: -");
     }
 
-    [Fact]
-    public void Default_ReplacesAnEmptyText()
+    [Test]
+    public async Task Default_ReplacesAnEmptyText()
     {
-        Assert.Contains("Reference: -", RenderAscii("Reference: {{ reference | default:\"-\" }}", """{ "reference": "" }"""));
+        await Assert.That(RenderAscii("Reference: {{ reference | default:\"-\" }}", """{ "reference": "" }""")).Contains("Reference: -");
     }
 
-    [Fact]
-    public void Default_KeepsAPresentValue()
+    [Test]
+    public async Task Default_KeepsAPresentValue()
     {
-        Assert.Contains("Reference: R-7", RenderAscii("Reference: {{ reference | default:\"-\" }}", """{ "reference": "R-7" }"""));
+        await Assert.That(RenderAscii("Reference: {{ reference | default:\"-\" }}", """{ "reference": "R-7" }""")).Contains("Reference: R-7");
     }
 
-    [Fact]
-    public void FormattingFilter_OnAMissingValue_FailsNamingTheField()
+    [Test]
+    public async Task FormattingFilter_OnAMissingValue_FailsNamingTheField()
     {
         var template = DocumentTemplate.Parse("Intro\n\nTotal: {{ total | number:2 }}\n", new TemplateOptions { Name = "doc.md" });
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { other = 1 }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { other = 1 }));
 
-        Assert.Contains("total", exception.Message);
-        Assert.Contains("'doc.md' at line 3", exception.Message);
+        await Assert.That(exception.Message).Contains("total");
+        await Assert.That(exception.Message).Contains("'doc.md' at line 3");
     }
 
-    [Theory]
-    [InlineData("number:2", """{ "total": "abc" }""", "Filter 'number'")]
-    [InlineData("currency:EUR", """{ "total": true }""", "Filter 'currency'")]
-    [InlineData("percent", """{ "total": { "a": 1 } }""", "Filter 'percent'")]
-    [InlineData("date", """{ "total": 20260210 }""", "Filter 'date'")]
-    [InlineData("date", """{ "total": "10/02/2026" }""", "Filter 'date'")]
-    public void Filter_OnAValueOfTheWrongType_FailsNamingTheFilterFieldAndLine(string filter, string record, string expected)
+    [Test]
+    [Arguments("number:2", """{ "total": "abc" }""", "Filter 'number'")]
+    [Arguments("currency:EUR", """{ "total": true }""", "Filter 'currency'")]
+    [Arguments("percent", """{ "total": { "a": 1 } }""", "Filter 'percent'")]
+    [Arguments("date", """{ "total": 20260210 }""", "Filter 'date'")]
+    [Arguments("date", """{ "total": "10/02/2026" }""", "Filter 'date'")]
+    public async Task Filter_OnAValueOfTheWrongType_FailsNamingTheFilterFieldAndLine(string filter, string record, string expected)
     {
         var template = DocumentTemplate.Parse($"Intro\n\nTotal: {{{{ total | {filter} }}}}\n", new TemplateOptions { Name = "doc.md" });
         using var json = JsonDocument.Parse(record);
 
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(json.RootElement));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(json.RootElement));
 
-        Assert.Contains(expected, exception.Message);
-        Assert.Contains("field 'total'", exception.Message);
-        Assert.Contains("'doc.md' at line 3", exception.Message);
-        Assert.Contains("record 1", exception.Message);
+        await Assert.That(exception.Message).Contains(expected);
+        await Assert.That(exception.Message).Contains("field 'total'");
+        await Assert.That(exception.Message).Contains("'doc.md' at line 3");
+        await Assert.That(exception.Message).Contains("record 1");
     }
 
-    [Fact]
-    public void UnknownFilter_FailsAtParseTime_NamingTheFilterAndLine()
+    [Test]
+    public async Task UnknownFilter_FailsAtParseTime_NamingTheFilterAndLine()
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse("Intro\n\nTotal: {{ total | money }}\n", new TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("Intro\n\nTotal: {{ total | money }}\n", new TemplateOptions { Name = "doc.md" }));
 
-        Assert.Contains("money", exception.Message);
-        Assert.Contains("line 3", exception.Message);
-        Assert.Equal(3, exception.Line);
+        await Assert.That(exception.Message).Contains("money");
+        await Assert.That(exception.Message).Contains("line 3");
+        await Assert.That(exception.Line).IsEqualTo(3);
     }
 
-    [Theory]
-    [InlineData("currency")]
-    [InlineData("currency:EURO")]
-    [InlineData("number:x")]
-    [InlineData("number:-1")]
-    [InlineData("percent:16")]
-    [InlineData("default")]
-    [InlineData("")]
-    public void InvalidFilterArgument_FailsAtParseTime(string filter)
+    [Test]
+    [Arguments("currency")]
+    [Arguments("currency:EURO")]
+    [Arguments("number:x")]
+    [Arguments("number:-1")]
+    [Arguments("percent:16")]
+    [Arguments("default")]
+    [Arguments("")]
+    public async Task InvalidFilterArgument_FailsAtParseTime(string filter)
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse($"Total: {{{{ total | {filter} }}}}", new TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse($"Total: {{{{ total | {filter} }}}}", new TemplateOptions { Name = "doc.md" }));
 
-        Assert.Contains("line 1", exception.Message);
+        await Assert.That(exception.Message).Contains("line 1");
     }
 
-    [Fact]
-    public void Filters_WorkInTableCellsAndTheDocumentTitle()
+    [Test]
+    public async Task Filters_WorkInTableCellsAndTheDocumentTitle()
     {
         const string template = """
             ---
@@ -277,35 +274,35 @@ public sealed class TemplateFormattingTests
         });
 
         using var pdf = PdfDocument.Open(bytes);
-        Assert.Equal("Invoice 1,234.50", pdf.Information.Title);
-        Assert.Contains("7.00", Words(pdf));
+        await Assert.That(pdf.Information.Title).IsEqualTo("Invoice 1,234.50");
+        await Assert.That(Words(pdf)).Contains("7.00");
     }
 
-    [Fact]
-    public void NoCultureDeclared_NumberUsesTheInvariantCulture()
+    [Test]
+    public async Task NoCultureDeclared_NumberUsesTheInvariantCulture()
     {
         var template = DocumentTemplate.Parse("Total: {{ total | number:2 }}");
 
-        Assert.Same(CultureInfo.InvariantCulture, template.Culture);
-        Assert.Contains("Total: 19.00", Text(template.Render(new { total = 19 })));
+        await Assert.That(template.Culture).IsSameReferenceAs(CultureInfo.InvariantCulture);
+        await Assert.That(Text(template.Render(new { total = 19 }))).Contains("Total: 19.00");
     }
 
-    [Fact]
-    public void NoCultureDeclared_RawValuesPrintAsBefore()
+    [Test]
+    public async Task NoCultureDeclared_RawValuesPrintAsBefore()
     {
         var text = RenderAscii("Price {{ price }} on {{ date }}", """{ "price": 19.00, "date": "2026-02-10" }""");
 
-        Assert.Contains("Price 19.00 on 2026-02-10", text);
+        await Assert.That(text).Contains("Price 19.00 on 2026-02-10");
     }
 
-    [Fact]
-    public void FrontMatterCulture_IsUsed()
+    [Test]
+    public async Task FrontMatterCulture_IsUsed()
     {
-        Assert.Contains("Total: 1.234,50", RenderLato("nl-BE", "Total: {{ total | number:2 }}", """{ "total": 1234.5 }"""));
+        await Assert.That(RenderLato("nl-BE", "Total: {{ total | number:2 }}", """{ "total": 1234.5 }""")).Contains("Total: 1.234,50");
     }
 
-    [Fact]
-    public void SettingsCulture_OverridesTheFrontMatterCulture()
+    [Test]
+    public async Task SettingsCulture_OverridesTheFrontMatterCulture()
     {
         var template = LatoTemplate("nl-BE", "Date: {{ issueDate | date:d MMMM yyyy }} Total: {{ total | currency:EUR }}");
         var record = new { issueDate = "2026-02-10", total = 1234.5m };
@@ -313,12 +310,12 @@ public sealed class TemplateFormattingTests
         var dutch = Text(template.Render(record));
         var french = Text(template.Render(record, new RenderSettings { Culture = CultureInfo.GetCultureInfo("fr-BE") }));
 
-        Assert.Contains("Date: 10 februari 2026 Total: € 1.234,50", dutch);
-        Assert.Contains("Date: 10 février 2026 Total: 1 234,50 €", french);
+        await Assert.That(dutch).Contains("Date: 10 februari 2026 Total: € 1.234,50");
+        await Assert.That(french).Contains("Date: 10 février 2026 Total: 1 234,50 €");
     }
 
-    [Fact]
-    public void Currency_WithACustomisedCulture_DoesNotLeakIntoLaterRendersWithTheStockCulture()
+    [Test]
+    public async Task Currency_WithACustomisedCulture_DoesNotLeakIntoLaterRendersWithTheStockCulture()
     {
         var template = DocumentTemplate.Parse("Total: {{ total | currency:USD }}");
         var record = new { total = 5m };
@@ -330,36 +327,35 @@ public sealed class TemplateFormattingTests
         var stock = Text(template.Render(record, new RenderSettings { Culture = CultureInfo.GetCultureInfo("en-US") }));
         var customisedAgain = Text(template.Render(record, new RenderSettings { Culture = custom }));
 
-        Assert.Contains("Total: USD$5", customised);
-        Assert.Contains("Total: $5.00", stock);
-        Assert.Contains("Total: USD$5", customisedAgain);
-        Assert.DoesNotContain("USD$5.", customisedAgain);
+        await Assert.That(customised).Contains("Total: USD$5");
+        await Assert.That(stock).Contains("Total: $5.00");
+        await Assert.That(customisedAgain).Contains("Total: USD$5");
+        await Assert.That(customisedAgain).DoesNotContain("USD$5.");
     }
 
-    [Fact]
-    public void SettingsCulture_AppliesToATemplateWithoutCulture()
+    [Test]
+    public async Task SettingsCulture_AppliesToATemplateWithoutCulture()
     {
         var template = DocumentTemplate.Parse("Total: {{ total | number:2 }}");
 
         var text = Text(template.Render(new { total = 1234.5m }, new RenderSettings { Culture = CultureInfo.GetCultureInfo("en-GB") }));
 
-        Assert.Contains("Total: 1,234.50", text);
+        await Assert.That(text).Contains("Total: 1,234.50");
     }
 
-    [Theory]
-    [InlineData("culture: xx-NOPE")]
-    [InlineData("culture: \"\"")]
-    public void UnknownCulture_FailsAtParseTime(string line)
+    [Test]
+    [Arguments("culture: xx-NOPE")]
+    [Arguments("culture: \"\"")]
+    public async Task UnknownCulture_FailsAtParseTime(string line)
     {
-        var exception = Assert.Throws<DocumentTemplateException>(
-            () => DocumentTemplate.Parse($"---\n{line}\n---\n\nHello", new TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse($"---\n{line}\n---\n\nHello", new TemplateOptions { Name = "doc.md" }));
 
-        Assert.Contains("culture", exception.Message);
-        Assert.Contains("line 2", exception.Message);
+        await Assert.That(exception.Message).Contains("culture");
+        await Assert.That(exception.Message).Contains("line 2");
     }
 
-    [Fact]
-    public void TotalsBlock_HeaderFalseBordersNone_HasNoHeaderRowAndNoBorders()
+    [Test]
+    public async Task TotalsBlock_HeaderFalseBordersNone_HasNoHeaderRowAndNoBorders()
     {
         const string template = """
             :::table rowsFrom=totals header=false borders=none widths="4 3"
@@ -377,18 +373,18 @@ public sealed class TemplateFormattingTests
 
         var layout = Layout(template, record);
 
-        var page = Assert.Single(layout.Pages);
-        Assert.Empty(page.Items.OfType<LineItem>());
-        Assert.Empty(page.Items.OfType<RectangleItem>());
+        var page = await Assert.That(layout.Pages).HasSingleItem();
+        await Assert.That(page.Items.OfType<LineItem>()).IsEmpty();
+        await Assert.That(page.Items.OfType<RectangleItem>()).IsEmpty();
         var texts = page.Items.OfType<TextRun>().Where(run => run.Color != RgbColor.Gray).Select(run => run.Text);
-        Assert.Equal(["Subtotal", "100.00", "VAT", "21.00", "Total", "121.00"], texts);
+        await Assert.That(texts).IsEquivalentTo(["Subtotal", "100.00", "VAT", "21.00", "Total", "121.00"], CollectionOrdering.Matching);
 
         var words = Words(DocumentTemplate.Parse(template).Render(record));
-        Assert.Equal(["Subtotal", "100.00", "VAT", "21.00", "Total", "121.00"], words[..6]);
+        await Assert.That(words[..6]).IsEquivalentTo(["Subtotal", "100.00", "VAT", "21.00", "Total", "121.00"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Table_BordersRows_DrawsRulesBetweenRowsWithoutCellBoxes()
+    [Test]
+    public async Task Table_BordersRows_DrawsRulesBetweenRowsWithoutCellBoxes()
     {
         const string template = """
             :::table rowsFrom=rows borders=rows
@@ -400,14 +396,14 @@ public sealed class TemplateFormattingTests
 
         var layout = Layout(template, Record("""{ "rows": [ { "a": "1", "b": "2" }, { "a": "3", "b": "4" } ] }"""));
 
-        var items = Assert.Single(layout.Pages).Items;
-        Assert.DoesNotContain(items.OfType<RectangleItem>(), rect => rect.Stroke is not null);
-        Assert.Equal(4, items.OfType<LineItem>().Count()); // above the header, under the header and under each row
-        Assert.Contains(items.OfType<TextRun>(), run => run.Text == "A" && run.Color == RgbColor.White);
+        var items = (await Assert.That(layout.Pages).HasSingleItem()).Items;
+        await Assert.That(items.OfType<RectangleItem>()).DoesNotContain(rect => rect.Stroke is not null);
+        await Assert.That(items.OfType<LineItem>().Count()).IsEqualTo(4); // above the header, under the header and under each row
+        await Assert.That(items.OfType<TextRun>()).Contains(run => run.Text == "A" && run.Color == RgbColor.White);
     }
 
-    [Fact]
-    public void Table_DefaultBorders_IsAGrid()
+    [Test]
+    public async Task Table_DefaultBorders_IsAGrid()
     {
         const string template = """
             :::table rowsFrom=rows
@@ -419,27 +415,27 @@ public sealed class TemplateFormattingTests
 
         var layout = Layout(template, Record("""{ "rows": [ { "a": "1", "b": "2" } ] }"""));
 
-        var items = Assert.Single(layout.Pages).Items;
-        Assert.Equal(4, items.OfType<RectangleItem>().Count(rect => rect.Stroke is not null));
-        Assert.Empty(items.OfType<LineItem>());
+        var items = (await Assert.That(layout.Pages).HasSingleItem()).Items;
+        await Assert.That(items.OfType<RectangleItem>().Count(rect => rect.Stroke is not null)).IsEqualTo(4);
+        await Assert.That(items.OfType<LineItem>()).IsEmpty();
     }
 
-    [Fact]
-    public void Table_HeaderFalse_ParsesIntoTheModel_AndColumnHeadersAreOptional()
+    [Test]
+    public async Task Table_HeaderFalse_ParsesIntoTheModel_AndColumnHeadersAreOptional()
     {
         var bound = Bind(
             ":::table rowsFrom=rows header=false borders=rows\n|  |\n|---:|\n| {{ a }} |\n:::\n",
             Record("""{ "rows": [ { "a": "1" } ] }"""));
 
-        var table = Assert.Single(bound.Spec.Blocks);
-        Assert.False(table.HeaderRow);
-        Assert.Equal("rows", table.Borders);
+        var table = await Assert.That(bound.Spec.Blocks).HasSingleItem();
+        await Assert.That(table.HeaderRow).IsFalse();
+        await Assert.That(table.Borders).IsEqualTo("rows");
     }
 
-    [Theory]
-    [InlineData("header=maybe")]
-    [InlineData("borders=dotted")]
-    public void Table_InvalidOption_Fails(string option)
+    [Test]
+    [Arguments("header=maybe")]
+    [Arguments("borders=dotted")]
+    public async Task Table_InvalidOption_Fails(string option)
     {
         var template = $":::table rowsFrom=rows {option}\n| A |\n|---|\n| {{{{ a }}}} |\n:::\n";
 
@@ -447,22 +443,22 @@ public sealed class TemplateFormattingTests
             .Render(new { rows = new[] { new { a = "1" } } }));
 
         Assert.NotNull(exception);
-        Assert.Contains("line 1", exception.Message);
+        await Assert.That(exception.Message).Contains("line 1");
     }
 
-    [Fact]
-    public void Table_WithHeaderRow_RequiresColumnHeaders()
+    [Test]
+    public async Task Table_WithHeaderRow_RequiresColumnHeaders()
     {
         var template = ":::table rowsFrom=rows\n|  |\n|---:|\n| {{ a }} |\n:::\n";
 
         var exception = Catch(() => DocumentTemplate.Parse(template).Render(new { rows = new[] { new { a = "1" } } }));
 
         Assert.NotNull(exception);
-        Assert.Contains("header", exception.Message, StringComparison.OrdinalIgnoreCase);
+        await Assert.That(exception.Message).Contains("header", StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void DutchPageNumbering_ReadsPaginaXVanY()
+    [Test]
+    public async Task DutchPageNumbering_ReadsPaginaXVanY()
     {
         const string template = """
             ---
@@ -480,34 +476,34 @@ public sealed class TemplateFormattingTests
 
         using var pdf = PdfDocument.Open(DocumentTemplate.Parse(template).Render(new { }));
 
-        Assert.Equal(2, pdf.NumberOfPages);
-        Assert.Contains("Pagina 1 van 2", string.Join(' ', pdf.GetPage(1).GetWords().Select(word => word.Text)));
-        Assert.Contains("Pagina 2 van 2", string.Join(' ', pdf.GetPage(2).GetWords().Select(word => word.Text)));
+        await Assert.That(pdf.NumberOfPages).IsEqualTo(2);
+        await Assert.That(string.Join(' ', pdf.GetPage(1).GetWords().Select(word => word.Text))).Contains("Pagina 1 van 2");
+        await Assert.That(string.Join(' ', pdf.GetPage(2).GetWords().Select(word => word.Text))).Contains("Pagina 2 van 2");
     }
 
-    [Fact]
-    public void PageNumbering_DefaultsToPageSlashPages()
+    [Test]
+    public async Task PageNumbering_DefaultsToPageSlashPages()
     {
         using var pdf = PdfDocument.Open(DocumentTemplate.Parse("One").Render(new { }));
 
-        Assert.Contains("1 / 1", string.Join(' ', pdf.GetPage(1).GetWords().Select(word => word.Text)));
+        await Assert.That(string.Join(' ', pdf.GetPage(1).GetWords().Select(word => word.Text))).Contains("1 / 1");
     }
 
-    [Fact]
-    public void PageNumbering_EmptyText_HidesThePageNumber()
+    [Test]
+    public async Task PageNumbering_EmptyText_HidesThePageNumber()
     {
         var document = Layout("---\ntheme:\n  pageNumberText: \"\"\n---\n\nOne", Record("{}"));
 
-        Assert.DoesNotContain(document.Pages[0].Items.OfType<TextRun>(), run => run.Text.Contains('/', StringComparison.Ordinal));
+        await Assert.That(document.Pages[0].Items.OfType<TextRun>()).DoesNotContain(run => run.Text.Contains('/', StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData("Page {page} of {pages}", 2, 5, "Page 2 of 5")]
-    [InlineData("{page}", 3, 4, "3")]
-    [InlineData("Total {pages}", 1, 4, "Total 4")]
-    public void FormatPageNumber_ReplacesBothTokens(string text, int page, int pages, string expected)
+    [Test]
+    [Arguments("Page {page} of {pages}", 2, 5, "Page 2 of 5")]
+    [Arguments("{page}", 3, 4, "3")]
+    [Arguments("Total {pages}", 1, 4, "Total 4")]
+    public async Task FormatPageNumber_ReplacesBothTokens(string text, int page, int pages, string expected)
     {
-        Assert.Equal(expected, LayoutEngine.FormatPageNumber(text, page, pages));
+        await Assert.That(LayoutEngine.FormatPageNumber(text, page, pages)).IsEqualTo(expected);
     }
 
     private static string RenderAscii(string body, string record)
@@ -536,7 +532,18 @@ public sealed class TemplateFormattingTests
         return document.RootElement.Clone();
     }
 
-    private static Exception? Catch(Action action) => Xunit.Record.Exception(action);
+    private static Exception? Catch(Action action)
+    {
+        try
+        {
+            action();
+            return null;
+        }
+        catch (Exception e)
+        {
+            return e;
+        }
+    }
 
     private static BoundDocument Bind(string template, JsonElement record)
     {

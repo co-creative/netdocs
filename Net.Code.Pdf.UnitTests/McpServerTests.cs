@@ -23,7 +23,7 @@ public sealed class McpServerTests
 
     // ---- protocol ----
 
-    [Fact]
+    [Test]
     public async Task Initialize_ThenToolsList_ListsEveryToolWithAnInputSchema()
     {
         using var scope = new TempDirectory();
@@ -31,16 +31,16 @@ public sealed class McpServerTests
 
         var tools = (await client.RequestAsync("tools/list")).GetProperty("tools").EnumerateArray().ToList();
 
-        Assert.Equal(ToolNames, tools.Select(tool => tool.GetProperty("name").GetString()));
-        Assert.All(tools, tool =>
+        await Assert.That(tools.Select(tool => tool.GetProperty("name").GetString()!)).IsEquivalentTo(ToolNames, CollectionOrdering.Matching);
+        foreach (var tool in tools)
         {
-            Assert.Equal("object", tool.GetProperty("inputSchema").GetProperty("type").GetString());
-            Assert.False(string.IsNullOrWhiteSpace(tool.GetProperty("description").GetString()));
-        });
-        Assert.Equal("netpdf", client.ServerInfo.GetProperty("name").GetString());
+            await Assert.That(tool.GetProperty("inputSchema").GetProperty("type").GetString()).IsEqualTo("object");
+            await Assert.That(string.IsNullOrWhiteSpace(tool.GetProperty("description").GetString())).IsFalse();
+        }
+        await Assert.That(client.ServerInfo.GetProperty("name").GetString()).IsEqualTo("netpdf");
     }
 
-    [Fact]
+    [Test]
     public async Task ToolsCall_ValidateText_WithAMisspelledFilter_ReturnsTheErrorWithItsRangeAndASafeFix()
     {
         using var scope = new TempDirectory();
@@ -48,18 +48,18 @@ public sealed class McpServerTests
 
         var (json, isError) = await client.CallAsync("validate", new JsonObject { ["template"] = "Total: {{ total | currncy:EUR }}\n" });
 
-        Assert.False(isError);
-        Assert.False(json["valid"]!.GetValue<bool>());
-        var diagnostic = Assert.Single(json["diagnostics"]!.AsArray())!;
-        Assert.Equal("error", diagnostic["severity"]!.GetValue<string>());
-        Assert.Equal(1, diagnostic["range"]!["line"]!.GetValue<int>());
-        Assert.Equal(19, diagnostic["range"]!["column"]!.GetValue<int>());
-        var fix = Assert.Single(diagnostic["fixes"]!.AsArray())!;
-        Assert.True(fix["safe"]!.GetValue<bool>());
-        Assert.Equal("currency", fix["edits"]![0]!["newText"]!.GetValue<string>());
+        await Assert.That(isError).IsFalse();
+        await Assert.That(json["valid"]!.GetValue<bool>()).IsFalse();
+        var diagnostic = (await Assert.That(json["diagnostics"]!.AsArray()).HasSingleItem())!;
+        await Assert.That(diagnostic["severity"]!.GetValue<string>()).IsEqualTo("error");
+        await Assert.That(diagnostic["range"]!["line"]!.GetValue<int>()).IsEqualTo(1);
+        await Assert.That(diagnostic["range"]!["column"]!.GetValue<int>()).IsEqualTo(19);
+        var fix = (await Assert.That(diagnostic["fixes"]!.AsArray()).HasSingleItem())!;
+        await Assert.That(fix["safe"]!.GetValue<bool>()).IsTrue();
+        await Assert.That(fix["edits"]![0]!["newText"]!.GetValue<string>()).IsEqualTo("currency");
     }
 
-    [Fact]
+    [Test]
     public async Task ToolsCall_PathOutsideTheRoot_FailsStatingSo()
     {
         using var scope = new TempDirectory();
@@ -69,11 +69,11 @@ public sealed class McpServerTests
 
         var (json, isError) = await client.CallAsync("validate", new JsonObject { ["templatePath"] = "../secret.md" });
 
-        Assert.True(isError);
-        Assert.Contains("outside the root", json["error"]!.GetValue<string>(), StringComparison.Ordinal);
+        await Assert.That(isError).IsTrue();
+        await Assert.That(json["error"]!.GetValue<string>()).Contains("outside the root", StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Test]
     public async Task ToolsCall_RenderWithoutAllowWrite_FailsStatingWritingIsDisabled_AndWritesNothing()
     {
         using var scope = new TempDirectory();
@@ -86,12 +86,12 @@ public sealed class McpServerTests
             ["output"] = "quote.pdf",
         });
 
-        Assert.True(isError);
-        Assert.Contains("Writing is disabled", json["error"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(scope.Path));
+        await Assert.That(isError).IsTrue();
+        await Assert.That(json["error"]!.GetValue<string>()).Contains("Writing is disabled", StringComparison.Ordinal);
+        await Assert.That(Directory.EnumerateFileSystemEntries(scope.Path)).IsEmpty();
     }
 
-    [Fact]
+    [Test]
     public async Task ToolsCall_UnknownTool_IsAProtocolError()
     {
         using var scope = new TempDirectory();
@@ -99,30 +99,33 @@ public sealed class McpServerTests
 
         var error = await client.RequestErrorAsync("tools/call", new JsonObject { ["name"] = "approve", ["arguments"] = new JsonObject() });
 
-        Assert.Contains("Unknown tool 'approve'", error.GetProperty("message").GetString(), StringComparison.Ordinal);
+        await Assert.That(error.GetProperty("message").GetString()).Contains("Unknown tool 'approve'", StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Test]
     public async Task PromptsList_ListsAuthorTemplate_WhoseTextNamesTheToolsInTheOrderOfTheLoop()
     {
         using var scope = new TempDirectory();
         await using var client = await McpTestClient.StartAsync(scope.Path);
 
         var prompts = (await client.RequestAsync("prompts/list")).GetProperty("prompts").EnumerateArray().ToList();
-        Assert.Equal("author-template", Assert.Single(prompts).GetProperty("name").GetString());
+        await Assert.That((await Assert.That(prompts).HasSingleItem()).GetProperty("name").GetString()).IsEqualTo("author-template");
 
         var prompt = await client.RequestAsync("prompts/get", new JsonObject { ["name"] = "author-template" });
         var text = prompt.GetProperty("messages")[0].GetProperty("content").GetProperty("text").GetString()!;
         var positions = new[] { "`schema`", "`validate`", "`fix`", "`check`", "`snapshot`" }
             .Select(tool => text.IndexOf(tool, StringComparison.Ordinal))
             .ToList();
-        Assert.All(positions, position => Assert.True(position >= 0, text));
-        Assert.Equal(positions.Order(), positions);
-        Assert.Contains("cases: true", text, StringComparison.Ordinal);
-        Assert.Contains("--approve", text, StringComparison.Ordinal);
+        foreach (var position in positions)
+        {
+            await Assert.That(position >= 0).IsTrue().Because(text);
+        }
+        await Assert.That(positions).IsEquivalentTo(positions.Order(), CollectionOrdering.Matching);
+        await Assert.That(text).Contains("cases: true", StringComparison.Ordinal);
+        await Assert.That(text).Contains("--approve", StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Test]
     public async Task Resources_ListTheFormatChecksAndLayoutReport_ReadFromTheDocs()
     {
         using var scope = new TempDirectory();
@@ -131,37 +134,35 @@ public sealed class McpServerTests
         var uris = (await client.RequestAsync("resources/list")).GetProperty("resources").EnumerateArray()
             .Select(resource => resource.GetProperty("uri").GetString())
             .ToList();
-        Assert.Equal(["netpdf://docs/template-format", "netpdf://docs/checks", "netpdf://docs/layout-report"], uris);
+        await Assert.That(uris).IsEquivalentTo(new string?[] { "netpdf://docs/template-format", "netpdf://docs/checks", "netpdf://docs/layout-report" }, CollectionOrdering.Matching);
 
         async Task<string> Read(string uri) => (await client.RequestAsync("resources/read", new JsonObject { ["uri"] = uri }))
             .GetProperty("contents")[0].GetProperty("text").GetString()!;
         var docs = Path.Combine(RepositoryRoot(), "docs", "templating");
-        Assert.Equal(
-            File.ReadAllText(Path.Combine(docs, "template-format.md")).ReplaceLineEndings("\n"),
-            (await Read("netpdf://docs/template-format")).ReplaceLineEndings("\n"));
+        await Assert.That((await Read("netpdf://docs/template-format")).ReplaceLineEndings("\n")).IsEqualTo(File.ReadAllText(Path.Combine(docs, "template-format.md")).ReplaceLineEndings("\n"));
         var checks = await Read("netpdf://docs/checks");
-        Assert.StartsWith("## Checks\n", checks, StringComparison.Ordinal);
-        Assert.Contains("checks:", checks, StringComparison.Ordinal);
-        Assert.DoesNotContain("\n## ", checks, StringComparison.Ordinal);
-        Assert.StartsWith("# ", await Read("netpdf://docs/layout-report"), StringComparison.Ordinal);
+        await Assert.That(checks).StartsWith("## Checks\n", StringComparison.Ordinal);
+        await Assert.That(checks).Contains("checks:", StringComparison.Ordinal);
+        await Assert.That(checks).DoesNotContain("\n## ", StringComparison.Ordinal);
+        await Assert.That(await Read("netpdf://docs/layout-report")).StartsWith("# ", StringComparison.Ordinal);
     }
 
     // ---- confinement ----
 
-    [Fact]
-    public void Root_Resolve_RefusesDotDotEscapesAndAbsolutePathsOutside_AndAcceptsPathsInside()
+    [Test]
+    public async Task Root_Resolve_RefusesDotDotEscapesAndAbsolutePathsOutside_AndAcceptsPathsInside()
     {
         using var scope = new TempDirectory();
         var root = new McpRoot(Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName);
 
-        Assert.Equal(Path.Combine(root.FullPath, "a", "b.md"), root.Resolve(Path.Combine("a", "..", "a", "b.md"), "templatePath"));
-        Assert.Throws<McpPathException>(() => root.Resolve(Path.Combine("..", "..", "secrets", "template.md"), "templatePath"));
-        Assert.Throws<McpPathException>(() => root.Resolve(Path.Combine(scope.Path, "other.md"), "templatePath"));
-        Assert.Throws<McpPathException>(() => root.Resolve(Path.Combine(scope.Path, "root-sibling", "x.md"), "templatePath"));
+        await Assert.That(root.Resolve(Path.Combine("a", "..", "a", "b.md"), "templatePath")).IsEqualTo(Path.Combine(root.FullPath, "a", "b.md"));
+        Assert.ThrowsExactly<McpPathException>(() => root.Resolve(Path.Combine("..", "..", "secrets", "template.md"), "templatePath"));
+        Assert.ThrowsExactly<McpPathException>(() => root.Resolve(Path.Combine(scope.Path, "other.md"), "templatePath"));
+        Assert.ThrowsExactly<McpPathException>(() => root.Resolve(Path.Combine(scope.Path, "root-sibling", "x.md"), "templatePath"));
     }
 
-    [Fact]
-    public void Root_Resolve_RefusesASymbolicLinkPointingOutside()
+    [Test]
+    public async Task Root_Resolve_RefusesASymbolicLinkPointingOutside()
     {
         using var scope = new TempDirectory();
         var outside = Directory.CreateDirectory(Path.Combine(scope.Path, "outside")).FullName;
@@ -179,30 +180,30 @@ public sealed class McpServerTests
         var root = new McpRoot(rootPath);
         var tools = new NetPdfTools(root, allowWrite: false);
 
-        Assert.Throws<McpPathException>(() => root.Resolve(Path.Combine("link", "secret.md"), "templatePath"));
+        Assert.ThrowsExactly<McpPathException>(() => root.Resolve(Path.Combine("link", "secret.md"), "templatePath"));
         var outcome = tools.Call("validate", Arguments(new JsonObject { ["templatePath"] = "link/secret.md" }), CancellationToken.None);
-        Assert.True(outcome.IsError);
-        Assert.Contains("outside the root", outcome.Json, StringComparison.Ordinal);
+        await Assert.That(outcome.IsError).IsTrue();
+        await Assert.That(outcome.Json).Contains("outside the root", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ConfinedFileSystem_ReadOnly_RefusesEveryWrite_AndHidesFilesOutsideTheRoot()
+    [Test]
+    public async Task ConfinedFileSystem_ReadOnly_RefusesEveryWrite_AndHidesFilesOutsideTheRoot()
     {
         using var scope = new TempDirectory();
         var rootPath = Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName;
         File.WriteAllText(Path.Combine(scope.Path, "outside.txt"), "x");
         var fileSystem = new ConfinedFileSystem(new McpRoot(rootPath), allowWrite: false);
 
-        Assert.False(fileSystem.FileExists(Path.Combine("..", "outside.txt")));
-        Assert.Throws<McpPathException>(() => fileSystem.OpenRead(Path.Combine("..", "outside.txt")));
-        Assert.Throws<UnauthorizedAccessException>(() => fileSystem.OpenWrite("new.txt"));
-        Assert.Throws<UnauthorizedAccessException>(() => fileSystem.CreateDirectory("folder"));
-        Assert.Throws<UnauthorizedAccessException>(() => fileSystem.DeleteFile("new.txt"));
-        Assert.Empty(Directory.EnumerateFileSystemEntries(rootPath));
+        await Assert.That(fileSystem.FileExists(Path.Combine("..", "outside.txt"))).IsFalse();
+        Assert.ThrowsExactly<McpPathException>(() => fileSystem.OpenRead(Path.Combine("..", "outside.txt")));
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => fileSystem.OpenWrite("new.txt"));
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => fileSystem.CreateDirectory("folder"));
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => fileSystem.DeleteFile("new.txt"));
+        await Assert.That(Directory.EnumerateFileSystemEntries(rootPath)).IsEmpty();
     }
 
-    [Fact]
-    public void Assets_OutsideTheRoot_AreRefused()
+    [Test]
+    public async Task Assets_OutsideTheRoot_AreRefused()
     {
         using var scope = new TempDirectory();
         var rootPath = Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName;
@@ -210,16 +211,16 @@ public sealed class McpServerTests
 
         var outcome = tools.Call("validate", Arguments(new JsonObject { ["template"] = "# Quote\n", ["assets"] = ".." }), CancellationToken.None);
 
-        Assert.True(outcome.IsError);
-        Assert.Contains("outside the root", outcome.Json, StringComparison.Ordinal);
+        await Assert.That(outcome.IsError).IsTrue();
+        await Assert.That(outcome.Json).Contains("outside the root", StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("relative image")]
-    [InlineData("absolute image")]
-    [InlineData("image from the data")]
-    [InlineData("font")]
-    public void TemplateAssets_OutsideTheRoot_AreRefused(string kind)
+    [Test]
+    [Arguments("relative image")]
+    [Arguments("absolute image")]
+    [Arguments("image from the data")]
+    [Arguments("font")]
+    public async Task TemplateAssets_OutsideTheRoot_AreRefused(string kind)
     {
         using var scope = new TempDirectory();
         var outside = Directory.CreateDirectory(Path.Combine(scope.Path, "outside")).FullName;
@@ -242,12 +243,12 @@ public sealed class McpServerTests
         var outcome = tools.Call("layout", Arguments(Layout(template, record)), CancellationToken.None);
         var inside = tools.Call("layout", Arguments(Layout("![](logo.png)\n", new JsonObject())), CancellationToken.None);
 
-        Assert.True(outcome.IsError, outcome.Json);
-        Assert.False(inside.IsError, inside.Json);
+        await Assert.That(outcome.IsError).IsTrue().Because(outcome.Json);
+        await Assert.That(inside.IsError).IsFalse().Because(inside.Json);
     }
 
-    [Fact]
-    public void Render_WithAllowWrite_WritesThePdf_AndOverwritesOnlyWithForce()
+    [Test]
+    public async Task Render_WithAllowWrite_WritesThePdf_AndOverwritesOnlyWithForce()
     {
         using var scope = new TempDirectory();
         var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: true);
@@ -260,21 +261,21 @@ public sealed class McpServerTests
         };
 
         var first = tools.Call("render", Arguments(Render(force: false)), CancellationToken.None);
-        Assert.False(first.IsError, first.Json);
+        await Assert.That(first.IsError).IsFalse().Because(first.Json);
         var pdf = Path.Combine(scope.Path, "out", "quote.pdf");
-        Assert.True(File.Exists(pdf));
-        Assert.Contains("quote.pdf", JsonNode.Parse(first.Json)!["files"]![0]!.GetValue<string>(), StringComparison.Ordinal);
+        await Assert.That(File.Exists(pdf)).IsTrue();
+        await Assert.That(JsonNode.Parse(first.Json)!["files"]![0]!.GetValue<string>()).Contains("quote.pdf", StringComparison.Ordinal);
 
         var again = tools.Call("render", Arguments(Render(force: false)), CancellationToken.None);
-        Assert.True(again.IsError);
-        Assert.Contains("already exists", again.Json, StringComparison.Ordinal);
-        Assert.Contains("force: true", again.Json, StringComparison.Ordinal);
+        await Assert.That(again.IsError).IsTrue();
+        await Assert.That(again.Json).Contains("already exists", StringComparison.Ordinal);
+        await Assert.That(again.Json).Contains("force: true", StringComparison.Ordinal);
 
-        Assert.False(tools.Call("render", Arguments(Render(force: true)), CancellationToken.None).IsError);
+        await Assert.That(tools.Call("render", Arguments(Render(force: true)), CancellationToken.None).IsError).IsFalse();
     }
 
-    [Fact]
-    public void Render_OutputOutsideTheRoot_IsRefused()
+    [Test]
+    public async Task Render_OutputOutsideTheRoot_IsRefused()
     {
         using var scope = new TempDirectory();
         var rootPath = Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName;
@@ -287,15 +288,15 @@ public sealed class McpServerTests
             ["output"] = "../quote.pdf",
         }), CancellationToken.None);
 
-        Assert.True(outcome.IsError);
-        Assert.Contains("outside the root", outcome.Json, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(scope.Path, "quote.pdf")));
+        await Assert.That(outcome.IsError).IsTrue();
+        await Assert.That(outcome.Json).Contains("outside the root", StringComparison.Ordinal);
+        await Assert.That(File.Exists(Path.Combine(scope.Path, "quote.pdf"))).IsFalse();
     }
 
     // ---- tools ----
 
-    [Fact]
-    public void Snapshot_ComparesInMemory_ReturnsStatesAndReceivedSvgs_AndWritesNothing()
+    [Test]
+    public async Task Snapshot_ComparesInMemory_ReturnsStatesAndReceivedSvgs_AndWritesNothing()
     {
         using var scope = new TempDirectory();
         var template = Path.Combine(scope.Path, "quote.md");
@@ -303,7 +304,7 @@ public sealed class McpServerTests
         File.WriteAllText(template, "# Quote {{ number }}\n");
         File.WriteAllText(data, """[{ "number": "Q-1" }]""");
         var approved = Path.Combine(scope.Path, "approved");
-        Assert.Equal(0, RunCli("template", "snapshot", "--template", template, "--data", data, "--approved", approved, "--approve").ExitCode);
+        await Assert.That(RunCli("template", "snapshot", "--template", template, "--data", data, "--approved", approved, "--approve").ExitCode).IsEqualTo(0);
         File.WriteAllText(template, "# Offer {{ number }}\n");
         var before = Listing(scope.Path);
         var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: true);
@@ -315,18 +316,18 @@ public sealed class McpServerTests
             ["approved"] = "approved",
         }), CancellationToken.None);
 
-        Assert.False(outcome.IsError, outcome.Json);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
         var json = JsonNode.Parse(outcome.Json)!;
-        var page = Assert.Single(json["pages"]!.AsArray())!;
-        Assert.Equal("changed", page["state"]!.GetValue<string>());
-        Assert.Equal("quote.page-1.svg", page["file"]!.GetValue<string>());
-        Assert.StartsWith("<svg", page["received"]!.GetValue<string>().TrimStart(), StringComparison.Ordinal);
-        Assert.Equal(1, json["summary"]!["changed"]!.GetValue<int>());
-        Assert.Equal(before, Listing(scope.Path));
+        var page = (await Assert.That(json["pages"]!.AsArray()).HasSingleItem())!;
+        await Assert.That(page["state"]!.GetValue<string>()).IsEqualTo("changed");
+        await Assert.That(page["file"]!.GetValue<string>()).IsEqualTo("quote.page-1.svg");
+        await Assert.That(page["received"]!.GetValue<string>().TrimStart()).StartsWith("<svg", StringComparison.Ordinal);
+        await Assert.That(json["summary"]!["changed"]!.GetValue<int>()).IsEqualTo(1);
+        await Assert.That(Listing(scope.Path)).IsEqualTo(before);
     }
 
-    [Fact]
-    public void Fix_ReturnsTheFixedText_AndLeavesTheFileAlone()
+    [Test]
+    public async Task Fix_ReturnsTheFixedText_AndLeavesTheFileAlone()
     {
         using var scope = new TempDirectory();
         var path = Path.Combine(scope.Path, "quote.md");
@@ -336,33 +337,33 @@ public sealed class McpServerTests
 
         var outcome = tools.Call("fix", Arguments(new JsonObject { ["templatePath"] = "quote.md" }), CancellationToken.None);
 
-        Assert.False(outcome.IsError, outcome.Json);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
         var json = JsonNode.Parse(outcome.Json)!;
-        Assert.True(json["changed"]!.GetValue<bool>());
-        Assert.True(json["valid"]!.GetValue<bool>());
-        Assert.Contains("{{ customer.name }}", json["text"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Contains("currency:EUR", json["text"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Equal(2, json["applied"]!.AsArray().Count);
-        Assert.Equal(original, File.ReadAllText(path));
+        await Assert.That(json["changed"]!.GetValue<bool>()).IsTrue();
+        await Assert.That(json["valid"]!.GetValue<bool>()).IsTrue();
+        await Assert.That(json["text"]!.GetValue<string>()).Contains("{{ customer.name }}", StringComparison.Ordinal);
+        await Assert.That(json["text"]!.GetValue<string>()).Contains("currency:EUR", StringComparison.Ordinal);
+        await Assert.That(json["applied"]!.AsArray().Count).IsEqualTo(2);
+        await Assert.That(File.ReadAllText(path)).IsEqualTo(original);
     }
 
-    [Fact]
-    public void TemplateError_IsAToolResultWithTheDiagnostics()
+    [Test]
+    public async Task TemplateError_IsAToolResultWithTheDiagnostics()
     {
         using var scope = new TempDirectory();
         var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: false);
 
         var outcome = tools.Call("schema", Arguments(new JsonObject { ["template"] = "Total: {{ total | currncy:EUR }}\n" }), CancellationToken.None);
 
-        Assert.True(outcome.IsError);
+        await Assert.That(outcome.IsError).IsTrue();
         var json = JsonNode.Parse(outcome.Json)!;
-        Assert.False(string.IsNullOrWhiteSpace(json["error"]!.GetValue<string>()));
-        var diagnostic = Assert.Single(json["diagnostics"]!.AsArray())!;
-        Assert.Equal("currency", diagnostic["fixes"]![0]!["edits"]![0]!["newText"]!.GetValue<string>());
+        await Assert.That(string.IsNullOrWhiteSpace(json["error"]!.GetValue<string>())).IsFalse();
+        var diagnostic = (await Assert.That(json["diagnostics"]!.AsArray()).HasSingleItem())!;
+        await Assert.That(diagnostic["fixes"]![0]!["edits"]![0]!["newText"]!.GetValue<string>()).IsEqualTo("currency");
     }
 
-    [Fact]
-    public void MissingTemplate_AndWrongArgumentTypes_AreToolErrors()
+    [Test]
+    public async Task MissingTemplate_AndWrongArgumentTypes_AreToolErrors()
     {
         using var scope = new TempDirectory();
         var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: false);
@@ -370,29 +371,29 @@ public sealed class McpServerTests
         var missing = tools.Call("validate", Arguments([]), CancellationToken.None);
         var wrongType = tools.Call("schema", Arguments(new JsonObject { ["template"] = "# Q\n", ["record"] = "yes" }), CancellationToken.None);
 
-        Assert.True(missing.IsError);
-        Assert.Contains("templatePath", missing.Json, StringComparison.Ordinal);
-        Assert.True(wrongType.IsError);
-        Assert.Contains("'record' must be true or false", wrongType.Json, StringComparison.Ordinal);
+        await Assert.That(missing.IsError).IsTrue();
+        await Assert.That(missing.Json).Contains("templatePath", StringComparison.Ordinal);
+        await Assert.That(wrongType.IsError).IsTrue();
+        await Assert.That(wrongType.Json).Contains("'record' must be true or false", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Explain_ReturnsTheOutline()
+    [Test]
+    public async Task Explain_ReturnsTheOutline()
     {
         using var scope = new TempDirectory();
         var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: false);
 
         var outcome = tools.Call("explain", Arguments(new JsonObject { ["template"] = "# Quote\n\nTotal due\n---\n" }), CancellationToken.None);
 
-        Assert.False(outcome.IsError, outcome.Json);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
         var json = JsonNode.Parse(outcome.Json)!;
-        Assert.Equal("template.md", json["template"]!.GetValue<string>());
-        Assert.NotEmpty(json["outline"]!.AsArray());
-        Assert.Contains(json["warnings"]!.AsArray(), warning => warning!["code"]!.GetValue<string>() == "SETEXT_HEADING");
+        await Assert.That(json["template"]!.GetValue<string>()).IsEqualTo("template.md");
+        await Assert.That(json["outline"]!.AsArray()).IsNotEmpty();
+        await Assert.That(json["warnings"]!.AsArray()).Contains(warning => warning!["code"]!.GetValue<string>() == "SETEXT_HEADING");
     }
 
-    [Fact]
-    public void Explain_TemplateTextWithABrand_ResolvesItInTheRoot_AndListsTheEffectiveLook()
+    [Test]
+    public async Task Explain_TemplateTextWithABrand_ResolvesItInTheRoot_AndListsTheEffectiveLook()
     {
         using var scope = new TempDirectory();
         File.WriteAllText(Path.Combine(scope.Path, "acme.yml"), "theme:\n  accentColor: \"#C8102E\"\n");
@@ -400,17 +401,17 @@ public sealed class McpServerTests
 
         var outcome = tools.Call("explain", Arguments(new JsonObject { ["template"] = "---\nbrand: acme.yml\n---\n# Quote\n" }), CancellationToken.None);
 
-        Assert.False(outcome.IsError, outcome.Json);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
         var json = JsonNode.Parse(outcome.Json)!;
-        Assert.Equal("acme.yml", json["brand"]!.GetValue<string>());
-        Assert.Contains(json["effective"]!.AsArray(), value =>
+        await Assert.That(json["brand"]!.GetValue<string>()).IsEqualTo("acme.yml");
+        await Assert.That(json["effective"]!.AsArray()).Contains(value =>
             value!["key"]!.GetValue<string>() == "theme.accentColor" &&
             value["value"]!.GetValue<string>() == "#C8102E" &&
             value["source"]!.GetValue<string>() == "brand acme.yml");
     }
 
-    [Fact]
-    public void Validate_BrandOutsideTheRoot_IsNotRead()
+    [Test]
+    public async Task Validate_BrandOutsideTheRoot_IsNotRead()
     {
         using var scope = new TempDirectory();
         var rootPath = Directory.CreateDirectory(Path.Combine(scope.Path, "root")).FullName;
@@ -419,12 +420,12 @@ public sealed class McpServerTests
 
         var outcome = tools.Call("validate", Arguments(new JsonObject { ["template"] = "---\nbrand: ../acme.yml\n---\n# Quote\n" }), CancellationToken.None);
 
-        Assert.Contains("'../acme.yml'", outcome.Json, StringComparison.Ordinal);
-        Assert.Contains("\"valid\": false", outcome.Json, StringComparison.Ordinal);
+        await Assert.That(outcome.Json).Contains("'../acme.yml'", StringComparison.Ordinal);
+        await Assert.That(outcome.Json).Contains("\"valid\": false", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Complete_AtAFilterPosition_OffersTheFilters_AndSnippetsListsTheCatalogue()
+    [Test]
+    public async Task Complete_AtAFilterPosition_OffersTheFilters_AndSnippetsListsTheCatalogue()
     {
         using var scope = new TempDirectory();
         var tools = new NetPdfTools(new McpRoot(scope.Path), allowWrite: false);
@@ -432,15 +433,15 @@ public sealed class McpServerTests
         var outcome = tools.Call("complete", Arguments(new JsonObject { ["template"] = "Total: {{ total | }}\n", ["line"] = 1, ["column"] = 19 }), CancellationToken.None);
         var snippets = tools.Call("snippets", Arguments([]), CancellationToken.None);
 
-        Assert.False(outcome.IsError, outcome.Json);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
         var labels = JsonNode.Parse(outcome.Json)!["completions"]!.AsArray().Select(item => item!["label"]!.GetValue<string>()).ToList();
-        Assert.Contains("currency", labels);
-        Assert.Equal(18, JsonNode.Parse(outcome.Json)!["offset"]!.GetValue<int>());
-        Assert.NotEmpty(JsonNode.Parse(snippets.Json)!["snippets"]!.AsArray());
+        await Assert.That(labels).Contains("currency");
+        await Assert.That(JsonNode.Parse(outcome.Json)!["offset"]!.GetValue<int>()).IsEqualTo(18);
+        await Assert.That(JsonNode.Parse(snippets.Json)!["snippets"]!.AsArray()).IsNotEmpty();
     }
 
-    [Fact]
-    public void Complete_TakesSampleDataFromDataPath()
+    [Test]
+    public async Task Complete_TakesSampleDataFromDataPath()
     {
         using var scope = new TempDirectory();
         File.WriteAllText(Path.Combine(scope.Path, "sample.json"), """[{ "customer": { "name": "Ada" } }]""");
@@ -449,14 +450,14 @@ public sealed class McpServerTests
         var outcome = tools.Call("complete", Arguments(new JsonObject { ["template"] = "Dear {{ cus\n", ["line"] = 1, ["column"] = 12, ["dataPath"] = "sample.json" }), CancellationToken.None);
         var outside = tools.Call("complete", Arguments(new JsonObject { ["template"] = "{{ \n", ["offset"] = 3, ["dataPath"] = "../sample.json" }), CancellationToken.None);
 
-        Assert.False(outcome.IsError, outcome.Json);
-        Assert.Contains(JsonNode.Parse(outcome.Json)!["completions"]!.AsArray(), item => item!["label"]!.GetValue<string>().StartsWith("customer", StringComparison.Ordinal));
-        Assert.True(outside.IsError);
-        Assert.Contains("outside the root", outside.Json, StringComparison.Ordinal);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
+        await Assert.That(JsonNode.Parse(outcome.Json)!["completions"]!.AsArray()).Contains(item => item!["label"]!.GetValue<string>().StartsWith("customer", StringComparison.Ordinal));
+        await Assert.That(outside.IsError).IsTrue();
+        await Assert.That(outside.Json).Contains("outside the root", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Complete_InABrandFile_OffersTheLookKeysOnly()
+    [Test]
+    public async Task Complete_InABrandFile_OffersTheLookKeysOnly()
     {
         using var scope = new TempDirectory();
         File.WriteAllText(Path.Combine(scope.Path, "brand.yml"), "");
@@ -465,44 +466,44 @@ public sealed class McpServerTests
         var outcome = tools.Call("complete", Arguments(new JsonObject { ["templatePath"] = "brand.yml", ["offset"] = 0 }), CancellationToken.None);
         var withData = tools.Call("complete", Arguments(new JsonObject { ["templatePath"] = "brand.yml", ["offset"] = 0, ["data"] = "[]" }), CancellationToken.None);
 
-        Assert.False(outcome.IsError, outcome.Json);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
         var labels = JsonNode.Parse(outcome.Json)!["completions"]!.AsArray().Select(item => item!["label"]!.GetValue<string>()).ToList();
-        Assert.Contains("theme", labels);
-        Assert.Contains("locked", labels);
-        Assert.DoesNotContain("data", labels);
-        Assert.DoesNotContain("checks", labels);
-        Assert.True(withData.IsError);
+        await Assert.That(labels).Contains("theme");
+        await Assert.That(labels).Contains("locked");
+        await Assert.That(labels).DoesNotContain("data");
+        await Assert.That(labels).DoesNotContain("checks");
+        await Assert.That(withData.IsError).IsTrue();
     }
 
     // ---- contract: the same JSON as the CLI ----
 
-    [Fact]
-    public void Validate_EqualsTheCliJson()
+    [Test]
+    public async Task Validate_EqualsTheCliJson()
     {
         var (tools, template, data) = InvoiceExample();
 
         var outcome = tools.Call("validate", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json" }), CancellationToken.None);
         var cli = RunCli("template", "validate", "--template", template, "--data", data, "--format", "json");
 
-        Assert.False(outcome.IsError, outcome.Json);
-        Assert.Equal(cli.Output, outcome.Json);
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
+        await Assert.That(outcome.Json).IsEqualTo(cli.Output);
     }
 
-    [Fact]
-    public void CheckCases_EqualsTheCliJson()
+    [Test]
+    public async Task CheckCases_EqualsTheCliJson()
     {
         var (tools, template, _) = InvoiceExample();
 
         var outcome = tools.Call("check", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["cases"] = true }), CancellationToken.None);
         var cli = RunCli("template", "check", "--template", template, "--cases", "--format", "json");
 
-        Assert.False(outcome.IsError, outcome.Json);
-        Assert.Equal(cli.Output, outcome.Json);
-        Assert.NotEmpty(JsonNode.Parse(outcome.Json)!["records"]!.AsArray());
+        await Assert.That(outcome.IsError).IsFalse().Because(outcome.Json);
+        await Assert.That(outcome.Json).IsEqualTo(cli.Output);
+        await Assert.That(JsonNode.Parse(outcome.Json)!["records"]!.AsArray()).IsNotEmpty();
     }
 
-    [Fact]
-    public void Layout_EqualsTheCliJson_AndFiltersPagesAndEvents()
+    [Test]
+    public async Task Layout_EqualsTheCliJson_AndFiltersPagesAndEvents()
     {
         var (tools, template, data) = InvoiceExample();
 
@@ -511,15 +512,15 @@ public sealed class McpServerTests
         var eventsOnly = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["eventsOnly"] = true }), CancellationToken.None);
         var noPages = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["pages"] = new JsonArray(99) }), CancellationToken.None);
 
-        Assert.Equal(cli.Output, outcome.Json);
+        await Assert.That(outcome.Json).IsEqualTo(cli.Output);
         Assert.Null(JsonNode.Parse(eventsOnly.Json)!["pages"]);
         Assert.NotNull(JsonNode.Parse(eventsOnly.Json)!["events"]);
-        Assert.Empty(JsonNode.Parse(noPages.Json)!["pages"]!.AsArray());
-        Assert.Empty(JsonNode.Parse(noPages.Json)!["events"]!.AsArray());
+        await Assert.That(JsonNode.Parse(noPages.Json)!["pages"]!.AsArray()).IsEmpty();
+        await Assert.That(JsonNode.Parse(noPages.Json)!["events"]!.AsArray()).IsEmpty();
     }
 
-    [Fact]
-    public void SchemaAndCases_EqualTheCliOutput()
+    [Test]
+    public async Task SchemaAndCases_EqualTheCliOutput()
     {
         var (tools, template, data) = InvoiceExample();
         using var scope = new TempDirectory();
@@ -528,19 +529,19 @@ public sealed class McpServerTests
         var schema = tools.Call("schema", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md" }), CancellationToken.None);
         var cases = tools.Call("cases", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["samplePath"] = "data/invoices.single.json", ["many"] = 5 }), CancellationToken.None);
         var cliSchema = RunCli("template", "schema", "--template", template);
-        Assert.Equal(0, RunCli("template", "cases", "--template", template, "--sample", Path.Combine(Path.GetDirectoryName(data)!, "invoices.single.json"), "--many", "5", "--output", casesFile).ExitCode);
+        await Assert.That(RunCli("template", "cases", "--template", template, "--sample", Path.Combine(Path.GetDirectoryName(data)!, "invoices.single.json"), "--many", "5", "--output", casesFile).ExitCode).IsEqualTo(0);
 
-        Assert.Equal(cliSchema.Output, schema.Json);
-        Assert.Equal(File.ReadAllText(casesFile), cases.Json);
+        await Assert.That(schema.Json).IsEqualTo(cliSchema.Output);
+        await Assert.That(cases.Json).IsEqualTo(File.ReadAllText(casesFile));
     }
 
     // ---- the process ----
 
-    [Fact]
+    [Test]
     public async Task Process_NetpdfMcp_AnswersEveryLineOnStdout_AndLogsOnStderr()
     {
         var dll = Path.Combine(RepositoryRoot(), "Net.Code.Pdf", "bin", Configuration(), "net11.0", "netpdf.dll");
-        Assert.True(File.Exists(dll), $"Build the CLI first: {dll}");
+        await Assert.That(File.Exists(dll)).IsTrue().Because($"Build the CLI first: {dll}");
         using var scope = new TempDirectory();
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
@@ -557,7 +558,7 @@ public sealed class McpServerTests
         }
 
         using var process = Process.Start(start)!;
-        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current!.Execution.CancellationToken);
         string[] requests =
         [
             """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""",
@@ -574,37 +575,37 @@ public sealed class McpServerTests
 
         process.StandardInput.Close();
         var lines = new List<string>();
-        while (await process.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken) is { } line)
+        while (await process.StandardOutput.ReadLineAsync(TestContext.Current!.Execution.CancellationToken) is { } line)
         {
             lines.Add(line);
         }
 
-        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(0, process.ExitCode);
+        await Assert.That(process.ExitCode).IsEqualTo(0);
         var responses = lines.Select(line => JsonDocument.Parse(line).RootElement.Clone()).ToDictionary(response => response.GetProperty("id").GetInt32());
-        Assert.Equal([1, 2, 3, 4, 5], responses.Keys.Order());
-        Assert.Equal(ToolNames.Length, responses[2].GetProperty("result").GetProperty("tools").GetArrayLength());
-        Assert.False(responses[3].GetProperty("result").GetProperty("isError").GetBoolean());
-        Assert.Contains("currency", responses[3].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
-        Assert.True(responses[4].GetProperty("result").GetProperty("isError").GetBoolean());
-        Assert.Contains("outside the root", responses[4].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
-        Assert.True(responses[5].GetProperty("result").GetProperty("isError").GetBoolean());
-        Assert.Contains("Writing is disabled", responses[5].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
-        Assert.Contains("read-only", await stderr, StringComparison.Ordinal);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(scope.Path));
+        await Assert.That(responses.Keys.Order()).IsEquivalentTo([1, 2, 3, 4, 5], CollectionOrdering.Matching);
+        await Assert.That(responses[2].GetProperty("result").GetProperty("tools").GetArrayLength()).IsEqualTo(ToolNames.Length);
+        await Assert.That(responses[3].GetProperty("result").GetProperty("isError").GetBoolean()).IsFalse();
+        await Assert.That(responses[3].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()).Contains("currency", StringComparison.Ordinal);
+        await Assert.That(responses[4].GetProperty("result").GetProperty("isError").GetBoolean()).IsTrue();
+        await Assert.That(responses[4].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()).Contains("outside the root", StringComparison.Ordinal);
+        await Assert.That(responses[5].GetProperty("result").GetProperty("isError").GetBoolean()).IsTrue();
+        await Assert.That(responses[5].GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()).Contains("Writing is disabled", StringComparison.Ordinal);
+        await Assert.That(await stderr).Contains("read-only", StringComparison.Ordinal);
+        await Assert.That(Directory.EnumerateFileSystemEntries(scope.Path)).IsEmpty();
     }
 
-    [Fact]
+    [Test]
     public async Task Command_RootThatIsNotADirectory_FailsWithExitCodeOne()
     {
         using var scope = new TempDirectory();
         var error = new StringWriter();
 
-        var exitCode = await new McpCommand(error).RunAsync(Path.Combine(scope.Path, "missing"), allowWrite: false, TestContext.Current.CancellationToken);
+        var exitCode = await new McpCommand(error).RunAsync(Path.Combine(scope.Path, "missing"), allowWrite: false, TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(1, exitCode);
-        Assert.Contains("--root", error.ToString(), StringComparison.Ordinal);
+        await Assert.That(exitCode).IsEqualTo(1);
+        await Assert.That(error.ToString()).Contains("--root", StringComparison.Ordinal);
     }
 
     // ---- helpers ----
@@ -699,14 +700,14 @@ public sealed class McpServerTests
         public async Task<JsonElement> RequestAsync(string method, JsonObject? parameters = null)
         {
             var response = await ExchangeAsync(method, parameters);
-            Assert.True(response.TryGetProperty("result", out var result), response.ToString());
+            await Assert.That(response.TryGetProperty("result", out var result)).IsTrue().Because(response.ToString());
             return result.Clone();
         }
 
         public async Task<JsonElement> RequestErrorAsync(string method, JsonObject? parameters = null)
         {
             var response = await ExchangeAsync(method, parameters);
-            Assert.True(response.TryGetProperty("error", out var error), response.ToString());
+            await Assert.That(response.TryGetProperty("error", out var error)).IsTrue().Because(response.ToString());
             return error.Clone();
         }
 
@@ -727,7 +728,7 @@ public sealed class McpServerTests
             }
 
             await SendAsync(request);
-            var cancellationToken = TestContext.Current.CancellationToken;
+            var cancellationToken = TestContext.Current!.Execution.CancellationToken;
             while (await _reader.ReadLineAsync(cancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(60), cancellationToken) is { } line)
             {
                 var message = JsonDocument.Parse(line).RootElement;

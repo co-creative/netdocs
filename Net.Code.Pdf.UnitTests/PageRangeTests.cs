@@ -4,11 +4,11 @@ namespace Net.Code.Pdf.UnitTests;
 
 public class PageRangeTests
 {
-    [Fact]
-    public void Length_ComputesInclusivePageCount()
+    [Test]
+    public async Task Length_ComputesInclusivePageCount()
     {
         var range = new PageRange(4, 7);
 
-        Assert.Equal(4, range.Length);
+        await Assert.That(range.Length).IsEqualTo(4);
     }
 }

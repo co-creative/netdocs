@@ -8,8 +8,8 @@ public sealed class BrandFileCommandTests
 {
     private const string Brand = "theme:\n  fontSize: 10\n  accentColor: \"#C8102E\"\n";
 
-    [Fact]
-    public void ExplainEffective_ListsEveryLookKeyWithItsSource_BeforeTheOutline()
+    [Test]
+    public async Task ExplainEffective_ListsEveryLookKeyWithItsSource_BeforeTheOutline()
     {
         using var scope = new TempDirectory();
         Write(scope, Path.Combine("brand", "acme.yml"), Brand);
@@ -17,34 +17,34 @@ public sealed class BrandFileCommandTests
 
         var run = Run("template", "explain", "--template", template, "--effective");
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Empty(run.Error);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Error).IsEmpty();
         var lines = run.Output.ReplaceLineEndings("\n").Split('\n');
-        Assert.Equal("Brand: ../brand/acme.yml", lines[0]);
-        Assert.Contains("theme.fontSize = 11 (template)", lines);
-        Assert.Contains("theme.accentColor = #C8102E (brand ../brand/acme.yml)", lines);
-        Assert.Contains("theme.fontName = Helvetica (default)", lines);
-        Assert.Contains("page.marginTopCm = 1.8 (default)", lines);
+        await Assert.That(lines[0]).IsEqualTo("Brand: ../brand/acme.yml");
+        await Assert.That(lines).Contains("theme.fontSize = 11 (template)");
+        await Assert.That(lines).Contains("theme.accentColor = #C8102E (brand ../brand/acme.yml)");
+        await Assert.That(lines).Contains("theme.fontName = Helvetica (default)");
+        await Assert.That(lines).Contains("page.marginTopCm = 1.8 (default)");
         var look = Array.IndexOf(lines, "theme.fontSize = 11 (template)");
         var outline = Array.FindIndex(lines, line => line.StartsWith("6  heading 1", StringComparison.Ordinal));
-        Assert.True(look >= 0 && outline > look, run.Output);
-        Assert.Contains(lines, line => line.StartsWith("- line 4: BRAND_OVERRIDE", StringComparison.Ordinal));
+        await Assert.That(look >= 0 && outline > look).IsTrue().Because(run.Output);
+        await Assert.That(lines).Contains(line => line.StartsWith("- line 4: BRAND_OVERRIDE", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Explain_WithoutEffective_PrintsNoLook()
+    [Test]
+    public async Task Explain_WithoutEffective_PrintsNoLook()
     {
         using var scope = new TempDirectory();
         var template = Write(scope, "quote.md", "# Quote\n");
 
         var run = Run("template", "explain", "--template", template);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.DoesNotContain("Brand:", run.Output, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output).DoesNotContain("Brand:", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Validate_NamesTheBrand_AndPrintsTheOverride()
+    [Test]
+    public async Task Validate_NamesTheBrand_AndPrintsTheOverride()
     {
         using var scope = new TempDirectory();
         Write(scope, "acme.yml", Brand);
@@ -52,13 +52,13 @@ public sealed class BrandFileCommandTests
 
         var run = Run("template", "validate", "--template", template);
 
-        Assert.Equal(0, run.ExitCode);
-        Assert.Contains("Brand: acme.yml", run.Output, StringComparison.Ordinal);
-        Assert.Contains("line 4: BRAND_OVERRIDE", run.Output, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output).Contains("Brand: acme.yml", StringComparison.Ordinal);
+        await Assert.That(run.Output).Contains("line 4: BRAND_OVERRIDE", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Validate_ContentKeyInTheBrand_FailsNamingTheBrandFileAndLine()
+    [Test]
+    public async Task Validate_ContentKeyInTheBrand_FailsNamingTheBrandFileAndLine()
     {
         using var scope = new TempDirectory();
         Write(scope, "acme.yml", "theme:\n  fontSize: 10\ndata:\n  name: string\n");
@@ -66,12 +66,12 @@ public sealed class BrandFileCommandTests
 
         var run = Run("template", "validate", "--template", template);
 
-        Assert.Equal(1, run.ExitCode);
-        Assert.Contains("in brand file 'acme.yml' at line 3", run.Error, StringComparison.Ordinal);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains("in brand file 'acme.yml' at line 3", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ValidateJson_InvalidBrandValue_IsMarkedOnTheBrandLine()
+    [Test]
+    public async Task ValidateJson_InvalidBrandValue_IsMarkedOnTheBrandLine()
     {
         using var scope = new TempDirectory();
         Write(scope, "acme.yml", "theme:\n  accentColor: red\n");
@@ -79,15 +79,15 @@ public sealed class BrandFileCommandTests
 
         var run = Run("template", "validate", "--template", template, "--format", "json");
 
-        Assert.Equal(1, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
         var diagnostic = System.Text.Json.Nodes.JsonNode.Parse(run.Output)!["diagnostics"]!.AsArray().Single()!;
-        Assert.Equal(3, diagnostic["range"]!["line"]!.GetValue<int>());
-        Assert.Contains("from brand file 'acme.yml' at line 2", diagnostic["message"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Empty(diagnostic["fixes"]!.AsArray());
+        await Assert.That(diagnostic["range"]!["line"]!.GetValue<int>()).IsEqualTo(3);
+        await Assert.That(diagnostic["message"]!.GetValue<string>()).Contains("from brand file 'acme.yml' at line 2", StringComparison.Ordinal);
+        await Assert.That(diagnostic["fixes"]!.AsArray()).IsEmpty();
     }
 
-    [Fact]
-    public void ValidateConformance_StandardFontFromTheBrand_IsMarkedOnTheBrandLine()
+    [Test]
+    public async Task ValidateConformance_StandardFontFromTheBrand_IsMarkedOnTheBrandLine()
     {
         using var scope = new TempDirectory();
         Write(scope, "acme.yml", "theme:\n  fontName: Helvetica\n");
@@ -95,14 +95,14 @@ public sealed class BrandFileCommandTests
 
         var run = Run("template", "validate", "--template", template, "--conformance", "pdfa-2b", "--format", "json");
 
-        Assert.Equal(1, run.ExitCode);
+        await Assert.That(run.ExitCode).IsEqualTo(1);
         var diagnostic = System.Text.Json.Nodes.JsonNode.Parse(run.Output)!["diagnostics"]!.AsArray().First()!;
-        Assert.Equal(3, diagnostic["range"]!["line"]!.GetValue<int>());
-        Assert.Contains("from brand file 'acme.yml' at line 2", diagnostic["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        await Assert.That(diagnostic["range"]!["line"]!.GetValue<int>()).IsEqualTo(3);
+        await Assert.That(diagnostic["message"]!.GetValue<string>()).Contains("from brand file 'acme.yml' at line 2", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Render_UsesTheBrand()
+    [Test]
+    public async Task Render_UsesTheBrand()
     {
         using var scope = new TempDirectory();
         Write(scope, "acme.yml", Brand);
@@ -110,10 +110,10 @@ public sealed class BrandFileCommandTests
         var inline = Write(scope, "inline.md", $"---\n{Brand}---\n# Quote\n");
         var data = Write(scope, "data.json", "[{}]");
 
-        Assert.Equal(0, Run("template", "render", "--template", branded, "--data", data, "--output", Path.Combine(scope.Path, "branded.pdf")).ExitCode);
-        Assert.Equal(0, Run("template", "render", "--template", inline, "--data", data, "--output", Path.Combine(scope.Path, "inline.pdf")).ExitCode);
+        await Assert.That(Run("template", "render", "--template", branded, "--data", data, "--output", Path.Combine(scope.Path, "branded.pdf")).ExitCode).IsEqualTo(0);
+        await Assert.That(Run("template", "render", "--template", inline, "--data", data, "--output", Path.Combine(scope.Path, "inline.pdf")).ExitCode).IsEqualTo(0);
 
-        Assert.Equal(File.ReadAllBytes(Path.Combine(scope.Path, "inline.pdf")), File.ReadAllBytes(Path.Combine(scope.Path, "branded.pdf")));
+        await Assert.That(File.ReadAllBytes(Path.Combine(scope.Path, "branded.pdf"))).IsEquivalentTo(File.ReadAllBytes(Path.Combine(scope.Path, "inline.pdf")), CollectionOrdering.Matching);
     }
 
     private static string Write(TempDirectory scope, string name, string content)

@@ -7,26 +7,26 @@ public sealed class PathValidatorTests
     // A rooted base that has the same shape on every OS; nothing is written there.
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "netpdf-virtual");
 
-    [Fact]
+    [Test]
     public void EnsureInputFilesExist_MissingFile_Throws()
     {
         var fileSystem = new FakePathValidatorFileSystem();
         var missing = V("missing.pdf");
 
-        Assert.Throws<FileNotFoundException>(() => PathValidator.EnsureInputFilesExist([missing], fileSystem));
+        Assert.ThrowsExactly<FileNotFoundException>(() => PathValidator.EnsureInputFilesExist([missing], fileSystem));
     }
 
-    [Fact]
+    [Test]
     public void EnsureOutputPathsWritable_ExistingOutputWithoutForce_Throws()
     {
         var fileSystem = new FakePathValidatorFileSystem();
         var output = V("out.pdf");
         fileSystem.SeedFile(output);
 
-        Assert.Throws<IOException>(() => PathValidator.EnsureOutputPathsWritable([output], force: false, fileSystem));
+        Assert.ThrowsExactly<IOException>(() => PathValidator.EnsureOutputPathsWritable([output], force: false, fileSystem));
     }
 
-    [Fact]
+    [Test]
     public void EnsureOutputPathsWritable_ExistingOutputWithForce_Allows()
     {
         var fileSystem = new FakePathValidatorFileSystem();
@@ -36,24 +36,22 @@ public sealed class PathValidatorTests
         PathValidator.EnsureOutputPathsWritable([output], force: true, fileSystem);
     }
 
-    [Fact]
+    [Test]
     public void EnsureOutputPathsWritable_DisallowedInputPath_Throws()
     {
         var fileSystem = new FakePathValidatorFileSystem();
         var input = V("input.pdf");
 
-        Assert.Throws<InvalidOperationException>(
-            () => PathValidator.EnsureOutputPathsWritable([input], force: true, fileSystem, [input]));
+        Assert.ThrowsExactly<InvalidOperationException>(() => PathValidator.EnsureOutputPathsWritable([input], force: true, fileSystem, [input]));
     }
 
-    [Fact]
+    [Test]
     public void EnsureOutputPathsWritable_DuplicateOutputPath_Throws()
     {
         var fileSystem = new FakePathValidatorFileSystem();
         var output = V("out.pdf");
 
-        Assert.Throws<ArgumentException>(
-            () => PathValidator.EnsureOutputPathsWritable([output, output], force: true, fileSystem));
+        Assert.ThrowsExactly<ArgumentException>(() => PathValidator.EnsureOutputPathsWritable([output, output], force: true, fileSystem));
     }
 
     private static string V(string fileName) => Path.Combine(Root, fileName);

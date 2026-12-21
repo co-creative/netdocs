@@ -19,10 +19,10 @@ public sealed class PdfRenderingTests
     private static readonly double Left = 1.8 * Cm;
     private static readonly double Right = (21.0 - 1.8) * Cm;
 
-    public static TheoryData<string> Fonts => new() { "Arial", "Lato" };
+    public static IEnumerable<string> Fonts() => ["Arial", "Lato"];
 
-    [Fact]
-    public void AccentedTextWithDeclaredFont_IsEmbeddedAndExtractsUnchanged()
+    [Test]
+    public async Task AccentedTextWithDeclaredFont_IsEmbeddedAndExtractsUnchanged()
     {
         const string text = "Factuur € 1.234,50 café garçon";
         using var scope = new TempDirectory();
@@ -30,15 +30,18 @@ public sealed class PdfRenderingTests
         var output = Render(scope, Template("Lato", text));
 
         var bytes = File.ReadAllBytes(output);
-        Assert.True(bytes.AsSpan().IndexOf("/FontFile2"u8) >= 0, "The TrueType font is not embedded.");
+        await Assert.That(bytes.AsSpan().IndexOf("/FontFile2"u8) >= 0).IsTrue().Because("The TrueType font is not embedded.");
         using var pdf = PdfDocument.Open(output);
         var lines = Lines(pdf.GetPage(1));
-        Assert.Equal(text, string.Concat(lines[0].Select(letter => letter.Value)));
-        Assert.All(lines[0], letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
+        await Assert.That(string.Concat(lines[0].Select(letter => letter.Value))).IsEqualTo(text);
+        foreach (var letter in lines[0])
+        {
+            await Assert.That(letter.FontName).Contains("Lato", StringComparison.Ordinal);
+        }
     }
 
-    [Fact]
-    public void DeclaredFont_WithMoreThan255DistinctCharacters_RendersEveryCharacterInPlace()
+    [Test]
+    public async Task DeclaredFont_WithMoreThan255DistinctCharacters_RendersEveryCharacterInPlace()
     {
         // Simple fonts hold at most 255 codes; a Type 0 font has no such limit, and positions must follow the widths.
         var lato = new TrueTypeFontMetrics(
@@ -48,7 +51,7 @@ public sealed class PdfRenderingTests
             .Select(code => (char)code)
             .Where(character => character != '­' && !@"*_`#<>[]{}|\~&:""'".Contains(character) && lato.CanRender(character))
             .ToArray();
-        Assert.True(characters.Length > 255, $"Only {characters.Length} distinct characters.");
+        await Assert.That(characters.Length > 255).IsTrue().Because($"Only {characters.Length} distinct characters.");
         var words = characters.Chunk(12).Select(chunk => new string(chunk)).ToArray();
         var records = JsonSerializer.Serialize(new[] { new { many = string.Join(' ', words) } });
         using var scope = new TempDirectory();
@@ -57,23 +60,26 @@ public sealed class PdfRenderingTests
         var first = File.ReadAllBytes(output);
         var second = File.ReadAllBytes(Render(scope, Template("Lato", "{{ many }}"), records));
 
-        Assert.Equal(first, second);
+        await Assert.That(second).IsEquivalentTo(first, CollectionOrdering.Matching);
         using var pdf = PdfDocument.Open(output);
         var lines = Lines(pdf.GetPage(1));
-        Assert.Equal(new string(characters), string.Concat(lines.SelectMany(line => line).Where(letter => letter.Value != " ").Select(letter => letter.Value)));
-        Assert.All(lines.SelectMany(line => line), letter => Assert.Contains("Lato", letter.FontName, StringComparison.Ordinal));
+        await Assert.That(string.Concat(lines.SelectMany(line => line).Where(letter => letter.Value != " ").Select(letter => letter.Value))).IsEqualTo(new string(characters));
+        foreach (var letter in lines.SelectMany(line => line))
+        {
+            await Assert.That(letter.FontName).Contains("Lato", StringComparison.Ordinal);
+        }
         foreach (var line in lines)
         {
-            Assert.Equal(Left, line[0].StartBaseLine.X, Tolerance);
+            await Assert.That(line[0].StartBaseLine.X).IsEqualTo(Left).Within(Tolerance);
             for (var i = 1; i < line.Count; i++)
             {
-                Assert.Equal(line[i - 1].EndBaseLine.X, line[i].StartBaseLine.X, Tolerance);
+                await Assert.That(line[i].StartBaseLine.X).IsEqualTo(line[i - 1].EndBaseLine.X).Within(Tolerance);
             }
         }
     }
 
-    [Fact]
-    public void DeclaredFont_WithSixHundredDistinctCharacters_EmbedsTheFaceOnceAndExtractsTheText()
+    [Test]
+    public async Task DeclaredFont_WithSixHundredDistinctCharacters_EmbedsTheFaceOnceAndExtractsTheText()
     {
         var lato = new TrueTypeFontMetrics(
             File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")),
@@ -88,22 +94,22 @@ public sealed class PdfRenderingTests
             .Take(600)
             .Select(code => (char)code)
             .ToArray();
-        Assert.Equal(600, characters.Length);
+        await Assert.That(characters.Length).IsEqualTo(600);
         var records = JsonSerializer.Serialize(new[] { new { many = string.Join(' ', characters.Chunk(12).Select(chunk => new string(chunk))) } });
         using var scope = new TempDirectory();
 
         var output = Render(scope, Template("Lato", "{{ many }}"), records);
 
         var bytes = File.ReadAllBytes(output);
-        Assert.Equal(1, Count(bytes, "/FontFile2"u8));
-        Assert.Equal(1, Count(bytes, "/Subtype /Type0"u8));
+        await Assert.That(Count(bytes, "/FontFile2"u8)).IsEqualTo(1);
+        await Assert.That(Count(bytes, "/Subtype /Type0"u8)).IsEqualTo(1);
         using var pdf = PdfDocument.Open(output);
         var letters = pdf.GetPages().SelectMany(BodyLetters).Where(letter => letter.Value != " ");
-        Assert.Equal(new string(characters), string.Concat(letters.Select(letter => letter.Value)));
+        await Assert.That(string.Concat(letters.Select(letter => letter.Value))).IsEqualTo(new string(characters));
     }
 
-    [Fact]
-    public void StandardFont_WritesWinAnsiTextThatExtractsUnchanged()
+    [Test]
+    public async Task StandardFont_WritesWinAnsiTextThatExtractsUnchanged()
     {
         const string text = "Café – 12 € “quoted” l'été";
         using var scope = new TempDirectory();
@@ -111,21 +117,24 @@ public sealed class PdfRenderingTests
         var output = Render(scope, Template("Arial", text));
 
         var bytes = File.ReadAllBytes(output);
-        Assert.True(bytes.AsSpan().IndexOf("/BaseFont /Helvetica/Encoding /WinAnsiEncoding"u8) >= 0, "Helvetica is not written with WinAnsi.");
+        await Assert.That(bytes.AsSpan().IndexOf("/BaseFont /Helvetica/Encoding /WinAnsiEncoding"u8) >= 0).IsTrue().Because("Helvetica is not written with WinAnsi.");
         using var pdf = PdfDocument.Open(output);
         var line = Lines(pdf.GetPage(1))[0];
-        Assert.Equal(text, string.Concat(line.Select(letter => letter.Value)));
-        Assert.All(line, letter => Assert.Equal("Helvetica", letter.FontName));
-        Assert.Equal(Left, line[0].StartBaseLine.X, Tolerance);
+        await Assert.That(string.Concat(line.Select(letter => letter.Value))).IsEqualTo(text);
+        foreach (var letter in line)
+        {
+            await Assert.That(letter.FontName).IsEqualTo("Helvetica");
+        }
+        await Assert.That(line[0].StartBaseLine.X).IsEqualTo(Left).Within(Tolerance);
         for (var i = 1; i < line.Count; i++)
         {
-            Assert.Equal(line[i - 1].EndBaseLine.X, line[i].StartBaseLine.X, Tolerance);
+            await Assert.That(line[i].StartBaseLine.X).IsEqualTo(line[i - 1].EndBaseLine.X).Within(Tolerance);
         }
     }
 
-    [Theory]
-    [MemberData(nameof(Fonts))]
-    public void LongParagraph_WrapsWithinTheMargins_WithoutLosingWords(string font)
+    [Test]
+    [MethodDataSource(nameof(Fonts))]
+    public async Task LongParagraph_WrapsWithinTheMargins_WithoutLosingWords(string font)
     {
         var words = Enumerable.Range(1, 250).Select(i => $"word{i}").ToArray();
         using var scope = new TempDirectory();
@@ -134,18 +143,18 @@ public sealed class PdfRenderingTests
 
         using var pdf = PdfDocument.Open(output);
         var body = BodyLetters(pdf.GetPage(1));
-        Assert.True(Lines(pdf.GetPage(1)).Count > 3);
-        Assert.All(body, letter =>
+        await Assert.That(Lines(pdf.GetPage(1)).Count > 3).IsTrue();
+        foreach (var letter in body)
         {
-            Assert.True(letter.StartBaseLine.X >= Left - Tolerance);
-            Assert.True(letter.EndBaseLine.X <= Right + Tolerance);
-        });
-        Assert.Equal(string.Concat(words), string.Concat(body.Where(letter => letter.Value != " ").Select(letter => letter.Value)));
+            await Assert.That(letter.StartBaseLine.X >= Left - Tolerance).IsTrue();
+            await Assert.That(letter.EndBaseLine.X <= Right + Tolerance).IsTrue();
+        }
+        await Assert.That(string.Concat(body.Where(letter => letter.Value != " ").Select(letter => letter.Value))).IsEqualTo(string.Concat(words));
     }
 
-    [Theory]
-    [MemberData(nameof(Fonts))]
-    public void JustifiedParagraph_EndsLinesAtTheRightMargin_AndLeavesTheLastLineUnstretched(string font)
+    [Test]
+    [MethodDataSource(nameof(Fonts))]
+    public async Task JustifiedParagraph_EndsLinesAtTheRightMargin_AndLeavesTheLastLineUnstretched(string font)
     {
         using var scope = new TempDirectory();
         var text = string.Join(' ', Enumerable.Repeat("Justified text fills the line from margin to margin.", 7));
@@ -154,23 +163,23 @@ public sealed class PdfRenderingTests
 
         using var pdf = PdfDocument.Open(output);
         var lines = Lines(pdf.GetPage(1)).ToArray();
-        Assert.True(lines.Length >= 3);
+        await Assert.That(lines.Length >= 3).IsTrue();
         foreach (var line in lines[..^1])
         {
-            Assert.Equal(Left, line[0].StartBaseLine.X, Tolerance);
-            Assert.Equal(Right, line[^1].EndBaseLine.X, Tolerance);
+            await Assert.That(line[0].StartBaseLine.X).IsEqualTo(Left).Within(Tolerance);
+            await Assert.That(line[^1].EndBaseLine.X).IsEqualTo(Right).Within(Tolerance);
         }
 
         var last = lines[^1];
-        Assert.Equal(Left, last[0].StartBaseLine.X, Tolerance);
+        await Assert.That(last[0].StartBaseLine.X).IsEqualTo(Left).Within(Tolerance);
         for (var i = 1; i < last.Count; i++)
         {
-            Assert.Equal(last[i - 1].EndBaseLine.X, last[i].StartBaseLine.X, Tolerance);
+            await Assert.That(last[i].StartBaseLine.X).IsEqualTo(last[i - 1].EndBaseLine.X).Within(Tolerance);
         }
     }
 
-    [Fact]
-    public void Paragraphs_ContinueOnTheNextPage_InOrder()
+    [Test]
+    public async Task Paragraphs_ContinueOnTheNextPage_InOrder()
     {
         using var scope = new TempDirectory();
         var paragraphs = string.Join("\n\n", Enumerable.Range(1, 120).Select(i => $"Paragraph number {i}."));
@@ -178,15 +187,18 @@ public sealed class PdfRenderingTests
         var output = Render(scope, Template("Arial", paragraphs));
 
         using var pdf = PdfDocument.Open(output);
-        Assert.Equal(3, pdf.NumberOfPages);
+        await Assert.That(pdf.NumberOfPages).IsEqualTo(3);
         var text = string.Concat(pdf.GetPages().Select(page => page.Text));
         var positions = Enumerable.Range(1, 120).Select(i => text.IndexOf($"Paragraph number {i}.", StringComparison.Ordinal)).ToArray();
-        Assert.All(positions, position => Assert.True(position >= 0));
-        Assert.Equal(positions.Order(), positions);
+        foreach (var position in positions)
+        {
+            await Assert.That(position >= 0).IsTrue();
+        }
+        await Assert.That(positions).IsEquivalentTo(positions.Order(), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void TableAcrossPages_RepeatsTheHeaderRowOnEveryPage()
+    [Test]
+    public async Task TableAcrossPages_RepeatsTheHeaderRowOnEveryPage()
     {
         using var scope = new TempDirectory();
         var rows = string.Join(",", Enumerable.Range(1, 120).Select(i => $$"""{ "name": "Item {{i}}", "amount": "{{i}},00" }"""));
@@ -194,18 +206,18 @@ public sealed class PdfRenderingTests
         var output = Render(scope, TableTemplate("Arial"), $$"""[{ "items": [{{rows}}] }]""");
 
         using var pdf = PdfDocument.Open(output);
-        Assert.Equal(3, pdf.NumberOfPages);
+        await Assert.That(pdf.NumberOfPages).IsEqualTo(3);
         foreach (var page in pdf.GetPages())
         {
             var topLine = Lines(page)[0];
-            Assert.Equal("Description", string.Concat(topLine.Where(letter => letter.StartBaseLine.X < Left + (8 * Cm)).Select(letter => letter.Value)));
-            Assert.Equal("Amount", string.Concat(topLine.Where(letter => letter.StartBaseLine.X > Left + (8 * Cm)).Select(letter => letter.Value)));
+            await Assert.That(string.Concat(topLine.Where(letter => letter.StartBaseLine.X < Left + (8 * Cm)).Select(letter => letter.Value))).IsEqualTo("Description");
+            await Assert.That(string.Concat(topLine.Where(letter => letter.StartBaseLine.X > Left + (8 * Cm)).Select(letter => letter.Value))).IsEqualTo("Amount");
         }
     }
 
-    [Theory]
-    [MemberData(nameof(Fonts))]
-    public void RightAlignedColumn_PutsEveryValueAtTheRightPaddingEdge(string font)
+    [Test]
+    [MethodDataSource(nameof(Fonts))]
+    public async Task RightAlignedColumn_PutsEveryValueAtTheRightPaddingEdge(string font)
     {
         using var scope = new TempDirectory();
         var output = Render(
@@ -220,26 +232,29 @@ public sealed class PdfRenderingTests
             .Where(letters => letters.Length != 0)
             .ToArray();
 
-        Assert.Equal(["Amount", "1,00", "1.234,50", "7"], amountLines.Select(letters => string.Concat(letters.Select(letter => letter.Value))));
-        Assert.All(amountLines, letters => Assert.Equal(paddingEdge, letters[^1].EndBaseLine.X, Tolerance));
+        await Assert.That(amountLines.Select(letters => string.Concat(letters.Select(letter => letter.Value)))).IsEquivalentTo(["Amount", "1,00", "1.234,50", "7"], CollectionOrdering.Matching);
+        foreach (var letters in amountLines)
+        {
+            await Assert.That(letters[^1].EndBaseLine.X).IsEqualTo(paddingEdge).Within(Tolerance);
+        }
     }
 
-    [Fact]
-    public void ThreePageDocument_ShowsPageXOfYOnEveryPage()
+    [Test]
+    public async Task ThreePageDocument_ShowsPageXOfYOnEveryPage()
     {
         using var scope = new TempDirectory();
         var output = Render(scope, Template("Arial", "one\n\n:::pageBreak\n:::\n\ntwo\n\n:::pageBreak\n:::\n\nthree"));
 
         using var pdf = PdfDocument.Open(output);
-        Assert.Equal(3, pdf.NumberOfPages);
+        await Assert.That(pdf.NumberOfPages).IsEqualTo(3);
         for (var number = 1; number <= 3; number++)
         {
-            Assert.Contains($"{number} / 3", pdf.GetPage(number).Text);
+            await Assert.That(pdf.GetPage(number).Text).Contains($"{number} / 3");
         }
     }
 
-    [Fact]
-    public void Render_WithCreationDate_WritesThatDate()
+    [Test]
+    public async Task Render_WithCreationDate_WritesThatDate()
     {
         var renderer = new Net.Code.Pdf.Templating.Rendering.DocumentTemplateRenderer(
             new Net.Code.Pdf.Templating.IO.TemplateFileSystem(),
@@ -252,7 +267,7 @@ public sealed class PdfRenderingTests
         }, stream);
 
         using var pdf = PdfDocument.Open(stream.ToArray());
-        Assert.Equal("D:20260331100000Z", pdf.Information.CreationDate);
+        await Assert.That(pdf.Information.CreationDate).IsEqualTo("D:20260331100000Z");
     }
 
     private static string Template(string font, string body, string? paragraphAttributes = null)

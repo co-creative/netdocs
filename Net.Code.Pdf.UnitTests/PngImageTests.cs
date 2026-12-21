@@ -20,17 +20,17 @@ public sealed class PngImageTests
     private const int Width = 17;
     private const int Height = 11;
 
-    public static TheoryData<int, bool, byte> GrayscaleVariants => new()
-    {
-        { 1, false, 0 }, { 2, false, 0 }, { 4, false, 0 }, { 1, true, 0 }, { 2, true, 0 }, { 4, true, 0 },
-        { 4, false, 1 }, { 4, false, 2 }, { 4, false, 3 }, { 4, false, 4 }, { 1, true, 3 }, { 2, true, 4 }
-    };
+    public static IEnumerable<(int, bool, byte)> GrayscaleVariants() =>
+    [
+        (1, false, 0), (2, false, 0), (4, false, 0), (1, true, 0), (2, true, 0), (4, true, 0),
+        (4, false, 1), (4, false, 2), (4, false, 3), (4, false, 4), (1, true, 3), (2, true, 4)
+    ];
 
-    public static TheoryData<int> IndexedDepths => new() { 1, 2, 4, 8 };
+    public static IEnumerable<int> IndexedDepths() => [1, 2, 4, 8];
 
-    [Theory]
-    [MemberData(nameof(GrayscaleVariants))]
-    public void Render_LowBitDepthGrayscalePng_RendersItsGrayLevels(int bitDepth, bool interlaced, byte filter)
+    [Test]
+    [MethodDataSource(nameof(GrayscaleVariants))]
+    public async Task Render_LowBitDepthGrayscalePng_RendersItsGrayLevels(int bitDepth, bool interlaced, byte filter)
     {
         var maximum = (1 << bitDepth) - 1;
         var png = TestPng.Build(Width, Height, bitDepth, colorType: 0, (x, y) => Sample(x, y, maximum), interlaced: interlaced, filter: filter);
@@ -38,20 +38,20 @@ public sealed class PngImageTests
 
         var output = RenderImage(scope, png);
 
-        var rgb = ReadImageRgb(output);
+        var rgb = await ReadImageRgb(output);
         for (var y = 0; y < Height; y++)
         {
             for (var x = 0; x < Width; x++)
             {
                 var gray = (byte)(Sample(x, y, maximum) * 255 / maximum);
-                Assert.Equal([gray, gray, gray], rgb.AsSpan(((y * Width) + x) * 3, 3).ToArray());
+                await Assert.That(rgb.AsSpan(((y * Width) + x) * 3, 3).ToArray()).IsEquivalentTo([gray, gray, gray], CollectionOrdering.Matching);
             }
         }
     }
 
-    [Theory]
-    [MemberData(nameof(IndexedDepths))]
-    public void Render_InterlacedIndexedPng_RendersItsPaletteColours(int bitDepth)
+    [Test]
+    [MethodDataSource(nameof(IndexedDepths))]
+    public async Task Render_InterlacedIndexedPng_RendersItsPaletteColours(int bitDepth)
     {
         var maximum = (1 << bitDepth) - 1;
         var palette = Enumerable.Range(0, maximum + 1).SelectMany(i => new[] { (byte)i, (byte)(255 - i), (byte)(i * 3) }).ToArray();
@@ -60,30 +60,30 @@ public sealed class PngImageTests
 
         var output = RenderImage(scope, png);
 
-        var rgb = ReadImageRgb(output);
+        var rgb = await ReadImageRgb(output);
         for (var y = 0; y < Height; y++)
         {
             for (var x = 0; x < Width; x++)
             {
                 var index = Sample(x, y, maximum);
-                Assert.Equal(palette.AsSpan(index * 3, 3).ToArray(), rgb.AsSpan(((y * Width) + x) * 3, 3).ToArray());
+                await Assert.That(rgb.AsSpan(((y * Width) + x) * 3, 3).ToArray()).IsEquivalentTo(palette.AsSpan(index * 3, 3).ToArray(), CollectionOrdering.Matching);
             }
         }
     }
 
-    [Fact]
-    public void Render_OneBitGrayscalePngWithTransparentKey_WritesASoftMask()
+    [Test]
+    public async Task Render_OneBitGrayscalePngWithTransparentKey_WritesASoftMask()
     {
         var png = TestPng.Build(Width, Height, 1, colorType: 0, (x, y) => Sample(x, y, 1), transparency: [0, 1]);
         using var scope = new TempDirectory();
 
         var output = RenderImage(scope, png);
 
-        Assert.True(File.ReadAllBytes(output).AsSpan().IndexOf("/SMask"u8) >= 0, "The transparent gray level has no soft mask.");
+        await Assert.That(File.ReadAllBytes(output).AsSpan().IndexOf("/SMask"u8) >= 0).IsTrue().Because("The transparent gray level has no soft mask.");
     }
 
-    [Fact]
-    public void Validate_OneBitGrayscalePng_IsValidAndRenders()
+    [Test]
+    public async Task Validate_OneBitGrayscalePng_IsValidAndRenders()
     {
         using var scope = new TempDirectory();
         File.WriteAllBytes(Path.Combine(scope.Path, "qr.png"), TestPng.Build(Width, Height, 1, colorType: 0, (x, y) => Sample(x, y, 1)));
@@ -94,14 +94,14 @@ public sealed class PngImageTests
 
         var result = service.Validate(new TemplateValidationOptions(template, templatePath, data.RootElement.Clone()));
         var output = Path.Combine(scope.Path, "output.pdf");
-        service.Render(new RenderOptions(template, templatePath, data.RootElement.Clone(), output, Force: true), TestContext.Current.CancellationToken);
+        service.Render(new RenderOptions(template, templatePath, data.RootElement.Clone(), output, Force: true), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
-        Assert.True(File.Exists(output));
+        await Assert.That(result.IsValid).IsTrue().Because(string.Join(Environment.NewLine, result.Errors));
+        await Assert.That(File.Exists(output)).IsTrue();
     }
 
-    [Fact]
-    public void Render_PngClaimingMoreThanTheMaximumPixels_ThrowsBeforeDecoding()
+    [Test]
+    public async Task Render_PngClaimingMoreThanTheMaximumPixels_ThrowsBeforeDecoding()
     {
         // A file of a few dozen bytes that claims 40000 x 40000 pixels (1.6 gigapixels).
         var png = TestPng.BuildFromScanlines(40000, 40000, 1, colorType: 0, [0, 0]);
@@ -110,17 +110,17 @@ public sealed class PngImageTests
             new TemplateOptions { Name = "doc.md", Assets = new InMemoryAssetProvider([new("huge.png", png)]) });
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var exception = Assert.Throws<DocumentTemplateException>(() => template.Render(new { }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { }));
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.Contains("huge.png", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("40000 x 40000 pixels", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("at most 50000000 pixels", exception.Message, StringComparison.Ordinal);
-        Assert.True(allocated < 10_000_000, $"Rejecting the image allocated {allocated} bytes.");
+        await Assert.That(exception.Message).Contains("huge.png", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("40000 x 40000 pixels", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("at most 50000000 pixels", StringComparison.Ordinal);
+        await Assert.That(allocated < 10_000_000).IsTrue().Because($"Rejecting the image allocated {allocated} bytes.");
     }
 
-    [Fact]
-    public void Validate_PngClaimingMoreThanTheMaximumPixels_ReportsTheImage()
+    [Test]
+    public async Task Validate_PngClaimingMoreThanTheMaximumPixels_ReportsTheImage()
     {
         var png = TestPng.BuildFromScanlines(40000, 40000, 8, colorType: 2, [0, 0]);
         var template = DocumentTemplate.Parse(
@@ -129,13 +129,13 @@ public sealed class PngImageTests
 
         var result = template.Validate([new { }]);
 
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("huge.png", StringComparison.Ordinal) &&
+        await Assert.That(result.IsValid).IsFalse();
+        await Assert.That(result.Errors).Contains(error => error.Contains("huge.png", StringComparison.Ordinal) &&
             error.Contains("at most 50000000 pixels", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Render_SameImageUnderTwoPathsAndTwice_IsEmbeddedOnce()
+    [Test]
+    public async Task Render_SameImageUnderTwoPathsAndTwice_IsEmbeddedOnce()
     {
         var png = TestPng.Build(Width, Height, 8, colorType: 2, (x, y) => x * 10);
         var template = DocumentTemplate.Parse(
@@ -145,8 +145,8 @@ public sealed class PngImageTests
         var bytes = template.Render(new { });
 
         using var pdf = PdfDocument.Open(bytes);
-        Assert.Equal(3, pdf.GetPage(1).GetImages().Count());
-        Assert.Equal(1, System.Text.Encoding.Latin1.GetString(bytes).Split("/Subtype /Image").Length - 1);
+        await Assert.That(pdf.GetPage(1).GetImages().Count()).IsEqualTo(3);
+        await Assert.That(System.Text.Encoding.Latin1.GetString(bytes).Split("/Subtype /Image").Length - 1).IsEqualTo(1);
     }
 
     private static int Sample(int x, int y, int maximum) => ((x * 7) + (y * 3)) % (maximum + 1);
@@ -164,29 +164,29 @@ public sealed class PngImageTests
     }
 
     // The pixels of the single image on page 1 as RGB: gray samples repeated, palette indices looked up.
-    private static byte[] ReadImageRgb(string output)
+    private static async Task<byte[]> ReadImageRgb(string output)
     {
         using var pdf = PdfDocument.Open(output);
-        var image = Assert.Single(pdf.GetPage(1).GetImages());
-        Assert.Equal(Width, image.WidthInSamples);
-        Assert.Equal(Height, image.HeightInSamples);
-        Assert.True(image.TryGetBytesAsMemory(out var memory));
+        var image = await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
+        await Assert.That(image.WidthInSamples).IsEqualTo(Width);
+        await Assert.That(image.HeightInSamples).IsEqualTo(Height);
+        await Assert.That(image.TryGetBytesAsMemory(out var memory)).IsTrue();
         var samples = memory.ToArray();
 
         var colorSpace = image.ImageDictionary.Data["ColorSpace"];
         if (colorSpace is NameToken { Data: "DeviceRGB" })
         {
-            Assert.Equal(Width * Height * 3, samples.Length);
+            await Assert.That(samples.Length).IsEqualTo(Width * Height * 3);
             return samples;
         }
 
-        Assert.Equal(Width * Height, samples.Length);
+        await Assert.That(samples.Length).IsEqualTo(Width * Height);
         if (colorSpace is NameToken { Data: "DeviceGray" })
         {
             return samples.SelectMany(gray => new[] { gray, gray, gray }).ToArray();
         }
 
-        var indexed = Assert.IsType<ArrayToken>(colorSpace);
+        var indexed = (await Assert.That(colorSpace).IsTypeOf<ArrayToken>())!;
         var palette = ((HexToken)indexed.Data[3]).Bytes.ToArray();
         return samples.SelectMany(index => palette.AsSpan(index * 3, 3).ToArray()).ToArray();
     }

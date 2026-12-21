@@ -9,19 +9,19 @@ namespace Net.Code.Pdf.UnitTests;
 /// <summary>The TrueType reader: metrics identical to PdfPig's parser on real fonts, synthetic and hostile fonts.</summary>
 public sealed class TrueTypeFileTests
 {
-    public static TheoryData<string> LatoFaces => new()
-    {
+    public static IEnumerable<string> LatoFaces() =>
+    [
         "Lato-Regular.ttf", "Lato-Bold.ttf", "Lato-Italic.ttf", "Lato-BoldItalic.ttf"
-    };
+    ];
 
     internal static byte[] Lato(string face = "Lato-Regular.ttf")
     {
         return File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", face));
     }
 
-    [Theory]
-    [MemberData(nameof(LatoFaces))]
-    public void Metrics_MatchPdfPigsParserForEveryBmpCodePoint(string face)
+    [Test]
+    [MethodDataSource(nameof(LatoFaces))]
+    public async Task Metrics_MatchPdfPigsParserForEveryBmpCodePoint(string face)
     {
         var bytes = Lato(face);
         var reference = TrueTypeFontParser.Parse(new TrueTypeDataBytes(bytes));
@@ -29,50 +29,50 @@ public sealed class TrueTypeFileTests
         var unitsPerEm = reference.GetUnitsPerEm();
         var hhea = reference.TableRegister.HorizontalHeaderTable;
 
-        Assert.Equal(hhea.Ascent / (double)unitsPerEm, metrics.Ascent);
-        Assert.Equal(hhea.Descent / (double)unitsPerEm, metrics.Descent);
-        Assert.Equal(hhea.LineGap / (double)unitsPerEm, metrics.LineGap);
+        await Assert.That(metrics.Ascent).IsEqualTo(hhea.Ascent / (double)unitsPerEm);
+        await Assert.That(metrics.Descent).IsEqualTo(hhea.Descent / (double)unitsPerEm);
+        await Assert.That(metrics.LineGap).IsEqualTo(hhea.LineGap / (double)unitsPerEm);
 
         var rendered = 0;
         for (var code = 0; code <= 0xFFFF; code++)
         {
             var character = (char)code;
             var expected = reference.WindowsUnicodeCMap!.CharacterCodeToGlyphIndex(code) != 0;
-            Assert.True(expected == metrics.CanRender(character), $"CanRender differs for U+{code:X4}.");
+            await Assert.That(expected == metrics.CanRender(character)).IsTrue().Because($"CanRender differs for U+{code:X4}.");
             if (!expected)
             {
                 continue;
             }
 
             rendered++;
-            Assert.True(reference.TryGetAdvanceWidth(code, out var width));
-            Assert.Equal(width / unitsPerEm, metrics.GetAdvanceWidth(character));
+            await Assert.That(reference.TryGetAdvanceWidth(code, out var width)).IsTrue();
+            await Assert.That(metrics.GetAdvanceWidth(character)).IsEqualTo(width / unitsPerEm);
         }
 
-        Assert.True(rendered > 1000, $"Only {rendered} characters.");
+        await Assert.That(rendered > 1000).IsTrue().Because($"Only {rendered} characters.");
     }
 
-    [Fact]
-    public void Lato_TablesAreRead()
+    [Test]
+    public async Task Lato_TablesAreRead()
     {
         var font = TrueTypeFile.Parse(Lato("Lato-BoldItalic.ttf"));
 
-        Assert.Equal("Lato-BoldItalic", font.PostScriptName);
-        Assert.Equal(2000, font.UnitsPerEm);
-        Assert.True(font.ItalicAngle < 0);
-        Assert.False(font.IsFixedPitch);
-        Assert.Equal(700, font.WeightClass);
+        await Assert.That(font.PostScriptName).IsEqualTo("Lato-BoldItalic");
+        await Assert.That(font.UnitsPerEm).IsEqualTo(2000);
+        await Assert.That(font.ItalicAngle < 0).IsTrue();
+        await Assert.That(font.IsFixedPitch).IsFalse();
+        await Assert.That(font.WeightClass).IsEqualTo(700);
         Assert.NotNull(font.CapHeight);
-        Assert.Equal(0, font.GetGlyphId(0x1D400));
-        Assert.NotEqual(0, font.GetGlyphId('é'));
-        Assert.True(font.GetGlyph(font.GetGlyphId('A')).Length > 0);
-        Assert.Equal(0, font.GetGlyph(font.GetGlyphId(' ')).Length);
+        await Assert.That(font.GetGlyphId(0x1D400)).IsEqualTo(0);
+        await Assert.That(font.GetGlyphId('é')).IsNotEqualTo(0);
+        await Assert.That(font.GetGlyph(font.GetGlyphId('A')).Length > 0).IsTrue();
+        await Assert.That(font.GetGlyph(font.GetGlyphId(' ')).Length).IsEqualTo(0);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Synthetic_NonBmpCompositeAndLocaFormats(bool longLoca)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Synthetic_NonBmpCompositeAndLocaFormats(bool longLoca)
     {
         var builder = new SyntheticTrueTypeFont { LongLoca = longLoca };
         var a = builder.Map('A');
@@ -81,29 +81,29 @@ public sealed class TrueTypeFileTests
         var composite = builder.MapComposite(0x00C5, a, component);
         var font = TrueTypeFile.Parse(builder.Build());
 
-        Assert.Equal(longLoca ? 1 : 0, font.IndexToLocFormat);
-        Assert.Equal(builder.GlyphCount, font.NumGlyphs);
-        Assert.Equal("Synthetic-Regular", font.PostScriptName);
-        Assert.Equal(a, font.GetGlyphId('A'));
-        Assert.Equal(bold, font.GetGlyphId(0x1D400));
-        Assert.Equal(composite, font.GetGlyphId(0x00C5));
-        Assert.Equal(0, font.GetGlyphId('B'));
-        Assert.Equal(0, font.GetGlyphId(0x10FFFF));
-        Assert.Equal(0, font.GetGlyphId(-1));
-        Assert.Equal(400 + bold, font.GetAdvanceWidth(bold));
-        Assert.Equal([a, component], font.GetComponents(composite));
-        Assert.Empty(font.GetComponents(a));
-        Assert.Equal(-12, font.ItalicAngle);
-        Assert.Equal((short)700, font.CapHeight);
+        await Assert.That(font.IndexToLocFormat).IsEqualTo(longLoca ? 1 : 0);
+        await Assert.That(font.NumGlyphs).IsEqualTo(builder.GlyphCount);
+        await Assert.That(font.PostScriptName).IsEqualTo("Synthetic-Regular");
+        await Assert.That(font.GetGlyphId('A')).IsEqualTo(a);
+        await Assert.That(font.GetGlyphId(0x1D400)).IsEqualTo(bold);
+        await Assert.That(font.GetGlyphId(0x00C5)).IsEqualTo(composite);
+        await Assert.That(font.GetGlyphId('B')).IsEqualTo(0);
+        await Assert.That(font.GetGlyphId(0x10FFFF)).IsEqualTo(0);
+        await Assert.That(font.GetGlyphId(-1)).IsEqualTo(0);
+        await Assert.That(font.GetAdvanceWidth(bold)).IsEqualTo(400 + bold);
+        await Assert.That(font.GetComponents(composite)).IsEquivalentTo([a, component], CollectionOrdering.Matching);
+        await Assert.That(font.GetComponents(a)).IsEmpty();
+        await Assert.That(font.ItalicAngle).IsEqualTo(-12);
+        await Assert.That(font.CapHeight).IsEqualTo((short)700);
 
         var metrics = new TrueTypeFontMetrics(builder.Build(), "Synthetic");
-        Assert.Equal(0.8, metrics.Ascent);
-        Assert.Equal(-0.2, metrics.Descent);
-        Assert.Equal(0.09, metrics.LineGap);
+        await Assert.That(metrics.Ascent).IsEqualTo(0.8);
+        await Assert.That(metrics.Descent).IsEqualTo(-0.2);
+        await Assert.That(metrics.LineGap).IsEqualTo(0.09);
     }
 
-    [Fact]
-    public void Format4SubtableEndingTheCmapTable_IsRead()
+    [Test]
+    public async Task Format4SubtableEndingTheCmapTable_IsRead()
     {
         var builder = new SyntheticTrueTypeFont { Format4Only = true };
         var a = builder.Map('A');
@@ -111,13 +111,13 @@ public sealed class TrueTypeFileTests
 
         var font = TrueTypeFile.Parse(builder.Build());
 
-        Assert.Equal(a, font.GetGlyphId('A'));
-        Assert.Equal(euro, font.GetGlyphId('€'));
-        Assert.Equal(0, font.GetGlyphId('B'));
+        await Assert.That(font.GetGlyphId('A')).IsEqualTo(a);
+        await Assert.That(font.GetGlyphId('€')).IsEqualTo(euro);
+        await Assert.That(font.GetGlyphId('B')).IsEqualTo(0);
     }
 
-    [Fact]
-    public void SymbolFontWithOnlyASymbolCmap_MapsItsPrivateUseCodesAndTheirLowByte()
+    [Test]
+    public async Task SymbolFontWithOnlyASymbolCmap_MapsItsPrivateUseCodesAndTheirLowByte()
     {
         var builder = new SyntheticTrueTypeFont { SymbolOnly = true };
         var a = builder.Map(0xF041);
@@ -125,38 +125,38 @@ public sealed class TrueTypeFileTests
 
         var font = TrueTypeFile.Parse(builder.Build());
 
-        Assert.Equal(a, font.GetGlyphId(0xF041));
-        Assert.Equal(a, font.GetGlyphId('A'));
-        Assert.Equal(bullet, font.GetGlyphId(0xF0B7));
-        Assert.Equal(bullet, font.GetGlyphId(0xB7));
-        Assert.Equal(0, font.GetGlyphId('B'));
-        Assert.Equal(0, font.GetGlyphId(0x141));
-        Assert.Equal(0, font.GetGlyphId(0x1F041));
+        await Assert.That(font.GetGlyphId(0xF041)).IsEqualTo(a);
+        await Assert.That(font.GetGlyphId('A')).IsEqualTo(a);
+        await Assert.That(font.GetGlyphId(0xF0B7)).IsEqualTo(bullet);
+        await Assert.That(font.GetGlyphId(0xB7)).IsEqualTo(bullet);
+        await Assert.That(font.GetGlyphId('B')).IsEqualTo(0);
+        await Assert.That(font.GetGlyphId(0x141)).IsEqualTo(0);
+        await Assert.That(font.GetGlyphId(0x1F041)).IsEqualTo(0);
 
         var bytes = PdfType0FontTests.WriteDocument(font, ["A\u00B7A\uF041"]);
         using var pdf = UglyToad.PdfPig.PdfDocument.Open(bytes);
-        Assert.Equal("A\u00B7AA", pdf.GetPage(1).Text);
+        await Assert.That(pdf.GetPage(1).Text).IsEqualTo("A\u00B7AA");
     }
 
-    public static TheoryData<string> Damages => new()
-    {
+    public static IEnumerable<string> Damages() =>
+    [
         "truncated", "not-truetype", "table-outside-file", "head-magic", "units-per-em", "no-glyphs",
         "hmetrics-zero", "hmetrics-too-many", "loca-beyond-glyf", "loca-decreasing", "cmap-missing-unicode",
         "cmap12-huge-group-count", "cmap12-unsorted", "cmap4-odd-segments", "table-count-huge", "missing-glyf"
-    };
+    ];
 
-    [Theory]
-    [MemberData(nameof(Damages))]
-    public void DamagedFont_IsRejectedWithInvalidData(string damage)
+    [Test]
+    [MethodDataSource(nameof(Damages))]
+    public async Task DamagedFont_IsRejectedWithInvalidData(string damage)
     {
         var font = Damage(damage);
 
-        Assert.Throws<InvalidDataException>(() => TrueTypeFile.Parse(font));
-        var error = Assert.Throws<InvalidOperationException>(() => new TrueTypeFontMetrics(font, "Broken"));
-        Assert.StartsWith("Font Broken is not a readable TrueType font: ", error.Message, StringComparison.Ordinal);
+        Assert.ThrowsExactly<InvalidDataException>(() => TrueTypeFile.Parse(font));
+        var error = Assert.ThrowsExactly<InvalidOperationException>(() => new TrueTypeFontMetrics(font, "Broken"));
+        await Assert.That(error.Message).StartsWith("Font Broken is not a readable TrueType font: ", StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Test]
     public void CompositeReferringToAMissingGlyph_IsRejected()
     {
         var builder = new SyntheticTrueTypeFont();
@@ -170,10 +170,10 @@ public sealed class TrueTypeFileTests
         var glyphStart = glyf + (font.GetGlyph(0).Length + 3 & ~3) + (font.GetGlyph(a).Length + 3 & ~3);
         BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(glyphStart + 12), 999);
 
-        Assert.Throws<InvalidDataException>(() => TrueTypeFile.Parse(bytes).GetComponents(composite));
+        Assert.ThrowsExactly<InvalidDataException>(() => TrueTypeFile.Parse(bytes).GetComponents(composite));
     }
 
-    [Fact]
+    [Test]
     public void RandomlyCorruptedFonts_FailOnlyWithInvalidData()
     {
         var builder = new SyntheticTrueTypeFont { LongLoca = true };

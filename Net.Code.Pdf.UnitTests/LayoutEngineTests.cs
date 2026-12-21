@@ -20,25 +20,25 @@ public sealed class LayoutEngineTests
     private static readonly double TopMargin = 1.8 * Cm;
     private static readonly double ContentWidth = Right - Left;
 
-    [Fact]
-    public void LongParagraph_WrapsWithinTheMargins_AndKeepsEveryWord()
+    [Test]
+    public async Task LongParagraph_WrapsWithinTheMargins_AndKeepsEveryWord()
     {
         var words = Enumerable.Range(0, 300).Select(i => i % 7 == 0 ? $"word{i}" : $"w{i}").ToArray();
         var document = Layout(Paragraph(string.Join(' ', words)));
 
         var runs = BodyRuns(document).ToArray();
 
-        Assert.True(runs.Length > 1);
-        Assert.All(runs, run =>
+        await Assert.That(runs.Length > 1).IsTrue();
+        foreach (var run in runs)
         {
-            Assert.True(run.X >= Left - Tolerance, $"'{run.Text}' starts left of the margin");
-            Assert.True(run.X + run.Width <= Right + Tolerance, $"'{run.Text}' ends right of the margin");
-        });
-        Assert.Equal(words, runs.SelectMany(run => run.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+            await Assert.That(run.X >= Left - Tolerance).IsTrue().Because($"'{run.Text}' starts left of the margin");
+            await Assert.That(run.X + run.Width <= Right + Tolerance).IsTrue().Because($"'{run.Text}' ends right of the margin");
+        }
+        await Assert.That(runs.SelectMany(run => run.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries))).IsEquivalentTo(words, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void JustifiedParagraph_FirstLinesEndAtTheRightMargin_LastLineIsLeftAligned()
+    [Test]
+    public async Task JustifiedParagraph_FirstLinesEndAtTheRightMargin_LastLineIsLeftAligned()
     {
         // "abcd" is 20 pt and a space 5 pt at 10 pt: 19 words fit on a 493 pt line, so 43 words give 3 lines.
         var text = string.Join(' ', Enumerable.Repeat("abcd", 43));
@@ -46,36 +46,42 @@ public sealed class LayoutEngineTests
 
         var lines = BodyRuns(document).GroupBy(run => run.Baseline).OrderBy(group => group.Key).ToArray();
 
-        Assert.Equal(3, lines.Length);
+        await Assert.That(lines.Length).IsEqualTo(3);
         foreach (var line in lines[..2])
         {
             var runs = line.OrderBy(run => run.X).ToArray();
-            Assert.Equal(19, runs.Length);
-            Assert.Equal(Left, runs[0].X, 6);
-            Assert.Equal(Right, runs[^1].X + runs[^1].Width, 6);
-            Assert.All(runs[..^1], run => Assert.EndsWith(" ", run.Text, StringComparison.Ordinal));
+            await Assert.That(runs.Length).IsEqualTo(19);
+            await Assert.That(Math.Round(runs[0].X, 6)).IsEqualTo(Math.Round(Left, 6));
+            await Assert.That(Math.Round(runs[^1].X + runs[^1].Width, 6)).IsEqualTo(Math.Round(Right, 6));
+            foreach (var run in runs[..^1])
+            {
+                await Assert.That(run.Text).EndsWith(" ", StringComparison.Ordinal);
+            }
         }
 
-        var last = Assert.Single(lines[2]);
-        Assert.Equal(Left, last.X, 6);
-        Assert.Equal(string.Join(' ', Enumerable.Repeat("abcd", 5)), last.Text);
-        Assert.Equal(FixedWidthFont.Width(last.Text, 10), last.Width, 6);
+        var last = await Assert.That(lines[2]).HasSingleItem();
+        await Assert.That(Math.Round(last.X, 6)).IsEqualTo(Math.Round(Left, 6));
+        await Assert.That(last.Text).IsEqualTo(string.Join(' ', Enumerable.Repeat("abcd", 5)));
+        await Assert.That(Math.Round(last.Width, 6)).IsEqualTo(Math.Round(FixedWidthFont.Width(last.Text, 10), 6));
     }
 
-    [Fact]
-    public void ExplicitLineBreaks_StartNewLines_AndJustifyLeavesEachLastLineLeftAligned()
+    [Test]
+    public async Task ExplicitLineBreaks_StartNewLines_AndJustifyLeavesEachLastLineLeftAligned()
     {
         var document = Layout(Paragraph("first line\nsecond line", alignment: "justify"));
 
         var runs = BodyRuns(document).ToArray();
 
-        Assert.Equal(["first line", "second line"], runs.Select(run => run.Text));
-        Assert.All(runs, run => Assert.Equal(Left, run.X, 6));
-        Assert.Equal(10, runs[1].Baseline - runs[0].Baseline, 6);
+        await Assert.That(runs.Select(run => run.Text)).IsEquivalentTo(["first line", "second line"], CollectionOrdering.Matching);
+        foreach (var run in runs)
+        {
+            await Assert.That(Math.Round(run.X, 6)).IsEqualTo(Math.Round(Left, 6));
+        }
+        await Assert.That(Math.Round(runs[1].Baseline - runs[0].Baseline, 6)).IsEqualTo(Math.Round((double)(10), 6));
     }
 
-    [Fact]
-    public void WordWiderThanTheLine_BreaksAtTheCharacterThatNoLongerFits()
+    [Test]
+    public async Task WordWiderThanTheLine_BreaksAtTheCharacterThatNoLongerFits()
     {
         // 120 characters of 5 pt: 98 fit on the 493.2 pt line.
         var word = new string('x', 120);
@@ -83,42 +89,48 @@ public sealed class LayoutEngineTests
 
         var runs = BodyRuns(document).ToArray();
 
-        Assert.Equal([98, 22], runs.Select(run => run.Text.Length));
-        Assert.Equal(word, string.Concat(runs.Select(run => run.Text)));
+        await Assert.That(runs.Select(run => run.Text.Length)).IsEquivalentTo([98, 22], CollectionOrdering.Matching);
+        await Assert.That(string.Concat(runs.Select(run => run.Text))).IsEqualTo(word);
     }
 
-    [Fact]
-    public void SoftHyphen_NotAtALineBreak_IsInvisibleAndTakesNoWidth()
+    [Test]
+    public async Task SoftHyphen_NotAtALineBreak_IsInvisibleAndTakesNoWidth()
     {
         var document = Layout(Paragraph("hy\u00ADphen\u00AD word \u00AD"));
 
-        var run = Assert.Single(BodyRuns(document));
+        var run = await Assert.That(BodyRuns(document)).HasSingleItem();
 
-        Assert.Equal("hyphen word", run.Text);
-        Assert.Equal(FixedWidthFont.Width("hyphen word", 10), run.Width, 6);
+        await Assert.That(run.Text).IsEqualTo("hyphen word");
+        await Assert.That(Math.Round(run.Width, 6)).IsEqualTo(Math.Round(FixedWidthFont.Width("hyphen word", 10), 6));
     }
 
-    [Theory]
+    [Test]
     // 90 x's and a space leave 7 characters of the 98 a line holds: "abcd-" fits, "abcdefgh" doesn't.
-    [InlineData(90, "abcd\u00ADefgh", "abcd-", "efgh")]
+    [Arguments(90, "abcd\u00ADefgh", "abcd-", "efgh")]
     // The last soft hyphen that fits with its hyphen wins.
-    [InlineData(90, "ab\u00ADcd\u00ADefgh", "abcd-", "efgh")]
+    [Arguments(90, "ab\u00ADcd\u00ADefgh", "abcd-", "efgh")]
     // 92 x's leave 5 characters: "abcde" fits, but not with its hyphen, so the word moves whole.
-    [InlineData(92, "abcde\u00ADfgh", null, "abcdefgh")]
-    public void SoftHyphen_AtALineBreak_BecomesAHyphenCountedInTheWidth(int filler, string word, string? end, string next)
+    [Arguments(92, "abcde\u00ADfgh", null, "abcdefgh")]
+    public async Task SoftHyphen_AtALineBreak_BecomesAHyphenCountedInTheWidth(int filler, string word, string? end, string next)
     {
         var x = new string('x', filler);
         var document = Layout(Paragraph($"{x} {word}"));
 
         var runs = BodyRuns(document).ToArray();
 
-        Assert.Equal([end is null ? x : $"{x} {end}", next], runs.Select(run => run.Text));
-        Assert.All(runs, run => Assert.Equal(FixedWidthFont.Width(run.Text, 10), run.Width, 6));
-        Assert.All(runs, run => Assert.True(run.X + run.Width <= Right + Tolerance));
+        await Assert.That(runs.Select(run => run.Text)).IsEquivalentTo([end is null ? x : $"{x} {end}", next], CollectionOrdering.Matching);
+        foreach (var run in runs)
+        {
+            await Assert.That(Math.Round(run.Width, 6)).IsEqualTo(Math.Round(FixedWidthFont.Width(run.Text, 10), 6));
+        }
+        foreach (var run in runs)
+        {
+            await Assert.That(run.X + run.Width <= Right + Tolerance).IsTrue();
+        }
     }
 
-    [Fact]
-    public void WordWiderThanTheLine_BreaksAtItsSoftHyphensFirst()
+    [Test]
+    public async Task WordWiderThanTheLine_BreaksAtItsSoftHyphensFirst()
     {
         // 150 characters with soft hyphens after 50 and 120: 50 + "-", then 70 + "-", then 30.
         var word = new string('a', 50) + "\u00AD" + new string('b', 70) + "\u00AD" + new string('c', 30);
@@ -126,24 +138,24 @@ public sealed class LayoutEngineTests
 
         var runs = BodyRuns(document).ToArray();
 
-        Assert.Equal([new string('a', 50) + "-", new string('b', 70) + "-", new string('c', 30)], runs.Select(run => run.Text));
+        await Assert.That(runs.Select(run => run.Text)).IsEquivalentTo([new string('a', 50) + "-", new string('b', 70) + "-", new string('c', 30)], CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("center")]
-    [InlineData("right")]
-    public void CenterAndRightAlignment_PositionTheLine(string alignment)
+    [Test]
+    [Arguments("center")]
+    [Arguments("right")]
+    public async Task CenterAndRightAlignment_PositionTheLine(string alignment)
     {
         var document = Layout(Paragraph("abcd", alignment: alignment));
 
-        var run = Assert.Single(BodyRuns(document));
+        var run = await Assert.That(BodyRuns(document)).HasSingleItem();
 
         var expected = alignment == "center" ? Left + ((ContentWidth - 20) / 2) : Right - 20;
-        Assert.Equal(expected, run.X, 6);
+        await Assert.That(Math.Round(run.X, 6)).IsEqualTo(Math.Round(expected, 6));
     }
 
-    [Fact]
-    public void Headings_UseLevelSizesAndBold_AndSpaceAfter()
+    [Test]
+    public async Task Headings_UseLevelSizesAndBold_AndSpaceAfter()
     {
         var document = Layout(
             new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "Title", Level = 1 },
@@ -151,10 +163,10 @@ public sealed class LayoutEngineTests
 
         var runs = BodyRuns(document).ToArray();
 
-        Assert.Equal(18, runs[0].FontSize);
-        Assert.True(runs[0].Style.Bold);
-        Assert.Equal(TopMargin + (0.8 * 18), runs[0].Baseline, 6);
-        Assert.Equal(TopMargin + 18 + (0.25 * Cm) + (0.8 * 10), runs[1].Baseline, 6);
+        await Assert.That(runs[0].FontSize).IsEqualTo(18);
+        await Assert.That(runs[0].Style.Bold).IsTrue();
+        await Assert.That(Math.Round(runs[0].Baseline, 6)).IsEqualTo(Math.Round(TopMargin + (0.8 * 18), 6));
+        await Assert.That(Math.Round(runs[1].Baseline, 6)).IsEqualTo(Math.Round(TopMargin + 18 + (0.25 * Cm) + (0.8 * 10), 6));
     }
 
     // ---- keep headings with the next block ----
@@ -162,63 +174,63 @@ public sealed class LayoutEngineTests
     // A level-1 heading is one 18 pt line plus 0.25 cm space after; a paragraph line is 10 pt.
     private static readonly double HeadingBlock = 18 + (0.25 * Cm);
 
-    [Fact]
-    public void Heading_WhoseNextLineDoesNotFit_MovesToTheNextPageWithIt()
+    [Test]
+    public async Task Heading_WhoseNextLineDoesNotFit_MovesToTheNextPageWithIt()
     {
         var document = Layout(FillLeaving(HeadingBlock + 5), Heading("Title"), Paragraph("Body"));
 
-        Assert.Equal(2, document.Pages.Count);
-        Assert.Equal(["Title", "Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
-        Assert.Equal(TopMargin + (0.8 * 18), BodyRuns(document.Pages[1]).First().Baseline, 6);
+        await Assert.That(document.Pages.Count).IsEqualTo(2);
+        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Title", "Body"], CollectionOrdering.Matching);
+        await Assert.That(Math.Round(BodyRuns(document.Pages[1]).First().Baseline, 6)).IsEqualTo(Math.Round(TopMargin + (0.8 * 18), 6));
     }
 
-    [Fact]
-    public void Heading_WhoseNextLineFits_StaysOnThePage()
+    [Test]
+    public async Task Heading_WhoseNextLineFits_StaysOnThePage()
     {
         var document = Layout(FillLeaving(HeadingBlock + 11), Heading("Title"), Paragraph("Body one\nBody two"));
 
-        Assert.Equal(["Title", "Body one"], BodyRuns(document.Pages[0]).Select(run => run.Text));
-        Assert.Equal(["Body two"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+        await Assert.That(BodyRuns(document.Pages[0]).Select(run => run.Text)).IsEquivalentTo(["Title", "Body one"], CollectionOrdering.Matching);
+        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Body two"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void ConsecutiveHeadings_MoveTogetherWithTheParagraph()
+    [Test]
+    public async Task ConsecutiveHeadings_MoveTogetherWithTheParagraph()
     {
         var subheading = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "Sub", Level = 2 };
         var room = HeadingBlock + 14 + (0.25 * Cm) + 5;
 
         var document = Layout(FillLeaving(room), Heading("Title"), subheading, Paragraph("Body"));
 
-        Assert.Empty(BodyRuns(document.Pages[0]));
-        Assert.Equal(["Title", "Sub", "Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+        await Assert.That(BodyRuns(document.Pages[0])).IsEmpty();
+        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Title", "Sub", "Body"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Heading_BeforeATableWhoseFirstRowDoesNotFit_MovesWithTheTable()
+    [Test]
+    public async Task Heading_BeforeATableWhoseFirstRowDoesNotFit_MovesWithTheTable()
     {
         // The header row (10 pt + 2 x 0.12 cm) fits after the heading, the first row doesn't.
         var room = HeadingBlock + 10 + (0.24 * Cm) + 5;
 
         var document = Layout(FillLeaving(room), Heading("Title"), Table([["a", "1"]]));
 
-        Assert.Empty(BodyRuns(document.Pages[0]));
-        Assert.Equal(["Title", "Description", "Amount", "a", "1"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+        await Assert.That(BodyRuns(document.Pages[0])).IsEmpty();
+        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Title", "Description", "Amount", "a", "1"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Heading_BeforeAnImageThatDoesNotFit_MovesWithTheImage()
+    [Test]
+    public async Task Heading_BeforeAnImageThatDoesNotFit_MovesWithTheImage()
     {
         var image = new DocumentBlockSpec { Type = DocumentBlockTypes.Image, ImagePath = "x.png", WidthCm = 4 };
 
         var document = Layout(FillLeaving(HeadingBlock + (1.5 * Cm)), Heading("Title"), image);
 
-        Assert.Empty(BodyRuns(document.Pages[0]));
-        Assert.Single(BodyRuns(document.Pages[1]));
-        Assert.Single(document.Pages[1].Items.OfType<ImageItem>());
+        await Assert.That(BodyRuns(document.Pages[0])).IsEmpty();
+        await Assert.That(BodyRuns(document.Pages[1])).HasSingleItem();
+        await Assert.That(document.Pages[1].Items.OfType<ImageItem>()).HasSingleItem();
     }
 
-    [Fact]
-    public void Heading_SkipsPositionedBlocks_ToFindTheNextFlowBlock()
+    [Test]
+    public async Task Heading_SkipsPositionedBlocks_ToFindTheNextFlowBlock()
     {
         var positioned = new DocumentBlockSpec
         {
@@ -231,14 +243,14 @@ public sealed class LayoutEngineTests
 
         var document = Layout(FillLeaving(HeadingBlock + 5), Heading("Title"), positioned, Paragraph("Body"));
 
-        Assert.DoesNotContain(BodyRuns(document.Pages[0]), run => run.Text == "Title");
-        Assert.Equal(["Title", "Aside", "Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+        await Assert.That(BodyRuns(document.Pages[0])).DoesNotContain(run => run.Text == "Title");
+        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Title", "Aside", "Body"], CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData(DocumentBlockTypes.PageBreak)]
-    [InlineData(null)]
-    public void Heading_FollowedByAPageBreakOrNothing_StaysOnThePage(string? next)
+    [Test]
+    [Arguments(DocumentBlockTypes.PageBreak)]
+    [Arguments(null)]
+    public async Task Heading_FollowedByAPageBreakOrNothing_StaysOnThePage(string? next)
     {
         DocumentBlockSpec[] blocks = next is null
             ? [FillLeaving(HeadingBlock + 5), Heading("Title")]
@@ -246,55 +258,61 @@ public sealed class LayoutEngineTests
 
         var document = Layout(blocks);
 
-        Assert.Equal(["Title"], BodyRuns(document.Pages[0]).Select(run => run.Text));
+        await Assert.That(BodyRuns(document.Pages[0]).Select(run => run.Text)).IsEquivalentTo(["Title"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Heading_ThatCannotFitWithItsNextLineEvenOnAnEmptyPage_IsPlacedNormally()
+    [Test]
+    public async Task Heading_ThatCannotFitWithItsNextLineEvenOnAnEmptyPage_IsPlacedNormally()
     {
         // 724 pt + 0.25 cm + 10 pt is taller than the page body, so moving wouldn't help: the heading stays.
         var huge = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "H", Level = 1, FontSize = 724 };
 
         var document = Layout(Paragraph("Intro"), huge, Paragraph("Body"));
 
-        Assert.Equal(["Intro", "H"], BodyRuns(document.Pages[0]).Select(run => run.Text));
-        Assert.Equal(["Body"], BodyRuns(document.Pages[1]).Select(run => run.Text));
+        await Assert.That(BodyRuns(document.Pages[0]).Select(run => run.Text)).IsEquivalentTo(["Intro", "H"], CollectionOrdering.Matching);
+        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Body"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Paragraphs_ContinueOnTheNextPage_InOrder()
+    [Test]
+    public async Task Paragraphs_ContinueOnTheNextPage_InOrder()
     {
         var paragraphs = Enumerable.Range(1, 120).Select(i => Paragraph($"Paragraph {i}")).ToArray();
         var document = Layout(paragraphs);
 
-        Assert.True(document.Pages.Count > 1);
+        await Assert.That(document.Pages.Count > 1).IsTrue();
         var texts = document.Pages.SelectMany(page => BodyRuns(page)).Select(run => run.Text).ToArray();
-        Assert.Equal(Enumerable.Range(1, 120).Select(i => $"Paragraph {i}"), texts);
-        Assert.All(document.Pages, page => Assert.All(BodyRuns(page), run => Assert.True(run.Baseline <= BodyBottom())));
+        await Assert.That(texts).IsEquivalentTo(Enumerable.Range(1, 120).Select(i => $"Paragraph {i}"), CollectionOrdering.Matching);
+        foreach (var page in document.Pages)
+        {
+            foreach (var run in BodyRuns(page))
+            {
+                await Assert.That(run.Baseline <= BodyBottom()).IsTrue();
+            }
+        }
     }
 
-    [Fact]
-    public void LongParagraph_SplitsBetweenLinesAcrossPages()
+    [Test]
+    public async Task LongParagraph_SplitsBetweenLinesAcrossPages()
     {
         var text = string.Join('\n', Enumerable.Range(1, 100).Select(i => $"line {i}"));
         var document = Layout(Paragraph(text));
 
-        Assert.Equal(2, document.Pages.Count);
+        await Assert.That(document.Pages.Count).IsEqualTo(2);
         var firstOnPageTwo = BodyRuns(document.Pages[1]).First();
-        Assert.Equal(TopMargin + 8, firstOnPageTwo.Baseline, 6);
+        await Assert.That(Math.Round(firstOnPageTwo.Baseline, 6)).IsEqualTo(Math.Round(TopMargin + 8, 6));
     }
 
-    [Fact]
-    public void PageBreak_StartsANewPage()
+    [Test]
+    public async Task PageBreak_StartsANewPage()
     {
         var document = Layout(Paragraph("one"), new DocumentBlockSpec { Type = DocumentBlockTypes.PageBreak }, Paragraph("two"));
 
-        Assert.Equal(2, document.Pages.Count);
-        Assert.Equal("two", Assert.Single(BodyRuns(document.Pages[1])).Text);
+        await Assert.That(document.Pages.Count).IsEqualTo(2);
+        await Assert.That((await Assert.That(BodyRuns(document.Pages[1])).HasSingleItem()).Text).IsEqualTo("two");
     }
 
-    [Fact]
-    public void PositionedBlock_DoesNotMoveTheFlow()
+    [Test]
+    public async Task PositionedBlock_DoesNotMoveTheFlow()
     {
         var positioned = new DocumentBlockSpec
         {
@@ -309,50 +327,53 @@ public sealed class LayoutEngineTests
         var withPositioned = Layout(positioned, heading);
         var withoutPositioned = Layout(heading);
 
-        var headingRun = Assert.Single(BodyRuns(withPositioned), run => run.Text == "Heading");
-        Assert.Equal(TopMargin + (0.8 * 18), headingRun.Baseline, 6);
-        Assert.Equal(Assert.Single(BodyRuns(withoutPositioned)), headingRun);
+        var headingRun = await Assert.That(BodyRuns(withPositioned)).HasSingleItem(run => run.Text == "Heading");
+        await Assert.That(Math.Round(headingRun.Baseline, 6)).IsEqualTo(Math.Round(TopMargin + (0.8 * 18), 6));
+        await Assert.That(headingRun).IsEqualTo(await Assert.That(BodyRuns(withoutPositioned)).HasSingleItem());
 
-        var positionedRun = Assert.Single(BodyRuns(withPositioned), run => run.Text == "Positioned");
-        Assert.Equal(2 * Cm, positionedRun.X, 6);
-        Assert.Equal((3 * Cm) + 8, positionedRun.Baseline, 6);
+        var positionedRun = await Assert.That(BodyRuns(withPositioned)).HasSingleItem(run => run.Text == "Positioned");
+        await Assert.That(Math.Round(positionedRun.X, 6)).IsEqualTo(Math.Round(2 * Cm, 6));
+        await Assert.That(Math.Round(positionedRun.Baseline, 6)).IsEqualTo(Math.Round((3 * Cm) + 8, 6));
     }
 
-    [Fact]
-    public void FlowParagraph_WithBorderAndPadding_IsFramedInTheFlow()
+    [Test]
+    public async Task FlowParagraph_WithBorderAndPadding_IsFramedInTheFlow()
     {
         var plain = Layout(Paragraph("Plain"));
         var document = Layout(
             new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = "Boxed", Border = true, PaddingCm = 0.2 },
             Paragraph("After"));
 
-        var left = Assert.Single(BodyRuns(plain)).X;
-        var top = Assert.Single(BodyRuns(plain)).Baseline - 8;
-        var frame = Assert.Single(document.Pages[0].Items.OfType<RectangleItem>());
+        var left = (await Assert.That(BodyRuns(plain)).HasSingleItem()).X;
+        var top = (await Assert.That(BodyRuns(plain)).HasSingleItem()).Baseline - 8;
+        var frame = await Assert.That(document.Pages[0].Items.OfType<RectangleItem>()).HasSingleItem();
         var runs = BodyRuns(document).ToArray();
-        Assert.Equal(left, frame.X, 6);
-        Assert.Equal(top, frame.Top, 6);
-        Assert.Equal(left + (0.2 * Cm), runs[0].X, 6);
-        Assert.Equal(top + (0.2 * Cm) + 8, runs[0].Baseline, 6);
-        Assert.True(runs[1].Baseline - 8 >= frame.Top + frame.Height, "the next paragraph starts below the frame");
+        await Assert.That(Math.Round(frame.X, 6)).IsEqualTo(Math.Round(left, 6));
+        await Assert.That(Math.Round(frame.Top, 6)).IsEqualTo(Math.Round(top, 6));
+        await Assert.That(Math.Round(runs[0].X, 6)).IsEqualTo(Math.Round(left + (0.2 * Cm), 6));
+        await Assert.That(Math.Round(runs[0].Baseline, 6)).IsEqualTo(Math.Round(top + (0.2 * Cm) + 8, 6));
+        await Assert.That(runs[1].Baseline - 8 >= frame.Top + frame.Height).IsTrue().Because("the next paragraph starts below the frame");
     }
 
-    [Fact]
-    public void FlowParagraph_WithBorder_SplitAcrossPages_IsFramedOnEachPage()
+    [Test]
+    public async Task FlowParagraph_WithBorder_SplitAcrossPages_IsFramedOnEachPage()
     {
         var text = string.Join('\n', Enumerable.Range(1, 120).Select(i => $"line {i}"));
         var document = Layout(new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = text, Border = true });
 
-        Assert.True(document.Pages.Count > 1);
+        await Assert.That(document.Pages.Count > 1).IsTrue();
         foreach (var page in document.Pages)
         {
-            var frame = Assert.Single(page.Items.OfType<RectangleItem>());
-            Assert.All(BodyRuns(page), run => Assert.InRange(run.Baseline, frame.Top, frame.Top + frame.Height));
+            var frame = await Assert.That(page.Items.OfType<RectangleItem>()).HasSingleItem();
+            foreach (var run in BodyRuns(page))
+            {
+                await Assert.That(run.Baseline).IsBetween(frame.Top, frame.Top + frame.Height);
+            }
         }
     }
 
-    [Fact]
-    public void PositionedFrame_DrawsBorderAndInsetsTextByThePadding()
+    [Test]
+    public async Task PositionedFrame_DrawsBorderAndInsetsTextByThePadding()
     {
         var document = Layout(new DocumentBlockSpec
         {
@@ -366,34 +387,37 @@ public sealed class LayoutEngineTests
             PaddingCm = 0.2
         });
 
-        var frame = Assert.Single(document.Pages[0].Items.OfType<RectangleItem>());
-        Assert.Equal(new RectangleItem(10 * Cm, 4 * Cm, 8 * Cm, 3 * Cm, null, RgbColor.Black, 0.5), frame);
-        var run = Assert.Single(BodyRuns(document));
-        Assert.Equal(10.2 * Cm, run.X, 6);
-        Assert.Equal((4.2 * Cm) + 8, run.Baseline, 6);
+        var frame = await Assert.That(document.Pages[0].Items.OfType<RectangleItem>()).HasSingleItem();
+        await Assert.That(frame).IsEqualTo(new RectangleItem(10 * Cm, 4 * Cm, 8 * Cm, 3 * Cm, null, RgbColor.Black, 0.5));
+        var run = await Assert.That(BodyRuns(document)).HasSingleItem();
+        await Assert.That(Math.Round(run.X, 6)).IsEqualTo(Math.Round(10.2 * Cm, 6));
+        await Assert.That(Math.Round(run.Baseline, 6)).IsEqualTo(Math.Round((4.2 * Cm) + 8, 6));
     }
 
-    [Fact]
-    public void Table_HeaderRowRepeatsOnEveryPage()
+    [Test]
+    public async Task Table_HeaderRowRepeatsOnEveryPage()
     {
         var rows = Enumerable.Range(1, 120).Select(i => new List<string> { $"Item {i}", $"{i}.00" }).ToList();
         var document = Layout(Table(rows));
 
-        Assert.Equal(3, document.Pages.Count);
+        await Assert.That(document.Pages.Count).IsEqualTo(3);
         foreach (var page in document.Pages)
         {
             var runs = BodyRuns(page).ToArray();
             var topRow = runs.Where(run => Math.Abs(run.Baseline - runs.Min(r => r.Baseline)) < Tolerance).ToArray();
-            Assert.Equal(["Description", "Amount"], topRow.Select(run => run.Text));
-            Assert.All(topRow, run => Assert.Equal(RgbColor.White, run.Color));
+            await Assert.That(topRow.Select(run => run.Text)).IsEquivalentTo(["Description", "Amount"], CollectionOrdering.Matching);
+            foreach (var run in topRow)
+            {
+                await Assert.That(run.Color).IsEqualTo(RgbColor.White);
+            }
         }
 
         var bodyTexts = document.Pages.SelectMany(BodyRuns).Select(run => run.Text).Where(text => text.StartsWith("Item ", StringComparison.Ordinal));
-        Assert.Equal(rows.Select(row => row[0]), bodyTexts);
+        await Assert.That(bodyTexts).IsEquivalentTo(rows.Select(row => row[0]), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Table_RightAlignedColumn_PutsValuesAtTheRightPaddingEdge()
+    [Test]
+    public async Task Table_RightAlignedColumn_PutsValuesAtTheRightPaddingEdge()
     {
         var rows = new List<List<string>> { new() { "A", "1.00" }, new() { "B", "1234.50" }, new() { "C", "7" } };
         var document = Layout(Table(rows));
@@ -401,12 +425,15 @@ public sealed class LayoutEngineTests
         var amountColumnRight = Left + (8 * Cm) + (4 * Cm);
         var amounts = BodyRuns(document).Where(run => run.Text is "1.00" or "1234.50" or "7" or "Amount").ToArray();
 
-        Assert.Equal(4, amounts.Length);
-        Assert.All(amounts, run => Assert.Equal(amountColumnRight - LayoutEngine.CellHorizontalPadding, run.X + run.Width, 6));
+        await Assert.That(amounts.Length).IsEqualTo(4);
+        foreach (var run in amounts)
+        {
+            await Assert.That(Math.Round(run.X + run.Width, 6)).IsEqualTo(Math.Round(amountColumnRight - LayoutEngine.CellHorizontalPadding, 6));
+        }
     }
 
-    [Fact]
-    public void Table_ZebraShadesAlternateRows_AndHeaderUsesTheAccentColor()
+    [Test]
+    public async Task Table_ZebraShadesAlternateRows_AndHeaderUsesTheAccentColor()
     {
         var rows = Enumerable.Range(1, 4).Select(i => new List<string> { $"Item {i}", "1" }).ToList();
         var document = Layout(new DocumentTemplateSpec
@@ -417,14 +444,17 @@ public sealed class LayoutEngineTests
 
         var fills = document.Pages[0].Items.OfType<RectangleItem>().Where(rect => rect.Fill is not null).ToArray();
 
-        Assert.Equal(3, fills.Length);
-        Assert.Equal(new RgbColor(0x10, 0x20, 0x30), fills[0].Fill);
-        Assert.All(fills[1..], fill => Assert.Equal(LayoutEngine.ZebraColor, fill.Fill));
-        Assert.True(fills[2].Top > fills[1].Top);
+        await Assert.That(fills.Length).IsEqualTo(3);
+        await Assert.That(fills[0].Fill).IsEqualTo(new RgbColor(0x10, 0x20, 0x30));
+        foreach (var fill in fills[1..])
+        {
+            await Assert.That(fill.Fill).IsEqualTo(LayoutEngine.ZebraColor);
+        }
+        await Assert.That(fills[2].Top > fills[1].Top).IsTrue();
     }
 
-    [Fact]
-    public void Table_CellTextWraps_AndRowsGrowToTheTallestCell()
+    [Test]
+    public async Task Table_CellTextWraps_AndRowsGrowToTheTallestCell()
     {
         var longText = string.Join(' ', Enumerable.Repeat("word", 40));
         var document = Layout(Table([new() { longText, "1" }, new() { "short", "2" }]));
@@ -433,26 +463,29 @@ public sealed class LayoutEngineTests
         var descriptionRight = Left + (8 * Cm) - LayoutEngine.CellHorizontalPadding;
         var wrapped = runs.Where(run => run.Text.StartsWith("word", StringComparison.Ordinal)).ToArray();
 
-        Assert.True(wrapped.Length > 1);
-        Assert.All(wrapped, run => Assert.True(run.X + run.Width <= descriptionRight + Tolerance));
-        var shortRun = Assert.Single(runs, run => run.Text == "short");
-        Assert.True(shortRun.Baseline > wrapped[^1].Baseline);
+        await Assert.That(wrapped.Length > 1).IsTrue();
+        foreach (var run in wrapped)
+        {
+            await Assert.That(run.X + run.Width <= descriptionRight + Tolerance).IsTrue();
+        }
+        var shortRun = await Assert.That(runs).HasSingleItem(run => run.Text == "short");
+        await Assert.That(shortRun.Baseline > wrapped[^1].Baseline).IsTrue();
     }
 
-    [Fact]
-    public void Table_RowsAreNeverSplit_AndTooTallRowFailsNamingTableAndRow()
+    [Test]
+    public async Task Table_RowsAreNeverSplit_AndTooTallRowFailsNamingTableAndRow()
     {
         var tallCell = string.Join('\n', Enumerable.Range(1, 200).Select(i => $"line {i}"));
         var spec = new DocumentTemplateSpec { Blocks = [Paragraph("intro"), Table([new() { "ok", "1" }, new() { tallCell, "2" }])] };
 
-        var exception = Assert.Throws<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Contains("blocks[1]", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("row 2", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("blocks[1]", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("row 2", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Table_RowThatDoesNotFit_MovesWhole()
+    [Test]
+    public async Task Table_RowThatDoesNotFit_MovesWhole()
     {
         var rows = Enumerable.Range(1, 60).Select(i => new List<string> { $"Item {i}\nsecond line", "1" }).ToList();
         var document = Layout(Table(rows));
@@ -461,44 +494,42 @@ public sealed class LayoutEngineTests
         {
             var items = BodyRuns(page).Where(run => run.Text.StartsWith("Item ", StringComparison.Ordinal)).ToArray();
             var seconds = BodyRuns(page).Count(run => run.Text == "second line");
-            Assert.Equal(items.Length, seconds);
+            await Assert.That(seconds).IsEqualTo(items.Length);
         }
     }
 
-    [Fact]
-    public void ColumnWidths_DeclaredSharedAndScaled()
+    [Test]
+    public async Task ColumnWidths_DeclaredSharedAndScaled()
     {
-        Assert.Equal(
-            [5 * Cm, 6 * Cm, 6 * Cm],
-            LayoutEngine.ResolveColumnWidths(
+        await Assert.That(LayoutEngine.ResolveColumnWidths(
                 [Column("a", 5 * Cm, TextAlignment.Left), Column("b", null, TextAlignment.Left), Column("c", null, TextAlignment.Left)],
-                17 * Cm),
-            new ToleranceComparer());
+                17 * Cm))
+            .IsEquivalentTo([5 * Cm, 6 * Cm, 6 * Cm], new ToleranceComparer(), CollectionOrdering.Matching);
 
         var scaled = LayoutEngine.ResolveColumnWidths(
             [Column("a", 10 * Cm, TextAlignment.Left), Column("b", 30 * Cm, TextAlignment.Left)],
             20 * Cm);
-        Assert.Equal([5 * Cm, 15 * Cm], scaled.Select(width => Math.Round(width, 9)), new ToleranceComparer());
+        await Assert.That(scaled.Select(width => Math.Round(width, 9))).IsEquivalentTo([5 * Cm, 15 * Cm], new ToleranceComparer(), CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void FlowImage_KeepsAspectRatio_AndAligns()
+    [Test]
+    public async Task FlowImage_KeepsAspectRatio_AndAligns()
     {
         var document = Layout(
             new DocumentBlockSpec { Type = DocumentBlockTypes.Image, ImagePath = "wide.png", WidthCm = 4, Alignment = "center" },
             Paragraph("after"));
 
-        var image = Assert.Single(document.Pages[0].Items.OfType<ImageItem>());
-        Assert.Equal(4 * Cm, image.Width, 6);
-        Assert.Equal(2 * Cm, image.Height, 6);
-        Assert.Equal(Left + ((ContentWidth - (4 * Cm)) / 2), image.X, 6);
-        Assert.Equal(TopMargin, image.Top, 6);
-        var after = Assert.Single(BodyRuns(document));
-        Assert.Equal(TopMargin + (2 * Cm) + (0.2 * Cm) + 8, after.Baseline, 6);
+        var image = await Assert.That(document.Pages[0].Items.OfType<ImageItem>()).HasSingleItem();
+        await Assert.That(Math.Round(image.Width, 6)).IsEqualTo(Math.Round(4 * Cm, 6));
+        await Assert.That(Math.Round(image.Height, 6)).IsEqualTo(Math.Round(2 * Cm, 6));
+        await Assert.That(Math.Round(image.X, 6)).IsEqualTo(Math.Round(Left + ((ContentWidth - (4 * Cm)) / 2), 6));
+        await Assert.That(Math.Round(image.Top, 6)).IsEqualTo(Math.Round(TopMargin, 6));
+        var after = await Assert.That(BodyRuns(document)).HasSingleItem();
+        await Assert.That(Math.Round(after.Baseline, 6)).IsEqualTo(Math.Round(TopMargin + (2 * Cm) + (0.2 * Cm) + 8, 6));
     }
 
-    [Fact]
-    public void PositionedImage_IsPlacedAtItsPosition_WithExplicitSize()
+    [Test]
+    public async Task PositionedImage_IsPlacedAtItsPosition_WithExplicitSize()
     {
         var document = Layout(new DocumentBlockSpec
         {
@@ -511,45 +542,45 @@ public sealed class LayoutEngineTests
             KeepAspectRatio = false
         });
 
-        Assert.Equal(new ImageItem("wide.png", 10 * Cm, 1 * Cm, 8 * Cm, 3 * Cm), Assert.Single(document.Pages[0].Items.OfType<ImageItem>()));
+        await Assert.That(await Assert.That(document.Pages[0].Items.OfType<ImageItem>()).HasSingleItem()).IsEqualTo(new ImageItem("wide.png", 10 * Cm, 1 * Cm, 8 * Cm, 3 * Cm));
     }
 
-    [Theory]
-    [InlineData(4.0, 4.0, true, 4.0, 2.0)]
-    [InlineData(4.0, 4.0, false, 4.0, 4.0)]
-    [InlineData(null, 1.0, true, 2.0, 1.0)]
-    public void ImageSize_HonoursWidthHeightAndAspectRatio(double? width, double? height, bool keep, double expectedWidth, double expectedHeight)
+    [Test]
+    [Arguments(4.0, 4.0, true, 4.0, 2.0)]
+    [Arguments(4.0, 4.0, false, 4.0, 4.0)]
+    [Arguments(null, 1.0, true, 2.0, 1.0)]
+    public async Task ImageSize_HonoursWidthHeightAndAspectRatio(double? width, double? height, bool keep, double expectedWidth, double expectedHeight)
     {
         var (actualWidth, actualHeight) = LayoutEngine.ResolveImageSize(width * Cm, height * Cm, keep, 200, 100);
 
-        Assert.Equal(expectedWidth * Cm, actualWidth, 6);
-        Assert.Equal(expectedHeight * Cm, actualHeight, 6);
+        await Assert.That(Math.Round(actualWidth, 6)).IsEqualTo(Math.Round(expectedWidth * Cm, 6));
+        await Assert.That(Math.Round(actualHeight, 6)).IsEqualTo(Math.Round(expectedHeight * Cm, 6));
     }
 
-    [Fact]
-    public void ImageWithoutSize_UsesOnePointPerPixel()
+    [Test]
+    public async Task ImageWithoutSize_UsesOnePointPerPixel()
     {
-        Assert.Equal((200d, 100d), LayoutEngine.ResolveImageSize(null, null, true, 200, 100));
+        await Assert.That(LayoutEngine.ResolveImageSize(null, null, true, 200, 100)).IsEqualTo((200d, 100d));
     }
 
-    [Fact]
-    public void DividerAndSpacer_AdvanceTheFlow()
+    [Test]
+    public async Task DividerAndSpacer_AdvanceTheFlow()
     {
         var document = Layout(
             new DocumentBlockSpec { Type = DocumentBlockTypes.Divider },
             new DocumentBlockSpec { Type = DocumentBlockTypes.Spacer, SpacingCm = 1 },
             Paragraph("after"));
 
-        var line = Assert.Single(document.Pages[0].Items.OfType<LineItem>());
-        Assert.Equal(RgbColor.DefaultAccent, line.Color);
-        Assert.Equal(Left, line.X1, 6);
-        Assert.Equal(Right, line.X2, 6);
-        var after = Assert.Single(BodyRuns(document));
-        Assert.Equal(TopMargin + (0.1 * Cm) + 1 + (0.2 * Cm) + (1 * Cm) + 8, after.Baseline, 6);
+        var line = await Assert.That(document.Pages[0].Items.OfType<LineItem>()).HasSingleItem();
+        await Assert.That(line.Color).IsEqualTo(RgbColor.DefaultAccent);
+        await Assert.That(Math.Round(line.X1, 6)).IsEqualTo(Math.Round(Left, 6));
+        await Assert.That(Math.Round(line.X2, 6)).IsEqualTo(Math.Round(Right, 6));
+        var after = await Assert.That(BodyRuns(document)).HasSingleItem();
+        await Assert.That(Math.Round(after.Baseline, 6)).IsEqualTo(Math.Round(TopMargin + (0.1 * Cm) + 1 + (0.2 * Cm) + (1 * Cm) + 8, 6));
     }
 
-    [Fact]
-    public void Footer_ShowsPageXOfY_OnEveryPage_AndHeaderTextOnEveryPage()
+    [Test]
+    public async Task Footer_ShowsPageXOfY_OnEveryPage_AndHeaderTextOnEveryPage()
     {
         var spec = new DocumentTemplateSpec
         {
@@ -564,20 +595,23 @@ public sealed class LayoutEngineTests
             ]
         };
 
-        var document = LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken);
+        var document = LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(3, document.Pages.Count);
+        await Assert.That(document.Pages.Count).IsEqualTo(3);
         for (var i = 0; i < 3; i++)
         {
             var gray = document.Pages[i].Items.OfType<TextRun>().Where(run => run.Color == RgbColor.Gray).ToArray();
-            Assert.Equal(["Confidential", "Contoso Ltd", $"{i + 1} / 3"], gray.Select(run => run.Text));
-            Assert.All(gray, run => Assert.Equal(9, run.FontSize));
-            Assert.True(gray[2].Baseline > gray[1].Baseline);
+            await Assert.That(gray.Select(run => run.Text)).IsEquivalentTo(["Confidential", "Contoso Ltd", $"{i + 1} / 3"], CollectionOrdering.Matching);
+            foreach (var run in gray)
+            {
+                await Assert.That(run.FontSize).IsEqualTo(9);
+            }
+            await Assert.That(gray[2].Baseline > gray[1].Baseline).IsTrue();
         }
     }
 
-    [Fact]
-    public void Body_StaysClearOfTheFooterBand()
+    [Test]
+    public async Task Body_StaysClearOfTheFooterBand()
     {
         var document = Layout(Enumerable.Range(1, 200).Select(i => Paragraph($"p{i}")).ToArray());
 
@@ -585,16 +619,16 @@ public sealed class LayoutEngineTests
         {
             var footerTop = page.Items.OfType<TextRun>().Where(run => run.Color == RgbColor.Gray).Min(run => run.Baseline - (0.8 * 9));
             var bodyBottom = BodyRuns(page).Max(run => run.Baseline + (0.2 * 10));
-            Assert.True(bodyBottom <= footerTop);
+            await Assert.That(bodyBottom <= footerTop).IsTrue();
         }
     }
 
-    [Theory]
-    [InlineData("Page {page}\nof {pages}\nContoso")]
-    [InlineData("Page {page} of {pages} - this long footer note wraps onto several lines of the page number band, " +
+    [Test]
+    [Arguments("Page {page}\nof {pages}\nContoso")]
+    [Arguments("Page {page} of {pages} - this long footer note wraps onto several lines of the page number band, " +
         "because it is much wider than the page between its left and right margins at nine points, and it goes on " +
         "for a while longer still, so that the band needs a third and even a fourth line before it ends here")]
-    public void MultiLinePageNumber_ReservesItsHeight_AndTheBodyStaysClear(string pageNumberText)
+    public async Task MultiLinePageNumber_ReservesItsHeight_AndTheBodyStaysClear(string pageNumberText)
     {
         var spec = new DocumentTemplateSpec
         {
@@ -602,21 +636,21 @@ public sealed class LayoutEngineTests
             Blocks = [.. Enumerable.Range(1, 200).Select(i => Paragraph($"p{i}"))]
         };
 
-        var document = LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken);
+        var document = LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current!.Execution.CancellationToken);
 
-        Assert.True(document.Pages.Count > 1);
+        await Assert.That(document.Pages.Count > 1).IsTrue();
         foreach (var page in document.Pages)
         {
             var band = page.Items.OfType<TextRun>().Where(run => run.Color == RgbColor.Gray).ToArray();
-            Assert.True(band.Length >= 4, $"Expected the footer and at least 3 page number lines, got {band.Length} lines.");
+            await Assert.That(band.Length >= 4).IsTrue().Because($"Expected the footer and at least 3 page number lines, got {band.Length} lines.");
             var footerTop = band.Min(run => run.Baseline - (0.8 * 9));
             var bodyBottom = BodyRuns(page).Max(run => run.Baseline + (0.2 * 10));
-            Assert.True(bodyBottom <= footerTop, $"The body ends at {bodyBottom}, below the footer top {footerTop}.");
+            await Assert.That(bodyBottom <= footerTop).IsTrue().Because($"The body ends at {bodyBottom}, below the footer top {footerTop}.");
         }
     }
 
-    [Fact]
-    public void TextLineTallerThanThePage_FailsNamingTheBlock()
+    [Test]
+    public async Task TextLineTallerThanThePage_FailsNamingTheBlock()
     {
         var spec = new DocumentTemplateSpec
         {
@@ -627,14 +661,14 @@ public sealed class LayoutEngineTests
             ]
         };
 
-        var exception = Assert.Throws<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken));
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current!.Execution.CancellationToken));
 
-        Assert.Contains("blocks[1]", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("does not fit on a page", exception.Message, StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("blocks[1]", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("does not fit on a page", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void RandomText_NeverLeavesTheContentBox()
+    [Test]
+    public async Task RandomText_NeverLeavesTheContentBox()
     {
         var random = new Random(1234);
         for (var sample = 0; sample < 20; sample++)
@@ -645,13 +679,13 @@ public sealed class LayoutEngineTests
             var alignment = new[] { "left", "center", "right", "justify" }[random.Next(4)];
             var document = Layout(Paragraph(string.Join(' ', words), alignment: alignment));
 
-            Assert.All(document.Pages.SelectMany(BodyRuns), run =>
+            foreach (var run in document.Pages.SelectMany(BodyRuns))
             {
-                Assert.True(run.X >= Left - Tolerance);
-                Assert.True(run.X + run.Width <= Right + Tolerance);
-                Assert.True(run.Baseline <= BodyBottom());
-            });
-            Assert.Equal(string.Concat(words), string.Concat(document.Pages.SelectMany(BodyRuns).Select(run => run.Text.Replace(" ", string.Empty, StringComparison.Ordinal))));
+                await Assert.That(run.X >= Left - Tolerance).IsTrue();
+                await Assert.That(run.X + run.Width <= Right + Tolerance).IsTrue();
+                await Assert.That(run.Baseline <= BodyBottom()).IsTrue();
+            }
+            await Assert.That(string.Concat(document.Pages.SelectMany(BodyRuns).Select(run => run.Text.Replace(" ", string.Empty, StringComparison.Ordinal)))).IsEqualTo(string.Concat(words));
         }
     }
 
@@ -662,7 +696,7 @@ public sealed class LayoutEngineTests
         return Layout(new DocumentTemplateSpec { Blocks = [.. blocks] });
     }
 
-    private static LaidOutDocument Layout(DocumentTemplateSpec spec) => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current.CancellationToken);
+    private static LaidOutDocument Layout(DocumentTemplateSpec spec) => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current!.Execution.CancellationToken);
 
     // Body text is black or white (table header); header and footer bands are gray.
     private static IEnumerable<TextRun> BodyRuns(LaidOutDocument document) => document.Pages.SelectMany(BodyRuns);

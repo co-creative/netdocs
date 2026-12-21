@@ -19,34 +19,34 @@ public sealed class DocumentationSiteTests
         }
         """;
 
-    [Fact]
-    public void Build_ListedPagesWithValidLinks_HasNoErrors()
+    [Test]
+    public async Task Build_ListedPagesWithValidLinks_HasNoErrors()
     {
         var result = Build(("index.md", "# Home\n\nSee [the overview](#home)."));
 
-        Assert.Empty(result.Errors);
-        Assert.Equal(1, result.PageCount);
+        await Assert.That(result.Errors).IsEmpty();
+        await Assert.That(result.PageCount).IsEqualTo(1);
     }
 
-    [Fact]
-    public void Build_PageMissingFromTheNavigation_FailsNamingThePage()
+    [Test]
+    public async Task Build_PageMissingFromTheNavigation_FailsNamingThePage()
     {
         var result = Build(("index.md", "# Home"), ("templating/new-page.md", "# New page"));
 
-        Assert.Contains(result.Errors, error => error.Contains("templating/new-page.md", StringComparison.Ordinal));
+        await Assert.That(result.Errors).Contains(error => error.Contains("templating/new-page.md", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Build_LinkToAMissingPage_FailsNamingThePageAndTheLink()
+    [Test]
+    public async Task Build_LinkToAMissingPage_FailsNamingThePageAndTheLink()
     {
         var result = Build(("index.md", "# Home\n\nSee [missing](missing.md)."));
 
-        Assert.Contains(result.Errors, error =>
+        await Assert.That(result.Errors).Contains(error =>
             error.Contains("index.md", StringComparison.Ordinal) && error.Contains("missing.md", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Build_LinkIntoAnOptionalFolderThatIsMissing_IsNotReported()
+    [Test]
+    public async Task Build_LinkIntoAnOptionalFolderThatIsMissing_IsNotReported()
     {
         // A docs-only build has no playground: the site build publishes it (specs/documentation-site).
         var config = Config.Replace("\"sections\"", "\"optionalFolders\": [\"playground\"],\n  \"sections\"", StringComparison.Ordinal);
@@ -54,32 +54,32 @@ public sealed class DocumentationSiteTests
 
         var result = BuildWith(config, ("index.md", page));
 
-        Assert.DoesNotContain(result.Errors, error => error.Contains("playground", StringComparison.Ordinal));
-        Assert.Contains(result.Errors, error => error.Contains("other/", StringComparison.Ordinal));
+        await Assert.That(result.Errors).DoesNotContain(error => error.Contains("playground", StringComparison.Ordinal));
+        await Assert.That(result.Errors).Contains(error => error.Contains("other/", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Build_PublishedPlayground_GetsTheSiteHeaderWithItsTabCurrent()
+    [Test]
+    public async Task Build_PublishedPlayground_GetsTheSiteHeaderWithItsTabCurrent()
     {
         var (result, playground) = BuildWithPlayground("<body>\n<!-- site:header --><p>fallback</p><!-- /site:header -->\n<div id=\"app\"></div>\n</body>");
 
-        Assert.Empty(result.Errors);
-        Assert.DoesNotContain("fallback", playground, StringComparison.Ordinal);
-        Assert.Contains("<header class=\"site-header\">", playground, StringComparison.Ordinal);
-        Assert.Contains("<a href=\"../\">Start</a><a href=\"./\" aria-current=\"true\">Playground</a>", playground, StringComparison.Ordinal);
-        Assert.Contains("<dialog class=\"search\"", playground, StringComparison.Ordinal);
+        await Assert.That(result.Errors).IsEmpty();
+        await Assert.That(playground).DoesNotContain("fallback", StringComparison.Ordinal);
+        await Assert.That(playground).Contains("<header class=\"site-header\">", StringComparison.Ordinal);
+        await Assert.That(playground).Contains("<a href=\"../\">Start</a><a href=\"./\" aria-current=\"true\">Playground</a>", StringComparison.Ordinal);
+        await Assert.That(playground).Contains("<dialog class=\"search\"", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Build_PublishedPlaygroundWithoutTheHeaderBlock_FailsNamingThePlayground()
+    [Test]
+    public async Task Build_PublishedPlaygroundWithoutTheHeaderBlock_FailsNamingThePlayground()
     {
         var (result, _) = BuildWithPlayground("<body><div id=\"app\"></div></body>");
 
-        Assert.Contains(result.Errors, error => error.StartsWith("playground/index.html: has no", StringComparison.Ordinal));
+        await Assert.That(result.Errors).Contains(error => error.StartsWith("playground/index.html: has no", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Build_WithAVersion_ShowsItNextToTheTitleAndPutsItInPlaceOfThePlaceholder()
+    [Test]
+    public async Task Build_WithAVersion_ShowsItNextToTheTitleAndPutsItInPlaceOfThePlaceholder()
     {
         using var scope = new TempDirectory();
         var docs = Path.Combine(scope.Path, "docs");
@@ -92,18 +92,18 @@ public sealed class DocumentationSiteTests
         var result = SiteBuilder.Build(docs, output, version: "1.2.3");
         var index = File.ReadAllText(Path.Combine(output, "index.html"));
 
-        Assert.Empty(result.Errors);
-        Assert.Contains("Version=&quot;1.2.3&quot;", index, StringComparison.Ordinal);
-        Assert.DoesNotContain("{{version}}", index, StringComparison.Ordinal);
-        Assert.Contains("<a class=\"version\" href=\"RELEASE_NOTES.html\"", index, StringComparison.Ordinal);
+        await Assert.That(result.Errors).IsEmpty();
+        await Assert.That(index).Contains("Version=&quot;1.2.3&quot;", StringComparison.Ordinal);
+        await Assert.That(index).DoesNotContain("{{version}}", StringComparison.Ordinal);
+        await Assert.That(index).Contains("<a class=\"version\" href=\"RELEASE_NOTES.html\"", StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Build_PageWithTheVersionPlaceholderAndNoVersion_FailsNamingThePage()
+    [Test]
+    public async Task Build_PageWithTheVersionPlaceholderAndNoVersion_FailsNamingThePage()
     {
         var result = Build(("index.md", "# Home\n\nVersion {{version}}."));
 
-        Assert.Contains(result.Errors, error => error.StartsWith("index.md: uses {{version}}", StringComparison.Ordinal));
+        await Assert.That(result.Errors).Contains(error => error.StartsWith("index.md: uses {{version}}", StringComparison.Ordinal));
     }
 
     private static SiteBuildResult Build(params (string Path, string Content)[] pages) => BuildWith(Config, pages);
