@@ -1,12 +1,15 @@
 {
-  // The documentation website: built by Net.Code.Pdf.Site from this folder (tools/build-site.sh), published by
-  // .github/workflows/pages.yml. Every Markdown page must be listed in a section or match an "unlisted" pattern; the
-  // build fails otherwise.
+  // The documentation website: built by Net.Code.Pdf.Site (CoCreative.DocSite) from this folder; kit site publishes
+  // the playground, renders the examples (tools/site-extras.sh) and builds it, .github/workflows/pages.yml publishes it.
+  // Every Markdown page must be listed in a section or match an "unlisted" pattern; the build fails otherwise.
   "title": "Net.Code.Pdf",
   "description": "Render PDFs in .NET from Markdown templates and JSON or .NET objects: embedded fonts, images, tables, PDF/A, deterministic output, no dependencies.",
-  "repository": "https://github.com/jhgbrt/netpdf",
+  "repository": "https://github.com/co-creative/netdocs",
   "branch": "master",
-  "siteUrl": "https://jhgbrt.github.io/netpdf/",
+  "siteUrl": "https://co-creative.github.io/netdocs/",
+  "nuget": "Net.Code.Pdf.Templating",
+  "favicon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#5b3fd9'/><path d='M11 7h7l5 5v13H11z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/><path d='M18 7v5h5M14 17h6M14 21h6' fill='none' stroke='white' stroke-width='1.8'/></svg>",
+  "search": { "examples": ["header", "quote"] },
   "tabs": [
     { "title": "Get started", "section": "start" },
     { "title": "Guide", "section": "guide" },
@@ -50,6 +53,7 @@
     }
   ],
   "unlisted": [],
-  // Published by tools/build-site.sh, not built from docs/: a docs-only build passes without it.
+  // Published by kit site, not built from docs/: a docs-only build passes without it. The examples' PDFs
+  // (examples/, tools/site-extras.sh) are kept by kit site (kit.json site.keep).
   "optionalFolders": ["playground"]
 }

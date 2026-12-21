@@ -66,6 +66,27 @@ public sealed partial class PlaygroundTests
         }
     }
 
+    // The docs open samples with playground/?sample=<name>. The site has no sample folder, so its link check can't see
+    // the names: this test checks them against the playground's samples.
+    [Test]
+    public async Task Docs_PlaygroundSampleLinks_NameAPlaygroundSample()
+    {
+        var names = Samples.All.Select(sample => sample.Name).ToHashSet(StringComparer.Ordinal);
+        var docs = TemplateRenderingIntegrationTests.ExamplePath("..", "docs");
+        var links = Directory.EnumerateFiles(docs, "*.md", SearchOption.AllDirectories)
+            .SelectMany(file => SampleLink().Matches(File.ReadAllText(file)).Select(match => (Page: Path.GetFileName(file), Sample: match.Groups[1].Value)))
+            .ToList();
+
+        await Assert.That(links).IsNotEmpty();
+        foreach (var (page, sample) in links)
+        {
+            await Assert.That(names.Contains(sample)).IsTrue().Because($"{page} links to playground sample '{sample}', which the playground doesn't have.");
+        }
+    }
+
+    [GeneratedRegex(@"playground/\?sample=([^&#)\s]+)")]
+    private static partial Regex SampleLink();
+
     [Test]
     public async Task Render_StandardFontAsPdfA_ExplainsThatFontsMustBeEmbedded()
     {
