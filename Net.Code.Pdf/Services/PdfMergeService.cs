@@ -4,7 +4,7 @@ using UglyToad.PdfPig.Writer;
 
 namespace Net.Code.Pdf.Services;
 
-public sealed class PdfMergeService
+internal sealed class PdfMergeService
 {
     private readonly Action? _pageCopied;
 

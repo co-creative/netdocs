@@ -3,7 +3,7 @@
 Formerly netpdf. A .NET command-line tool (`netpdf`) and library to split and merge PDFs, and to render PDFs from Markdown templates
 plus JSON data.
 
-- **CLI** (`Net.Code.Pdf/`, assembly `netpdf`): `split`, `merge`, `template validate` (`--format json` for agents), `template fix` (apply the safe fixes), `template render`, `template explain`, `template schema`, `template cases` (edge-case records), `template layout` (layout report),
+- **CLI** (`Net.Code.Pdf/`, .NET tool `netpdf`, package `Net.Code.Pdf.Cli`, preview): `split`, `merge`, `template validate` (`--format json` for agents), `template fix` (apply the safe fixes), `template render`, `template explain`, `template schema`, `template cases` (edge-case records), `template layout` (layout report),
   `template check` (checks declared in the template, `--cases` for edge cases), `template snapshot` (compare pages with approved ones)
   and `mcp` (an MCP server over stdio for agents: the template commands as tools, confined to a root, read-only unless `--allow-write`).
 - **Library** (`Net.Code.Pdf.Templating/`, package `Net.Code.Pdf.Templating`, preview): parse a Markdown template
@@ -12,7 +12,8 @@ plus JSON data.
   example the UBL XML of an invoice), and tagged PDF and PDF/UA-1 for accessibility. The CLI's `template` commands use the same library.
 
 Both are managed-only and run on Windows, Linux and macOS; rendering is byte-deterministic. The templating library
-writes PDFs with its own writer and has no dependencies; the CLI uses System.CommandLine and PdfPig (split and merge).
+writes PDFs with its own writer and has no dependencies; the CLI uses System.CommandLine, PdfPig (split and merge)
+and the MCP C# SDK.
 MIT licensed.
 
 **Documentation: [co-creative.github.io/netdocs](https://co-creative.github.io/netdocs/)**, with the [examples](https://co-creative.github.io/netdocs/EXAMPLES.html)
@@ -20,7 +21,8 @@ rendered as PDFs and a [playground](https://co-creative.github.io/netdocs/playgr
 browser.
 
 ```shell
-dotnet add package Net.Code.Pdf.Templating --prerelease
+dotnet add package Net.Code.Pdf.Templating --prerelease      # the library
+dotnet tool install --global Net.Code.Pdf.Cli --prerelease   # the CLI, from the first release after 0.1.0-preview.5
 ```
 
 ## Build, test, run
@@ -30,7 +32,7 @@ Requires the .NET SDK pinned in `global.json`.
 ```shell
 dotnet build Net.Code.Pdf.slnx -c Release
 dotnet test Net.Code.Pdf.slnx -c Release
-dotnet pack Net.Code.Pdf.slnx -c Release -o artifacts   # builds the Net.Code.Pdf.Templating .nupkg
+dotnet pack Net.Code.Pdf.slnx -c Release -o artifacts   # the two packages
 ```
 
 Run the CLI from source:

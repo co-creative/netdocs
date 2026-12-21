@@ -79,8 +79,8 @@ The CLI reads its data from a JSON file holding an array of records; one record 
 netpdf template render --template templates/quote.md --data quote.json --output quote.pdf
 ```
 
-The CLI isn't published as a package yet: `netpdf` here stands for `dotnet run --project Net.Code.Pdf --` in a
-clone of the repository (see [install](INSTALL.md#the-command-line-tool)).
+Install `netpdf` with `dotnet tool install --global Net.Code.Pdf.Cli --prerelease` (see
+[install](INSTALL.md#the-command-line-tool)).
 
 ## Next
 

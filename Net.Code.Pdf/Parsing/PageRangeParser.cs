@@ -3,7 +3,7 @@ using Net.Code.Pdf.Models;
 
 namespace Net.Code.Pdf.Parsing;
 
-public static class PageRangeParser
+internal static class PageRangeParser
 {
     public static IReadOnlyList<PageRange> Parse(string text)
     {

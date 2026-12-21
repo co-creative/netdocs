@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The `netpdf` CLI is on nuget.org as a .NET tool, `Net.Code.Pdf.Cli`:
+  `dotnet tool install --global Net.Code.Pdf.Cli --prerelease`. It is released with the library, under the same version,
+  and makes `netpdf mcp` available to agents without a clone of the repository. See
+  [install](INSTALL.md#the-command-line-tool).
 - The repository moved and was renamed: `jhgbrt/netpdf` is now [co-creative/netdocs](https://github.com/co-creative/netdocs),
   one of the co-creative .NET libraries; GitHub redirects the old address. The package ID `Net.Code.Pdf.Templating`,
   the namespaces and the `netpdf` command don't change.

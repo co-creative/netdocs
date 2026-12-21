@@ -2,7 +2,7 @@
   "repository": "co-creative/netdocs",
   "defaultBranch": "master",
   "solution": "Net.Code.Pdf.slnx",
-  "packages": ["Net.Code.Pdf.Templating"],
+  "packages": ["Net.Code.Pdf.Templating", "Net.Code.Pdf.Cli"],
   "versionProject": "Net.Code.Pdf.Templating/Net.Code.Pdf.Templating.csproj",
   "site": {
     "host": "Net.Code.Pdf.Site/Net.Code.Pdf.Site.csproj",

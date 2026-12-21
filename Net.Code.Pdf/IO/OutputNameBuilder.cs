@@ -2,7 +2,7 @@ using Net.Code.Pdf.Templating.IO;
 
 namespace Net.Code.Pdf.IO;
 
-public static class OutputNameBuilder
+internal static class OutputNameBuilder
 {
     public static IReadOnlyList<string> BuildSplitOutputPaths(
         string inputPath,

@@ -8,13 +8,15 @@ same JSON the CLI prints. A person still approves the pages and decides what to 
 
 ## Connect
 
-The CLI isn't published as a package yet. Publish it once from a clone of the
-[repository](https://github.com/co-creative/netdocs) and point the agent at the executable (`dotnet run` writes build
-messages to stdout, which is the protocol's channel, so don't use it as the server command):
+Install the CLI, a .NET tool (see [install](INSTALL.md#the-command-line-tool)):
 
 ```bash
-dotnet publish Net.Code.Pdf -c Release -o ~/tools/netpdf
+dotnet tool install --global Net.Code.Pdf.Cli --prerelease
 ```
+
+To use a build from a clone instead, run `dotnet publish Net.Code.Pdf -c Release -o <folder>` and give the path of the
+executable in that folder as the command. Don't use `dotnet run` as the server command: it writes build messages to
+stdout, which is the protocol's channel.
 
 ### Claude Code
 
@@ -25,15 +27,16 @@ Add the server to `.mcp.json` at the root of the project that holds your templat
   "mcpServers": {
     "netpdf": {
       "type": "stdio",
-      "command": "/home/me/tools/netpdf/netpdf",
+      "command": "netpdf",
       "args": ["mcp", "--root", "."]
     }
   }
 }
 ```
 
-On Windows the command is the `.exe`, such as `"C:/Users/me/tools/netpdf/netpdf.exe"`. Add `"--allow-write"` to the arguments to let
-the agent render PDFs.
+Add `"--allow-write"` to the arguments to let the agent render PDFs. When the client can't find `netpdf`, its `PATH`
+lacks the .NET tools folder: give the full path, `~/.dotnet/tools/netpdf` (on Windows
+`%USERPROFILE%\.dotnet\tools\netpdf.exe`), written out.
 
 ### VS Code
 
@@ -44,7 +47,7 @@ Add it to `.vscode/mcp.json`:
   "servers": {
     "netpdf": {
       "type": "stdio",
-      "command": "/home/me/tools/netpdf/netpdf",
+      "command": "netpdf",
       "args": ["mcp", "--root", "${workspaceFolder}"]
     }
   }

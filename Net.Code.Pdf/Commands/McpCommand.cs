@@ -6,7 +6,7 @@ namespace Net.Code.Pdf.Commands;
 /// The <c>mcp</c> command: runs the MCP server (<see cref="NetPdfMcpServer"/>) on stdin and stdout until stdin closes
 /// or the command is cancelled. Messages go to the error writer (stderr): stdout carries the protocol only.
 /// </summary>
-public sealed class McpCommand(TextWriter? error = null)
+internal sealed class McpCommand(TextWriter? error = null)
 {
     private TextWriter Error => error ?? Console.Error;
 

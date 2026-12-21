@@ -5,7 +5,7 @@ using UglyToad.PdfPig.Writer;
 
 namespace Net.Code.Pdf.Services;
 
-public sealed class PdfSplitService
+internal sealed class PdfSplitService
 {
     /// <summary>
     /// Writes one PDF per range, all or nothing: the parts are written to temporary files next to the outputs and

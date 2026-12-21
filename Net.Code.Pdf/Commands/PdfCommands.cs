@@ -9,7 +9,7 @@ namespace Net.Code.Pdf.Commands;
 /// The <c>merge</c> and <c>split</c> commands. <see cref="NetPdfCommandLine"/> maps the command line onto these
 /// methods; they write their messages to the given writers (the console by default).
 /// </summary>
-public sealed class PdfCommands
+internal sealed class PdfCommands
 {
     private readonly PdfMergeService _mergeService = new();
     private readonly PdfSplitService _splitService = new();

@@ -1,6 +1,6 @@
 namespace Net.Code.Pdf.Validation;
 
-public interface IPathValidatorFileSystem
+internal interface IPathValidatorFileSystem
 {
     string GetFullPath(string path);
 
@@ -14,7 +14,7 @@ internal sealed class DefaultPathValidatorFileSystem : IPathValidatorFileSystem
     public bool FileExists(string path) => File.Exists(path);
 }
 
-public static class PathValidator
+internal static class PathValidator
 {
     public static void EnsureInputFilesExist(IEnumerable<string> inputPaths)
         => EnsureInputFilesExist(inputPaths, new DefaultPathValidatorFileSystem());

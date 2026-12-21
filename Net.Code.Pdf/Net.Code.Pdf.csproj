@@ -3,7 +3,16 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>netpdf</AssemblyName>
-    <!-- The CLI isn't packaged (yet): it stays unpackable (Kit.props); only the templating library is. -->
+    <!-- A .NET tool on nuget.org, released with the templating library and with its version (specs/package-release).
+         It offers a command, not an API: its types are internal. -->
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>netpdf</ToolCommandName>
+    <PackageId>Net.Code.Pdf.Cli</PackageId>
+    <Description>The netpdf command-line tool: render PDFs from Markdown templates and JSON data, validate, check and snapshot templates, split and merge PDFs, and serve the template commands to coding agents over the Model Context Protocol (netpdf mcp). Managed-only: no native or HTML engine.</Description>
+    <PackageTags>pdf;template;markdown;invoice;cli;tool;mcp;split;merge;pdfa</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 Jeroen Haegebaert</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,6 +21,16 @@
     <!-- The MCP server (netpdf mcp): the official SDK's core package only (no hosting), Apache-2.0; see
          openspec add-agent-tools design. -->
     <PackageReference Include="ModelContextProtocol.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <!-- The tool carries its dependencies' assemblies, so their licences travel with them (CliPackageTests), and the
+         templating library's, so the notices of its bundled data do too. -->
+    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+    <None Include="..\Net.Code.Pdf.Templating\Rendering\Fonts\Standard14\ADOBE-CORE14-NOTICE.txt" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\Net.Code.Pdf.Templating\Rendering\Archiving\sRGB2014-LICENSE.txt" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\Net.Code.Pdf.Templating\Markdown\ENTITIES-NOTICE.txt" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

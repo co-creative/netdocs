@@ -10,7 +10,7 @@ var template = DocumentTemplate.Load("templates/invoice.md");   // parse once; t
 byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 ```
 
-The package is `Net.Code.Pdf.Templating` (preview, MIT). The `netpdf` command-line tool renders the same templates
+The package is `Net.Code.Pdf.Templating` (preview, MIT). The `netpdf` [command-line tool](INSTALL.md#the-command-line-tool) renders the same templates
 from JSON files, and also splits and merges PDFs.
 
 ## What it does

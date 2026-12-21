@@ -15,7 +15,7 @@ namespace Net.Code.Pdf.Commands;
 /// command line onto these methods; they read STDIN from and write their messages to the given reader and writers
 /// (the console by default).
 /// </summary>
-public sealed class TemplateCommands
+internal sealed class TemplateCommands
 {
     private readonly ITemplateRenderService _templateService = new TemplateRenderService();
     private readonly TextReader? _input;

@@ -5,7 +5,7 @@ context: |
   netdocs (repository co-creative/netdocs, formerly netpdf; one of the co-creative .NET libraries): the library
   Net.Code.Pdf.Templating on nuget.org (DocumentTemplate API: PDFs from Markdown templates plus JSON data or .NET
   objects, PDF/A-2b/3b, PDF/UA) with its own layout engine and PDF writer (Rendering/Pdf: Type 0 TrueType subsets,
-  standard fonts with WinAnsi) and no package dependencies, and the netpdf CLI (Net.Code.Pdf, not packaged; System.CommandLine;
+  standard fonts with WinAnsi) and no package dependencies, and the netpdf CLI (Net.Code.Pdf, the .NET tool Net.Code.Pdf.Cli; System.CommandLine;
   PdfPig 0.1.16 only for split/merge in the CLI and as a reader in tests; the netpdf mcp server). PDFsharp-MigraDoc is
   gone and must not come back (AGPL from 6.5.0).
   The shared build, site builder, workflows and release come from the library kit (co-creative/library-kit, `kit`

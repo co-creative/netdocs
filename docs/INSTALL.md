@@ -18,11 +18,25 @@ globalization (`InvariantGlobalization`) in an application or container that ren
 
 ## The command-line tool
 
-The `netpdf` CLI isn't published as a package yet. Run it from a clone of the
-[repository](https://github.com/co-creative/netdocs) with the .NET SDK pinned in `global.json`:
+`netpdf` is a .NET tool, in the package `Net.Code.Pdf.Cli`. It needs the .NET 11 SDK to install and has the library's
+version:
+
+```shell
+dotnet tool install --global Net.Code.Pdf.Cli --prerelease
+netpdf template render --help
+```
+
+Update it with `dotnet tool update --global Net.Code.Pdf.Cli --prerelease`. To pin a version per repository, install
+it as a local tool (`dotnet new tool-manifest`, then `dotnet tool install Net.Code.Pdf.Cli --prerelease`) and run it as
+`dotnet netpdf`.
+
+The package is new: it comes with the first release after `0.1.0-preview.5`. To run the current source instead, use a
+clone of the [repository](https://github.com/co-creative/netdocs) with the .NET SDK pinned in `global.json`:
 
 ```shell
 dotnet run --project Net.Code.Pdf -- template render --help
 ```
+
+The tool contains other packages' assemblies; their licences are in its `THIRD-PARTY-NOTICES.txt`.
 
 See the [CLI reference](CLI.md).

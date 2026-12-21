@@ -63,4 +63,44 @@ if ! echo "$nuspec" | grep -q '<license type="expression">MIT</license>'; then
   echo "::error::Net.Code.Pdf.Templating does not declare the MIT licence."
   exit 1
 fi
+
+# specs/package-release: the CLI's package is a tool that installs from a folder and runs, MIT, with the notices of
+# what it contains and no package dependency.
+dotnet pack Net.Code.Pdf/Net.Code.Pdf.csproj -c Release --no-build -o "$packages" -v q -nologo
+tool=("$packages"/Net.Code.Pdf.Cli.*[0-9].nupkg)
+nuspec=$(unzip -p "${tool[0]}" '*.nuspec')
+if echo "$nuspec" | grep -q '<dependency ' || ! echo "$nuspec" | grep -q '<license type="expression">MIT</license>' ||
+  ! echo "$nuspec" | grep -q '<packageType name="DotnetTool" />'; then
+  echo "$nuspec"
+  echo "::error::Net.Code.Pdf.Cli must be a .NET tool with the MIT licence and no package dependency."
+  exit 1
+fi
+contents=$(unzip -Z1 "${tool[0]}")
+for notice in THIRD-PARTY-NOTICES.txt ADOBE-CORE14-NOTICE.txt sRGB2014-LICENSE.txt ENTITIES-NOTICE.txt; do
+  if ! grep -qx "$notice" <<< "$contents"; then
+    echo "::error::Net.Code.Pdf.Cli doesn't contain $notice."
+    exit 1
+  fi
+done
+# A configuration of its own: the repository's maps package sources, which excludes a folder.
+cat > "$packages/nuget.config" <<'CONFIG'
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="packed" value="." />
+  </packageSources>
+</configuration>
+CONFIG
+version=$(dotnet msbuild Net.Code.Pdf/Net.Code.Pdf.csproj -getProperty:Version)
+# NuGet's cache would keep an earlier build of the same version, so this install gets a cache of its own.
+NUGET_PACKAGES="$packages/cache" dotnet tool install Net.Code.Pdf.Cli --version "$version" --tool-path "$packages/tool" \
+  --configfile "$packages/nuget.config"
+installed=$("$packages/tool/netpdf" --version)
+if [ "${installed%%+*}" != "$version" ]; then
+  echo "::error::The installed netpdf reports version '$installed', not '$version'."
+  exit 1
+fi
+"$packages/tool/netpdf" template render --template example/invoices/templates/invoice.md \
+  --data example/invoices/data/invoices.single.json --output "$packages/invoice.pdf"
+test -s "$packages/invoice.pdf"
 echo "tools/ci-extra.sh: every check passed."

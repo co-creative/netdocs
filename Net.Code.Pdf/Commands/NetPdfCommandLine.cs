@@ -15,7 +15,7 @@ namespace Net.Code.Pdf.Commands;
 /// <see cref="RunProcessAsync"/>), they stop at the next page, input or record, remove their temporary files, write
 /// "Cancelled." to stderr and return 1.
 /// </summary>
-public static class NetPdfCommandLine
+internal static class NetPdfCommandLine
 {
     /// <summary>Builds the root command.</summary>
     /// <param name="input">STDIN for <c>--data -</c>; null means <see cref="Console.In"/>.</param>

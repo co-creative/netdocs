@@ -1,8 +1,7 @@
 # CLI Examples
 
 The commands run from a folder with `templates/` and `data/` next to each other, as in the
-[examples](../EXAMPLES.md). The CLI isn't published as a package yet: `netpdf` stands for
-`dotnet run --project Net.Code.Pdf --` in a clone of the repository (see [install](../INSTALL.md#the-command-line-tool)).
+[examples](../EXAMPLES.md). `netpdf` is a .NET tool: see [install](../INSTALL.md#the-command-line-tool).
 Every option is described in the [CLI reference](../CLI.md).
 
 ## Validate Template
