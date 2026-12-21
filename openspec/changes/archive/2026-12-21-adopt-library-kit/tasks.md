@@ -8,7 +8,8 @@
 
 ## 2. Tests
 
-- [x] 2.1 TUnit instead of xUnit v3, on Microsoft.Testing.Platform: the same 2,687 tests per method (D1)
+- [x] 2.1 TUnit instead of xUnit v3, on Microsoft.Testing.Platform: the same 2,687 tests per method (D1); 2,682
+      after this change (8 site builder tests removed, 3 added)
 - [x] 2.2 The site builder's 8 tests removed with it; a test for the docs' playground sample links (D2)
 
 ## 3. Site
@@ -34,4 +35,5 @@
 ## 6. Verify
 
 - [x] 6.1 `dotnet test`, `bash tools/ci-extra.sh`, `kit check` aligned
-- [x] 6.2 `kit site`, compared with the published site: only the intended differences
+- [x] 6.2 The site built as `kit site` builds it, compared with the published site: only the intended differences
+      (addresses, the co-creative header and footer, the agents page, `llms.txt`); the examples' PDFs byte-identical

@@ -2,15 +2,17 @@
 
 ## Purpose
 The documentation site at https://co-creative.github.io/netdocs/: built from `docs/`, link-checked, with the examples rendered as PDFs.
+
 ## Requirements
+
 ### Requirement: Site built from docs
-A documentation site SHALL be built from `docs/` (navigation in `docs/site.json`) by the `Net.Code.Pdf.Site`
-project and deployed to GitHub Pages on every push to `master`. The site project MUST NOT be packable, and no shipped
-project MAY reference it.
+A documentation site SHALL be built from `docs/` (navigation in `docs/site.json`) by the `Net.Code.Pdf.Site` host on
+`CoCreative.DocSite`, run by the library kit's `kit site`, and deployed to GitHub Pages on every push to `master`.
+The site project MUST NOT be packable, and no shipped project MAY reference it.
 
 #### Scenario: Push to master
 - **WHEN** a commit is pushed to `master`
-- **THEN** the Pages workflow builds the site and deploys it to `https://co-creative.github.io/netdocs/`
+- **THEN** the Pages workflow builds the site with `kit site` and deploys it to `https://co-creative.github.io/netdocs/`
 
 ### Requirement: Complete navigation and valid links
 The site build MUST fail when a Markdown page in `docs/` is neither listed in `docs/site.json` nor matched by an
@@ -25,8 +27,9 @@ The site build MUST fail when a Markdown page in `docs/` is neither listed in `d
 - **THEN** the site build fails naming the page and the link
 
 ### Requirement: Rendered examples on the site
-The site build SHALL render every example in `example/` with the CLI and publish the PDFs on the site, linked from
-an examples page. A failing render MUST fail the site build.
+The site build SHALL render every example in `example/` with the CLI (`tools/site-extras.sh`, which `kit site` runs)
+into the site's `examples/` folder and publish the PDFs on the site, linked from an examples page. A failing render
+MUST fail the site build, and a link from a page to a PDF that wasn't rendered MUST fail it too.
 
 #### Scenario: Examples page
 - **WHEN** the site is built
@@ -35,13 +38,17 @@ an examples page. A failing render MUST fail the site build.
 
 ### Requirement: Playground on the site
 The site build SHALL publish the playground under `/playground/` and link it from the site navigation. A docs build
-without the playground SHALL still pass its link check.
+without the playground or the examples SHALL still pass its link check. Every `playground/?sample=<name>` link in the
+docs SHALL name a sample of the playground.
 
 #### Scenario: Site with playground
-- **WHEN** `tools/build-site.sh` builds the site
+- **WHEN** `kit site` builds the site
 - **THEN** `/playground/` serves the playground and the navigation links to it
 
 #### Scenario: Docs-only build
-- **WHEN** the site generator builds `docs/` without the playground folder
-- **THEN** links to the playground are not reported as broken
+- **WHEN** the site host builds `docs/` without the playground and examples folders
+- **THEN** links to the playground and to the examples' PDFs are not reported as broken
 
+#### Scenario: Unknown sample
+- **WHEN** a page links to `playground/?sample=missing`
+- **THEN** the tests fail naming the page and the sample
