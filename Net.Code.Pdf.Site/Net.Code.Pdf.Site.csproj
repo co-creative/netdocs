@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <!-- BSD-2-Clause. -->
-    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Markdig" />
   </ItemGroup>
 
   <ItemGroup>
