@@ -19,7 +19,7 @@ globalization (`InvariantGlobalization`) in an application or container that ren
 ## The command-line tool
 
 The `netpdf` CLI isn't published as a package yet. Run it from a clone of the
-[repository](https://github.com/jhgbrt/netpdf) with the .NET SDK pinned in `global.json`:
+[repository](https://github.com/co-creative/netdocs) with the .NET SDK pinned in `global.json`:
 
 ```shell
 dotnet run --project Net.Code.Pdf -- template render --help

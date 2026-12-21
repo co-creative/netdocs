@@ -1,6 +1,6 @@
 # Playground
 
-The [playground](https://jhgbrt.github.io/netpdf/playground/) runs the library in your browser: edit a template and its JSON data on the left,
+The [playground](https://co-creative.github.io/netdocs/playground/) runs the library in your browser: edit a template and its JSON data on the left,
 see the pages on the right. Nothing is sent to a server.
 
 ## The preview

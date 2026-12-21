@@ -88,11 +88,11 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 
 ## Documentation
 
-- [Documentation site](https://jhgbrt.github.io/netpdf/): install, quick start, guide
-- [Library usage](https://jhgbrt.github.io/netpdf/templating/library-usage.html)
-- [Template format](https://jhgbrt.github.io/netpdf/templating/template-format.html)
-- [Examples](https://jhgbrt.github.io/netpdf/EXAMPLES.html), with the PDFs they render
-- [Playground](https://jhgbrt.github.io/netpdf/playground/): edit a template and see the PDF, in the browser
+- [Documentation site](https://co-creative.github.io/netdocs/): install, quick start, guide
+- [Library usage](https://co-creative.github.io/netdocs/templating/library-usage.html)
+- [Template format](https://co-creative.github.io/netdocs/templating/template-format.html)
+- [Examples](https://co-creative.github.io/netdocs/EXAMPLES.html), with the PDFs they render
+- [Playground](https://co-creative.github.io/netdocs/playground/): edit a template and see the PDF, in the browser
 
 Formatting with a `culture` needs ICU culture data: don't enable invariant globalization in containers that render
 such templates.

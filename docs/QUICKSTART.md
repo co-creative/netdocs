@@ -32,7 +32,7 @@ Valid for 30 days. Questions? Write to <sales@example.com>.
 
 The front matter sets the document. The body is Markdown: a heading, paragraphs with bold text and a link, and a pipe
 table; `:::table rowsFrom=lines` repeats its row for every item in `lines`. Placeholders (`{{ ... }}`) look up fields of the record, case-insensitively. [Try this template in
-the playground](https://jhgbrt.github.io/netpdf/playground/?sample=quote): change it and watch the pages follow.
+the playground](https://co-creative.github.io/netdocs/playground/?sample=quote): change it and watch the pages follow.
 
 ## 2. Render it
 

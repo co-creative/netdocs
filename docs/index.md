@@ -32,7 +32,7 @@ from JSON files, and also splits and merges PDFs.
 
 ## Where next
 
-- Try it without installing anything: the [playground](https://jhgbrt.github.io/netpdf/playground/) renders a
+- Try it without installing anything: the [playground](https://co-creative.github.io/netdocs/playground/) renders a
   template in your browser while you edit it, completes keys, directives, fields and filters (Ctrl+Space), marks
   errors at their line, and inserts tables, conditions and other blocks from its Insert menu.
 - [Install](INSTALL.md) the package, then follow the [quick start](QUICKSTART.md).

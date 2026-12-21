@@ -1,6 +1,6 @@
-# netpdf
+# netdocs
 
-A .NET command-line tool (`netpdf`) and library to split and merge PDFs, and to render PDFs from Markdown templates
+Formerly netpdf. A .NET command-line tool (`netpdf`) and library to split and merge PDFs, and to render PDFs from Markdown templates
 plus JSON data.
 
 - **CLI** (`Net.Code.Pdf/`, assembly `netpdf`): `split`, `merge`, `template validate` (`--format json` for agents), `template fix` (apply the safe fixes), `template render`, `template explain`, `template schema`, `template cases` (edge-case records), `template layout` (layout report),
@@ -15,8 +15,8 @@ Both are managed-only and run on Windows, Linux and macOS; rendering is byte-det
 writes PDFs with its own writer and has no dependencies; the CLI uses System.CommandLine and PdfPig (split and merge).
 MIT licensed.
 
-**Documentation: [jhgbrt.github.io/netpdf](https://jhgbrt.github.io/netpdf/)**, with the [examples](https://jhgbrt.github.io/netpdf/EXAMPLES.html)
-rendered as PDFs and a [playground](https://jhgbrt.github.io/netpdf/playground/) that renders your template in the
+**Documentation: [co-creative.github.io/netdocs](https://co-creative.github.io/netdocs/)**, with the [examples](https://co-creative.github.io/netdocs/EXAMPLES.html)
+rendered as PDFs and a [playground](https://co-creative.github.io/netdocs/playground/) that renders your template in the
 browser.
 
 ```shell
@@ -59,7 +59,7 @@ byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 
 ## Documentation
 
-The Markdown sources of the [site](https://jhgbrt.github.io/netpdf/) are in [docs/](docs/README.md); build it
+The Markdown sources of the [site](https://co-creative.github.io/netdocs/) are in [docs/](docs/README.md); build it
 locally with `tools/build-site.sh` (or `./tools/build-site.ps1` in PowerShell on Windows), which writes `_site/`, including the Blazor WebAssembly
 playground (`Net.Code.Pdf.Playground`).
 

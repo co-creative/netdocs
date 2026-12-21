@@ -1,7 +1,7 @@
 # documentation-site Specification
 
 ## Purpose
-The documentation site at https://jhgbrt.github.io/netpdf/: built from `docs/`, link-checked, with the examples rendered as PDFs.
+The documentation site at https://co-creative.github.io/netdocs/: built from `docs/`, link-checked, with the examples rendered as PDFs.
 ## Requirements
 ### Requirement: Site built from docs
 A documentation site SHALL be built from `docs/` (navigation in `docs/site.json`) by the `Net.Code.Pdf.Site`
@@ -10,7 +10,7 @@ project MAY reference it.
 
 #### Scenario: Push to master
 - **WHEN** a commit is pushed to `master`
-- **THEN** the Pages workflow builds the site and deploys it to `https://jhgbrt.github.io/netpdf/`
+- **THEN** the Pages workflow builds the site and deploys it to `https://co-creative.github.io/netdocs/`
 
 ### Requirement: Complete navigation and valid links
 The site build MUST fail when a Markdown page in `docs/` is neither listed in `docs/site.json` nor matched by an

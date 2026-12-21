@@ -1,7 +1,7 @@
 # playground Specification
 
 ## Purpose
-The playground at https://jhgbrt.github.io/netpdf/playground/: edit a template and JSON data and see the PDF that the library renders in the browser.
+The playground at https://co-creative.github.io/netdocs/playground/: edit a template and JSON data and see the PDF that the library renders in the browser.
 
 ## Requirements
 

@@ -9,7 +9,7 @@ same JSON the CLI prints. A person still approves the pages and decides what to 
 ## Connect
 
 The CLI isn't published as a package yet. Publish it once from a clone of the
-[repository](https://github.com/jhgbrt/netpdf) and point the agent at the executable (`dotnet run` writes build
+[repository](https://github.com/co-creative/netdocs) and point the agent at the executable (`dotnet run` writes build
 messages to stdout, which is the protocol's channel, so don't use it as the server command):
 
 ```bash

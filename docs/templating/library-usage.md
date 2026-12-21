@@ -430,7 +430,7 @@ in the template.
 ## Blazor WebAssembly
 
 The library runs in the browser with Blazor WebAssembly and writes the same bytes there as on a server; the
-[playground](https://jhgbrt.github.io/netpdf/playground/) is such an app. This needs `0.1.0-preview.4` or
+[playground](https://co-creative.github.io/netdocs/playground/) is such an app. This needs `0.1.0-preview.4` or
 later: in `0.1.0-preview.3` every render fails in the browser (see the [release
 notes](../RELEASE_NOTES.md)). Three things differ from a server:
 
