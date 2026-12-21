@@ -2,16 +2,25 @@ schema: spec-driven
 
 # Project context, shown to agents when they create change artifacts.
 context: |
-  Library netpdf: .NET CLI to split/merge PDFs and render PDFs from Markdown templates plus JSON data
-  (System.CommandLine; PdfPig 0.1.16 only for split/merge in the CLI and as a reader in tests; xUnit).
-  Library Net.Code.Pdf.Templating (DocumentTemplate API, PDF/A-2b/3b) with its own layout engine and PDF writer
-  (Rendering/Pdf: Type 0 TrueType subsets, standard fonts with WinAnsi) and no package dependencies. PDFsharp-MigraDoc is gone and must not come
-  back (AGPL from 6.5.0). Not yet onboarded as a co-creative library; follows its rules.
-  Rules: see AGENTS.md. Earlier decisions are in history/adr/ (history; new decisions go here).
-  Delivery: no branches or pull requests; commits go straight to master, and every push deploys the site and playground.
-  A release is an explicit step (tools/release.sh <version>, RELEASING.md): it dates the '## Unreleased' section of
-  docs/RELEASE_NOTES.md, tags v<version>, and release.yml publishes to nuget.org. Changes users notice go under
-  '## Unreleased'; docs write {{version}} instead of a version number.
+  netdocs (repository co-creative/netdocs, formerly netpdf; one of the co-creative .NET libraries): the library
+  Net.Code.Pdf.Templating on nuget.org (DocumentTemplate API: PDFs from Markdown templates plus JSON data or .NET
+  objects, PDF/A-2b/3b, PDF/UA) with its own layout engine and PDF writer (Rendering/Pdf: Type 0 TrueType subsets,
+  standard fonts with WinAnsi) and no package dependencies, and the netpdf CLI (Net.Code.Pdf, not packaged; System.CommandLine;
+  PdfPig 0.1.16 only for split/merge in the CLI and as a reader in tests; the netpdf mcp server). PDFsharp-MigraDoc is
+  gone and must not come back (AGPL from 6.5.0).
+  The shared build, site builder, workflows and release come from the library kit (co-creative/library-kit, `kit`
+  run as `dotnet dnx CoCreative.LibraryKit --yes -- <command>`); kit.json describes the repository and `kit check`
+  runs in CI. Version in Directory.Build.props; package versions in Directory.Packages.props.
+  Tests: TUnit on Microsoft.Testing.Platform in Net.Code.Pdf.UnitTests; tools/ci-extra.sh runs the examples' checks,
+  edge cases and approved page snapshots and checks the packed .nuspec; .github/workflows/conformance.yml validates
+  the PDF/A and PDF/UA samples with veraPDF.
+  Docs site: docs/ (navigation in docs/site.json), built by `kit site` with the host Net.Code.Pdf.Site
+  (CoCreative.DocSite) after publishing the playground (Net.Code.Pdf.Playground, Blazor WebAssembly) into playground/
+  and rendering the examples into examples/ (tools/site-extras.sh). Site: https://co-creative.github.io/netdocs/.
+  Rules, delivery (push to master) and release (`kit release <version>`, only when asked): see AGENTS.md, compiled by
+  APM from the harness and .apm/instructions/netdocs.instructions.md. Earlier decisions are in history/adr/ (history;
+  new decisions go here). Changes users notice go under '## Unreleased' in docs/RELEASE_NOTES.md; docs write
+  {{version}} instead of a version number.
 
 rules:
   proposal:

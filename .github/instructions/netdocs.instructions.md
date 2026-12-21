@@ -1,18 +1,17 @@
 ---
-description: Rules specific to netpdf (owned by this repository; compiled into AGENTS.md with the harness rules)
+description: Rules specific to netdocs, Net.Code.Pdf.Templating and the netpdf CLI (owned by this repository; compiled into AGENTS.md with the harness rules)
 applyTo: "**"
 ---
 
-# netpdf
+# netdocs (Net.Code.Pdf.Templating and netpdf)
 
-A .NET CLI (`netpdf`) to split and merge PDFs, and to render PDFs from Markdown templates plus JSON data. It is a
-standalone library, **not yet onboarded** as a co-creative library (see "Pending onboarding" below). It follows the
-co-creative rules so that onboarding later is a small step.
+A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from Markdown templates plus JSON data or
+.NET objects, and a CLI (`netpdf`) that renders templates and splits and merges PDFs. Repository `co-creative/netdocs`
+(formerly `netpdf`); the package ID, the namespaces and the `netpdf` command keep their names.
 
-- **Stack:** .NET (SDK pinned in `global.json`, shared properties in `Directory.Build.props`), System.CommandLine (CLI),
-  PdfPig (only in the CLI for split/merge, and in the tests as an independent reader), `ModelContextProtocol.Core`
-  (only in the CLI, for the `netpdf mcp` server), xUnit (tests). The templating
-  library has no package dependencies: it writes PDFs with its own writer.
+- **Stack:** System.CommandLine (CLI), PdfPig (only in the CLI for split/merge, and in the tests as an independent
+  reader), `ModelContextProtocol.Core` (only in the CLI, for the `netpdf mcp` server). The templating library has no
+  package dependencies: it writes PDFs with its own writer.
 - **Solution `Net.Code.Pdf.slnx`:**
   - `Net.Code.Pdf/`: the CLI (assembly `netpdf`): `Commands/` (`NetPdfCommandLine` builds the System.CommandLine
     commands and calls `PdfCommands`/`TemplateCommands`/`McpCommand`), `Mcp/` (the MCP server for agents: tools over
@@ -34,36 +33,35 @@ co-creative rules so that onboarding later is a small step.
     `TemplateRenderService` is a thin batch layer on top of it (JSON array, output files, `--force`).
     `LanguageService/` (internal, for editors): `TemplateLanguageService` gives diagnostics, completions and the
     snippet catalogue (`TemplateSnippets`) on half-typed text; the playground calls it through `[JSInvokable]`.
-  - `Net.Code.Pdf.Site/`: the documentation site generator (copied from netcsv's `Net.Code.Csv.Site`, Markdig): builds
-    `docs/` into `_site/`, failing on pages missing from `docs/site.json` and on broken links. Not packable.
+  - `Net.Code.Pdf.Site/`: the documentation site host (`DocSite.Run` on `CoCreative.DocSite`, no extensions). The docs'
+    `playground/?sample=<name>` links are checked by `PlaygroundTests` (the site has no sample folder).
   - `Net.Code.Pdf.Playground/`: the Blazor WebAssembly playground on the site (`/playground/`), modelled on graph's:
     template and JSON editors (CodeMirror 6 with completion, markers and an Insert menu; `wwwroot/js/editors.js`),
     samples embedded from `example/` (assets resolved by file name; fonts served as files in `fonts/` with their
-    licences, fetched the first time a template uses one: `PlaygroundAssets`), PDF preview, share links. Not packable; styled
-    by the site's `assets/site.css`. Every sample must render (`PlaygroundTests`). The editor bundle
+    licences, fetched the first time a template uses one: `PlaygroundAssets`), PDF preview, share links. Every sample must render (`PlaygroundTests`). The editor bundle
     `wwwroot/lib/codemirror/editor.js` (with `LICENSES.txt`) is committed and built by `tools/playground-editor/`
     (`build.sh`: pinned npm packages, MIT only; rebuild and commit it after changing the versions).
-  - `Net.Code.Pdf.UnitTests/`: unit and integration tests for the CLI, the library, the site generator and the
-    playground.
-- **Build:** `dotnet build Net.Code.Pdf.slnx` (warnings are errors). **Test:** `dotnet test Net.Code.Pdf.slnx`
-  (xUnit v3 on Microsoft.Testing.Platform, opted in via `global.json`; all must pass before every push). **Run:** `dotnet run --project Net.Code.Pdf -- <command>`, for example
-  `dotnet run --project Net.Code.Pdf -- template validate --template example/invoices/templates/invoice.md`.
+  - `Net.Code.Pdf.UnitTests/`: unit and integration tests for the CLI, the library and the playground.
+- **Build:** `dotnet build Net.Code.Pdf.slnx`. **Test:** `dotnet test --solution Net.Code.Pdf.slnx`, then
+  `bash tools/ci-extra.sh` after a Release build. **Run:** `dotnet run --project Net.Code.Pdf -- <command>`, for
+  example `dotnet run --project Net.Code.Pdf -- template validate --template example/invoices/templates/invoice.md`.
+  The CLI isn't packaged; only `Net.Code.Pdf.Templating` is.
 - **Docs:** `README.md`, `Net.Code.Pdf.Templating/README.md` (package README), `docs/` (the site at
-  `https://jhgbrt.github.io/netpdf/`: navigation in `docs/site.json`, every page listed; `CLI.md` is the CLI reference,
-  `RELEASE_NOTES.md` gets every release), `docs/templating/` (template format, library usage and CLI examples; update them with every change to the template syntax, the library API or the
+  `https://co-creative.github.io/netdocs/`; `CLI.md` is the CLI reference), `docs/templating/` (template format,
+  library usage and CLI examples; update them with every change to the template syntax, the library API or the
   CLI), `example/` (runnable examples; keep them rendering), `history/adr/` (historical decisions, read only),
-  `history/design/` (design notes, not current behaviour), `openspec/` (current proposals and specs).
-- **CI:** `.github/workflows/ci.yml` builds, tests and packs (`dotnet pack`, the `.nupkg` uploaded as a workflow
-  artifact) on push and pull request on `ubuntu-latest`. Rendering is platform independent
-  (fonts are declared and embedded, or PDF standard fonts), and the tests must not depend on Windows (no `C:\` paths or backslash separators; build paths with `Path.Combine`).
-  A second job, `conformance`, renders the PDF/A samples (`example/archiving/render-pdfa.cs` and the CLI with
-  `--conformance`) and validates them with veraPDF (the `verapdf/cli` Docker image, pinned; a CI-only tool, never a
-  dependency); a non-compliant sample fails the build. `pages.yml` runs `tools/build-site.sh` (renders every example
-  into the site, publishes the playground into `playground/`, then builds `docs/`) and deploys to GitHub Pages on
-  every push to `master`; add a new example to that script and to `docs/EXAMPLES.md`. `release.yml` publishes the
-  package to nuget.org on a `v*` tag (see `RELEASING.md`). `docs/` is the site for users of the package and the
-  CLI: maintainer material (releasing, history, design) stays outside it.
-- **Default branch:** `master` (the delivery rules' "main" means `master` here).
+  `history/design/` (design notes, not current behaviour), `openspec/` (current proposals and specs). Maintainer
+  material (releasing, history, design) stays outside `docs/`.
+- **CI:** rendering is platform independent (fonts are declared and embedded, or PDF standard fonts), and the tests
+  must not depend on Windows (no `C:\` paths or backslash separators; build paths with `Path.Combine`).
+  `tools/ci-extra.sh` (run by the kit's `ci.yml` and `release.yml`) runs the playground editor's preview test, the
+  examples' checks (`template check`) and edge cases (`tools/check-example-cases.sh`), the approved page snapshots
+  (`tools/snapshot-examples.sh`) and the packed `.nuspec` check (no dependency, MIT); add a new example with checks to
+  its list. `.github/workflows/conformance.yml` (this repository's) renders the PDF/A samples
+  (`example/archiving/render-pdfa.cs` and the CLI with `--conformance`) and validates them with veraPDF (the
+  `verapdf/cli` Docker image, pinned; a CI-only tool, never a dependency); a non-compliant sample fails it.
+  `tools/site-extras.sh` renders every example into the site's `examples/` (kit site runs it); add a new example to
+  it and to `docs/EXAMPLES.md`.
 
 ## Library-specific rules
 
@@ -100,27 +98,16 @@ co-creative rules so that onboarding later is a small step.
 - A change to the rendered output also changes the approved page snapshots (`example/*/snapshots/`): run
   `tools/snapshot-examples.sh --approve`, look at the changes, and commit the new pages with the change (CI fails on
   unapproved pages).
-- C#: nullable enabled, file-scoped namespaces, classes `sealed` (or `static`) by default. Options and results are
+- C#: file-scoped namespaces, classes `sealed` (or `static`) by default. Options and results are
   immutable `sealed record`s (`Abstractions/`); the `Document*Spec` models are mutable classes because they're
   built by the parser. New I/O APIs are async and take a `CancellationToken`. Follow the `co-creative-coding` skill.
-- The library API is public and versioned `0.1.0-preview.N` (`VersionPrefix`/`VersionSuffix` in
-  `Directory.Build.props`): keep parsed templates immutable and thread-safe, keep `RenderAsync` from closing the
-  caller's stream, and make every error a `DocumentTemplateException` naming template, line and record.
+- The library API is public and versioned `0.1.0-preview.N`: keep parsed templates immutable and thread-safe, keep
+  `RenderAsync` from closing the caller's stream, and make every error a `DocumentTemplateException` naming
+  template, line and record.
 - Placeholder filters (`number`, `currency`, `percent`, `date`, `default`) format with .NET culture data (ICU);
   without `culture` the invariant culture keeps the old output. Culture glyphs vary between ICU versions: tests
   assert with the culture's own `NumberFormatInfo` (or plain spaces for no-break spaces) where they could differ.
-- Every behaviour change gets a test in `Net.Code.Pdf.UnitTests`; integration tests write to a `TempDirectory`.
+- Integration tests write to a `TempDirectory`. Tests that redirect `Console` run alone (`[NotInParallel]`).
 - New material decisions are OpenSpec changes in `openspec/` (skill `co-creative-specs`), not new ADRs.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), one logical change
   per commit.
-- Harness: `apm install` then `apm compile` with **APM 1.0.0**. Edit this file, not the generated
-  `AGENTS.md`, `CLAUDE.md` or `.github/instructions/`.
-
-## Pending onboarding (decisions for the owner; don't do these on your own)
-
-- Rename to `CoCreative.<Area>` and move the repository to the `co-creative` organization.
-- Packaging is decided: `Net.Code.Pdf.Templating` on nuget.org (trusted publishing, `release.yml` on a `v*` tag),
-  MIT licence. `Net.Code.Pdf` stays free for a future code-first generation core. A rename to `CoCreative.*` would
-  now be visible to users (publish the new ID, deprecate the old one).
-- Never add app/platform files here (`platform.app.json`, `platform.md`, Dockerfile, infra, platform workflows):
-  this is a library.
