@@ -371,3 +371,6 @@ _site/
 # template snapshot working files (the approved pages are committed)
 *.received.svg
 example/**/snapshots/**/review.html
+
+# Local output of a removed example; never commit it
+/example/fiscal-certifications/
