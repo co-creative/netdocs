@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.6
+
+Released 2026-12-22.
 
 - The `netpdf` CLI is on nuget.org as a .NET tool, `Net.Code.Pdf.Cli`:
   `dotnet tool install --global Net.Code.Pdf.Cli --prerelease`. It is released with the library, under the same version,

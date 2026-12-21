@@ -8,6 +8,7 @@
   <PropertyGroup>
     <!-- The package version: kit release sets it (RELEASING.md). SemVer; stays -preview until a second consumer has
          used the library API. -->
-    <Version>0.1.0-preview.5</Version>
+    <Version>0.1.0-preview.6</Version>
+    <KitPackageValidationBaseline>0.1.0-preview.5</KitPackageValidationBaseline>
   </PropertyGroup>
 </Project>
