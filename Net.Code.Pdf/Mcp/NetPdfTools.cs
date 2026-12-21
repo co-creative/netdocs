@@ -148,6 +148,14 @@ internal sealed class NetPdfTools
                     ("data", """{"type":["array","string"],"description":"Sample data (a JSON array of records, or its JSON text), for field names when the template declares none. Give this or dataPath."}""")),
                 ReadOnly: true,
                 Complete),
+            new("review",
+                "Read a person's review from the playground (review.json): the comments pinned to boxes on the pages, each with its page, box, template lines, data paths and text, and the 'index' of the reviewed record for the layout tool. With a template, each comment's 'source' holds the text of its lines now (null for a line past the end). Changes nothing.",
+                Schema(
+                    ("review", """{"type":["object","string"],"description":"The review: the JSON of review.json (or its text). Give this or reviewPath."}"""),
+                    ("reviewPath", """{"type":"string","description":"The review file (review.json), relative to the root."}"""),
+                    Template),
+                ReadOnly: true,
+                Review),
         ];
     }
 
@@ -462,6 +470,60 @@ internal sealed class NetPdfTools
         }
 
         return Write(new JsonObject { ["offset"] = offset, ["completions"] = completions });
+    }
+
+    private string Review(ToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var review = ReviewDocument.Read(LoadData(arguments, "review", "reviewPath", required: false)
+            ?? throw new ToolArgumentException("Give the review as JSON ('review') or as a path ('reviewPath')."));
+        var lines = arguments.Raw("template") is null && arguments.Raw("templatePath") is null
+            ? null
+            : TemplateLines(LoadTemplate(arguments).Content);
+        var comments = new JsonArray();
+        foreach (var comment in review.Comments)
+        {
+            var item = new JsonObject
+            {
+                ["page"] = comment.Page,
+                ["box"] = new JsonObject
+                {
+                    ["x"] = comment.X,
+                    ["y"] = comment.Y,
+                    ["width"] = comment.Width,
+                    ["height"] = comment.Height,
+                },
+                ["lines"] = new JsonArray([.. comment.Lines.Select(line => (JsonNode)JsonValue.Create(line))]),
+                ["dataPaths"] = new JsonArray([.. comment.DataPaths.Select(path => (JsonNode)JsonValue.Create(path))]),
+                ["text"] = comment.Text,
+            };
+            if (lines is not null)
+            {
+                item["source"] = new JsonArray([.. comment.Lines.Select(line => (JsonNode)new JsonObject
+                {
+                    ["line"] = line,
+                    ["text"] = line <= lines.Length ? lines[line - 1] : null,
+                })]);
+            }
+
+            comments.Add(item);
+        }
+
+        return Write(new JsonObject
+        {
+            ["reviewVersion"] = ReviewDocument.Version,
+            ["template"] = review.Template,
+            ["sample"] = review.Sample,
+            ["record"] = review.Record,
+            ["index"] = review.Record - 1,
+            ["comments"] = comments,
+        });
+    }
+
+    // The template's lines without their line ends; a final line end doesn't start another line.
+    private static string[] TemplateLines(string content)
+    {
+        var lines = content.ReplaceLineEndings("\n").Split('\n');
+        return lines[^1].Length == 0 ? lines[..^1] : lines;
     }
 
     // The offset of 'offset', or of 'line' and 'column' (1-based), in the text.

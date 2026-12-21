@@ -56,7 +56,7 @@ Add it to `.vscode/mcp.json`:
 
 ## Tools
 
-Every tool takes the template as text (`template`) or as a file (`templatePath`), and data as JSON (`data`: an array
+Every tool but `snippets` takes the template as text (`template`) or as a file (`templatePath`), and data as JSON (`data`: an array
 of records, or its JSON text) or as a file (`dataPath`). With both `template` and `templatePath`, the text is used
 and the path names it and gives the folder its images and fonts are read from; text alone is named `template.md` in
 the root. `conformance` (`none`, `pdfa-2b`, `pdfa-3b`), `accessibility` (`none`, `pdfua-1`) and `assets` (the asset
@@ -75,6 +75,7 @@ folder) work as on the CLI; `render` also takes `tagged` (`true` for a tagged PD
 | `snapshot` | template, data, `approved`, `name`, `cases` | Every page's state (`unchanged`, `changed`, `added`, `removed`) and the received SVG of each changed or added page. |
 | `snippets` | none | The snippet catalogue. |
 | `complete` | template, `line` and `column` (or `offset`), `data` | The completions at that position. For a brand file (`templatePath` ending in `.yml` or `.yaml`), the keys a brand takes and their values. |
+| `review` | `review` or `reviewPath`, template (optional) | A person's [review from the playground](templating/playground.md#comments-for-an-agent) (`review.json`): its fields, and the `index` of the reviewed record for `layout`. With a template, each comment's `source` holds the `text` of each of its lines (`null` past the end). A review that can't be read completely is an error naming the field. |
 
 A problem with the template, the data, an argument or a path is a tool result marked as an error, with the message
 and, for a template, its diagnostics in the shape of `validate`.
@@ -110,6 +111,12 @@ resources `netpdf://docs/template-format` and `netpdf://docs/checks` first. Then
 5. Snapshot. Call `snapshot` with the approved folder: it compares the pages with the approved ones in memory and
    returns the changed pages as SVG. Describe what changed and why. You don't approve: a person reviews and runs
    `netpdf template snapshot --approve`.
+
+When a person gives you a review of the pages (a `review.json` from the playground), call `review` with it and the
+template. For each comment, read its `text`, its `source` lines and its data paths; call `layout` with the review's
+`index` to see the box's page. The lines are those of the template the person reviewed: when they don't match the
+comment, find the text by its data paths, and ask when you can't tell. Change the template, then validate and check
+it again as in steps 3 and 4. Report per comment what you changed, or why you didn't.
 
 Paths are relative to the server's root. The server writes nothing unless a person started it with
 `--allow-write`, and `render` never overwrites a file unless you pass `force: true`.

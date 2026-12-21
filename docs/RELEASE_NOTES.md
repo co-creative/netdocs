@@ -6,6 +6,9 @@
   `dotnet tool install --global Net.Code.Pdf.Cli --prerelease`. It is released with the library, under the same version,
   and makes `netpdf mcp` available to agents without a clone of the repository. See
   [install](INSTALL.md#the-command-line-tool).
+- MCP: the new `review` tool reads a review from the playground (`review.json`) and returns each comment with the text
+  of its template lines and the index of the reviewed record; the `author-template` prompt says how to work through
+  it. See [Agents](agents.md#tools).
 - The repository moved and was renamed: `jhgbrt/netpdf` is now [co-creative/netdocs](https://github.com/co-creative/netdocs),
   one of the co-creative .NET libraries; GitHub redirects the old address. The package ID `Net.Code.Pdf.Templating`,
   the namespaces and the `netpdf` command don't change.

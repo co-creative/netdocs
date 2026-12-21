@@ -19,7 +19,7 @@ public sealed class McpServerTests
     private const string Declaration = "---\ndata:\n  total: number\n  customer:\n    name: string\n---\n";
 
     private static readonly string[] ToolNames =
-        ["validate", "explain", "fix", "schema", "cases", "layout", "check", "render", "snapshot", "snippets", "complete"];
+        ["validate", "explain", "fix", "schema", "cases", "layout", "check", "render", "snapshot", "snippets", "complete", "review"];
 
     // ---- protocol ----
 
@@ -123,6 +123,7 @@ public sealed class McpServerTests
         await Assert.That(positions).IsEquivalentTo(positions.Order(), CollectionOrdering.Matching);
         await Assert.That(text).Contains("cases: true", StringComparison.Ordinal);
         await Assert.That(text).Contains("--approve", StringComparison.Ordinal);
+        await Assert.That(text).Contains("`review`", StringComparison.Ordinal);
     }
 
     [Test]

@@ -74,3 +74,7 @@ To hand them to an agent:
   ```
 
   `sample` is `null` when you edited the sample; `record` counts from 1.
+
+  Save it in the folder an agent's [`netpdf mcp`](../agents.md) server reads, with the template, and ask the agent to
+  work through it: its `review` tool returns each comment with the text of its template lines. The file doesn't hold
+  the template, so hand over the template you reviewed (**Copy link** keeps both).
