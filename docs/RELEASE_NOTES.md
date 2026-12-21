@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The repository moved and was renamed: `jhgbrt/netpdf` is now [co-creative/netdocs](https://github.com/co-creative/netdocs),
+  one of the co-creative .NET libraries; GitHub redirects the old address. The package ID `Net.Code.Pdf.Templating`,
+  the namespaces and the `netpdf` command don't change.
+- The documentation site moved to [co-creative.github.io/netdocs](https://co-creative.github.io/netdocs/), the
+  playground and the examples' PDFs with it. The package's project and repository links point there. The site's
+  header leads to all co-creative projects, and its footer lists the other libraries.
+- The site publishes `llms.txt` and `llms-full.txt` (an index of its pages for language models, and the Markdown of
+  every page next to its HTML page), and [For agents](FOR_AGENTS.md), a page for coding agents and the people who
+  review their work: the call for each task, the rules to follow and the fix for each error.
 - `pages=all|following` repeats a positioned `:::paragraph` or `:::image` on later pages (a letterhead, a logo, a
   "continued" note); `theme.firstPageHeaderText` and `theme.firstPageFooterText` give page 1 its own header and
   footer, or none with `""`.
