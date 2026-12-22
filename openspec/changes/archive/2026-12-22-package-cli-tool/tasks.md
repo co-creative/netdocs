@@ -19,4 +19,4 @@
 
 ## 4. Before the first release with the tool
 
-- [ ] 4.1 Owner: confirm that the nuget.org trusted publishing policy covers the new package ID
+- [x] 4.1 Owner: confirm that the nuget.org trusted publishing policy covers the new package ID

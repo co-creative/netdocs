@@ -22,7 +22,7 @@ browser.
 
 ```shell
 dotnet add package Net.Code.Pdf.Templating --prerelease      # the library
-dotnet tool install --global Net.Code.Pdf.Cli --prerelease   # the CLI, from the first release after 0.1.0-preview.5
+dotnet tool install --global Net.Code.Pdf.Cli --prerelease   # the CLI
 ```
 
 ## Build, test, run
