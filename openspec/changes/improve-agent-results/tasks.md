@@ -13,4 +13,4 @@
 
 - [x] 2.1 Tests, `tools/ci-extra.sh`, `kit check`, the site build
 - [x] 2.2 An agent repeats its test with the new build (items 1.7 came from it)
-- [ ] 2.3 The agent confirms the fixes of 1.7
+- [x] 2.3 The agent confirms the fixes of 1.7; `validate` now also finds a glyph a declared font lacks

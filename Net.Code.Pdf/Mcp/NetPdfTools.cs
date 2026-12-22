@@ -440,6 +440,7 @@ internal sealed class NetPdfTools
             ["pages"] = pages,
             ["caseErrors"] = new JsonArray([.. result.CaseErrors.Select(error => (JsonNode)new JsonObject
             {
+                ["record"] = error.Record + 1,
                 ["case"] = error.Case,
                 ["error"] = error.Error,
             })]),

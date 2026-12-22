@@ -22,6 +22,8 @@
   the template line and what to do; a name pattern that fails names the record's fields or the two records that clash; an undeclared field is
   marked where it is written and lists the declared ones. Completion offers only the filters that suit a declared
   field.
+- Fixed: `template validate` with data also finds a character that a declared font has no glyph for; it called such data
+  valid, and rendering then failed.
 - Fixed: in a table with `zebra=true borders=rows` a shaded row covered half of the rule above it.
 
 ## 0.1.0-preview.6

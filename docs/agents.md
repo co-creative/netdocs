@@ -116,8 +116,8 @@ resources `netpdf://docs/template-format` and `netpdf://docs/checks` first. Then
    goes wrong, then change the template and check again. Not every case can pass: a 120-character word without a space
    (`unbroken`) is always broken, an empty required field (`empty`) isn't shown, and few fonts have Chinese or
    Japanese characters (`CJK`). Fix what real data could contain: a wider column for `large` and `decimals`, a
-   declared font for `non-ASCII`. Don't weaken a check to silence a case. Stop when only such cases are left, and
-   report them to the person with the reason for each.
+   declared font for `non-ASCII`. Don't weaken a check to silence a case. Stop when only `unbroken`, `empty` and
+   `CJK` cases are left, and report them to the person with the reason for each.
 5. Snapshot. Call `snapshot` with the approved folder: it compares the pages with the approved ones in memory and
    returns the changed pages as SVG. Describe what changed and why. You don't approve: a person reviews and runs
    `netpdf template snapshot --approve`.

@@ -576,7 +576,7 @@ internal sealed class TemplateCommands
                     Cases: cases),
                 cancellationToken);
 
-            foreach (var (caseName, error) in result.CaseErrors)
+            foreach (var (_, caseName, error) in result.CaseErrors)
             {
                 Output.WriteLine(TemplateRenderService.CaseErrorLine(caseName, error));
             }

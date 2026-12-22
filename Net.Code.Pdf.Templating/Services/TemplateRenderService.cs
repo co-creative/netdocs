@@ -194,6 +194,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         var source = new SourceText(options.TemplateContent);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
 
+        var settings = new RenderSettings { Conformance = options.Conformance, Accessibility = options.Accessibility };
         DocumentTemplate template;
         IReadOnlyList<JsonElement> records;
         PdfConformance conformance;
@@ -202,9 +203,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         try
         {
             template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
-            var archive = template.ResolveArchiving(
-                new RenderSettings { Conformance = options.Conformance, Accessibility = options.Accessibility },
-                recordLabel: null);
+            var archive = template.ResolveArchiving(settings, recordLabel: null);
             conformance = archive.Conformance;
             accessibility = archive.Accessibility;
             warnings = template.WarningsFor(archive.Accessibility);
@@ -238,7 +237,10 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         {
             try
             {
-                template.Bind(records[i], new RecordReference(i, null), culture: null, conformance, accessibility);
+                // Laid out as well: only measuring the text finds a character a declared font has no glyph for.
+                var record = new RecordReference(i, null);
+                var bound = template.Bind(records[i], record, culture: null, conformance, accessibility);
+                template.LayoutBound(bound, settings, conformance, record, CancellationToken.None);
             }
             catch (Exception ex)
             {
@@ -375,7 +377,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
 
         // Every record is rendered before anything is compared or written.
         var rendered = new List<SnapshotRecord>(records.Count);
-        var caseErrors = new List<(string Case, string Error)>();
+        var caseErrors = new List<(int Record, string Case, string Error)>();
         for (var i = 0; i < records.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -390,7 +392,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             catch (DocumentTemplateException ex) when (caseNames is not null)
             {
                 // A case that doesn't bind has no pages; its approved pages, if any, are left alone.
-                caseErrors.Add((caseNames[i], CaseError(ex)));
+                caseErrors.Add((i, caseNames[i], CaseError(ex)));
             }
         }
 

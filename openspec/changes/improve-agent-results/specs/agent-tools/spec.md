@@ -90,6 +90,12 @@ and, when it comes from the data, its data path. A field that isn't declared SHA
 closest declared field, or else lists the declared ones. Messages about template text given without a path SHALL call
 it `template.md`, without a folder.
 
+`validate` with data SHALL find such a character in every record, also when the font is a declared one.
+
+#### Scenario: Character a declared font lacks
+- **WHEN** `validate` is called with data whose second record holds a character the declared font has no glyph for
+- **THEN** the result has `valid` false and a diagnostic with the character, the data path and the record
+
 #### Scenario: Undeclared field
 - **WHEN** `validate` is called with a template that uses `customer.zzz`, which nothing declared resembles
 - **THEN** the diagnostic's range covers `customer.zzz` and its message lists the fields of `customer`

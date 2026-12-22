@@ -337,7 +337,7 @@ public sealed class FontAndAssetValidationTests
     public async Task Validate_PngAndJpegImages_AreAccepted(string fileName)
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
-        fileSystem.SeedFile(V("templates", fileName), fileName.EndsWith(".png", StringComparison.Ordinal) ? PngWithHeader : JpegWithFrame);
+        fileSystem.SeedFile(V("templates", fileName), fileName.EndsWith(".png", StringComparison.Ordinal) ? TestPng.Build(4, 4, 8, 0, (x, y) => x * 60) : TestJpeg.Build(3, adobe: false));
         var service = new TemplateRenderService(new StubRenderer(), fileSystem);
         var template = $":::image path=\"{fileName}\" width=2.0\n:::\n";
 
@@ -472,8 +472,8 @@ public sealed class FontAndAssetValidationTests
     private static InMemoryTemplateFileSystem SeededFileSystem()
     {
         var fileSystem = new InMemoryTemplateFileSystem(Root);
-        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Regular.ttf"), TrueTypeHeader);
-        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Bold.ttf"), TrueTypeHeader);
+        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Regular.ttf"), BrandFileTests.LatoRegular());
+        fileSystem.SeedFile(V("templates", "fonts", "BrandSans-Bold.ttf"), BrandFileTests.LatoRegular());
         return fileSystem;
     }
 

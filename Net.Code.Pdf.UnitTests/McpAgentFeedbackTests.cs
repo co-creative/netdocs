@@ -188,6 +188,7 @@ public sealed class McpAgentFeedbackTests
 
         var numbers = check["records"]!.AsArray().ToDictionary(record => record!["case"]!.GetValue<string>(), record => record!["record"]!.GetValue<int>());
         await Assert.That(snapshot["caseErrors"]!.AsArray()).IsNotEmpty();
+        await Assert.That(snapshot["caseErrors"]!.AsArray()).All(error => numbers[error!["case"]!.GetValue<string>()] == error["record"]!.GetValue<int>());
         await Assert.That(snapshot["pages"]!.AsArray()).All(page => numbers[page!["case"]!.GetValue<string>()] == page["record"]!.GetValue<int>());
     }
 
@@ -216,6 +217,29 @@ public sealed class McpAgentFeedbackTests
         await Assert.That(isError).IsTrue();
         await Assert.That(json["error"]!.GetValue<string>()).Contains("('customer.name') contains 'Ł' (U+0141)", StringComparison.Ordinal);
         await Assert.That(json["record"]!.GetValue<int>()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Validate_CharacterADeclaredFontLacks_IsInvalidForThatRecord()
+    {
+        using var scope = new TempDirectory();
+        var font = new SyntheticTrueTypeFont();
+        foreach (var character in "Quote Q12AnBob 1234567890.,".Distinct().Order())
+        {
+            font.Map(character);
+        }
+
+        await File.WriteAllBytesAsync(Path.Combine(scope.Path, "plain.ttf"), font.Build());
+        var template = Template.Replace(
+            "checks:", "fonts:\n  Plain:\n    regular: plain.ttf\ntheme:\n  fontName: Plain\n  pageNumberText: \"\"\nchecks:", StringComparison.Ordinal);
+
+        var (valid, _) = Call(scope.Path, "validate", new() { ["template"] = template, ["data"] = Data });
+        var (invalid, _) = Call(scope.Path, "validate", new() { ["template"] = template, ["data"] = Data.Replace("Bob", "\u5C71", StringComparison.Ordinal) });
+
+        await Assert.That(valid["valid"]!.GetValue<bool>()).IsTrue().Because(valid.ToJsonString());
+        await Assert.That(invalid["valid"]!.GetValue<bool>()).IsFalse();
+        await Assert.That(invalid["diagnostics"]!.AsArray().Count).IsEqualTo(1);
+        await Assert.That(invalid["diagnostics"]![0]!["message"]!.GetValue<string>()).Contains("(U+5C71) in 'customer.name'", StringComparison.Ordinal);
     }
 
     [Test]

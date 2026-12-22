@@ -60,5 +60,5 @@ internal sealed record SnapshotResult(IReadOnlyList<SnapshotPage> Pages, string 
 {
     public bool HasChanges => Pages.Any(page => page.State != SnapshotState.Unchanged);
 
-    public IReadOnlyList<(string Case, string Error)> CaseErrors { get; init; } = [];
+    public IReadOnlyList<(int Record, string Case, string Error)> CaseErrors { get; init; } = [];
 }
