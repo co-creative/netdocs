@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.7
+
+Released 2026-12-22.
 
 - Breaking: records are counted from 1 everywhere. `template layout --index <n>` (from 0) is now `--record <n>` (from
   1), and so is the argument of the MCP `layout` tool. In `template check --format json`, `index` and the case name in
