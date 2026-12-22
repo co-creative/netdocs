@@ -17,7 +17,7 @@ public sealed record CheckReport(
     IReadOnlyList<CheckResult> Results)
 {
     /// <summary>The version of the JSON form (<c>checkVersion</c>); it rises with every breaking change of the JSON.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>
     /// Why the record couldn't be laid out and checked (it doesn't match the data declaration, a standard font can't

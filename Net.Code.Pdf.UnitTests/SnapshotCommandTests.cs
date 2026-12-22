@@ -200,16 +200,16 @@ public sealed class SnapshotCommandTests
     }
 
     [Test]
-    public async Task SeveralRecordsWithoutName_FailsWithExitCodeOne()
+    public async Task SeveralRecordsWithoutName_AreNamedAfterTheTemplateAndNumbered()
     {
         using var scope = new TempDirectory();
         var (template, data, approved) = Write(scope);
 
-        var run = Cli.Run("template", "snapshot", "--template", template, "--data", data, "--approved", approved);
+        var run = Cli.Run("template", "snapshot", "--template", template, "--data", data, "--approved", approved, "--approve");
 
-        await Assert.That(run.ExitCode).IsEqualTo(1);
-        await Assert.That(run.Error).Contains("--name", StringComparison.Ordinal);
-        await Assert.That(Directory.Exists(approved)).IsFalse();
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(Files(approved)).Contains("list-1.page-1.svg");
+        await Assert.That(Files(approved)).Contains("list-2.page-1.svg");
     }
 
     [Test]

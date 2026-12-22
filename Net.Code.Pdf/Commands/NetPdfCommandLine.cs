@@ -305,10 +305,10 @@ internal static class NetPdfCommandLine
             Description = "Data JSON array file path or '-' for STDIN.",
             Required = true,
         };
-        var index = new Option<int>("--index")
+        var record = new Option<int>("--record")
         {
-            Description = "The record to lay out, counted from 0 (default: the first).",
-            DefaultValueFactory = _ => 0,
+            Description = "The record to lay out, counted from 1 (default: the first).",
+            DefaultValueFactory = _ => 1,
         };
         var conformance = new Option<string?>("--conformance")
         {
@@ -320,7 +320,7 @@ internal static class NetPdfCommandLine
         {
             template,
             data,
-            index,
+            record,
             conformance,
             assets,
         };
@@ -328,7 +328,7 @@ internal static class NetPdfCommandLine
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Layout(
             parseResult.GetRequiredValue(template),
             parseResult.GetRequiredValue(data),
-            parseResult.GetValue(index),
+            parseResult.GetValue(record),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
             cancellationToken)));
@@ -402,7 +402,7 @@ internal static class NetPdfCommandLine
         };
         var name = new Option<string?>("--name")
         {
-            Description = "Name pattern of each record's pages, as for render, e.g. '{invoiceNo}' (default for one record: the template's file name).",
+            Description = "Name pattern of each record's pages, as for render, e.g. '{invoiceNo}' (default: the template's file name, numbered when there are several records).",
         };
         var approve = new Option<bool>("--approve")
         {

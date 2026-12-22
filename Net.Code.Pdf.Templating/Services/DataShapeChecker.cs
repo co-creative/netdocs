@@ -37,7 +37,8 @@ internal static class DataShapeChecker
                 DataUseKind.Each => "Repeated blocks source",
                 _ => "Field"
             };
-            return $"{what} '{use.Path}' is not declared in the template's data section." + resolution.Suggestion;
+            return $"{what} '{use.Path}' is not declared in the template's data section." +
+                (resolution.Suggestion.Length != 0 ? resolution.Suggestion : resolution.Declared);
         }
 
         if (use.Kind is DataUseKind.RowsFrom or DataUseKind.Each && node.Kind is not (DataFieldKind.Array or DataFieldKind.Any))
@@ -108,7 +109,7 @@ internal static class DataShapeChecker
                 }
 
                 var outer = ResolveInScope(root, use with { Rows = rows.Rows });
-                return outer.Node is not null || inItem.Suggestion.Length == 0 ? outer : inItem;
+                return outer.Node is not null || (inItem.Suggestion.Length == 0 && outer.Suggestion.Length != 0) ? outer : inItem;
             }
         }
 
@@ -138,7 +139,8 @@ internal static class DataShapeChecker
                         var suggested = suggestion is null
                             ? string.Empty
                             : $" Did you mean '{prefix}{string.Join('.', segments[..index].Append(suggestion))}'?";
-                        return new Resolution(null, suggested);
+                        var parent = prefix + string.Concat(segments[..index].Select(name => name + "."));
+                        return new Resolution(null, suggested) { Declared = DeclaredFields(current, parent) };
                     }
 
                     current = ShapeNode.Of(field);
@@ -154,7 +156,24 @@ internal static class DataShapeChecker
         return new Resolution(current, string.Empty);
     }
 
-    private readonly record struct Resolution(ShapeNode? Node, string Suggestion);
+    // What to do about an undeclared name nothing resembles: the fields there are, a few of them when there are many.
+    private static string DeclaredFields(ShapeNode node, string prefix)
+    {
+        const int Shown = 10;
+        if (node.Children.Count == 0)
+        {
+            return " Declare it there.";
+        }
+
+        var names = node.Children.Take(Shown).Select(child => $"'{prefix}{child.Name}'");
+        var more = node.Children.Count > Shown ? $" and {node.Children.Count - Shown} more" : string.Empty;
+        return $" Declare it there, or use a declared field: {string.Join(", ", names)}{more}.";
+    }
+
+    private readonly record struct Resolution(ShapeNode? Node, string Suggestion)
+    {
+        public string Declared { get; init; } = string.Empty;
+    }
 
     /// <summary>A value in the shape: a field, the record (an object) or an array's item.</summary>
     private sealed record ShapeNode(DataFieldKind Kind, IReadOnlyList<DataField> Children, DataFieldKind? ItemKind)

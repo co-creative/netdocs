@@ -29,16 +29,23 @@ long docsUrl | invalid
 unbroken docsUrl | invalid
 non-ASCII docsUrl | invalid
 
-# IBM Plex Sans has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'), and IBM Plex Mono, used for the
-# settings and areas, has no Greek ones either.
-non-ASCII product | invalid
+# IBM Plex Mono, used for the settings and areas, has no Greek glyphs.
 non-ASCII version | invalid
-non-ASCII summary | invalid
-non-ASCII highlights[].title | invalid
-non-ASCII highlights[].text | invalid
 non-ASCII breaking[].setting | invalid
 non-ASCII breaking[].before | invalid
 non-ASCII breaking[].after | invalid
-non-ASCII changes[].kind | invalid
 non-ASCII changes[].area | invalid
-non-ASCII changes[].description | invalid
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK breaking[].after | invalid
+CJK breaking[].before | invalid
+CJK breaking[].setting | invalid
+CJK changes[].area | invalid
+CJK changes[].description | invalid
+CJK changes[].kind | invalid
+CJK docsUrl | invalid
+CJK highlights[].text | invalid
+CJK highlights[].title | invalid
+CJK product | invalid
+CJK summary | invalid
+CJK version | invalid

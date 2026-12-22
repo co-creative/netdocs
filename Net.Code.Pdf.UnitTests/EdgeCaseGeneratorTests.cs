@@ -122,18 +122,18 @@ public sealed class EdgeCaseGeneratorTests
         var names = Names(Cases(Invoice, Sample));
 
         await Assert.That(names).IsEquivalentTo([
-                "long invoiceNo", "unbroken invoiceNo", "empty invoiceNo", "non-ASCII invoiceNo",
+                "long invoiceNo", "unbroken invoiceNo", "empty invoiceNo", "non-ASCII invoiceNo", "CJK invoiceNo",
                 "year start issueDate", "year end issueDate", "leap day issueDate",
                 "year start sentAt", "year end sentAt", "leap day sentAt", "null sentAt",
-                "long reference", "unbroken reference", "empty reference", "non-ASCII reference", "null reference",
-                "long customer.name", "unbroken customer.name", "empty customer.name", "non-ASCII customer.name",
+                "long reference", "unbroken reference", "empty reference", "non-ASCII reference", "CJK reference", "null reference",
+                "long customer.name", "unbroken customer.name", "empty customer.name", "non-ASCII customer.name", "CJK customer.name",
                 "null customer.vip",
                 "empty items", "single items", "many items",
-                "long items[].description", "unbroken items[].description", "empty items[].description", "non-ASCII items[].description",
+                "long items[].description", "unbroken items[].description", "empty items[].description", "non-ASCII items[].description", "CJK items[].description",
                 "zero items[].quantity", "large items[].quantity",
                 "zero items[].amount", "negative items[].amount", "large items[].amount", "decimals items[].amount",
                 "empty tags", "many tags",
-                "long tags[]", "unbroken tags[]", "empty tags[]", "non-ASCII tags[]",
+                "long tags[]", "unbroken tags[]", "empty tags[]", "non-ASCII tags[]", "CJK tags[]",
             ], CollectionOrdering.Matching);
     }
 
@@ -148,7 +148,7 @@ public sealed class EdgeCaseGeneratorTests
         await Assert.That(EdgeCaseGenerator.UnbrokenText.Length >= 100).IsTrue();
         await Assert.That((string?)Case(cases, "empty invoiceNo")["invoiceNo"]).IsEqualTo(string.Empty);
         var nonAscii = (string)Case(cases, "non-ASCII invoiceNo")["invoiceNo"]!;
-        foreach (var expected in new[] { "é", "ß", "Ł", "ő", "Ελληνικά", "Кириллица", "漢" })
+        foreach (var expected in new[] { "é", "ß", "Ł", "ő", "Ελληνικά", "Кириллица" })
         {
             await Assert.That(nonAscii).Contains(expected, StringComparison.Ordinal);
         }

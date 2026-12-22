@@ -25,7 +25,7 @@ From the command line ([CLI reference](../CLI.md#template-layout)):
 
 ```text
 netpdf template render --template invoice.md --data one.json --output invoice.pdf --report invoice.layout.json
-netpdf template layout --template invoice.md --data invoices.json --index 1 > invoice-2.layout.json
+netpdf template layout --template invoice.md --data invoices.json --record 2 > invoice-2.layout.json
 ```
 
 ## Format

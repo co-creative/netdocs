@@ -27,17 +27,17 @@ empty invoiceNo | key fields shown
 empty customer.name | key fields shown
 empty items[].description | key fields shown
 
-# Lato has Latin, Greek and Cyrillic glyphs but no CJK ones: the case's '漢' can't be written.
-non-ASCII invoiceNo | invalid
-non-ASCII reference | invalid
-non-ASCII customer.name | invalid
-non-ASCII customer.address1 | invalid
-non-ASCII customer.city | invalid
-non-ASCII items[].description | invalid
-non-ASCII totals[].label | invalid
-non-ASCII notes | invalid
-non-ASCII paymentTerms | invalid
-
 # The totals are a few lines (subtotal, tax, total): 200 of them run over several pages.
 many totals | fits one page
 many totals | totals on the last page
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK customer.address1 | invalid
+CJK customer.city | invalid
+CJK customer.name | invalid
+CJK invoiceNo | invalid
+CJK items[].description | invalid
+CJK notes | invalid
+CJK paymentTerms | invalid
+CJK reference | invalid
+CJK totals[].label | invalid

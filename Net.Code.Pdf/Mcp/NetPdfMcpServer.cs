@@ -63,8 +63,9 @@ internal static class NetPdfMcpServer
         {
             ServerInfo = new Implementation { Name = ServerName, Version = version },
             ServerInstructions =
-                "netpdf renders PDFs from Markdown templates and JSON data. Get the prompt 'author-template' for the " +
-                "authoring loop, and read the resources for the template format, its checks and the layout report. " +
+                "netpdf renders PDFs from Markdown templates and JSON data. Get the prompt 'author-template' (or read the " +
+                "resource netpdf://docs/author-template) for the authoring loop, and read the resources for the " +
+                "template format, its checks and the layout report. " +
                 "Paths are relative to the server's root; only 'render' writes, when the server allows it.",
             Handlers = new McpServerHandlers
             {

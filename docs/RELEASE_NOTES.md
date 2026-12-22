@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Breaking: records are counted from 1 everywhere. `template layout --index <n>` (from 0) is now `--record <n>` (from
+  1), and so is the argument of the MCP `layout` tool. In `template check --format json`, `index` and the case name in
+  `record` are now `record`, the number from 1, and `case` (`checkVersion` 2). The MCP `snapshot` tool's `record` counts
+  from 1, and `review` no longer returns `index`: `layout` takes its `record`.
+- MCP results an agent can read: `check` takes `failuresOnly` (the failed checks only, with the full summary), `cases`
+  and `layout` take the name of a `case`, and `snapshot` takes `statesOnly` (no SVGs).
+- Name patterns (`--name`, and `name` in the MCP tools) also take `{{ field }}`, next to `{field}`. The MCP tools
+  documented a form that didn't work.
+- `template snapshot` no longer needs `--name` for several records: the pages are named after the template and
+  numbered (`invoice-1.page-1.svg`).
+- Edge cases: Chinese and Japanese characters are a case of their own, `CJK <field>`, so `non-ASCII <field>` passes
+  with a font that has Latin, Greek and Cyrillic. The `author-template` prompt says which cases can't pass and to
+  report those, and is also the MCP resource `netpdf://docs/author-template`.
+- Messages: a character missing from a declared font names the template line and what to do; an undeclared field is
+  marked where it is written and lists the declared ones. Completion offers only the filters that suit a declared
+  field.
 - Fixed: in a table with `zebra=true borders=rows` a shaded row covered half of the rule above it.
 
 ## 0.1.0-preview.6

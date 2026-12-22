@@ -603,7 +603,7 @@ public sealed class TemplateChecksTests
         await Assert.That(json).DoesNotContain("\r", StringComparison.Ordinal);
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        await Assert.That(root.GetProperty("checkVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(root.GetProperty("checkVersion").GetInt32()).IsEqualTo(2);
         await Assert.That(root.GetProperty("template").GetString()).IsEqualTo("t.md");
         await Assert.That(root.GetProperty("pages").GetInt32()).IsEqualTo(2);
         await Assert.That(root.GetProperty("passed").GetBoolean()).IsFalse();

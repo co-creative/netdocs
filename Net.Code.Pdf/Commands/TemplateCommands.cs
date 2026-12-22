@@ -409,13 +409,13 @@ internal sealed class TemplateCommands
     }
 
     /// <summary>
-    /// Lays out record <paramref name="index"/> (0-based, the first by default) of the data without writing a PDF and
+    /// Lays out record <paramref name="record"/> (counted from 1, the first by default) of the data without writing a PDF and
     /// prints its layout report (JSON) to the output writer. Writes no file.
     /// </summary>
     public int Layout(
         string template,
         string data,
-        int index = 0,
+        int record = 1,
         string? conformance = null,
         string? assets = null,
         CancellationToken cancellationToken = default)
@@ -430,7 +430,7 @@ internal sealed class TemplateCommands
                     TemplateContent: File.ReadAllText(templatePath),
                     TemplateName: templatePath,
                     Records: LoadJsonPayload(data),
-                    Index: index,
+                    Record: record,
                     Conformance: level,
                     AssetRoot: assetRoot),
                 cancellationToken);

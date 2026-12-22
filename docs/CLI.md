@@ -16,7 +16,7 @@ Install it with `dotnet tool install --global Net.Code.Pdf.Cli --prerelease` (se
 | `--template <file>` | The template (`.md` or `.markdown`). Required. |
 | `--data <file>` | A JSON array of records, or `-` to read it from standard input. Required. |
 | `--output <path>` | The PDF file for one record, or the output directory for several. Required. |
-| `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"`, or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records. |
+| `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"` (or `"{{ invoiceNo }}.pdf"`, as in a template), or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records. |
 | `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
 | `--tagged` | Write tagged PDFs, with a structure tree from the template (see [Accessibility](templating/template-format.md#accessibility)). Without it the template's `tagged` applies. |
@@ -217,7 +217,7 @@ input). Per field of the shape, in shape order:
 
 | Field | Cases |
 | --- | --- |
-| string | `long <field>` (250 characters of words and spaces), `unbroken <field>` (120 characters without a space), `empty <field>` (not for a field formatted with `number`, `currency`, `percent` or `date`), `non-ASCII <field>` (Latin letters inside WinAnsi such as `é` and `ß`, outside it such as `Ł` and `ő`, Greek, Cyrillic and one CJK character) |
+| string | `long <field>` (250 characters of words and spaces), `unbroken <field>` (120 characters without a space), `empty <field>` (not for a field formatted with `number`, `currency`, `percent` or `date`), `non-ASCII <field>` (Latin letters inside WinAnsi such as `é` and `ß`, outside it such as `Ł` and `ő`, Greek and Cyrillic), `CJK <field>` (Japanese characters, which few text fonts have) |
 | number | `zero`, `negative` (-1234.56), `large` (1234567890.12), `decimals` (3.14159265358979) |
 | integer | `zero`, `large` (1234567890) |
 | date, datetime | `year start` (2024-01-01), `year end` (2024-12-31), `leap day` (2024-02-29) |
@@ -242,15 +242,15 @@ the layout events (overflow, page breaks, repeated table headers, widows and orp
 | --- | --- |
 | `--template <file>` | The template. Required. |
 | `--data <file>` | A JSON array of records, or `-` for standard input. Required. |
-| `--index <n>` | The record to lay out, counted from 0. Default: 0, the first. |
+| `--record <n>` | The record to lay out, counted from 1. Default: 1, the first. |
 | `--assets <dir>` | As for `render`. |
 | `--conformance <level>` | As for `render`: lays out for that level. |
 
 ```text
-netpdf template layout --template invoice.md --data invoices.json --index 1 > invoice-2.layout.json
+netpdf template layout --template invoice.md --data invoices.json --record 2 > invoice-2.layout.json
 ```
 
-An index outside the data, or a record that doesn't render, returns 1 with the message on stderr.
+A record outside the data, or a record that doesn't render, returns 1 with the message on stderr.
 
 ### Template check
 
@@ -283,12 +283,12 @@ properties may be added without one):
 
 ```json
 {
-  "checkVersion": 1,
+  "checkVersion": 2,
   "template": "invoice.md",
   "records": [
     {
-      "index": 2,
-      "record": null,
+      "record": 3,
+      "case": null,
       "pages": 2,
       "passed": false,
       "error": null,
@@ -310,8 +310,8 @@ properties may be added without one):
 }
 ```
 
-Each record has its `index` in the data (from 0, as `template layout --index` takes it), its `record` identifier
-(`null` from the CLI, the case name with `--cases`), its number of `pages`, whether it `passed`, its `error` (`null`,
+Each record has its number, `record` (from 1, as `template layout --record` takes it), its `case` (the case name with
+`--cases`, else `null`), its number of `pages`, whether it `passed`, its `error` (`null`,
 or with `--cases` why the case couldn't be checked) and one result per check in template order:
 `name` (its `name:` or its kind), `kind` (`pages`, `onPage`, `shown`, `noEvents`, `allFieldsShown`), the check's
 `line`, `outcome` (`passed`, `failed` or `skipped`), `message` (for a failed check the first failure with where it
@@ -328,7 +328,7 @@ in JSON. The command returns 1 when a check fails or a case is invalid:
 ```text
 netpdf template check --template invoice.md --data one-invoice.json --cases
 case "unbroken customer.name", check "no layout problems": OVERFLOW: A word is broken because it doesn't fit the line (page 1, line 59, customer.name)
-case "non-ASCII customer.name": invalid: Font Lato (Lato-Regular.ttf) has no glyph for '漢' (U+6F22). (in '/home/me/invoices/invoice.md' for record 'non-ASCII customer.name')
+case "CJK customer.name": invalid: Font Lato (Lato-Regular.ttf) has no glyph for '山' (U+5C71); declare a TrueType font that has it in the fonts section and use it for this text. (in '/home/me/invoices/invoice.md' at line 59 for record 'CJK customer.name')
 case "many totals", check "fits one page": 6 pages, max 1 (page 2, line 69)
 70 case(s): 284 check(s) passed, 20 failed, 1 skipped, 9 case(s) invalid.
 ```
@@ -347,7 +347,7 @@ pages in a folder (see [Reviewing changes](templating/reviewing.md)). Each page 
 | `--data <file>` | A JSON array of records, or `-` for standard input. Required, except with `--cases`. |
 | `--cases` | Snapshot the template's [edge cases](#template-cases) instead of the records of `--data`; with `--data`, its first record is their base. |
 | `--approved <dir>` | The folder of the approved pages. The received pages and `review.html` are written there too. Required. |
-| `--name <pattern>` | The name pattern, with fields of the record: `"{invoiceNo}"`. Required with several records; for one record the default is the template's file name (`invoice.md` gives `invoice.page-1.svg`). |
+| `--name <pattern>` | The name pattern, with fields of the record: `"{invoiceNo}"`. Default: the template's file name (`invoice.md` gives `invoice.page-1.svg`), numbered with several records (`invoice-1.page-1.svg`), so give one when the order of the data can change. |
 | `--approve` | Make the current pages the approved ones (see below). |
 | `--assets <dir>` | As for `render`. |
 | `--conformance <level>` | As for `render`: renders for that level. |

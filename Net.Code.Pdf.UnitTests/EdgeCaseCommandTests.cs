@@ -71,11 +71,11 @@ public sealed class EdgeCaseCommandTests
         // The cases that bind are records render accepts; the name pattern can use the case.
         var renderable = Path.Combine(scope.Path, "renderable.json");
         File.WriteAllText(renderable, JsonSerializer.Serialize(cases.RootElement.EnumerateArray()
-            .Where(record => !record.GetProperty("$case").GetString()!.StartsWith("non-ASCII", StringComparison.Ordinal))));
+            .Where(record => record.GetProperty("$case").GetString() is { } name && !name.StartsWith("non-ASCII", StringComparison.Ordinal) && !name.StartsWith("CJK", StringComparison.Ordinal))));
         var pdfs = Path.Combine(scope.Path, "pdfs");
         var render = Cli.Run("template", "render", "--template", template, "--data", renderable, "--output", pdfs, "--name", "{$case}");
         await Assert.That(render.ExitCode).IsEqualTo(0);
-        await Assert.That(Directory.GetFiles(pdfs, "*.pdf").Length).IsEqualTo(count - 1);
+        await Assert.That(Directory.GetFiles(pdfs, "*.pdf").Length).IsEqualTo(count - 2);
     }
 
     [Test]
@@ -160,13 +160,13 @@ public sealed class EdgeCaseCommandTests
         var records = json.RootElement.GetProperty("records").EnumerateArray().ToList();
         foreach (var record in records)
         {
-            await Assert.That(string.IsNullOrEmpty(record.GetProperty("record").GetString())).IsFalse();
+            await Assert.That(string.IsNullOrEmpty(record.GetProperty("case").GetString())).IsFalse();
         }
-        var nonAscii = records.Single(record => record.GetProperty("record").GetString() == "non-ASCII customer.name");
+        var nonAscii = records.Single(record => record.GetProperty("case").GetString() == "non-ASCII customer.name");
         await Assert.That(nonAscii.GetProperty("passed").GetBoolean()).IsFalse();
         await Assert.That(nonAscii.GetProperty("error").GetString()).Contains("U+0141", StringComparison.Ordinal);
         await Assert.That(nonAscii.GetProperty("pages").GetInt32()).IsEqualTo(0);
-        await Assert.That(records.Single(record => record.GetProperty("record").GetString() == "long customer.name").GetProperty("error").ValueKind).IsEqualTo(JsonValueKind.Null);
+        await Assert.That(records.Single(record => record.GetProperty("case").GetString() == "long customer.name").GetProperty("error").ValueKind).IsEqualTo(JsonValueKind.Null);
         var summary = json.RootElement.GetProperty("summary");
         await Assert.That(summary.GetProperty("errors").GetInt32()).IsEqualTo(records.Count(record => record.GetProperty("error").ValueKind == JsonValueKind.String));
         await Assert.That(summary.GetProperty("errors").GetInt32() > 0).IsTrue();

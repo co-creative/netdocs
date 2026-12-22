@@ -57,7 +57,10 @@ internal sealed record CompletionContext(CompletionContextKind Kind, int From, i
     /// <summary>The attributes already on the directive line.</summary>
     public IReadOnlyList<string> Attributes { get; init; } = [];
 
-    /// <summary>A path's complete segments before the one being typed (<c>["customer"]</c> for <c>customer.na</c>).</summary>
+    /// <summary>
+    /// A path's complete segments before the one being typed (<c>["customer"]</c> for <c>customer.na</c>); for a
+    /// filter, all segments of the path it formats.
+    /// </summary>
     public IReadOnlyList<string> Segments { get; init; } = [];
 
     /// <summary>The 0-based line of the cursor.</summary>
@@ -182,7 +185,11 @@ internal static class CompletionContextFinder
 
             var name = filter.TrimStart();
             return name.All(char.IsAsciiLetter)
-                ? new CompletionContext(CompletionContextKind.Filter, offset - name.Length, offset) { Prefix = name }
+                ? new CompletionContext(CompletionContextKind.Filter, offset - name.Length, offset)
+                {
+                    Prefix = name,
+                    Segments = inner[..inner.IndexOf('|', StringComparison.Ordinal)].Trim().Split('.'),
+                }
                 : CompletionContext.None(offset);
         }
 

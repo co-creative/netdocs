@@ -77,7 +77,7 @@ internal static partial class OutputPathPlanner
     /// <summary>
     /// The name of every record's document without extension, as <see cref="Plan"/> names the PDFs of a batch: from
     /// <paramref name="namePattern"/> (a trailing <c>.pdf</c> dropped), or <paramref name="defaultName"/> for a single
-    /// record without a pattern. Several records need a pattern; names must be unique.
+    /// record without a pattern, numbered for several (<c>quote-1</c>, <c>quote-2</c>); names must be unique.
     /// </summary>
     public static IReadOnlyList<string> PlanNames(IReadOnlyList<JsonElement> records, string? namePattern, string defaultName)
     {
@@ -89,13 +89,11 @@ internal static partial class OutputPathPlanner
 
         if (string.IsNullOrWhiteSpace(namePattern))
         {
-            if (records.Count > 1)
-            {
-                throw new ArgumentException("Name pattern (--name) is required when the data has several records.", nameof(namePattern));
-            }
-
             var name = FileNameSanitizer.Sanitize(defaultName);
-            return [string.IsNullOrWhiteSpace(name) ? "document" : name];
+            name = string.IsNullOrWhiteSpace(name) ? "document" : name;
+            return records.Count == 1
+                ? [name]
+                : [.. Enumerable.Range(1, records.Count).Select(number => string.Create(CultureInfo.InvariantCulture, $"{name}-{number}"))];
         }
 
         var names = new List<string>(records.Count);
@@ -149,7 +147,7 @@ internal static partial class OutputPathPlanner
     {
         if (string.IsNullOrWhiteSpace(namePattern))
         {
-            throw new ArgumentException("Name pattern is required when rendering multiple records.", nameof(namePattern));
+            throw new ArgumentException("Name pattern (--name) is required when rendering multiple records, such as '{invoiceNo}.pdf'.");
         }
 
         var outputDirectory = fileSystem.GetFullPath(outputPath);
@@ -193,7 +191,7 @@ internal static partial class OutputPathPlanner
     {
         var rendered = TokenPattern().Replace(namePattern, match =>
         {
-            var token = match.Groups[1].Value;
+            var token = match.Groups[match.Groups[1].Success ? 1 : 2].Value;
             if (!TryResolveTokenValue(record, token, out var value))
             {
                 throw new InvalidOperationException(
@@ -272,6 +270,7 @@ internal static partial class OutputPathPlanner
         return false;
     }
 
-    [GeneratedRegex("\\{([A-Za-z0-9_.$-]+)\\}", RegexOptions.CultureInvariant)]
+    // {field}, or {{ field }} as a template writes it.
+    [GeneratedRegex("\\{\\{\\s*([A-Za-z0-9_.$-]+)\\s*\\}\\}|\\{([A-Za-z0-9_.$-]+)\\}", RegexOptions.CultureInvariant)]
     private static partial Regex TokenPattern();
 }

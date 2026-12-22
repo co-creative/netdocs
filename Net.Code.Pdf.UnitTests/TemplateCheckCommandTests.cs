@@ -98,12 +98,12 @@ public sealed class TemplateCheckCommandTests
         await Assert.That(run.Error).IsEmpty();
         using var json = JsonDocument.Parse(run.Output);
         var root = json.RootElement;
-        await Assert.That(root.GetProperty("checkVersion").GetInt32()).IsEqualTo(1);
+        await Assert.That(root.GetProperty("checkVersion").GetInt32()).IsEqualTo(2);
         await Assert.That(root.GetProperty("template").GetString()).IsEqualTo("list.md");
         var records = root.GetProperty("records");
         await Assert.That(records.GetArrayLength()).IsEqualTo(4);
-        await Assert.That(records[2].GetProperty("index").GetInt32()).IsEqualTo(2);
-        await Assert.That(records[2].GetProperty("record").ValueKind).IsEqualTo(JsonValueKind.Null);
+        await Assert.That(records[2].GetProperty("record").GetInt32()).IsEqualTo(3);
+        await Assert.That(records[2].GetProperty("case").ValueKind).IsEqualTo(JsonValueKind.Null);
         await Assert.That(records[2].GetProperty("pages").GetInt32()).IsEqualTo(2);
         await Assert.That(records[2].GetProperty("passed").GetBoolean()).IsFalse();
         var result = records[2].GetProperty("results")[0];

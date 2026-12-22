@@ -114,7 +114,7 @@ public sealed class LayoutReportCommandTests
         using var scope = new TempDirectory();
 
         var first = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json")));
-        var second = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json"), index: 1));
+        var second = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json"), record: 2));
 
         await Assert.That(first.ExitCode).IsEqualTo(0);
         await Assert.That(first.Error).IsEmpty();
@@ -128,11 +128,11 @@ public sealed class LayoutReportCommandTests
     [Test]
     public async Task Layout_IndexOutsideTheData_ReturnsOneWithTheMessage()
     {
-        var run = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json"), index: 5));
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Layout(InvoiceTemplate, InvoiceData("invoices.batch.json"), record: 5));
 
         await Assert.That(run.ExitCode).IsEqualTo(1);
         await Assert.That(run.Output).IsEmpty();
-        await Assert.That(run.Error).Contains("--index 5", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("--record 5", StringComparison.Ordinal);
     }
 
     [Test]

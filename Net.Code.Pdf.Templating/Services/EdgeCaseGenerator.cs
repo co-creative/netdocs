@@ -34,8 +34,11 @@ internal static class EdgeCaseGenerator
     private const int LongLength = 250;
     private const int UnbrokenLength = 120;
 
-    // Latin with diacritics inside WinAnsi (é, ß, ñ), outside it (Ł, ő), Greek, Cyrillic and one CJK character.
-    private const string NonAscii = "Zoë Ñúñez, Café Straße, Łódź, Gődöllő, Ελληνικά, Кириллица, 漢";
+    // Latin with diacritics inside WinAnsi (é, ß, ñ), outside it (Ł, ő), Greek and Cyrillic: one text font can have them.
+    private const string NonAscii = "Zoë Ñúñez, Café Straße, Łódź, Gődöllő, Ελληνικά, Кириллица";
+
+    // Apart from the others: few text fonts have CJK glyphs, and a document that needs them needs such a font.
+    private const string Cjk = "山田太郎 漢字";
 
     private static readonly JsonWriterOptions WriterOptions = new()
     {
@@ -340,6 +343,7 @@ internal static class EdgeCaseGenerator
                     }
 
                     Add($"non-ASCII {path}", steps, _ => JsonValue.Create(NonAscii));
+                    Add($"CJK {path}", steps, _ => JsonValue.Create(Cjk));
                     break;
                 case DataFieldKind.Number:
                     Add($"zero {path}", steps, _ => JsonValue.Create(0));

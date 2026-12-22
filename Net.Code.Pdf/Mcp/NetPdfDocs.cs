@@ -37,6 +37,12 @@ internal static class NetPdfDocs
             "Layout report",
             "The layout report format: pages, blocks with their positions, and layout events.",
             () => Read("layout-report.md")),
+        new(
+            "netpdf://docs/author-template",
+            "author-template",
+            "Author a template",
+            "The text of the prompt 'author-template', for clients that don't give an agent the server's prompts: how to write, check and review a template with the tools.",
+            AuthorTemplatePrompt),
     ];
 
     public const string PromptDescription =

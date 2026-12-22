@@ -31,7 +31,7 @@ empty recipient.street | addressed and referenced
 empty ourReference | addressed and referenced
 empty subject | addressed and referenced
 
-# Times is a PDF standard font: it writes the WinAnsi characters only, so the case's 'Ł', Greek and CJK characters
+# Times is a PDF standard font: it writes the WinAnsi characters only, so the case's 'Ł', Greek and Cyrillic
 # can't be written. The firm's brand keeps to standard fonts; a declared TrueType font would lift this.
 non-ASCII lawyer.name | invalid
 non-ASCII lawyer.title | invalid
@@ -48,3 +48,20 @@ non-ASCII opening | invalid
 non-ASCII body | invalid
 non-ASCII closing | invalid
 non-ASCII enclosures[].name | invalid
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK body | invalid
+CJK closing | invalid
+CJK enclosures[].name | invalid
+CJK lawyer.email | invalid
+CJK lawyer.name | invalid
+CJK lawyer.title | invalid
+CJK opening | invalid
+CJK ourReference | invalid
+CJK recipient.city | invalid
+CJK recipient.company | invalid
+CJK recipient.name | invalid
+CJK recipient.street | invalid
+CJK salutation | invalid
+CJK subject | invalid
+CJK yourReference | invalid

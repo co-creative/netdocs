@@ -135,7 +135,7 @@ public sealed class McpServerTests
         var uris = (await client.RequestAsync("resources/list")).GetProperty("resources").EnumerateArray()
             .Select(resource => resource.GetProperty("uri").GetString())
             .ToList();
-        await Assert.That(uris).IsEquivalentTo(new string?[] { "netpdf://docs/template-format", "netpdf://docs/checks", "netpdf://docs/layout-report" }, CollectionOrdering.Matching);
+        await Assert.That(uris).IsEquivalentTo(new string?[] { "netpdf://docs/template-format", "netpdf://docs/checks", "netpdf://docs/layout-report", "netpdf://docs/author-template" }, CollectionOrdering.Matching);
 
         async Task<string> Read(string uri) => (await client.RequestAsync("resources/read", new JsonObject { ["uri"] = uri }))
             .GetProperty("contents")[0].GetProperty("text").GetString()!;
@@ -146,6 +146,7 @@ public sealed class McpServerTests
         await Assert.That(checks).Contains("checks:", StringComparison.Ordinal);
         await Assert.That(checks).DoesNotContain("\n## ", StringComparison.Ordinal);
         await Assert.That(await Read("netpdf://docs/layout-report")).StartsWith("# ", StringComparison.Ordinal);
+        await Assert.That(await Read("netpdf://docs/author-template")).IsEqualTo(NetPdfDocs.AuthorTemplatePrompt());
     }
 
     // ---- confinement ----
@@ -508,8 +509,8 @@ public sealed class McpServerTests
     {
         var (tools, template, data) = InvoiceExample();
 
-        var outcome = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["index"] = 1 }), CancellationToken.None);
-        var cli = RunCli("template", "layout", "--template", template, "--data", data, "--index", "1");
+        var outcome = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["record"] = 2 }), CancellationToken.None);
+        var cli = RunCli("template", "layout", "--template", template, "--data", data, "--record", "2");
         var eventsOnly = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["eventsOnly"] = true }), CancellationToken.None);
         var noPages = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["pages"] = new JsonArray(99) }), CancellationToken.None);
 

@@ -34,7 +34,7 @@ many desserts | one page
 long desserts[].name | one page
 long desserts[].description | one page
 
-# Fraunces has Latin glyphs only: the case's Greek and CJK characters can't be written.
+# Fraunces has Latin glyphs only: the case's Greek and Cyrillic can't be written.
 non-ASCII title | invalid
 non-ASCII suggestions[].name | invalid
 non-ASCII suggestions[].description | invalid
@@ -54,3 +54,15 @@ unbroken mains[].name | one page
 unbroken mains[].description | one page
 unbroken desserts[].name | one page
 unbroken desserts[].description | one page
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK chef | invalid
+CJK desserts[].description | invalid
+CJK desserts[].name | invalid
+CJK mains[].description | invalid
+CJK mains[].name | invalid
+CJK starters[].description | invalid
+CJK starters[].name | invalid
+CJK suggestions[].description | invalid
+CJK suggestions[].name | invalid
+CJK title | invalid

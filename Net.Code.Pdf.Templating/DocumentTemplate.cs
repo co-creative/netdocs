@@ -771,6 +771,12 @@ public sealed partial class DocumentTemplate
         {
             return render();
         }
+        catch (Rendering.Fonts.MissingGlyphException ex) when (ex.Line is not null)
+        {
+            var recordLabel = recordReference.ToString();
+            var message = $"{ex.Message} (in '{Name}' at line {ex.Line} for record {recordLabel})";
+            throw new DocumentTemplateException(message, Name, ex.Line, recordLabel, [message], ex);
+        }
         catch (Exception ex) when (ex is InvalidOperationException or IOException)
         {
             var recordLabel = recordReference.ToString();

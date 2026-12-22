@@ -199,6 +199,9 @@ internal static class LayoutEngine
         private readonly List<List<PartBuilder>> _parts = [];
         private readonly List<LayoutEvent> _events = [];
         private Origin _origin = Origin.None;
+
+        // The line of the block being measured: a heading measures the blocks it stays with as well.
+        private int _measuredLine;
         private PartBuilder? _part;
         private int? _bandPage;
 
@@ -283,6 +286,20 @@ internal static class LayoutEngine
 
         /// <summary>Adds <paramref name="block"/>, which is <paramref name="blocks"/>[<paramref name="index"/>].</summary>
         public void Add(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
+        {
+            _measuredLine = block.Line;
+            try
+            {
+                AddBlock(block, blocks, index);
+            }
+            catch (MissingGlyphException ex) when (ex.Line is null && _measuredLine > 0)
+            {
+                ex.Line = _measuredLine;
+                throw;
+            }
+        }
+
+        private void AddBlock(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
         {
             Begin(new Origin(KindOf(block), block.Line > 0 ? block.Line : null, block is ImageBlock imageBlock ? imageBlock.DataPaths : [], null));
             _node = StructureOf(block);
@@ -851,6 +868,7 @@ internal static class LayoutEngine
             var total = 0d;
             for (var i = index; i < blocks.Count; i++)
             {
+                _measuredLine = blocks[i].Line;
                 if (i > index)
                 {
                     total += SpaceBeforeOf(blocks[i]);

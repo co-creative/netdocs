@@ -29,7 +29,7 @@ empty rsvpEmail | everything a guest needs
 empty guest | addressed and dated
 empty event | everything a guest needs
 
-# Fraunces has Latin glyphs only: the case's Greek and CJK characters can't be written.
+# Fraunces has Latin glyphs only: the case's Greek and Cyrillic can't be written.
 non-ASCII guest | invalid
 non-ASCII event | invalid
 non-ASCII winemaker.name | invalid
@@ -45,3 +45,14 @@ non-ASCII rsvpEmail | invalid
 unbroken courses[].course | one page
 unbroken courses[].dish | one page
 unbroken courses[].wine | one page
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK courses[].course | invalid
+CJK courses[].dish | invalid
+CJK courses[].wine | invalid
+CJK event | invalid
+CJK guest | invalid
+CJK rsvpEmail | invalid
+CJK winemaker.domain | invalid
+CJK winemaker.name | invalid
+CJK winemaker.region | invalid

@@ -16,7 +16,7 @@ public sealed class TextLayouterTests
         await Assert.That(metrics.CanRender(0x1D400)).IsTrue();
         await Assert.That(metrics.CanRender(0x1D401)).IsFalse();
         await Assert.That(Math.Round(metrics.MeasureWidth("\U0001D400", 10), 9)).IsEqualTo(Math.Round((400 + bold) / 1000d * 10, 9));
-        var error = Assert.ThrowsExactly<InvalidOperationException>(() => metrics.GetAdvanceWidth(0x1D401));
+        var error = Assert.ThrowsExactly<MissingGlyphException>(() => metrics.GetAdvanceWidth(0x1D401));
         await Assert.That(error.Message).Contains("'\U0001D401' (U+1D401)", StringComparison.Ordinal);
     }
 

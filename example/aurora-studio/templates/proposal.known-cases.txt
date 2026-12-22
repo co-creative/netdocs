@@ -44,24 +44,32 @@ empty client.name | the cover names the client
 empty scope[].deliverable | scoped and planned
 empty phases[].phase | scoped and planned
 
-# Source Sans 3 has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'); DM Serif Display, the family's
-# bold face (headings, table headers, bold text), has Latin glyphs only, so Greek fails there too.
-non-ASCII reference | invalid
+# DM Serif Display, the family's bold face (headings, table headers, bold text), has Latin glyphs only: the case's Greek
+# and Cyrillic can't be written there.
 non-ASCII title | invalid
-non-ASCII client.name | invalid
-non-ASCII client.contact | invalid
-non-ASCII context | invalid
-non-ASCII promise | invalid
 non-ASCII goals[].title | invalid
-non-ASCII goals[].text | invalid
-non-ASCII approach | invalid
 non-ASCII scope[].deliverable | invalid
-non-ASCII scope[].description | invalid
 non-ASCII phases[].phase | invalid
-non-ASCII phases[].milestone | invalid
 non-ASCII team[].name | invalid
-non-ASCII team[].role | invalid
-non-ASCII totals[].label | invalid
 non-ASCII author.name | invalid
-non-ASCII author.role | invalid
-non-ASCII author.email | invalid
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK approach | invalid
+CJK author.email | invalid
+CJK author.name | invalid
+CJK author.role | invalid
+CJK client.contact | invalid
+CJK client.name | invalid
+CJK context | invalid
+CJK goals[].text | invalid
+CJK goals[].title | invalid
+CJK phases[].milestone | invalid
+CJK phases[].phase | invalid
+CJK promise | invalid
+CJK reference | invalid
+CJK scope[].deliverable | invalid
+CJK scope[].description | invalid
+CJK team[].name | invalid
+CJK team[].role | invalid
+CJK title | invalid
+CJK totals[].label | invalid

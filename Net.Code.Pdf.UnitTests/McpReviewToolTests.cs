@@ -21,7 +21,7 @@ public sealed class McpReviewToolTests
         record: 3);
 
     [Test]
-    public async Task Review_FromThePlayground_WithItsTemplate_ReturnsEveryFieldTheIndexAndTheLinesText()
+    public async Task Review_FromThePlayground_WithItsTemplate_ReturnsEveryFieldAndTheLinesText()
     {
         using var scope = new TempDirectory();
         await File.WriteAllTextAsync(Path.Combine(scope.Path, "review.json"), ReviewJson);
@@ -31,7 +31,6 @@ public sealed class McpReviewToolTests
 
         await Assert.That(isError).IsFalse().Because(json.ToJsonString());
         var expected = JsonNode.Parse(ReviewJson)!.AsObject();
-        expected["index"] = 2;
         expected["comments"]![0]!["source"] = new JsonArray(
             new JsonObject { ["line"] = 7, ["text"] = "Total: {{ total }}" },
             new JsonObject { ["line"] = 80, ["text"] = null });

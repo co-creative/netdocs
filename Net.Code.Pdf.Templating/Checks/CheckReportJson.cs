@@ -28,16 +28,18 @@ internal static class CheckReportJson
             writer.WriteStartObject();
             writer.WriteNumber("checkVersion", CheckReport.Version);
             writer.WriteString("template", report.Template);
-            WriteRecordProperties(writer, index: null, report);
+            writer.WriteString("record", report.Record);
+            WriteResults(writer, report, failuresOnly: false);
             writer.WriteEndObject();
         });
     }
 
     /// <summary>
     /// The results of a batch (<c>template check --format json</c>): <c>checkVersion</c>, <c>template</c>, one entry
-    /// per record with its 0-based <c>index</c> in the data, and the <c>summary</c>.
+    /// per record with its number (<c>record</c>, from 1) and its <c>case</c> name, and the <c>summary</c>. With
+    /// <paramref name="failuresOnly"/> only the records that failed, with their failed checks; the summary counts all.
     /// </summary>
-    public static string WriteBatch(string template, IReadOnlyList<CheckReport> reports)
+    public static string WriteBatch(string template, IReadOnlyList<CheckReport> reports, bool failuresOnly = false)
     {
         ArgumentNullException.ThrowIfNull(reports);
         return WriteJson(writer =>
@@ -48,8 +50,15 @@ internal static class CheckReportJson
             writer.WriteStartArray("records");
             for (var i = 0; i < reports.Count; i++)
             {
+                if (failuresOnly && reports[i].Passed && reports[i].Error is null)
+                {
+                    continue;
+                }
+
                 writer.WriteStartObject();
-                WriteRecordProperties(writer, i, reports[i]);
+                writer.WriteNumber("record", i + 1);
+                writer.WriteString("case", reports[i].Record);
+                WriteResults(writer, reports[i], failuresOnly);
                 writer.WriteEndObject();
             }
 
@@ -67,19 +76,13 @@ internal static class CheckReportJson
         });
     }
 
-    private static void WriteRecordProperties(Utf8JsonWriter writer, int? index, CheckReport report)
+    private static void WriteResults(Utf8JsonWriter writer, CheckReport report, bool failuresOnly)
     {
-        if (index is { } value)
-        {
-            writer.WriteNumber("index", value);
-        }
-
-        writer.WriteString("record", report.Record);
         writer.WriteNumber("pages", report.PageCount);
         writer.WriteBoolean("passed", report.Passed);
         writer.WriteString("error", report.Error);
         writer.WriteStartArray("results");
-        foreach (var result in report.Results)
+        foreach (var result in failuresOnly ? report.Failures : report.Results)
         {
             writer.WriteStartObject();
             writer.WriteString("name", result.Name);

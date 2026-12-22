@@ -54,20 +54,22 @@ many totals | fits one page
 many totals | no layout problems
 many items | no layout problems
 
-# IBM Plex Sans has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'), and IBM Plex Mono, used for the
-# quote number, has no Greek ones either.
+# IBM Plex Mono, used for the quote number, has no Greek glyphs.
 non-ASCII number | invalid
-non-ASCII project | invalid
-non-ASCII intro | invalid
-non-ASCII client.name | invalid
-non-ASCII client.attention | invalid
-non-ASCII client.street | invalid
-non-ASCII client.city | invalid
-non-ASCII client.vatNumber | invalid
-non-ASCII contact.name | invalid
-non-ASCII contact.role | invalid
-non-ASCII contact.email | invalid
-non-ASCII items[].name | invalid
-non-ASCII items[].detail | invalid
-non-ASCII totals[].label | invalid
-non-ASCII paymentTerms | invalid
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK client.attention | invalid
+CJK client.city | invalid
+CJK client.name | invalid
+CJK client.street | invalid
+CJK client.vatNumber | invalid
+CJK contact.email | invalid
+CJK contact.name | invalid
+CJK contact.role | invalid
+CJK intro | invalid
+CJK items[].detail | invalid
+CJK items[].name | invalid
+CJK number | invalid
+CJK paymentTerms | invalid
+CJK project | invalid
+CJK totals[].label | invalid

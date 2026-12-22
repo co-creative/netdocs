@@ -1038,7 +1038,7 @@ field path the data declaration doesn't have fail parsing, naming the line and s
 **Edge cases:** checks hold for the records you check. `netpdf template check --cases` (and
 `DocumentTemplate.GenerateEdgeCases`) generates records from the data shape that each vary one field of a sample (a
 long or unbroken name, an empty array, 200 items, a missing optional field, a large amount, a leap day, non-ASCII
-text) and checks each one, naming the case in every failure: `case "unbroken customer.name", check "no layout
+or CJK text) and checks each one, naming the case in every failure: `case "unbroken customer.name", check "no layout
 problems": OVERFLOW ...`. A case that can't be rendered at all (a character the font can't write) is reported as a
 failure of that case. See [Template cases](../CLI.md#template-cases). A failure that reflects what the template is for
 (an invoice's few total lines don't fit one page when there are 200) is better stated with `when:` than ignored.
@@ -1074,7 +1074,7 @@ and table rows, images, characters the standard fonts can show) are checked for 
   must be a declared font, `documentTitle` must be set, the first heading must be level 1 and no heading may skip a
   level (see [Accessibility](#accessibility)).
 - Table `borders` must be `grid`, `rows` or `none`.
-- Headings are levels 1 to 3. HTML (except `<br>`), images inside text and links other than `http:`, `https:` and `mailto:` fail
+- Headings are levels 1 to 5. HTML (except `<br>`), images inside text and links other than `http:`, `https:` and `mailto:` fail
   (a link destination from the data is checked per record).
 - With a `data` section, every path the template uses must name a declared field of a type that suits its filter,
   and every record must match the declaration (see [Data declaration](#data-declaration)).

@@ -33,7 +33,7 @@ internal interface ITemplateRenderService
     string Schema(string templateContent, string templateName, bool record);
 
     /// <summary>
-    /// Lays out record <see cref="LayoutOptions.Index"/> (0-based) of the data payload without writing a PDF and returns its
+    /// Lays out record <see cref="LayoutOptions.Record"/> (counted from 1) of the data payload without writing a PDF and returns its
     /// layout report. An invalid template, payload or record throws a <see cref="DocumentTemplateException"/>; an
     /// index outside the payload an <see cref="ArgumentOutOfRangeException"/>.
     /// </summary>
@@ -298,19 +298,19 @@ internal sealed class TemplateRenderService : ITemplateRenderService
 
         EnsureMarkdownTemplateName(options.TemplateName);
         var templateBaseDirectory = ResolveTemplateBaseDirectory(options.TemplateName, _fileSystem);
-        var records = ResolveRecords(options.Records, options.TemplateName!);
-        if (options.Index < 0 || options.Index >= records.Count)
+        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
+        var (records, caseNames) = ResolveRecordsOrCases(template, options.Records, options.Case is not null);
+        var index = options.Case is { } name ? CaseIndex(caseNames!, name) : options.Record - 1;
+        if (index < 0 || index >= records.Count)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                $"--index {options.Index} is outside the data: it has {records.Count} record(s), counted from 0.");
+            throw new ArgumentException(
+                $"--record {options.Record} is outside the data: it has {records.Count} record(s), counted from 1.");
         }
 
-        var template = CreateTemplate(options.TemplateContent, options.TemplateName!, templateBaseDirectory, options.AssetRoot);
         var settings = new RenderSettings { Conformance = options.Conformance };
         var archive = template.ResolveArchiving(settings, recordLabel: null);
-        var record = new RecordReference(options.Index, null);
-        var bound = template.Bind(records[options.Index], record, culture: null, archive.Conformance, archive.Accessibility);
+        var record = new RecordReference(index, caseNames?[index]);
+        var bound = template.Bind(records[index], record, culture: null, archive.Conformance, archive.Accessibility);
         return template.LayoutBound(bound, settings, archive.Conformance, record, cancellationToken);
     }
 
@@ -460,6 +460,21 @@ internal sealed class TemplateRenderService : ITemplateRenderService
 
         var names = generated.Select(record => record.GetProperty(EdgeCaseGenerator.CaseField).GetString()!).ToList();
         return (generated, names);
+    }
+
+    /// <summary>The position of the edge case <paramref name="name"/>; an unknown name names the closest one.</summary>
+    internal static int CaseIndex(IReadOnlyList<string> caseNames, string name)
+    {
+        var index = caseNames.ToList().IndexOf(name);
+        if (index >= 0)
+        {
+            return index;
+        }
+
+        var suggestion = NameSuggestion.Find(name, caseNames);
+        throw new ArgumentException($"The template has no edge case '{name}'." + (suggestion is null
+            ? $" It has {caseNames.Count}, such as '{caseNames[0]}'."
+            : $" Did you mean '{suggestion}'?"));
     }
 
     // A case's problem as one text: every located error, else the message.

@@ -33,16 +33,15 @@ empty lines[].description | billed
 empty iban | total and payment details on the last page
 empty number | billed
 
-# Source Sans 3 has Latin, Greek and Cyrillic glyphs but no CJK ones (the case's '漢'); DM Serif Display, the family's
-# bold face (headings, table headers, bold text), has Latin glyphs only, so Greek fails there too.
-non-ASCII number | invalid
-non-ASCII proposal | invalid
-non-ASCII client.name | invalid
-non-ASCII client.street | invalid
-non-ASCII client.city | invalid
-non-ASCII client.vatNumber | invalid
-non-ASCII lines[].description | invalid
-non-ASCII lines[].period | invalid
-non-ASCII totals[].label | invalid
-non-ASCII iban | invalid
-non-ASCII bic | invalid
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK bic | invalid
+CJK client.city | invalid
+CJK client.name | invalid
+CJK client.street | invalid
+CJK client.vatNumber | invalid
+CJK iban | invalid
+CJK lines[].description | invalid
+CJK lines[].period | invalid
+CJK number | invalid
+CJK proposal | invalid
+CJK totals[].label | invalid

@@ -39,7 +39,7 @@ empty client.name | itemised
 empty ourReference | itemised
 empty services[].description | itemised
 
-# Times is a PDF standard font: it writes the WinAnsi characters only, so the case's 'Ł', Greek and CJK characters
+# Times is a PDF standard font: it writes the WinAnsi characters only, so the case's 'Ł', Greek and Cyrillic
 # can't be written. The firm's brand keeps to standard fonts; a declared TrueType font would lift this.
 non-ASCII number | invalid
 non-ASCII lawyer.name | invalid
@@ -59,3 +59,19 @@ non-ASCII iban | invalid
 # A 120-character note number takes several lines in the title and the payment paragraph, which moves to page 2, away
 # from the balance in the table above.
 unbroken number | balance on the last page
+
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK client.city | invalid
+CJK client.name | invalid
+CJK client.street | invalid
+CJK client.vatNumber | invalid
+CJK costs[].description | invalid
+CJK iban | invalid
+CJK lawyer.email | invalid
+CJK lawyer.name | invalid
+CJK lawyer.title | invalid
+CJK matter | invalid
+CJK number | invalid
+CJK ourReference | invalid
+CJK services[].description | invalid
+CJK totals[].label | invalid

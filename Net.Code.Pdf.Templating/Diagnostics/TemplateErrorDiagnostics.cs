@@ -87,7 +87,11 @@ internal static partial class TemplateErrorDiagnostics
             };
         }
 
-        var lineRange = source.TrimmedLine(line);
+        var undeclared = UndeclaredPath().Match(message);
+        var lineRange = undeclared.Success && FindName(source, line, undeclared.Groups["path"].Value) is { } path
+            ? path
+            : source.TrimmedLine(line);
+        line = lineRange.Line;
         return new TemplateDiagnostic(TemplateDiagnosticSeverity.Error, TemplateDiagnostic.ErrorCode, line, message)
         {
             Column = lineRange.Column,
@@ -220,6 +224,9 @@ internal static partial class TemplateErrorDiagnostics
 
     [GeneratedRegex(@" \(in '[^']*' at line (?<line>\d+)[^)]*\)\.?$")]
     private static partial Regex Suffix();
+
+    [GeneratedRegex(@"^[A-Z][a-z ]+ '(?<path>[^']+)' is not declared in the template's data section\.")]
+    private static partial Regex UndeclaredPath();
 
     [GeneratedRegex(@" \(in '[^']*'\)\.?$")]
     private static partial Regex SuffixWithoutLine();

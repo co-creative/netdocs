@@ -20,11 +20,11 @@ empty body | addressed
 empty recipient.name | addressed
 empty sender.name | signed on the last page
 
-# Lato has Latin, Greek and Cyrillic glyphs but no CJK ones: the case's '漢' can't be written.
-non-ASCII sender.name | invalid
-non-ASCII sender.role | invalid
-non-ASCII recipient.name | invalid
-non-ASCII recipient.company | invalid
-non-ASCII recipient.address | invalid
-non-ASCII subject | invalid
-non-ASCII body | invalid
+# None of the document's fonts has Chinese or Japanese characters, and it isn't meant for them.
+CJK body | invalid
+CJK recipient.address | invalid
+CJK recipient.company | invalid
+CJK recipient.name | invalid
+CJK sender.name | invalid
+CJK sender.role | invalid
+CJK subject | invalid

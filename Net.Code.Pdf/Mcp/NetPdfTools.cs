@@ -79,15 +79,17 @@ internal sealed class NetPdfTools
                     Template,
                     ("sample", """{"type":["array","string"],"description":"Sample data (a JSON array of records, or its JSON text); its first record is the base of every case."}"""),
                     ("samplePath", """{"type":"string","description":"Sample data file, relative to the root; instead of sample."}"""),
-                    ("many", """{"type":"integer","minimum":2,"description":"The number of items in the 'many items' cases (default 200)."}""")),
+                    ("many", """{"type":"integer","minimum":2,"description":"The number of items in the 'many items' cases (default 200)."}"""),
+                    ("case", """{"type":"string","description":"Only the case of this name, such as 'long customer.name' (still an array)."}""")),
                 ReadOnly: true,
                 Cases),
             new("layout",
-                "The layout report (JSON) of one record, laid out without writing a PDF: pages, blocks with positions, and events (overflow, page breaks, shrinking). Use pages and eventsOnly to keep it small.",
+                "The layout report (JSON) of one record, laid out without writing a PDF: pages, blocks with positions, and events (overflow, page breaks, repeated headers, widows, orphans). With case, of that edge case. Use pages and eventsOnly to keep it small.",
                 Schema(
                     Template,
                     Data,
-                    ("index", """{"type":"integer","minimum":0,"description":"The record to lay out, counted from 0 (default 0)."}"""),
+                    ("record", """{"type":"integer","minimum":1,"description":"The record to lay out, counted from 1 (default 1), as check, snapshot, review and error messages count."}"""),
+                    ("case", """{"type":"string","description":"Lay out the edge case of this name, as check with cases: true reports it, instead of a record; the data is then optional, and its first record the case's base."}"""),
                     ("pages", """{"type":"array","items":{"type":"integer","minimum":1},"description":"Only these page numbers (1-based), in pages and events."}"""),
                     ("eventsOnly", """{"type":"boolean","description":"Leave out the pages and their blocks; keep the events."}"""),
                     Conformance,
@@ -95,11 +97,12 @@ internal sealed class NetPdfTools
                 ReadOnly: true,
                 Layout),
             new("check",
-                "Run the template's checks (front matter 'checks:') on every record, or with cases: true on its edge cases, without writing a PDF; the results as 'template check --format json' prints them.",
+                "Run the template's checks (front matter 'checks:') on every record, or with cases: true on its edge cases, without writing a PDF; the results as 'template check --format json' prints them. Use failuresOnly with cases: a template has many of them.",
                 Schema(
                     Template,
                     Data,
                     ("cases", """{"type":"boolean","description":"Check the template's edge cases instead of the data; the data's first record, when given, is their base."}"""),
+                    ("failuresOnly", """{"type":"boolean","description":"Only the records or cases that fail, with their failed checks; the summary still counts everything."}"""),
                     Conformance,
                     Assets),
                 ReadOnly: true,
@@ -111,7 +114,7 @@ internal sealed class NetPdfTools
                     Template,
                     Data,
                     ("output", """{"type":"string","description":"The PDF file (one record) or folder (several records), relative to the root."}"""),
-                    ("name", """{"type":"string","description":"File name pattern for several records, such as invoice-{{ invoiceNo }}.pdf."}"""),
+                    ("name", """{"type":"string","description":"File name pattern with fields of the record, such as invoice-{invoiceNo}.pdf. Required for several records."}"""),
                     ("force", """{"type":"boolean","description":"Overwrite existing files."}"""),
                     ("check", """{"type":"boolean","description":"Render only when every record passes the template's checks."}"""),
                     Conformance,
@@ -127,8 +130,9 @@ internal sealed class NetPdfTools
                     Template,
                     Data,
                     ("approved", """{"type":"string","description":"The folder of approved pages, relative to the root."}"""),
-                    ("name", """{"type":"string","description":"Page name pattern, as for render (default: the template's name, numbered)."}"""),
+                    ("name", """{"type":"string","description":"Page name pattern with fields of the record, such as invoice-{invoiceNo} (default: the template's file name, numbered when there are several records)."}"""),
                     ("cases", """{"type":"boolean","description":"Snapshot the template's edge cases, each named after its case."}"""),
+                    ("statesOnly", """{"type":"boolean","description":"Leave out the received SVGs; keep every page's state."}"""),
                     Conformance,
                     Assets),
                 ReadOnly: true,
@@ -149,7 +153,7 @@ internal sealed class NetPdfTools
                 ReadOnly: true,
                 Complete),
             new("review",
-                "Read a person's review from the playground (review.json): the comments pinned to boxes on the pages, each with its page, box, template lines, data paths and text, and the 'index' of the reviewed record for the layout tool. With a template, each comment's 'source' holds the text of its lines now (null for a line past the end). Changes nothing.",
+                "Read a person's review from the playground (review.json): the comments pinned to boxes on the pages, each with its page, box, template lines, data paths and text, and the number of the reviewed 'record', as the layout tool takes it. With a template, each comment's 'source' holds the text of its lines now (null for a line past the end). Changes nothing.",
                 Schema(
                     ("review", """{"type":["object","string"],"description":"The review: the JSON of review.json (or its text). Give this or reviewPath."}"""),
                     ("reviewPath", """{"type":"string","description":"The review file (review.json), relative to the root."}"""),
@@ -172,7 +176,7 @@ internal sealed class NetPdfTools
             ?? throw new KeyNotFoundException($"Unknown tool '{name}'.");
         try
         {
-            return new McpToolOutcome(tool.Run(new ToolArguments(arguments), cancellationToken), IsError: false);
+            return new McpToolOutcome(NameInlineTemplate(tool.Run(new ToolArguments(arguments), cancellationToken)), IsError: false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -180,8 +184,17 @@ internal sealed class NetPdfTools
         }
         catch (Exception ex)
         {
-            return new McpToolOutcome(Error(ex), IsError: true);
+            return new McpToolOutcome(NameInlineTemplate(Error(ex)), IsError: true);
         }
+    }
+
+    // Messages name the template by its full path; text without a path has a made-up one, so give only its name.
+    private string NameInlineTemplate(string json)
+    {
+        var path = Path.Combine(_root.FullPath, DefaultTemplateName);
+        return File.Exists(path)
+            ? json
+            : json.Replace(JsonEncodedText.Encode(path, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString(), DefaultTemplateName, StringComparison.Ordinal);
     }
 
     private string Validate(ToolArguments arguments, CancellationToken cancellationToken)
@@ -289,24 +302,39 @@ internal sealed class NetPdfTools
             throw new ToolArgumentException(string.Create(CultureInfo.InvariantCulture, $"'many' must be at least 2, not {many}."));
         }
 
-        return _service.Cases(
+        var json = _service.Cases(
             template.Content,
             template.Name,
             LoadData(arguments, "sample", "samplePath", required: false),
             new EdgeCaseOptions { ManyItems = many });
+        if (arguments.String("case") is not { } name)
+        {
+            return json;
+        }
+
+        var records = JsonNode.Parse(json)!.AsArray();
+        var names = records.Select(record => record![EdgeCaseGenerator.CaseField]!.GetValue<string>()).ToList();
+        return Write(new JsonArray(records[TemplateRenderService.CaseIndex(names, name)]!.DeepClone()));
     }
 
     private string Layout(ToolArguments arguments, CancellationToken cancellationToken)
     {
         var template = LoadTemplate(arguments);
+        var edgeCase = arguments.String("case");
+        if (edgeCase is not null && arguments.Raw("record") is not null)
+        {
+            throw new ToolArgumentException("Give 'record' or 'case', not both.");
+        }
+
         var report = _service.Layout(
             new LayoutOptions(
                 template.Content,
                 template.Name,
-                LoadData(arguments, "data", "dataPath", required: true)!.Value,
-                arguments.Int("index") ?? 0,
+                LoadData(arguments, "data", "dataPath", required: edgeCase is null),
+                arguments.Int("record") ?? 1,
                 ParseConformance(arguments),
-                AssetRoot(arguments)),
+                AssetRoot(arguments),
+                edgeCase),
             cancellationToken);
         var json = report.ToJson();
         var pages = arguments.Ints("pages");
@@ -327,7 +355,7 @@ internal sealed class NetPdfTools
                 AssetRoot(arguments),
                 cases),
             cancellationToken);
-        return CheckReportJson.WriteBatch(Path.GetFileName(template.Name), reports);
+        return CheckReportJson.WriteBatch(Path.GetFileName(template.Name), reports, arguments.Bool("failuresOnly"));
     }
 
     private string Render(ToolArguments arguments, CancellationToken cancellationToken)
@@ -379,6 +407,7 @@ internal sealed class NetPdfTools
                 CompareOnly: true),
             cancellationToken);
 
+        var statesOnly = arguments.Bool("statesOnly");
         int Count(SnapshotState state) => result.Pages.Count(page => page.State == state);
         var pages = new JsonArray();
         foreach (var page in result.Pages)
@@ -387,10 +416,13 @@ internal sealed class NetPdfTools
             {
                 ["file"] = page.FileName,
                 ["state"] = StateName(page.State),
-                ["record"] = page.Record,
+                ["record"] = page.Record + 1,
                 ["page"] = page.Page,
-                ["received"] = page.Received,
             });
+            if (!statesOnly)
+            {
+                pages[^1]!["received"] = page.Received;
+            }
         }
 
         return Write(new JsonObject
@@ -514,7 +546,6 @@ internal sealed class NetPdfTools
             ["template"] = review.Template,
             ["sample"] = review.Sample,
             ["record"] = review.Record,
-            ["index"] = review.Record - 1,
             ["comments"] = comments,
         });
     }
@@ -716,7 +747,8 @@ internal sealed class NetPdfTools
     // The service's messages name CLI options; a tool has arguments.
     private static string ToolWording(string message) => message
         .Replace("Use --force to overwrite.", "Pass force: true to overwrite.", StringComparison.Ordinal)
-        .Replace("--index ", "index ", StringComparison.Ordinal);
+        .Replace("--record ", "record ", StringComparison.Ordinal)
+        .Replace("Name pattern (--name)", "A name pattern (name)", StringComparison.Ordinal);
 
     private static string Write(JsonNode node) => node.ToJsonString(JsonOptions) + "\n";
 

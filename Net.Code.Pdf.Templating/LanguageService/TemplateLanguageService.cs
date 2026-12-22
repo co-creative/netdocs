@@ -159,7 +159,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
 
                 break;
             case CompletionContextKind.Filter:
-                foreach (var (name, detail) in Filters)
+                var kind = DeclaredKind(template, context, data);
+                foreach (var (name, detail) in Filters.Where(filter => Suits(filter.Name, kind)))
                 {
                     Add(name, CompletionKind.Filter, detail);
                 }
@@ -436,6 +437,24 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
             name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)),
         _ => [],
+    };
+
+    // The declared type of the field a filter formats; null without a declaration (a sample's types are only a guess).
+    private DataFieldKind? DeclaredKind(string template, CompletionContext context, string? data) =>
+        context.Segments.Count == 0 || DeclaredFields(template) is null
+            ? null
+            : Fields(template, context with { Segments = [.. context.Segments.SkipLast(1)] }, data)
+                .Where(field => field.Field.Name.Equals(context.Segments[^1], StringComparison.OrdinalIgnoreCase))
+                .Select(field => (DataFieldKind?)field.Field.Kind)
+                .FirstOrDefault();
+
+    // As DataShapeChecker accepts a filter on a declared field.
+    private static bool Suits(string filter, DataFieldKind? kind) => filter switch
+    {
+        _ when kind is null or DataFieldKind.Any => true,
+        "number" or "currency" or "percent" => kind is DataFieldKind.Number or DataFieldKind.Integer,
+        "date" => kind is DataFieldKind.Date or DataFieldKind.DateTime,
+        _ => true,
     };
 
     private static IEnumerable<string> FilterArguments(string filter) => filter switch

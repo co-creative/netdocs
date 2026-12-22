@@ -154,8 +154,8 @@ template order: `Name` (its `name:` or its kind), `Kind` (`CheckKind.Pages`, `On
 `AllFieldsShown`), `Line`, `Outcome` (`CheckOutcome.Passed`, `Failed` or `Skipped`), `Message` (the first failure with
 its page, line and data path, or why the check was skipped) and `Failures` (`CheckFailure`: `Page`, `Line`,
 `DataPath`, `Message`; each may be `null` where it doesn't apply). `Passed` is true when no check failed; `Failures`
-lists the failed checks. `ToJson()` writes the report as JSON (`checkVersion: 1`), in the shape of one record of
-[`template check --format json`](../CLI.md#template-check). `HasChecks` tells whether the template declares any; a
+lists the failed checks. `ToJson()` writes the report as JSON (`checkVersion: 2`), in the shape of one record of
+[`template check --format json`](../CLI.md#template-check), but with the identifier as `record`. `HasChecks` tells whether the template declares any; a
 template without checks gives a report without results.
 
 Check errors in the template (an unknown kind, a field the data declaration doesn't have) fail `Parse` and `Load`

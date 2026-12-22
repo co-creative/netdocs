@@ -52,8 +52,7 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
         var glyph = Font.GetGlyphId(codePoint);
         if (glyph == 0)
         {
-            throw new InvalidOperationException(
-                $"Font {DisplayName} has no glyph for {FontMetricsExtensions.DescribeCodePoint(codePoint)}.");
+            throw new MissingGlyphException(DisplayName, codePoint);
         }
 
         return Font.GetAdvanceWidth(glyph) / _unitsPerEm;
