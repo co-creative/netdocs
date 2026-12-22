@@ -454,6 +454,25 @@ public sealed class LayoutEngineTests
     }
 
     [Test]
+    public async Task Table_ZebraWithRowBorders_LeavesTheRulesUncovered()
+    {
+        var table = Table([.. Enumerable.Range(1, 4).Select(i => new List<string> { $"Item {i}", "1" })], zebra: true, borders: "rows");
+        var items = Layout(new DocumentTemplateSpec { Blocks = [table] }).Pages[0].Items.ToList();
+
+        var fills = items.OfType<RectangleItem>().Where(rect => rect.Fill == LayoutEngine.ZebraColor).ToList();
+        var rules = items.OfType<LineItem>().ToList();
+
+        await Assert.That(fills).IsNotEmpty();
+        foreach (var fill in fills)
+        {
+            // Every rule drawn before the shading (so under it) ends above or starts below it.
+            var before = rules.Where(rule => items.IndexOf(rule) < items.IndexOf(fill));
+            await Assert.That(before).All(rule =>
+                rule.Y1 + (rule.Thickness / 2) <= fill.Top + 1e-6 || rule.Y1 - (rule.Thickness / 2) >= fill.Top + fill.Height - 1e-6);
+        }
+    }
+
+    [Test]
     public async Task Table_CellTextWraps_AndRowsGrowToTheTallestCell()
     {
         var longText = string.Join(' ', Enumerable.Repeat("word", 40));
@@ -726,7 +745,7 @@ public sealed class LayoutEngineTests
     private static TableColumn Column(string header, double? width, TextAlignment alignment) =>
         new([new StyledText(header, new FontStyle(Bold: true, Italic: false))], width, alignment);
 
-    private static DocumentBlockSpec Table(List<List<string>> rows, bool zebra = false)
+    private static DocumentBlockSpec Table(List<List<string>> rows, bool zebra = false, string? borders = null)
     {
         return new DocumentBlockSpec
         {
@@ -737,7 +756,8 @@ public sealed class LayoutEngineTests
                 new DocumentTableColumnSpec { Header = "Amount", WidthCm = 4, Align = "right" }
             ],
             Rows = rows,
-            Zebra = zebra
+            Zebra = zebra,
+            Borders = borders
         };
     }
 

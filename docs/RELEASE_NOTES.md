@@ -1,5 +1,9 @@
 # Release Notes
 
+## Unreleased
+
+- Fixed: in a table with `zebra=true borders=rows` a shaded row covered half of the rule above it.
+
 ## 0.1.0-preview.6
 
 Released 2026-12-22.

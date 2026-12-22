@@ -19,7 +19,7 @@ text{white-space:pre}
 <text x="82.77" y="160.44" font-family="f2" font-size="10.5" textLength="112.92" lengthAdjust="spacingAndGlyphs" fill="#000000">listening, analytics review</text>
 <text x="422.7" y="146.05" font-family="f2" font-size="10.5" textLength="10.44" lengthAdjust="spacingAndGlyphs" fill="#000000">10</text>
 <text x="470.75" y="146.05" font-family="f2" font-size="10.5" textLength="41.76" lengthAdjust="spacingAndGlyphs" fill="#000000">€9,500.00</text>
-<rect x="79.37" y="166.79" width="436.54" height="34.46" fill="#f8f8f8"/>
+<rect x="79.37" y="167.04" width="436.54" height="34.21" fill="#f8f8f8"/>
 <line x1="79.37" y1="201.25" x2="515.91" y2="201.25" stroke="#000000" stroke-width="0.5"/>
 <text x="82.77" y="180.51" font-family="f1" font-size="10.5" textLength="61.24" lengthAdjust="spacingAndGlyphs" fill="#000000">Booking flow</text>
 <text x="144.01" y="180.51" font-family="f2" font-size="10.5" textLength="212.97" lengthAdjust="spacingAndGlyphs" fill="#000000">: prototypes for app and web, tested weekly with</text>
@@ -31,7 +31,7 @@ text{white-space:pre}
 <text x="150.12" y="214.97" font-family="f2" font-size="10.5" textLength="208.17" lengthAdjust="spacingAndGlyphs" fill="#000000">: logo refinement, colour, type and iconography</text>
 <text x="422.7" y="214.97" font-family="f2" font-size="10.5" textLength="10.44" lengthAdjust="spacingAndGlyphs" fill="#000000">12</text>
 <text x="465.53" y="214.97" font-family="f2" font-size="10.5" textLength="46.98" lengthAdjust="spacingAndGlyphs" fill="#000000">€11,400.00</text>
-<rect x="79.37" y="221.32" width="436.54" height="34.46" fill="#f8f8f8"/>
+<rect x="79.37" y="221.57" width="436.54" height="34.21" fill="#f8f8f8"/>
 <line x1="79.37" y1="255.78" x2="515.91" y2="255.78" stroke="#000000" stroke-width="0.5"/>
 <text x="82.77" y="235.03" font-family="f1" font-size="10.5" textLength="66.62" lengthAdjust="spacingAndGlyphs" fill="#000000">Design system</text>
 <text x="149.39" y="235.03" font-family="f2" font-size="10.5" textLength="219.62" lengthAdjust="spacingAndGlyphs" fill="#000000">: components and guidelines, handed over to your</text>

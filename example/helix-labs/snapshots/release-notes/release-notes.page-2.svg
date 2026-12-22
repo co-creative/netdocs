@@ -13,7 +13,7 @@ text{white-space:pre}
 <text x="133.8" y="115.19" font-family="f1" font-size="9.5" textLength="20.73" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Area</text>
 <text x="207.5" y="115.19" font-family="f1" font-size="9.5" textLength="33.06" lengthAdjust="spacingAndGlyphs" fill="#ffffff">Change</text>
 <text x="522.78" y="115.19" font-family="f1" font-size="9.5" textLength="12.4" lengthAdjust="spacingAndGlyphs" fill="#ffffff">PR</text>
-<rect x="56.69" y="121.2" width="481.89" height="18.02" fill="#f8f8f8"/>
+<rect x="56.69" y="121.45" width="481.89" height="17.77" fill="#f8f8f8"/>
 <line x1="56.69" y1="139.22" x2="538.58" y2="139.22" stroke="#000000" stroke-width="0.5"/>
 <text x="60.09" y="133.77" font-family="f2" font-size="9.5" textLength="33.03" lengthAdjust="spacingAndGlyphs" fill="#000000">Feature</text>
 <text x="133.8" y="133.77" font-family="f3" font-size="9.5" textLength="17.1" lengthAdjust="spacingAndGlyphs" fill="#000000">cli</text>
@@ -24,7 +24,7 @@ text{white-space:pre}
 <text x="133.8" y="151.79" font-family="f3" font-size="9.5" textLength="28.5" lengthAdjust="spacingAndGlyphs" fill="#000000">retry</text>
 <text x="207.5" y="151.79" font-family="f2" font-size="9.5" textLength="268.51" lengthAdjust="spacingAndGlyphs" fill="#000000">Adaptive back-off, based on the failure rate of the dependency.</text>
 <text x="505.61" y="151.79" font-family="f2" font-size="9.5" textLength="29.57" lengthAdjust="spacingAndGlyphs" fill="#000000">#2187</text>
-<rect x="56.69" y="157.24" width="481.89" height="18.02" fill="#f8f8f8"/>
+<rect x="56.69" y="157.49" width="481.89" height="17.77" fill="#f8f8f8"/>
 <line x1="56.69" y1="175.26" x2="538.58" y2="175.26" stroke="#000000" stroke-width="0.5"/>
 <text x="60.09" y="169.81" font-family="f2" font-size="9.5" textLength="58.54" lengthAdjust="spacingAndGlyphs" fill="#000000">Improvement</text>
 <text x="133.8" y="169.81" font-family="f3" font-size="9.5" textLength="34.2" lengthAdjust="spacingAndGlyphs" fill="#000000">worker</text>
@@ -35,7 +35,7 @@ text{white-space:pre}
 <text x="133.8" y="187.83" font-family="f3" font-size="9.5" textLength="51.3" lengthAdjust="spacingAndGlyphs" fill="#000000">dashboard</text>
 <text x="207.5" y="187.83" font-family="f2" font-size="9.5" textLength="217.27" lengthAdjust="spacingAndGlyphs" fill="#000000">The job timeline shows retries and their wait times.</text>
 <text x="505.61" y="187.83" font-family="f2" font-size="9.5" textLength="29.57" lengthAdjust="spacingAndGlyphs" fill="#000000">#2199</text>
-<rect x="56.69" y="193.28" width="481.89" height="18.02" fill="#f8f8f8"/>
+<rect x="56.69" y="193.53" width="481.89" height="17.77" fill="#f8f8f8"/>
 <line x1="56.69" y1="211.3" x2="538.58" y2="211.3" stroke="#000000" stroke-width="0.5"/>
 <text x="60.09" y="205.85" font-family="f2" font-size="9.5" textLength="12.5" lengthAdjust="spacingAndGlyphs" fill="#000000">Fix</text>
 <text x="133.8" y="205.85" font-family="f3" font-size="9.5" textLength="51.3" lengthAdjust="spacingAndGlyphs" fill="#000000">scheduler</text>
@@ -46,7 +46,7 @@ text{white-space:pre}
 <text x="133.8" y="223.87" font-family="f3" font-size="9.5" textLength="17.1" lengthAdjust="spacingAndGlyphs" fill="#000000">cli</text>
 <text x="207.5" y="223.87" font-family="f2" font-size="9.5" textLength="229.43" lengthAdjust="spacingAndGlyphs" fill="#000000">relay logs --follow reconnects after a network change.</text>
 <text x="505.61" y="223.87" font-family="f2" font-size="9.5" textLength="29.57" lengthAdjust="spacingAndGlyphs" fill="#000000">#2226</text>
-<rect x="56.69" y="229.32" width="481.89" height="18.02" fill="#f8f8f8"/>
+<rect x="56.69" y="229.57" width="481.89" height="17.77" fill="#f8f8f8"/>
 <line x1="56.69" y1="247.34" x2="538.58" y2="247.34" stroke="#000000" stroke-width="0.5"/>
 <text x="60.09" y="241.89" font-family="f2" font-size="9.5" textLength="34.85" lengthAdjust="spacingAndGlyphs" fill="#000000">Security</text>
 <text x="133.8" y="241.89" font-family="f3" font-size="9.5" textLength="17.1" lengthAdjust="spacingAndGlyphs" fill="#000000">api</text>

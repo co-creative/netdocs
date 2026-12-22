@@ -1303,7 +1303,10 @@ internal static class LayoutEngine
             Extend(left, _cursor, tableWidth, row.Height);
             if (fill is { } fillColor)
             {
-                Emit(new RectangleItem(left, _cursor, tableWidth, row.Height, fillColor, null, 0));
+                // Below the previous row's rule, which is centred on this row's top edge and already drawn; the rule of
+                // a first row is drawn after its fill.
+                var inset = borders == TableBorders.Rows && !firstOnPage ? TableBorderWidth / 2 : 0;
+                Emit(new RectangleItem(left, _cursor + inset, tableWidth, row.Height - inset, fillColor, null, 0));
             }
 
             if (borders == TableBorders.Rows)
