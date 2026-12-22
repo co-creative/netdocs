@@ -385,7 +385,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             {
                 var bound = template.Bind(records[i], record, culture: null, archive.Conformance, archive.Accessibility);
                 var (pages, report) = template.RenderSvgBound(bound, recordSettings, archive.Conformance, record, cancellationToken);
-                rendered.Add(new SnapshotRecord(names[i], pages, report));
+                rendered.Add(new SnapshotRecord(names[i], pages, report, i));
             }
             catch (DocumentTemplateException ex) when (caseNames is not null)
             {

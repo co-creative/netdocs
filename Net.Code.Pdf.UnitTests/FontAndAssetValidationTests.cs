@@ -294,7 +294,7 @@ public sealed class FontAndAssetValidationTests
         await Assert.That(result.IsValid).IsFalse();
         var error = await Assert.That(result.Errors).HasSingleItem();
         await Assert.That(error).Contains("theme.footerText contains '₹' (U+20B9)", StringComparison.Ordinal);
-        await Assert.That(error).Contains("blocks[0].text contains 'Ł' (U+0141)", StringComparison.Ordinal);
+        await Assert.That(error).Contains("blocks[0].text ('name') contains 'Ł' (U+0141)", StringComparison.Ordinal);
         await Assert.That(error).Contains("WinAnsi characters only", StringComparison.Ordinal);
         await Assert.That(error).Contains("declare a TrueType font", StringComparison.Ordinal);
     }

@@ -452,6 +452,29 @@ public sealed class BlockRenderingTests
     }
 
     [Test]
+    public async Task MissingGlyph_InAValue_NamesItsDataPathAndLine()
+    {
+        var font = new SyntheticTrueTypeFont();
+        foreach (var character in "Dear Ab".Distinct().Order())
+        {
+            font.Map(character);
+        }
+
+        var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
+            "---\nfonts:\n  Plain:\n    regular: plain.ttf\ntheme:\n  fontName: Plain\n  pageNumberText: \"\"\n---\nDear {{ a.first }} {{ a.last }}\n",
+            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions
+            {
+                Name = "doc.md",
+                Assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("plain.ttf", font.Build())])
+            });
+
+        var exception = Assert.ThrowsExactly<Net.Code.Pdf.Templating.DocumentTemplateException>(() => template.Render(new { a = new { first = "A", last = "Ab\u5C71" } }));
+
+        await Assert.That(exception.Message).Contains("(U+5C71) in 'a.last'; declare", StringComparison.Ordinal);
+        await Assert.That(exception.Line).IsEqualTo(9);
+    }
+
+    [Test]
     public async Task CodeBlock_WithCarriageReturns_StartsNewLinesInsteadOfPrintingThem()
     {
         var document = Layout("```\r\nfirst\r\n{{ v }}\r\n```\r\n", """{ "v": "a\r\nb\rc" }""");

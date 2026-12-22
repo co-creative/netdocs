@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Mcp;
 
@@ -13,6 +14,23 @@ internal sealed class ToolArguments(IDictionary<string, JsonElement>? values)
         _values.TryGetValue(name, out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
             ? value
             : null;
+
+    /// <summary>Refuses arguments the tool doesn't take: ignoring one would answer another question than was asked.</summary>
+    public void RequireKnown(IReadOnlyList<string> known)
+    {
+        var unknown = _values.Keys.Where(name => !known.Contains(name, StringComparer.Ordinal)).ToList();
+        if (unknown.Count == 0)
+        {
+            return;
+        }
+
+        var problems = unknown.Select(name => NameSuggestion.Find(name, known) is { } suggestion
+            ? $"Unknown argument '{name}'. Did you mean '{suggestion}'?"
+            : $"Unknown argument '{name}'.");
+        throw new ToolArgumentException($"{string.Join(" ", problems)} " + (known.Count == 0
+            ? "The tool takes no arguments."
+            : $"The tool takes: {string.Join(", ", known)}."));
+    }
 
     public string? String(string name) => Raw(name) switch
     {

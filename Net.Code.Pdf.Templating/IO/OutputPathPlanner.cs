@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.IO;
 
@@ -104,7 +105,7 @@ internal static partial class OutputPathPlanner
             var name = fileName[..^".pdf".Length];
             if (!unique.Add(name))
             {
-                throw new InvalidOperationException($"Duplicate name generated: '{name}' (record {i + 1}).");
+                throw Duplicate("name", name, names.FindIndex(other => PathComparer.Equals(other, name)), i);
             }
 
             names.Add(name);
@@ -178,13 +179,36 @@ internal static partial class OutputPathPlanner
 
             if (!unique.Add(fullPath))
             {
-                throw new InvalidOperationException($"Duplicate output path generated: '{fullPath}'.");
+                throw Duplicate("output path", fullPath, paths.FindIndex(other => PathComparer.Equals(other, fullPath)), i);
             }
 
             paths.Add(fullPath);
         }
 
         return paths;
+    }
+
+    private static InvalidOperationException Duplicate(string what, string value, int first, int second) => new(
+        $"Duplicate {what} generated: '{value}' for records {first + 1} and {second + 1}; use a field in the name pattern " +
+        "that differs per record.");
+
+    // The fields a pattern may have meant: the closest one, or those of the record that print.
+    private static string FieldHint(JsonElement record, string token)
+    {
+        const int Shown = 10;
+        var fields = Printable(record, string.Empty).ToList();
+        return NameSuggestion.Find(token, fields) is { } suggestion
+            ? $" Did you mean '{{{suggestion}}}'?"
+            : fields.Count == 0 ? string.Empty : $" The record has: {string.Join(", ", fields.Take(Shown).Select(field => $"{{{field}}}"))}{(fields.Count > Shown ? ", ..." : string.Empty)}.";
+
+        static IEnumerable<string> Printable(JsonElement value, string prefix) => value.ValueKind != JsonValueKind.Object
+            ? []
+            : value.EnumerateObject().SelectMany(property => property.Value.ValueKind switch
+            {
+                JsonValueKind.Object => Printable(property.Value, $"{prefix}{property.Name}."),
+                JsonValueKind.Array or JsonValueKind.Null => [],
+                _ => [prefix + property.Name],
+            });
     }
 
     private static string ResolveFileName(string namePattern, JsonElement record, int recordIndex)
@@ -195,7 +219,7 @@ internal static partial class OutputPathPlanner
             if (!TryResolveTokenValue(record, token, out var value))
             {
                 throw new InvalidOperationException(
-                    $"Name pattern token '{{{token}}}' could not be resolved for record {recordIndex + 1}.");
+                    $"Name pattern token '{{{token}}}' could not be resolved for record {recordIndex + 1}." + FieldHint(record, token));
             }
 
             return value;

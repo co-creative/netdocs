@@ -514,7 +514,11 @@ public sealed class McpServerTests
         var eventsOnly = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["eventsOnly"] = true }), CancellationToken.None);
         var noPages = tools.Call("layout", Arguments(new JsonObject { ["templatePath"] = "templates/invoice.md", ["dataPath"] = "data/invoices.batch.json", ["pages"] = new JsonArray(99) }), CancellationToken.None);
 
-        await Assert.That(outcome.Json).IsEqualTo(cli.Output);
+        // The CLI's report, with the number of the record that was asked for.
+        var expected = JsonNode.Parse(cli.Output)!;
+        expected["record"] = 2;
+        expected["case"] = null;
+        await Assert.That(JsonNode.DeepEquals(JsonNode.Parse(outcome.Json), expected)).IsTrue();
         Assert.Null(JsonNode.Parse(eventsOnly.Json)!["pages"]);
         Assert.NotNull(JsonNode.Parse(eventsOnly.Json)!["events"]);
         await Assert.That(JsonNode.Parse(noPages.Json)!["pages"]!.AsArray()).IsEmpty();

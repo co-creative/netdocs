@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Layout;
+using Net.Code.Pdf.Templating.Rendering.Reporting;
 
 namespace Net.Code.Pdf.Templating.Validation;
 
@@ -180,11 +181,11 @@ internal static partial class DocumentTemplateSpecValidator
                 : (FontRegistry.TryResolve(spec.Theme?.FontName, spec.Fonts, out var body) && body.IsStandard ? body : null, "theme.fontName");
         }
 
-        void Check(string? text, string label, (ResolvedFontFamily? Family, string Key) font)
+        void Check(string? text, string label, (ResolvedFontFamily? Family, string Key) font, IEnumerable<DocumentSpanSpec>? spans = null)
         {
             if (font.Family is { } family)
             {
-                CheckStandardFontText(text, label, family, errors, font.Key);
+                CheckStandardFontText(text, label, family, errors, font.Key, spans);
             }
         }
 
@@ -202,12 +203,12 @@ internal static partial class DocumentTemplateSpecValidator
             var label = $"blocks[{index}]";
             foreach (var span in block.Spans?.Where(span => span.Code) ?? [])
             {
-                Check(span.Text, $"{label}.text", codeSpans);
+                Check(span.Text, $"{label}.text", codeSpans, [span]);
             }
 
-            foreach (var (text, cellLabel) in TableTexts(block, label, code: true))
+            foreach (var (text, cellLabel, spans) in TableTexts(block, label, code: true))
             {
-                Check(text, cellLabel, codeSpans);
+                Check(text, cellLabel, codeSpans, spans);
             }
 
             if (Is(block, DocumentBlockTypes.Code))
@@ -220,9 +221,9 @@ internal static partial class DocumentTemplateSpecValidator
             {
                 var header = FontOf(["table.header"]);
                 var body = FontOf(["table.body"]);
-                foreach (var (text, cellLabel) in TableTexts(block, label, code: false))
+                foreach (var (text, cellLabel, spans) in TableTexts(block, label, code: false))
                 {
-                    Check(text, cellLabel, cellLabel.Contains(".columns[", StringComparison.Ordinal) ? header : body);
+                    Check(text, cellLabel, cellLabel.Contains(".columns[", StringComparison.Ordinal) ? header : body, spans);
                 }
 
                 continue;
@@ -232,35 +233,37 @@ internal static partial class DocumentTemplateSpecValidator
             string[] elements = Is(block, DocumentBlockTypes.Heading)
                 ? [$"h{block.Level ?? 1}", "heading"]
                 : [.. (block.Containers ?? []).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list"), "paragraph"];
-            var plain = block.Spans is { } spans
-                ? string.Concat(spans.Where(span => !span.Code).Select(span => span.Text))
-                : block.Text;
-            Check(plain, $"{label}.text", FontOf(elements));
+            var plainSpans = block.Spans?.Where(span => !span.Code).ToList();
+            var plain = plainSpans is null ? block.Text : string.Concat(plainSpans.Select(span => span.Text));
+            Check(plain, $"{label}.text", FontOf(elements), plainSpans);
         }
     }
 
     // A table's header and cell texts with their labels: the code spans (code) or everything else (not code). Plain
-    // text cells are never code.
-    private static IEnumerable<(string? Text, string Label)> TableTexts(DocumentBlockSpec block, string label, bool code)
+    // text cells are never code. The spans are those the text is made of.
+    private static IEnumerable<(string? Text, string Label, IEnumerable<DocumentSpanSpec>? Spans)> TableTexts(DocumentBlockSpec block, string label, bool code)
     {
         for (var column = 0; column < (block.Columns?.Count ?? 0); column++)
         {
             var header = block.Columns![column];
-            yield return (Select(header.HeaderSpans, header.Header, code), $"{label}.columns[{column}].header");
+            var spans = header.HeaderSpans?.Where(span => span.Code == code).ToList();
+            yield return (Select(spans, header.Header, code), $"{label}.columns[{column}].header", spans);
         }
 
         for (var row = 0; row < (block.Rows?.Count ?? 0); row++)
         {
             for (var cell = 0; cell < block.Rows![row].Count; cell++)
             {
-                var spans = block.CellSpans is { } rows && row < rows.Count && cell < rows[row].Count ? rows[row][cell] : null;
-                yield return (Select(spans, block.Rows[row][cell], code), $"{label}.rows[{row}][{cell}]");
+                var spans = block.CellSpans is { } rows && row < rows.Count && cell < rows[row].Count
+                    ? rows[row][cell]?.Where(span => span.Code == code).ToList()
+                    : null;
+                yield return (Select(spans, block.Rows[row][cell], code), $"{label}.rows[{row}][{cell}]", spans);
             }
         }
 
         static string? Select(List<DocumentSpanSpec>? spans, string? plain, bool code) => spans is null
             ? code ? null : plain
-            : string.Concat(spans.Where(span => span.Code == code).Select(span => span.Text));
+            : string.Concat(spans.Select(span => span.Text));
     }
 
     private static void CheckStandardFontText(
@@ -268,26 +271,46 @@ internal static partial class DocumentTemplateSpecValidator
         string label,
         ResolvedFontFamily family,
         ICollection<string> errors,
-        string key = "theme.fontName")
+        string key = "theme.fontName",
+        IEnumerable<DocumentSpanSpec>? spans = null)
     {
         if (string.IsNullOrEmpty(text))
         {
             return;
         }
 
+        var next = 0;
         foreach (var rune in text.EnumerateRunes())
         {
+            var offset = next;
+            next += rune.Utf16SequenceLength;
             if (rune.Value is '\r' or '\n' or '\t' || FontRegistry.IsStandardFontCharacter(rune.Value))
             {
                 continue;
             }
 
             errors.Add(
-                $"{label} contains {FontMetricsExtensions.DescribeCodePoint(rune.Value)}, which the standard font " +
+                $"{label}{DataPathAt(spans, offset)} contains {FontMetricsExtensions.DescribeCodePoint(rune.Value)}, which the standard font " +
                 $"{family.Name} cannot write (standard fonts support the WinAnsi characters only); declare a TrueType " +
                 $"font in the fonts section and use it as {key}.");
             return;
         }
+    }
+
+    // " ('customer.name')" when the character at the offset of the spans' text comes from the data.
+    private static string DataPathAt(IEnumerable<DocumentSpanSpec>? spans, int offset)
+    {
+        foreach (var span in spans ?? [])
+        {
+            if (offset < span.Text.Length)
+            {
+                return SourceSegments.PathAt(span.Segments, offset) is { } path ? $" ('{path}')" : string.Empty;
+            }
+
+            offset -= span.Text.Length;
+        }
+
+        return string.Empty;
     }
 
     private static void ValidateTheme(DocumentThemeSpec? theme, ICollection<string> errors)

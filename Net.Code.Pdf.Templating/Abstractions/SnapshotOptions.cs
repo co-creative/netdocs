@@ -44,6 +44,9 @@ internal enum SnapshotState
 /// </summary>
 internal sealed record SnapshotPage(string FileName, SnapshotState State, int? Record, int Page)
 {
+    /// <summary>The name of the edge case (with <c>--cases</c>), or null.</summary>
+    public string? Case { get; init; }
+
     /// <summary>The received page (SVG) of a changed or added page in a compare-only run; null otherwise.</summary>
     public string? Received { get; init; }
 }

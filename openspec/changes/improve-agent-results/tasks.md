@@ -6,8 +6,11 @@
 - [x] 1.4 The CJK case; the examples' known limits
 - [x] 1.5 Messages: missing glyph, undeclared field, inline template; filters that suit the field in completion
 - [x] 1.6 Prompt, the prompt as a resource, docs, release notes
+- [x] 1.7 From the retest: unknown arguments refused, `record` and `case` in every result, data paths in font errors,
+      an example review, hints for name patterns
 
 ## 2. Verification
 
 - [x] 2.1 Tests, `tools/ci-extra.sh`, `kit check`, the site build
-- [ ] 2.2 An agent repeats its test with the new build
+- [x] 2.2 An agent repeats its test with the new build (items 1.7 came from it)
+- [ ] 2.3 The agent confirms the fixes of 1.7

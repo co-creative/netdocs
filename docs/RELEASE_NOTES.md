@@ -8,6 +8,9 @@
   from 1, and `review` no longer returns `index`: `layout` takes its `record`.
 - MCP results an agent can read: `check` takes `failuresOnly` (the failed checks only, with the full summary), `cases`
   and `layout` take the name of a `case`, and `snapshot` takes `statesOnly` (no SVGs).
+- The MCP tools refuse an argument they don't know instead of ignoring it, `layout` returns the `record` or `case` it
+  laid out, and `snapshot` returns each page's `case`. The `review` tool's description shows a complete `review.json`,
+  and an incomplete one gives one error with everything that is missing.
 - Name patterns (`--name`, and `name` in the MCP tools) also take `{{ field }}`, next to `{field}`. The MCP tools
   documented a form that didn't work.
 - `template snapshot` no longer needs `--name` for several records: the pages are named after the template and
@@ -15,7 +18,8 @@
 - Edge cases: Chinese and Japanese characters are a case of their own, `CJK <field>`, so `non-ASCII <field>` passes
   with a font that has Latin, Greek and Cyrillic. The `author-template` prompt says which cases can't pass and to
   report those, and is also the MCP resource `netpdf://docs/author-template`.
-- Messages: a character missing from a declared font names the template line and what to do; an undeclared field is
+- Messages: a character a font can't write names the field it comes from, and one missing from a declared font also
+  the template line and what to do; a name pattern that fails names the record's fields or the two records that clash; an undeclared field is
   marked where it is written and lists the declared ones. Completion offers only the filters that suit a declared
   field.
 - Fixed: in a table with `zebra=true borders=rows` a shaded row covered half of the rule above it.

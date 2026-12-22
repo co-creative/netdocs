@@ -41,7 +41,7 @@ internal sealed class McpRoot
         var fullPath = Path.GetFullPath(path, FullPath);
         if (!Contains(fullPath))
         {
-            throw new McpPathException($"The path '{path}' ({argument}) is outside the root '{FullPath}'; nothing was read or written.");
+            throw new McpPathException($"The path '{path}' ({argument}) is outside the root '{FullPath}'; nothing was read or written. Give a path below the root, relative to it.");
         }
 
         return fullPath;

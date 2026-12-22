@@ -6,7 +6,7 @@ using Net.Code.Pdf.Templating.IO;
 namespace Net.Code.Pdf.Templating.Services;
 
 /// <summary>A record's SVG pages for a snapshot, its name and the layout report of the same layout.</summary>
-internal sealed record SnapshotRecord(string Name, IReadOnlyList<string> Pages, LayoutReport Report);
+internal sealed record SnapshotRecord(string Name, IReadOnlyList<string> Pages, LayoutReport Report, int Index);
 
 /// <summary>
 /// Compares rendered SVG pages with the approved pages in a folder (<c>&lt;name&gt;.page-&lt;n&gt;.svg</c>, by bytes)
@@ -76,8 +76,9 @@ internal static partial class SnapshotFolder
                 var state = approved is null
                     ? SnapshotState.Added
                     : approved.AsSpan().SequenceEqual(received) ? SnapshotState.Unchanged : SnapshotState.Changed;
-                pages.Add(new SnapshotPage(fileName, state, r, number)
+                pages.Add(new SnapshotPage(fileName, state, record.Index, number)
                 {
+                    Case = record.Report.Record,
                     Received = compareOnly && state != SnapshotState.Unchanged ? record.Pages[i] : null,
                 });
                 reviewPages.Add(new ReviewPage(fileName, state, approved, received, Events(record.Report, number)));
@@ -97,7 +98,7 @@ internal static partial class SnapshotFolder
                 if (fileSystem.FileExists(approvedPath))
                 {
                     var fileName = ApprovedFileName(record.Name, number);
-                    pages.Add(new SnapshotPage(fileName, SnapshotState.Removed, r, number));
+                    pages.Add(new SnapshotPage(fileName, SnapshotState.Removed, record.Index, number) { Case = record.Report.Record });
                     reviewPages.Add(new ReviewPage(fileName, SnapshotState.Removed, ReadAll(fileSystem, approvedPath), null, []));
                     if (approve)
                     {

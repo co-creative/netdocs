@@ -69,7 +69,7 @@ folder) work as on the CLI; `render` also takes `tagged` (`true` for a tagged PD
 | `fix` | template, `includeUnsafe` | The fixed `text`, the fixes `applied` (with their edits), and the `diagnostics` left. Writes no file. |
 | `schema` | template, `record` | The JSON Schema of the data file, or of one record. |
 | `cases` | template, `sample` or `samplePath`, `many`, `case` | The edge-case records, as `template cases` writes them; with `case` only the one of that name. |
-| `layout` | template, data, `record` or `case`, `pages`, `eventsOnly` | The [layout report](templating/layout-report.md) of one record (counted from 1), or of the edge case named `case`; `pages` keeps only those pages (and their events), `eventsOnly` drops the pages. |
+| `layout` | template, data, `record` or `case`, `pages`, `eventsOnly` | The [layout report](templating/layout-report.md) of one record (counted from 1), or of the edge case named `case`; its `record` is the number and its `case` the name; `pages` keeps only those pages (and their events), `eventsOnly` drops the pages. |
 | `check` | template, data, `cases`, `failuresOnly` | As `template check --format json`. With `cases: true`, data is optional (the base of the cases). `failuresOnly` keeps only the records or cases that fail and their failed checks; the summary counts all. |
 | `render` | template, data, `output`, `name`, `force`, `check` | The files written. Only with `--allow-write`. `name` is a pattern such as `invoice-{invoiceNo}.pdf`. |
 | `snapshot` | template, data, `approved`, `name`, `cases`, `statesOnly` | Every page's state (`unchanged`, `changed`, `added`, `removed`) and the received SVG of each changed or added page (not with `statesOnly`). |
@@ -86,7 +86,9 @@ The server also offers four resources, read from this documentation: `netpdf://d
 [layout report](templating/layout-report.md)) and `netpdf://docs/author-template`; and one prompt, `author-template`,
 the loop below. The last resource is the prompt's text, for clients that don't give an agent the prompts of a server.
 
-Records are counted from 1 everywhere: in `layout`, in the results of `check`, `snapshot` and `review`, and in messages.
+Records are counted from 1 everywhere: in `layout`, in the results of `check`, `snapshot` and `review`, and in messages. The
+edge cases are counted the same way, and every result also gives a case's name. A tool refuses an argument it doesn't
+know.
 
 ## The authoring loop
 
@@ -109,12 +111,13 @@ resources `netpdf://docs/template-format` and `netpdf://docs/checks` first. Then
    call `fix` to apply the safe fixes, read the remaining diagnostics, and edit the text yourself. Repeat until
    `validate` reports no errors.
 4. Check with cases. Call `check` with `cases: true` and `failuresOnly: true` (and the sample as `data`): the
-   template's checks run on its edge cases (long and empty strings, many items, missing fields, extreme numbers).
-   For a failing case, call `layout` with its name as `case` (and the same `data`) and `eventsOnly: true` to see
-   where it goes wrong, then change the template and check again. Not every case can pass: a 120-character word
-   without a space (`unbroken`) is always broken, an empty required field (`empty`) isn't shown, and few fonts have
-   Chinese or Japanese characters (`CJK`). Fix what real data could contain; don't weaken a check to silence a case.
-   Stop when only such cases are left, and report them to the person with the reason for each.
+   template's checks run on its edge cases (long and empty strings, many items, missing fields, extreme numbers). For
+   a failing case, call `layout` with its name as `case` (and the same `data`) and `eventsOnly: true` to see where it
+   goes wrong, then change the template and check again. Not every case can pass: a 120-character word without a space
+   (`unbroken`) is always broken, an empty required field (`empty`) isn't shown, and few fonts have Chinese or
+   Japanese characters (`CJK`). Fix what real data could contain: a wider column for `large` and `decimals`, a
+   declared font for `non-ASCII`. Don't weaken a check to silence a case. Stop when only such cases are left, and
+   report them to the person with the reason for each.
 5. Snapshot. Call `snapshot` with the approved folder: it compares the pages with the approved ones in memory and
    returns the changed pages as SVG. Describe what changed and why. You don't approve: a person reviews and runs
    `netpdf template snapshot --approve`.

@@ -568,7 +568,18 @@ internal static class TextLayouter
             return font;
         }
 
-        public double Width(StyledText piece) => Font(piece.Style).MeasureWidth(piece.Text, FontSize);
+        public double Width(StyledText piece)
+        {
+            try
+            {
+                return Font(piece.Style).MeasureWidth(piece.Text, FontSize);
+            }
+            catch (MissingGlyphException ex) when (ex.DataPath is null)
+            {
+                ex.DataPath = SourceSegments.PathAt(piece.Segments, piece.Text.IndexOf(char.ConvertFromUtf32(ex.CodePoint), StringComparison.Ordinal));
+                throw;
+            }
+        }
 
         public double Width(IEnumerable<StyledText> pieces) => pieces.Sum(Width);
 

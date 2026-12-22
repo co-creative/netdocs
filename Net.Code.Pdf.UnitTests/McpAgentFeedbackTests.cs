@@ -160,6 +160,91 @@ public sealed class McpAgentFeedbackTests
         await Assert.That(json["completions"]!.AsArray().Select(item => item!["label"]!.GetValue<string>())).IsEquivalentTo(expected.Split(','), CollectionOrdering.Matching);
     }
 
+    [Test]
+    [Arguments("layout", "index", "Unknown argument 'index'. The tool takes: template,")]
+    [Arguments("layout", "recrod", "Did you mean 'record'?")]
+    [Arguments("check", "failureOnly", "Did you mean 'failuresOnly'?")]
+    [Arguments("snippets", "x", "The tool takes no arguments.")]
+    public async Task UnknownArgument_IsRefused(string tool, string argument, string expected)
+    {
+        using var scope = new TempDirectory();
+
+        var (json, isError) = Call(scope.Path, tool, new() { [argument] = 2 });
+
+        await Assert.That(isError).IsTrue();
+        await Assert.That(json["error"]!.GetValue<string>()).Contains(expected, StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task Case_HasTheSameNumberAndNameInCheckAndSnapshot_AlsoAfterAnInvalidCase()
+    {
+        using var scope = new TempDirectory();
+        JsonObject arguments = new() { ["template"] = Template, ["data"] = Data, ["cases"] = true };
+
+        var (check, _) = Call(scope.Path, "check", arguments);
+        arguments["approved"] = "approved";
+        arguments["statesOnly"] = true;
+        var (snapshot, _) = Call(scope.Path, "snapshot", arguments);
+
+        var numbers = check["records"]!.AsArray().ToDictionary(record => record!["case"]!.GetValue<string>(), record => record!["record"]!.GetValue<int>());
+        await Assert.That(snapshot["caseErrors"]!.AsArray()).IsNotEmpty();
+        await Assert.That(snapshot["pages"]!.AsArray()).All(page => numbers[page!["case"]!.GetValue<string>()] == page["record"]!.GetValue<int>());
+    }
+
+    [Test]
+    public async Task Layout_SaysWhichRecordOrCaseItIs()
+    {
+        using var scope = new TempDirectory();
+
+        var (second, _) = Call(scope.Path, "layout", new() { ["template"] = Template, ["data"] = Data, ["record"] = 2, ["eventsOnly"] = true });
+        var (edgeCase, _) = Call(scope.Path, "layout", new() { ["template"] = Template, ["case"] = "long no" });
+
+        await Assert.That(second["record"]!.GetValue<int>()).IsEqualTo(2);
+        await Assert.That(second["case"]).IsNull();
+        await Assert.That(edgeCase["record"]).IsNull();
+        await Assert.That(edgeCase["case"]!.GetValue<string>()).IsEqualTo("long no");
+    }
+
+    [Test]
+    public async Task CharacterTheFontLacks_NamesTheDataPath_AndTheRecordAsANumber()
+    {
+        using var scope = new TempDirectory();
+        var data = Data.Replace("Bob", "\u0141uk", StringComparison.Ordinal);
+
+        var (json, isError) = Call(scope.Path, "layout", new() { ["template"] = Template, ["data"] = data, ["record"] = 2 });
+
+        await Assert.That(isError).IsTrue();
+        await Assert.That(json["error"]!.GetValue<string>()).Contains("('customer.name') contains 'Ł' (U+0141)", StringComparison.Ordinal);
+        await Assert.That(json["record"]!.GetValue<int>()).IsEqualTo(2);
+    }
+
+    [Test]
+    [Arguments("{nr}.pdf", "Did you mean '{no}'?")]
+    [Arguments("{quoteNumber}.pdf", "The record has: {no}, {customer.name}, {customer.total}.")]
+    [Arguments("same.pdf", "for records 1 and 2; use a field in the name pattern that differs per record.")]
+    public async Task Render_NamePatternThatFails_SaysWhatToUse(string name, string expected)
+    {
+        using var scope = new TempDirectory();
+
+        var (json, isError) = Call(scope.Path, "render", new() { ["template"] = Template, ["data"] = Data, ["output"] = "out", ["name"] = name }, allowWrite: true);
+
+        await Assert.That(isError).IsTrue();
+        await Assert.That(json["error"]!.GetValue<string>()).Contains(expected, StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task Review_ExampleInTheDescriptionReads_AndMissingFieldsComeTogether()
+    {
+        using var scope = new TempDirectory();
+
+        var (example, isError) = Call(scope.Path, "review", new() { ["review"] = JsonNode.Parse(ReviewDocument.Example) });
+        var (missing, _) = Call(scope.Path, "review", new() { ["review"] = JsonNode.Parse("""{"reviewVersion":1,"record":1,"comments":[{"page":1,"box":{"x":1}}]}""") });
+
+        await Assert.That(isError).IsFalse().Because(example.ToJsonString());
+        await Assert.That(missing["error"]!.GetValue<string>()).IsEqualTo(
+            "The review has no 'template', 'sample', 'comments[0].lines', 'comments[0].dataPaths', 'comments[0].text', 'comments[0].box.y', 'comments[0].box.width', 'comments[0].box.height'.");
+    }
+
     private static (JsonNode Json, bool IsError) Call(string root, string tool, JsonObject arguments, bool allowWrite = false)
     {
         var outcome = new NetPdfTools(new McpRoot(root), allowWrite).Call(

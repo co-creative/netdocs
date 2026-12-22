@@ -19,7 +19,8 @@ person with the reason instead of weakening a check.
 The `review` tool SHALL take a playground review (`review.json`, `reviewVersion` 1) as JSON or as a path, and SHALL
 return its fields, with `record` as the `layout` tool takes it. When a template is given, each comment SHALL also
 hold the text of each of its template lines, or `null` for a line the template doesn't have. The tool SHALL be
-read-only. A review it can't read completely SHALL give a tool error naming the field, never a partial result.
+read-only. A review it can't read completely SHALL give a tool error naming the field, or every missing field, never a partial result. The tool's description SHALL show a complete
+review.
 
 #### Scenario: Comments with their template lines
 - **WHEN** `review` is called with a `reviewPath` whose comment names line 59 and record 1, and a `templatePath`
@@ -61,9 +62,20 @@ the SVGs.
 ### Requirement: Record numbers
 Every tool SHALL count records from 1 and name the number `record`, in arguments, results and messages.
 
+Edge cases SHALL be counted among all cases, valid or not, and carry their name as `case` in the results of `check`,
+`layout` and `snapshot`.
+
 #### Scenario: From a failed check to its layout
 - **WHEN** `check` reports a failure for `record` 3 and `layout` is called with `record` 3 and the same data
 - **THEN** the layout is that of the failing record
+
+### Requirement: Unknown arguments
+A tool SHALL refuse an argument that isn't in its schema, with an error naming the closest argument or the ones it
+takes, and SHALL not run.
+
+#### Scenario: Old argument
+- **WHEN** `layout` is called with `index` 2
+- **THEN** the call fails, naming `index` and the tool's arguments
 
 ### Requirement: Name patterns
 The `name` of `render` and `snapshot` SHALL replace `{field}` and `{{ field }}` with the record's value.
@@ -73,8 +85,8 @@ The `name` of `render` and `snapshot` SHALL replace `{field}` and `{{ field }}` 
 - **THEN** it writes one PDF per record, each named after its `invoiceNo`
 
 ### Requirement: Messages an agent can act on
-A character that a declared font lacks SHALL give an error naming the character, the font, the template line and the
-remedy. A field that isn't declared SHALL give a diagnostic whose range is the field's name and which suggests the
+A character that a font can't write SHALL give an error naming the character, the font, the template line, the remedy
+and, when it comes from the data, its data path. A field that isn't declared SHALL give a diagnostic whose range is the field's name and which suggests the
 closest declared field, or else lists the declared ones. Messages about template text given without a path SHALL call
 it `template.md`, without a folder.
 

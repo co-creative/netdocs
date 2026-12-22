@@ -23,6 +23,10 @@ internal sealed record ReviewDocument(string Template, string? Sample, int Recor
 {
     public const int Version = 1;
 
+    /// <summary>A review with one comment, for the tool's description.</summary>
+    public const string Example =
+        """{"reviewVersion":1,"template":"invoice.md","sample":null,"record":1,"comments":[{"page":1,"box":{"x":56,"y":85,"width":480,"height":12},"lines":[45],"dataPaths":["customer.name"],"text":"Make the name bold"}]}""";
+
     public static ReviewDocument Read(JsonElement json)
     {
         if (json.ValueKind != JsonValueKind.Object)
@@ -37,12 +41,38 @@ internal sealed record ReviewDocument(string Template, string? Sample, int Recor
                 CultureInfo.InvariantCulture, $"The review's 'reviewVersion' is {version}; this version of netpdf reads {Version}."));
         }
 
+        RequireFields(json);
         var sample = Field(json, "sample", string.Empty);
         return new ReviewDocument(
             Text(json, "template", string.Empty),
             sample.ValueKind == JsonValueKind.Null ? null : Text(json, "sample", string.Empty),
             Integer(json, "record", string.Empty),
             [.. Items(json, "comments", string.Empty).Select(item => ReadComment(item.Value, item.Path))]);
+    }
+
+    // All missing fields in one error, so they can be added at once.
+    private static void RequireFields(JsonElement review)
+    {
+        var missing = Missing(review, string.Empty, "template", "sample", "record", "comments").ToList();
+        if (review.TryGetProperty("comments", out var comments) && comments.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var (comment, path) in Items(review, "comments", string.Empty))
+            {
+                missing.AddRange(Missing(comment, path + ".", "page", "box", "lines", "dataPaths", "text"));
+                if (comment.ValueKind == JsonValueKind.Object && comment.TryGetProperty("box", out var box))
+                {
+                    missing.AddRange(Missing(box, path + ".box.", "x", "y", "width", "height"));
+                }
+            }
+        }
+
+        if (missing.Count != 0)
+        {
+            throw new ToolArgumentException($"The review has no {string.Join(", ", missing.Select(name => $"'{name}'"))}.");
+        }
+
+        static IEnumerable<string> Missing(JsonElement parent, string prefix, params string[] names) =>
+            parent.ValueKind != JsonValueKind.Object ? [] : names.Where(name => !parent.TryGetProperty(name, out _)).Select(name => prefix + name);
     }
 
     private static ReviewComment ReadComment(JsonElement comment, string path)

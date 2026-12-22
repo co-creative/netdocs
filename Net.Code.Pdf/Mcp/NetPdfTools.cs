@@ -17,7 +17,12 @@ internal sealed record McpToolDefinition(
     string Description,
     string InputSchema,
     bool ReadOnly,
-    Func<ToolArguments, CancellationToken, string> Run);
+    Func<ToolArguments, CancellationToken, string> Run)
+{
+    /// <summary>The names of the arguments in the schema.</summary>
+    public IReadOnlyList<string> Arguments { get; } =
+        [.. JsonNode.Parse(InputSchema)!["properties"]!.AsObject().Select(property => property.Key)];
+}
 
 /// <summary>A tool's result: JSON text, and whether it is an error (a template, data, argument or path problem).</summary>
 internal sealed record McpToolOutcome(string Json, bool IsError);
@@ -153,7 +158,7 @@ internal sealed class NetPdfTools
                 ReadOnly: true,
                 Complete),
             new("review",
-                "Read a person's review from the playground (review.json): the comments pinned to boxes on the pages, each with its page, box, template lines, data paths and text, and the number of the reviewed 'record', as the layout tool takes it. With a template, each comment's 'source' holds the text of its lines now (null for a line past the end). Changes nothing.",
+                "Read a person's review from the playground (review.json): the comments pinned to boxes on the pages, each with its page, box, template lines, data paths and text, and the number of the reviewed 'record', as the layout tool takes it. With a template, each comment's 'source' holds the text of its lines now (null for a line past the end). Changes nothing. The file looks like " + ReviewDocument.Example + ": 'record' and 'page' count from 1, 'box' is in points, 'lines' lists every template line (not a range), and 'sample' is the name of the playground's sample, or null.",
                 Schema(
                     ("review", """{"type":["object","string"],"description":"The review: the JSON of review.json (or its text). Give this or reviewPath."}"""),
                     ("reviewPath", """{"type":"string","description":"The review file (review.json), relative to the root."}"""),
@@ -176,7 +181,9 @@ internal sealed class NetPdfTools
             ?? throw new KeyNotFoundException($"Unknown tool '{name}'.");
         try
         {
-            return new McpToolOutcome(NameInlineTemplate(tool.Run(new ToolArguments(arguments), cancellationToken)), IsError: false);
+            var toolArguments = new ToolArguments(arguments);
+            toolArguments.RequireKnown(tool.Arguments);
+            return new McpToolOutcome(NameInlineTemplate(tool.Run(toolArguments, cancellationToken)), IsError: false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -339,7 +346,7 @@ internal sealed class NetPdfTools
         var json = report.ToJson();
         var pages = arguments.Ints("pages");
         var eventsOnly = arguments.Bool("eventsOnly");
-        return pages is null && !eventsOnly ? json : FilterLayout(json, pages, eventsOnly);
+        return FilterLayout(json, edgeCase is null ? arguments.Int("record") ?? 1 : null, edgeCase, pages, eventsOnly);
     }
 
     private string Check(ToolArguments arguments, CancellationToken cancellationToken)
@@ -417,6 +424,7 @@ internal sealed class NetPdfTools
                 ["file"] = page.FileName,
                 ["state"] = StateName(page.State),
                 ["record"] = page.Record + 1,
+                ["case"] = page.Case,
                 ["page"] = page.Page,
             });
             if (!statesOnly)
@@ -684,10 +692,13 @@ internal sealed class NetPdfTools
     private static PdfConformance? ParseConformance(ToolArguments arguments) =>
         arguments.String("conformance") is { } conformance ? PdfConformanceNames.Parse(conformance) : null;
 
-    // The layout report with only the given pages (in pages and events), or without pages (events only).
-    private static string FilterLayout(string json, IReadOnlyList<int>? pages, bool eventsOnly)
+    // The layout report with the record's number or the case it is of, and only the given pages (in pages and events),
+    // or without pages (events only).
+    private static string FilterLayout(string json, int? record, string? edgeCase, IReadOnlyList<int>? pages, bool eventsOnly)
     {
         var report = JsonNode.Parse(json)!.AsObject();
+        report["record"] = record;
+        report.Insert(report.IndexOf("record") + 1, "case", edgeCase);
         bool Keep(JsonNode? node, string property) =>
             pages is null || (node?[property] is JsonValue value && value.TryGetValue<int>(out var page) && pages.Contains(page));
 
@@ -735,11 +746,14 @@ internal sealed class NetPdfTools
                 templateError.Errors.Count != 0 ? templateError.Errors : [templateError.Message],
                 TemplateDiagnostic.ErrorCode,
                 keepLocation: true);
+        // A record's label is its number, or its case name in quotes.
+        var record = int.TryParse(templateError.Record, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : (int?)null;
         return Write(new JsonObject
         {
             ["error"] = templateError.Message,
             ["template"] = templateError.TemplateName is { } name ? Path.GetFileName(name) : null,
-            ["record"] = templateError.Record,
+            ["record"] = record,
+            ["case"] = record is null ? templateError.Record?.Trim('\'') : null,
             ["diagnostics"] = DiagnosticsArray(templateError.TemplateName ?? DefaultTemplateName, diagnostics),
         });
     }
