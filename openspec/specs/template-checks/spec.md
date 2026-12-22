@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-template-checks. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Checks declared in the front matter
 The front matter SHALL accept a `checks:` list. Each item SHALL have exactly one kind (`pages`, `onPage`, `shown`,
 `noEvents`, `allFieldsShown`) and MAY have `name:` and `when:`. `when:` SHALL accept `field`, `not field` and
@@ -51,7 +53,8 @@ page, template line and data path that caused it.
 ### Requirement: Check command
 `template check --template <t> --data <d>` SHALL evaluate every check on every record of the JSON array and print to
 stdout one line per failed check, then a summary (records, checks passed, failed, skipped). `--format json` SHALL print the
-results as JSON instead. It SHALL return 0 when no check fails and 1 otherwise, and write no file.
+results as JSON instead, with `checkVersion` 2: each record has its number `record`, counted from 1, and its `case`, the
+name of its edge case or `null`. It SHALL return 0 when no check fails and 1 otherwise, and write no file.
 `template render --check` SHALL run the checks on every record first and render nothing when one fails.
 
 #### Scenario: All checks pass
@@ -62,6 +65,10 @@ results as JSON instead. It SHALL return 0 when no check fails and 1 otherwise, 
 - **WHEN** `template render --check` runs and record 3 fails a check
 - **THEN** no PDF is written, the failure is on stderr and the exit code is 1
 
+#### Scenario: Record numbers in JSON
+- **WHEN** `template check --format json` runs and the third record fails
+- **THEN** that record has `record` 3 and `case` `null`
+
 ### Requirement: No expressions in templates
 The template format SHALL NOT gain arithmetic, function calls or user-defined logic through checks or `when`; values
 that need computing SHALL come from the data.
@@ -69,4 +76,3 @@ that need computing SHALL come from the data.
 #### Scenario: Expression rejected
 - **WHEN** a check reads `when: lines.count * 2 > 10`
 - **THEN** parsing fails stating the accepted `when` forms
-

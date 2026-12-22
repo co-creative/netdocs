@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-layout-report. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Source of laid-out content
 Every laid-out item SHALL carry the template line of the block it came from. Every text run SHALL carry source
 segments: the character ranges of the run produced by a placeholder, each with the data path it was bound from, with
@@ -69,8 +71,8 @@ data and assets give the same JSON on every OS and in the browser.
 ### Requirement: Layout report in the CLI
 `template render --report <path>` SHALL write one report per output file, named after the PDF with `.layout.json`
 (a file path for one record, a directory for several), under the same `--force` rule as the PDFs.
-`template layout --template <t> --data <d> [--index <n>]` SHALL print the report of one record (the first by
-default, `--index` counting from 0) to stdout and write no file. Both return exit code 1 with the message on stderr when rendering fails.
+`template layout --template <t> --data <d> [--record <n>]` SHALL print the report of one record (the first by
+default, `--record` counting from 1) to stdout and write no file. Both return exit code 1 with the message on stderr when rendering fails.
 
 #### Scenario: Report next to the PDF
 - **WHEN** `template render --template invoice.md --data one.json --output invoice.pdf --report invoice.layout.json`
@@ -81,3 +83,10 @@ default, `--index` counting from 0) to stdout and write no file. Both return exi
 - **WHEN** the report file already exists and `--force` is not given
 - **THEN** the command writes nothing and returns 1
 
+#### Scenario: Second record
+- **WHEN** `template layout --template invoice.md --data invoices.json --record 2` runs
+- **THEN** it prints the report of the second record
+
+#### Scenario: Record outside the data
+- **WHEN** `--record 0`, or a number above the number of records, is given
+- **THEN** it returns 1 and names the number of records, counted from 1
