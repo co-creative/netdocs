@@ -45,7 +45,7 @@ internal sealed class TemplateCommands
 
     public int Render(
         string template,
-        string data,
+        string? data,
         string output,
         string? name = null,
         bool force = false,
@@ -414,7 +414,7 @@ internal sealed class TemplateCommands
     /// </summary>
     public int Layout(
         string template,
-        string data,
+        string? data,
         int record = 1,
         string? conformance = null,
         string? assets = null,
@@ -687,12 +687,19 @@ internal sealed class TemplateCommands
         return fullPath;
     }
 
-    // --data is required, except with --cases, where it is the optional sample.
+    // Without --data: with --cases no sample, otherwise one empty record.
     private JsonElement? LoadOptionalPayload(string? data, bool cases) =>
-        data is null && cases ? null : LoadJsonPayload(data ?? string.Empty);
+        data is null && cases ? null : LoadJsonPayload(data);
 
-    private JsonElement LoadJsonPayload(string data)
+    // The records of --data; without it one empty record (a book has no data), as with [{}].
+    private JsonElement LoadJsonPayload(string? data)
     {
+        if (data is null)
+        {
+            using var empty = JsonDocument.Parse("[{}]");
+            return empty.RootElement.Clone();
+        }
+
         if (string.IsNullOrWhiteSpace(data))
         {
             throw new ArgumentException("Data source is required.", nameof(data));

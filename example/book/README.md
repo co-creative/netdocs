@@ -6,7 +6,7 @@ headings and bookmarks in the PDF. The text and the author are fictional; the fo
 | File | What |
 |---|---|
 | `templates/book.md` | The book: A5, `outline: 2` (bookmarks for two heading levels), `:::toc levels=2`, footnotes printed by `:::footnotes` at the end, links such as `[Ink](#ink)` |
-| `data/book.json` | One record: the title page. A book without data renders with `[{}]` as its data. |
+| `data/book.json` | One record: the title page. A book without data renders without `--data`. |
 
 The template's `checks` state that the book stays short, shows its title page and is free of overflow, widows and
 orphans. CI runs them:

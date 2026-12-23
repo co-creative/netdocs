@@ -70,7 +70,8 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
 
 - Templates are Markdown (`.md`, `.markdown`). Scriban `.sbn` templates are the previous format; don't add new ones.
 - Data input for `template render` is always a JSON array: one record gives a file, several give a directory plus
-  a `--name` pattern. Keep that contract.
+  a `--name` pattern. Without `--data` the commands that take records (`render`, `check`, `snapshot`, `layout`) use
+  one empty record, as `[{}]`. Keep that contract.
 - Commands return exit code 0 on success and 1 on failure, with the message on stderr. Never overwrite files
   without `--force`.
 - Managed-only dependencies (no native or HTML-to-PDF engines), permissive licences only (MIT, Apache-2.0, BSD;

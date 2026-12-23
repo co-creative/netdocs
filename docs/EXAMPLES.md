@@ -122,7 +122,7 @@ the address in the envelope window and lists its enclosures only when there are 
 
 A short book on A5 pages: a title page, a table of contents with page numbers and links, chapters with footnotes,
 links to headings and bookmarks for two heading levels. The template has one record of data, for its title page; a
-book without data renders with `[{}]`.
+book without data renders without `--data`.
 
 - PDF: [book.pdf](https://co-creative.github.io/netdocs/examples/book/book.pdf)
 - Source: [template](https://github.com/co-creative/netdocs/blob/master/example/book/templates/book.md),

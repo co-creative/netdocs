@@ -14,7 +14,7 @@ Install it with `dotnet tool install --global Net.Code.Pdf.Cli --prerelease` (se
 | Option | Meaning |
 | --- | --- |
 | `--template <file>` | The template (`.md` or `.markdown`). Required. |
-| `--data <file>` | A JSON array of records, or `-` to read it from standard input. Required. |
+| `--data <file>` | A JSON array of records, or `-` to read it from standard input. Without it, one empty record (as `[{}]`): for a template without data, such as a book. |
 | `--output <path>` | The PDF file for one record, or the output directory for several. Required. |
 | `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"` (or `"{{ invoiceNo }}.pdf"`, as in a template), or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records. |
 | `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
@@ -241,7 +241,7 @@ the layout events (overflow, page breaks, repeated table headers, widows and orp
 | Option | Meaning |
 | --- | --- |
 | `--template <file>` | The template. Required. |
-| `--data <file>` | A JSON array of records, or `-` for standard input. Required. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Without it, one empty record. |
 | `--record <n>` | The record to lay out, counted from 1. Default: 1, the first. |
 | `--assets <dir>` | As for `render`. |
 | `--conformance <level>` | As for `render`: lays out for that level. |
@@ -260,7 +260,7 @@ matter) on every record of the data, on the record's layout, without writing a P
 | Option | Meaning |
 | --- | --- |
 | `--template <file>` | The template. Required. |
-| `--data <file>` | A JSON array of records, or `-` for standard input. Required, except with `--cases`. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Without it, one empty record (with `--cases`, no base). |
 | `--cases` | Check the template's [edge cases](#template-cases) instead of the records of `--data`; with `--data`, its first record is their base. |
 | `--format <format>` | `text` (the default): one line per failed check, then a summary; `json`: the results as JSON. |
 | `--assets <dir>` | As for `render`. |
@@ -344,7 +344,7 @@ pages in a folder (see [Reviewing changes](templating/reviewing.md)). Each page 
 | Option | Meaning |
 | --- | --- |
 | `--template <file>` | The template. Required. |
-| `--data <file>` | A JSON array of records, or `-` for standard input. Required, except with `--cases`. |
+| `--data <file>` | A JSON array of records, or `-` for standard input. Without it, one empty record (with `--cases`, no base). |
 | `--cases` | Snapshot the template's [edge cases](#template-cases) instead of the records of `--data`; with `--data`, its first record is their base. |
 | `--approved <dir>` | The folder of the approved pages. The received pages and `review.html` are written there too. Required. |
 | `--name <pattern>` | The name pattern, with fields of the record: `"{invoiceNo}"`. Default: the template's file name (`invoice.md` gives `invoice.page-1.svg`), numbered with several records (`invoice-1.page-1.svg`), so give one when the order of the data can change. |

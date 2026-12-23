@@ -220,10 +220,9 @@ internal static class NetPdfCommandLine
             Description = "Template file path.",
             Required = true,
         };
-        var data = new Option<string>("--data")
+        var data = new Option<string?>("--data")
         {
-            Description = "Data JSON array file path or '-' for STDIN.",
-            Required = true,
+            Description = "Data JSON array file path or '-' for STDIN; without it, one empty record (as [{}]), for a template without data such as a book.",
         };
         var output = new Option<string>("--output")
         {
@@ -278,7 +277,7 @@ internal static class NetPdfCommandLine
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Render(
             parseResult.GetRequiredValue(template),
-            parseResult.GetRequiredValue(data),
+            parseResult.GetValue(data),
             parseResult.GetRequiredValue(output),
             parseResult.GetValue(name),
             parseResult.GetValue(force),
@@ -300,10 +299,9 @@ internal static class NetPdfCommandLine
             Description = "Template file path.",
             Required = true,
         };
-        var data = new Option<string>("--data")
+        var data = new Option<string?>("--data")
         {
-            Description = "Data JSON array file path or '-' for STDIN.",
-            Required = true,
+            Description = "Data JSON array file path or '-' for STDIN; without it, one empty record (as [{}]), for a template without data such as a book.",
         };
         var record = new Option<int>("--record")
         {
@@ -327,7 +325,7 @@ internal static class NetPdfCommandLine
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Layout(
             parseResult.GetRequiredValue(template),
-            parseResult.GetRequiredValue(data),
+            parseResult.GetValue(data),
             parseResult.GetValue(record),
             parseResult.GetValue(conformance),
             parseResult.GetValue(assets),
@@ -345,7 +343,7 @@ internal static class NetPdfCommandLine
         };
         var data = new Option<string?>("--data")
         {
-            Description = "Data JSON array file path or '-' for STDIN; with --cases, optional, and its first record is the base of the cases.",
+            Description = "Data JSON array file path or '-' for STDIN; without it, one empty record (as [{}]); with --cases its first record is the base of the cases.",
         };
         var cases = CreateCasesOption("Check the template's edge cases (generated from its data shape) instead of the data's records.");
         var format = new Option<string>("--format")
@@ -369,7 +367,6 @@ internal static class NetPdfCommandLine
             conformance,
             assets,
         };
-        RequireDataUnlessCases(command, data, cases);
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Check(
             parseResult.GetRequiredValue(template),
@@ -392,7 +389,7 @@ internal static class NetPdfCommandLine
         };
         var data = new Option<string?>("--data")
         {
-            Description = "Data JSON array file path or '-' for STDIN; with --cases, optional, and its first record is the base of the cases.",
+            Description = "Data JSON array file path or '-' for STDIN; without it, one empty record (as [{}]); with --cases its first record is the base of the cases.",
         };
         var cases = CreateCasesOption("Snapshot the template's edge cases (generated from its data shape) instead of the data's records; each case's pages are named '<template>.<case>'.");
         var approved = new Option<string>("--approved")
@@ -426,7 +423,6 @@ internal static class NetPdfCommandLine
             assets,
         };
 
-        RequireDataUnlessCases(command, data, cases);
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Snapshot(
             parseResult.GetRequiredValue(template),
@@ -495,18 +491,6 @@ internal static class NetPdfCommandLine
     }
 
     private static Option<bool> CreateCasesOption(string description) => new("--cases") { Description = description };
-
-    // --data is required unless --cases generates the records (then it is the optional sample).
-    private static void RequireDataUnlessCases(Command command, Option<string?> data, Option<bool> cases)
-    {
-        command.Validators.Add(result =>
-        {
-            if (result.GetValue(data) is null && !result.GetValue(cases))
-            {
-                result.AddError("Option '--data' is required (or use --cases).");
-            }
-        });
-    }
 
     private static Option<string?> CreateAssetsOption()
     {

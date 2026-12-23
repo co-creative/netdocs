@@ -56,14 +56,14 @@ public sealed class CommandLineParserTests
     [Arguments("split", "--output", false)]
     [Arguments("split", "--suffixes", false)]
     [Arguments("template render", "--template", true)]
-    [Arguments("template render", "--data", true)]
+    [Arguments("template render", "--data", false)]
     [Arguments("template render", "--output", true)]
     [Arguments("template render", "--name", false)]
     [Arguments("template render", "--conformance", false)]
     [Arguments("template render", "--assets", false)]
     [Arguments("template render", "--report", false)]
     [Arguments("template layout", "--template", true)]
-    [Arguments("template layout", "--data", true)]
+    [Arguments("template layout", "--data", false)]
     [Arguments("template layout", "--record", false)]
     [Arguments("template render", "--check", false)]
     [Arguments("template check", "--template", true)]
@@ -332,7 +332,7 @@ public sealed class CommandLineParserTests
     [Arguments("Option '--ranges' is required.", "split", "a.pdf")]
     [Arguments("Option '--template' is required.", "template", "validate")]
     [Arguments("Option '--template' is required.", "template", "explain")]
-    [Arguments("Option '--data' is required.", "template", "render", "--template", "t.md", "--output", "o.pdf")]
+    [Arguments("Option '--output' is required.", "template", "render", "--template", "t.md")]
     public async Task MissingRequiredOption_ReturnsOneWithErrorOnStderr(string message, params string[] args)
     {
         var run = Cli.Run(args);
@@ -359,7 +359,7 @@ public sealed class CommandLineParserTests
     [Test]
     [Arguments("merge", "Input PDF files in merge order.", "--output", "--force")]
     [Arguments("split", "Comma-separated ranges: 3-5, -5, 5-, or -.", "--suffixes", "--force")]
-    [Arguments("template render", "Data JSON array file path or '-' for STDIN.", "--name", "--conformance")]
+    [Arguments("template render", "without it, one empty record (as [{}])", "--name", "--conformance")]
     [Arguments("template validate", "Also check that the template can be rendered as pdfa-2b or pdfa-3b.", "--data", "--template")]
     public async Task Help_DescribesTheCommandsOptions(string path, string description, string option1, string option2)
     {

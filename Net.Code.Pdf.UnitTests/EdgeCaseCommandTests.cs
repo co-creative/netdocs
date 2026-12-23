@@ -173,15 +173,33 @@ public sealed class EdgeCaseCommandTests
     }
 
     [Test]
-    public async Task Check_WithoutDataOrCases_IsAnError()
+    public async Task Check_WithoutDataOrCases_ChecksOneEmptyRecord()
     {
         using var scope = new TempDirectory();
         var (template, _) = Write(scope);
 
         var run = Cli.Run("template", "check", "--template", template);
 
+        // The template's placeholders need data: the one empty record doesn't bind.
         await Assert.That(run.ExitCode).IsEqualTo(1);
-        await Assert.That(run.Error).Contains("--data", StringComparison.Ordinal);
+        await Assert.That(run.Error).Contains("customer", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task RenderAndCheck_WithoutData_UseOneEmptyRecord()
+    {
+        using var scope = new TempDirectory();
+        var template = Path.Combine(scope.Path, "book.md");
+        File.WriteAllText(template, "---\nchecks:\n  - name: one page\n    pages: { exactly: 1 }\n---\n# A book\n\nNo data.\n");
+        var output = Path.Combine(scope.Path, "book.pdf");
+
+        var render = Cli.Run("template", "render", "--template", template, "--output", output);
+        var check = Cli.Run("template", "check", "--template", template);
+
+        await Assert.That(render.ExitCode).IsEqualTo(0).Because(render.Error);
+        await Assert.That(File.Exists(output)).IsTrue();
+        await Assert.That(check.ExitCode).IsEqualTo(0).Because(check.Error);
+        await Assert.That(check.Output).Contains("1 record(s): 1 check(s) passed", StringComparison.Ordinal);
     }
 
     [Test]
