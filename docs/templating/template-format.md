@@ -724,11 +724,31 @@ static subset of SVG, the part that logos, icons and simple charts exported from
 The size of an SVG is its `width` and `height` (in `px`, `pt`, `pc`, `mm`, `cm` or `in`; a plain number is CSS
 pixels, 96 per inch), or its `viewBox` when they are missing or percentages. An SVG with neither fails validation.
 
+Text (`<text>`, as charts made in a browser, with D3 or by a script have) is drawn with the template's fonts:
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" font-family="Inter, sans-serif">
+  <text x="200" y="24" font-size="18" font-weight="600" text-anchor="middle">Emissions per year</text>
+  <text x="380" y="190" font-size="12" text-anchor="end" fill="#6f6178">in tonnes CO₂</text>
+</svg>
+```
+
+- `font-family` uses the first family of the list that the template declares; any other name (`sans-serif`,
+  `Arial`) uses the body font (`theme.fontName`). `font-weight` 600 and up, or `bold`, uses the family's bold face,
+  `font-style: italic` its italic face. [Fallback fonts](#fallback-fonts) apply.
+- `x`, `y`, `dx`, `dy` (in user units, or `em` of the font size), `font-size`, `text-anchor` (`start`, `middle`,
+  `end`), `dominant-baseline` (`auto`, `alphabetic`, `middle`, `central`, `hanging`), `fill`, `stroke`, the
+  opacities and `transform` work as in a browser, also when set on a `<g>` or the `<svg>`. Whitespace is collapsed
+  as SVG does.
+- The text is real text in the PDF, in the document's embedded fonts: it can be selected and searched.
+- One `<text>` per line: `<tspan>` and `<textPath>` aren't supported yet, nor a list of positions in `x` or `y`, a
+  gradient on text, `letter-spacing`, `word-spacing`, `text-decoration`, `textLength` or vertical text. They fail
+  validation with the line.
+
 Anything else fails validation naming the element or property and its line in the SVG, so a logo never renders
-with silently missing parts: text (convert text to paths, or outlines, when you export), `<style>` style sheets,
-embedded raster images, nested `<svg>`, clipping paths, masks, filters, markers, patterns, CSS units relative to a
-font (`em`, `ex`), gradients with `spreadMethod="reflect"` or `"repeat"`, and gradients whose stops have different
-opacities. Titles, descriptions, metadata, editor data in other XML namespaces (Inkscape, Illustrator) and unused
+with silently missing parts: `<style>` style sheets, embedded raster images, nested `<svg>`, clipping paths, masks,
+filters, markers, patterns, CSS units relative to a font (`em`, `ex`) outside text, gradients with
+`spreadMethod="reflect"` or `"repeat"`, and gradients whose stops have different opacities. Titles, descriptions, metadata, editor data in other XML namespaces (Inkscape, Illustrator) and unused
 definitions are ignored.
 
 For safety, an SVG may have at most 5 MB, 20,000 elements (counting the copies `use` makes), a million path

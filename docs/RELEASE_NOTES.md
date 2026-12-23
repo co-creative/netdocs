@@ -6,6 +6,10 @@
   first listed family that has it, in the same bold or italic. It holds for all text, the header, footer and code
   included. With fallback fonts a standard body font no longer rejects characters outside WinAnsi.
 - The playground and editors complete the values of `page.facingPages`.
+- Text in SVG images: `<text>` is drawn with the template's fonts (`font-family` picks a declared family, else the
+  body font), with `x`, `y`, `dx`, `dy`, `font-size`, `font-weight`, `font-style`, `text-anchor`,
+  `dominant-baseline`, `fill`, `stroke` and `transform`, inherited from groups. It is real, searchable text in the
+  PDF. A chart made in a browser no longer has to be converted to paths or to PNG. `<tspan>` isn't supported yet.
 
 ## 0.1.0-preview.9
 
