@@ -916,7 +916,8 @@ theme:
 - Code spans use `theme.codeFontName` (default `Courier`), a declared family or a standard font, in the bold or
   italic face of the text around them. Its characters are checked against that family.
 - A font file is TrueType (`.ttf`), OpenType with CFF outlines (`.otf`), WOFF (`.woff`) or WOFF2 (`.woff2`), as
-  fonts come from Google Fonts or Fontsource; the file's content counts, not its extension. A WOFF or WOFF2 file is
+  fonts come from Google Fonts or Fontsource. The file needs one of these extensions; its content decides how it is
+  read (a `.ttf` holding CFF outlines works). A WOFF or WOFF2 file is
   unpacked when it is read, so it renders exactly as the font it was made from. Font collections (`.ttc`) and
   CID-keyed OpenType fonts (some CJK `.otf` fonts) fail validation: use the `.ttf` version. Check that the font's
   licence allows embedding.

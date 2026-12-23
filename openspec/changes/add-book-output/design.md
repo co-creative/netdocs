@@ -58,8 +58,8 @@ the size.
 ### Fonts: decode containers, embed CFF whole
 `FontRegistry` reads the file's signature: `wOFF` is unpacked (zlib per table, `ZLibStream`), `wOF2` is unpacked
 (one Brotli stream, `BrotliDecoder`, and the `glyf`/`loca` and `hmtx` transforms reversed) to a plain sfnt; then
-`OTTO` (CFF) or TrueType. The extension no longer matters to the validator, only the content; `.ttf`, `.otf`,
-`.woff` and `.woff2` are offered by completion.
+`OTTO` (CFF) or TrueType. The validator accepts the extensions `.ttf`, `.otf`, `.woff` and `.woff2` (completion offers
+them); the content decides how the file is read.
 
 A CFF face keeps the metrics path (`cmap`, `hmtx`, `head`, `hhea`, `OS/2`), and is embedded as a CIDFontType0
 descendant of the Type 0 font, Identity-H, the whole OpenType file as `FontFile3 /Subtype /OpenType` (PDF 1.6),
