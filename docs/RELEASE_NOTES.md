@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.9
+
+Released 2026-12-23.
 
 - `--data` is optional for `template render`, `check`, `snapshot` and `layout`: without it the template renders one
   empty record, as with `[{}]`, for a template without data such as a book.
