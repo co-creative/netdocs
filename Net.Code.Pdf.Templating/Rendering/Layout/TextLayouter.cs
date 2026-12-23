@@ -170,7 +170,7 @@ internal static class TextLayouter
         for (var index = 0; index < spans.Count; index++)
         {
             var span = spans[index];
-            var pieces = SplitByFace(span, fonts(span.Style), fallback);
+            var pieces = SplitSpanByFace(span, fonts(span.Style), fallback);
             if (pieces is null)
             {
                 result?.Add(span);
@@ -185,7 +185,7 @@ internal static class TextLayouter
     }
 
     // The pieces of one span by face, or null when its face writes every character.
-    private static List<StyledText>? SplitByFace(StyledText span, IFontMetrics font, Func<FontStyle, int, FontStyle?> fallback)
+    private static List<StyledText>? SplitSpanByFace(StyledText span, IFontMetrics font, Func<FontStyle, int, FontStyle?> fallback)
     {
         List<StyledText>? pieces = null;
         var start = 0;
