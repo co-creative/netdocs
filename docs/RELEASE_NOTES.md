@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.10
+
+Released 2026-12-23.
 
 - Fallback fonts: `theme.fallbackFonts: [IBM Plex Sans]` sets each character the text's font lacks (`₂`, `→`) in the
   first listed family that has it, in the same bold or italic. It holds for all text, the header, footer and code
