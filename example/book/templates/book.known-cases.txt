@@ -1,0 +1,25 @@
+# Known limits of book.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/book.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must
+# be fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A word longer than its line is broken (an OVERFLOW event): a 120-character word fits no line of an A5 page.
+unbroken title | no layout problems
+unbroken subtitle | no layout problems
+unbroken author | no layout problems
+unbroken edition | no layout problems
+
+# The title page shows every field: an empty one is not shown, which the 'title shown' check reports.
+empty title | title shown
+empty subtitle | title shown
+empty author | title shown
+empty edition | title shown
+
+# Fraunces covers Latin only: Greek and CJK text needs a font that has it.
+non-ASCII title | invalid
+CJK title | invalid
+non-ASCII subtitle | invalid
+CJK subtitle | invalid
+non-ASCII author | invalid
+CJK author | invalid
+non-ASCII edition | invalid
+CJK edition | invalid

@@ -1,0 +1,113 @@
+---
+documentTitle: "{{ title }}"
+culture: en-GB
+# A book: A5 pages, a table of contents, footnotes, links to headings and bookmarks (the PDF outline).
+page:
+  size: A5
+  marginsCm: [2.0, 1.8, 2.2, 1.8]
+fonts:
+  Fraunces:
+    regular: ../../fonts/Fraunces/Fraunces9pt-Regular.ttf
+    italic: ../../fonts/Fraunces/Fraunces9pt-Italic.ttf
+    bold: ../../fonts/Fraunces/Fraunces9pt-SemiBold.ttf
+theme:
+  fontName: Fraunces
+  fontSize: 10
+  accentColor: "#7A3E1D"
+  pageNumberText: "{page}"
+# Prose: a newline inside a paragraph is a space, as in CommonMark.
+markdown:
+  breaks: false
+outline: 2
+# What must be true of the book: 'netpdf template check' verifies it on the layout.
+checks:
+  - name: short book
+    pages: { max: 12 }
+  - name: title shown
+    shown: [title, subtitle, author, edition]
+  - name: no layout problems
+    noEvents: all
+---
+
+# {{ title }} {#title}
+
+:::paragraph fontSize=13
+*{{ subtitle }}*
+:::
+
+{{ author }}
+
+{{ edition }}
+
+:::pageBreak
+:::
+
+## Contents {#contents}
+
+:::toc levels=2
+:::
+
+:::pageBreak
+:::
+
+# Before the press {#before-the-press}
+
+For most of history a book was copied by hand. A scribe could copy a few pages a day, so a book was rare and
+expensive, and every copy differed a little from the one it was made from.[^copies]
+
+## Woodblocks
+
+Printing from carved wooden blocks came first. The printer cut a whole page, text and pictures, into one block, inked
+it and pressed paper onto it. A block printed thousands of copies, but a new page needed a new block, and a mistake
+meant carving it again.[^woodblock]
+
+## Movable type
+
+Movable type splits the page into its letters. Each letter is a small piece, set in lines and locked in a frame;
+after printing, the pieces go back into their case for the next page. Type made of baked clay, and later of wood and
+metal, was used long before it reached Europe.
+
+# The press {#the-press}
+
+A press brings paper and inked type together under even pressure. The early presses were built like the screw
+presses used for grapes and olives: the printer pulled a bar, the screw turned and the platen came down on the
+paper.[^screw]
+
+## Metal type
+
+Good printing needs every letter of a font to be the same height and to stand square. Type cast from a mould in an
+alloy of lead, tin and antimony was exact, cheap to make in quantity and could be melted down and cast again.
+[Ink](#ink) had to change with it: the water-based inks of the copyists ran off metal.
+
+## Ink
+
+Printers' ink is closer to paint than to writing ink: soot or lamp black ground in boiled linseed oil. It sticks to
+the metal, transfers cleanly and dries on the paper instead of soaking through.[^ink]
+
+# Paper {#paper}
+
+Paper is a mat of plant fibres. Rags were beaten to a pulp in water, a mould with a fine mesh was dipped into the
+vat and lifted out level, and the water drained away to leave a sheet. The sheets were pressed between felts, dried
+and sized with gelatine, so ink stays on the surface.
+
+## Sizes
+
+A sheet folded once gives two leaves, a folio; folded twice, four leaves, a quarto; three times, eight leaves, an
+octavo. The names still describe book sizes, and the A sizes of this book follow the same idea: an A5 page is an A4
+sheet folded once.[^sizes]
+
+# After the press {#after-the-press}
+
+Cheap printed books changed who could read, what they read and how quickly news and ideas travelled. The chapters
+[before the press](#before-the-press) and [on the press itself](#the-press) describe the tools; their effect is a
+subject for a longer book.
+
+:::footnotes
+:::
+
+[^copies]: A copy of a copy carries the mistakes of both, which is why scholars compare manuscripts to find the
+    oldest reading.
+[^woodblock]: The oldest dated printed book that survives was printed from woodblocks.
+[^screw]: The platen is the flat plate that presses the paper onto the type.
+[^ink]: Linseed oil dries by taking up oxygen from the air, not by evaporating.
+[^sizes]: An A0 sheet has an area of one square metre; each next size is half of the one before.

@@ -44,3 +44,5 @@ for font in lato helvetica times courier; do
   netpdf template render --template "example/typography/templates/typography-$font.md" \
     --data example/typography/data/sample.json --output "$examples/typography/typography-$font.pdf"
 done
+netpdf template render --template example/book/templates/book.md \
+  --data example/book/data/book.json --output "$examples/book/book.pdf"

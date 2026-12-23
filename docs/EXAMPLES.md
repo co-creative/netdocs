@@ -118,6 +118,16 @@ the address in the envelope window and lists its enclosures only when there are 
   [data](https://github.com/co-creative/netdocs/tree/master/example/van-dam-advocaten/data)
 - Try it: [open the letter in the playground](https://co-creative.github.io/netdocs/playground/?sample=vandam)
 
+## Book
+
+A short book on A5 pages: a title page, a table of contents with page numbers and links, chapters with footnotes,
+links to headings and bookmarks for two heading levels. The template has one record of data, for its title page; a
+book without data renders with `[{}]`.
+
+- PDF: [book.pdf](https://co-creative.github.io/netdocs/examples/book/book.pdf)
+- Source: [template](https://github.com/co-creative/netdocs/blob/master/example/book/templates/book.md),
+  [data](https://github.com/co-creative/netdocs/blob/master/example/book/data/book.json)
+
 ## Typography
 
 The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text, a thematic
