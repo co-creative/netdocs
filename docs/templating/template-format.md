@@ -207,6 +207,10 @@ Supported keys:
 - `theme.firstPageHeaderText`, `theme.firstPageFooterText`: the header and footer text of page 1 instead of
   `theme.headerText` and `theme.footerText`; `""` leaves page 1 without it (a cover letter without the running footer).
   The body keeps room for the taller of the two on every page.
+- `theme.lineHeight`: the line height of text, as a multiple of the font size from 1 to 3 (`1.4` for book text);
+  default the font's own line spacing. It applies to headings, paragraphs, list items, quotes, captions, the table
+  of contents and notes; a [style](#styles) can set its own `lineHeight`. Tables, code blocks and the header and
+  footer keep the font's spacing.
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
@@ -232,8 +236,9 @@ styles:
   h1: { fontSize: 26, spaceAfter: 0.5 }
   h2: { fontSize: 15, spaceBefore: 0.4 }
   h4: { fontSize: 10.5, italic: true, bold: false }
-  paragraph: { alignment: justify }
+  paragraph: { alignment: justify, lineHeight: 1.4, firstLineIndent: 0.5, spaceAfter: 0 }
   quote: { italic: true, color: "#555555" }
+  caption: { fontSize: 8, italic: true }
   list: { spaceAfter: 0.1 }
   code: { fontSize: 8.5 }
   table:
@@ -245,9 +250,10 @@ styles:
 |---|---|---|
 | `heading` | every heading, `#` to `#####` | all text properties |
 | `h1` ... `h5` | headings of that level, over `heading` | all text properties |
-| `paragraph` | paragraphs, `:::paragraph` included | all text properties |
-| `quote` | paragraphs in a block quote, over `paragraph` | all text properties |
+| `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent` |
+| `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding` |
 | `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties |
+| `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` | all text properties |
 | `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter` |
 | `table.header` | the header row | `fontName`, `fontSize`, `bold`, `italic`, `color`, `background` |
 | `table.body` | the body rows | `fontName`, `fontSize`, `bold`, `italic`, `color` |
@@ -265,7 +271,24 @@ The text properties:
 - `spaceBefore`, `spaceAfter`: the space before and after the block in cm; defaults 0 before, 0.25 after a heading and
   0.15 after a paragraph or code block. Space before is left out at the top of a page; blank lines add to it (see
   [Line breaks and blank lines](#line-breaks-and-blank-lines)). In a tight list the items keep no space between them.
-- `background` (`table.header` only): the header row's fill; default `theme.accentColor`.
+- `lineHeight`: the line height as a multiple of the font size, from 1 to 3; default `theme.lineHeight`, else the
+  font's own line spacing. The extra space goes half above and half below the text.
+- `background` (`table.header`): the header row's fill; default `theme.accentColor`.
+
+Book paragraphs (`paragraph` only):
+
+- `firstLineIndent`: indents the first line of a paragraph that directly follows another paragraph, in cm. The first
+  paragraph after a heading, list, quote, image, table, code block, divider or directive starts at the margin, as in
+  a book. Combine it with `spaceAfter: 0`.
+
+Boxed quotes (`quote` only): without these, a quote is indented with a rule along its left side.
+
+- `background`: the fill behind the quote's text (`#RRGGBB`).
+- `border`: `left` (the default: the rule), `box` (a frame on four sides) or `none`.
+- `borderColor`: the colour of the rule or frame (`#RRGGBB`); default `theme.accentColor`.
+- `padding`: the space between the box and the text, in cm, on every side; the text keeps it from the right edge too.
+
+A quote split over pages gets its box on each page. A quote inside a quote gets its own box, over the outer one.
 
 Precedence, property by property: the built-in look, then `heading`, then the level (`h2`); for a paragraph,
 `paragraph`, then `quote` or `list` for each container it is in, the innermost last. The attributes of a
@@ -534,6 +557,11 @@ wider. Its path follows the `:::image` rules (relative to the template, from the
 isn't shown, but a tagged PDF keeps it as the image's alternative text (placeholders included:
 `![Signature of {{ name }}](sign.png)`). An empty alt (`![](rule.png)`) marks a decorative image. Use `:::image` for a
 sized, aligned or positioned image.
+
+The image's title is its caption: `![Growth since 1990](growth.png "Figure 1. Growth since 1990")` prints "Figure 1.
+Growth since 1990" under the image in the `caption` [style](#styles) (by default 0.85 times the paragraph size), and
+the image moves to the next page with its caption when the caption's first line doesn't fit under it. The caption
+may hold placeholders; in a tagged PDF it is a paragraph after the figure.
 
 ### Pipe tables
 

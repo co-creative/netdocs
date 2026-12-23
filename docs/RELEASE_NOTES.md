@@ -4,6 +4,13 @@
 
 - `--data` is optional for `template render`, `check`, `snapshot` and `layout`: without it the template renders one
   empty record, as with `[{}]`, for a template without data such as a book.
+- Line height: `theme.lineHeight` (such as `1.4`) and `lineHeight` per text style. Without it the font's own line
+  spacing stays.
+- `styles.paragraph.firstLineIndent` indents the first line of a paragraph that follows another paragraph, as in a
+  book.
+- Image captions: the title of `![alt](figure.png "Caption")` prints under the image in the new `caption` style, on
+  the same page as the image.
+- Boxed quotes: `styles.quote` takes `background`, `border` (`left`, `box` or `none`), `borderColor` and `padding`.
 
 ## 0.1.0-preview.8
 

@@ -83,6 +83,16 @@ public sealed class LayoutStructureTests
     }
 
     [Test]
+    public async Task ImageCaption_IsAParagraphAfterTheFigure()
+    {
+        var document = Layout("![Growth](chart.png \"Figure 1. Growth\")\n\nAfter.");
+
+        await Assert.That(Tree(document.Structure.Root)).IsEqualTo("Document(Figure,P,P)");
+        var caption = document.Structure.Root.Kids.OfType<StructureNode>().ElementAt(1);
+        await Assert.That(TextOf(caption)).IsEqualTo("Figure 1. Growth");
+    }
+
+    [Test]
     public async Task Images_WithAltAreFigures_WithoutAltAreFurniture()
     {
         var document = Layout("![Company logo](logo.png)\n\n![](rule.png)\n\n:::image path=\"seal.png\" alt=\"Seal\" left=1 top=1\n:::");

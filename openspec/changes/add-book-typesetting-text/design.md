@@ -14,10 +14,12 @@ block is a paragraph with the same containers and without a position or frame. A
 matter; a heading, list, quote, image, table, code block, divider, toc, notes or page break does.
 
 ### Captions
-The compiler turns `![alt](path "title")` into the image block followed by a paragraph block of type caption
-(the title's text; placeholders allowed). The image keeps with its caption: if the caption's first line doesn't fit
-under the image, both move to the next page. The `caption` style: built-in 0.85 × body size, `spaceBefore` 0.1 cm,
-`spaceAfter` 0.25 cm, over `paragraph`. In a tagged PDF the caption is a `Caption` element next to the `Figure`.
+The compiler turns `![alt](path "title")` into the image block followed by a paragraph block of type caption (the
+title's text; placeholders allowed). The image keeps with its caption: if the caption's first line doesn't fit under
+the image, both move to the next page. The `caption` style: built-in 0.85 × body size, `spaceBefore` 0 (the image's
+own 0.2 cm space after separates them), `spaceAfter` 0.25 cm, over `paragraph`. In a tagged PDF the caption is a `P`
+after the `Figure`: a `Caption` element is only valid as the first or last child of a grouping element, and a `P`
+keeps PDF/UA-1 simple.
 
 ### Boxed quotes
 The quote rule tracking (one span per quote per page) also records the index of the page's first item of that span.

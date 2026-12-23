@@ -15,6 +15,14 @@ theme:
   fontSize: 10
   accentColor: "#7A3E1D"
   pageNumberText: "{page}"
+  # Book leading: lines 1.35 times the font size apart.
+  lineHeight: 1.35
+# Book paragraphs: justified, no space between them, the first line indented after a paragraph. Side notes are block
+# quotes in a box; image titles are captions.
+styles:
+  paragraph: { alignment: justify, spaceAfter: 0, firstLineIndent: 0.5 }
+  quote: { background: "#F6EFE8", border: none, padding: 0.3, spaceAfter: 0.1 }
+  caption: { italic: true }
 # Prose: a newline inside a paragraph is a space, as in CommonMark.
 markdown:
   breaks: false
@@ -81,8 +89,8 @@ alloy of lead, tin and antimony was exact, cheap to make in quantity and could b
 
 ## Ink
 
-Printers' ink is closer to paint than to writing ink: soot or lamp black ground in boiled linseed oil. It sticks to
-the metal, transfers cleanly and dries on the paper instead of soaking through.[^ink]
+Printers' ink is closer to paint than to writing ink: soot ground in boiled linseed oil, which dries on the
+paper.[^ink]
 
 # Paper {#paper}
 
@@ -92,15 +100,22 @@ and sized with gelatine, so ink stays on the surface.
 
 ## Sizes
 
+![A sheet folded once, twice and three times](../assets/folding.svg "Folio, quarto and octavo: one sheet folded once, twice and three times.")
+
 A sheet folded once gives two leaves, a folio; folded twice, four leaves, a quarto; three times, eight leaves, an
 octavo. The names still describe book sizes, and the A sizes of this book follow the same idea: an A5 page is an A4
 sheet folded once.[^sizes]
+
+> **Why "octavo"?** The name is Latin for "in eighths": each leaf is an eighth of the sheet it was printed on.
 
 # After the press {#after-the-press}
 
 Cheap printed books changed who could read, what they read and how quickly news and ideas travelled. The chapters
 [before the press](#before-the-press) and [on the press itself](#the-press) describe the tools; their effect is a
 subject for a longer book.
+
+:::pageBreak
+:::
 
 :::footnotes
 :::
