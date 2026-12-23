@@ -188,6 +188,9 @@ Supported keys:
 - `tagged`: `true` writes a tagged PDF, with a structure tree read from the template (see
   [Accessibility](#accessibility)); `false` (the default) an untagged one. The CLI's `--tagged` and the library's
   `RenderSettings.Tagged` turn it on too.
+- `outline`: `true` writes PDF bookmarks (the outline in a viewer's side panel) for every heading, a number from 1
+  to 5 for the headings up to that level (`outline: 2`: `#` and `##`), `false` (the default) none. The viewer opens
+  with the outline shown. Each bookmark goes to its heading.
 - `accessibility`: `pdfua-1` renders a PDF that follows PDF/UA-1 (ISO 14289-1): tagged, with the PDF/UA rules checked
   at validation (see [Accessibility](#accessibility)); `none` (the default) adds nothing. It combines with
   `conformance`. The CLI's `--accessibility` and the library's `RenderSettings.Accessibility` override it.
@@ -349,7 +352,7 @@ inside a paragraph is a line break, and extra blank lines add space (see
 | `#` to `#####` and setext headings | Bold, at 18, 14, 12, 11 and 10 pt (see [Styles](#styles)); kept with the block after them |
 | `*em*`, `**strong**` | The italic, bold or bold-italic face of the paragraph's font family (a declared family without that face uses its regular face) |
 | `` `code` `` | `theme.codeFontName` (default Courier), at the paragraph's size |
-| Link | Accent colour, clickable: one link annotation per line the link covers. Only `http:`, `https:` and `mailto:` |
+| Link | Accent colour, clickable: one link annotation per line the link covers. Only `http:`, `https:`, `mailto:` and `#id` (a [heading](#heading-ids-and-links-inside-the-document)) |
 | Newline inside a paragraph | A line break (with `markdown.breaks: false`, a space); in justified text the line before it isn't stretched |
 | Hard line break (`\` at the end of a line) | A line break, also with `markdown.breaks: false` |
 | `<br>` (also `<br/>`) | A line break, wherever text goes: the way to break the text of a table cell, whose row is one line |
@@ -381,6 +384,27 @@ Each line of a paragraph starts a new line.
 lines. A line of `===` or `---` directly under text also makes it a heading (a setext heading, level 1 or 2), which
 is easy to do by accident when a divider is meant, so it gives a [warning](#warnings): write `##`, or put a blank line
 before `---` for a divider.
+
+### Heading ids and links inside the document
+
+Every heading has an id, so a link can point at it: `[text](#id)` jumps to the heading in the PDF.
+
+```md
+See [chapter 2](#geld-en-krediet) and [the sources](#sources).
+
+## Geld en krediet
+
+## Where the numbers come from {#sources}
+```
+
+- The id is derived from the heading's text as on GitHub: lower case, punctuation removed, spaces as `-`
+  (`Geld en krediet` is `geld-en-krediet`, `Één keer` is `één-keer`). A second heading with the same text gets
+  `-1`, a third `-2`, and so on. A heading without letters or digits gets `section`.
+- `{#id}` at the end of a heading sets the id (letters, digits, `-`, `_`, `.` and `:`) and is not printed. Two
+  headings with the same written id fail rendering, naming the line.
+- The id comes from the heading as rendered, after its placeholders are bound. A link to an id that no heading has
+  fails rendering, naming the line and suggesting the closest id.
+- `outline: true` in the front matter adds bookmarks for the headings (see [Front matter](#front-matter)).
 
 ### Line breaks and blank lines
 
@@ -511,8 +535,8 @@ block's width. For rows from the data, zebra rows, borders, column widths or no 
 These fail validation with a message naming the line:
 
 - HTML, as blocks (`<div>`) or inline (`<b>bold</b>`). `<br>` is the one exception: a line break.
-- Links other than `http:`, `https:` and `mailto:` (anchors `#totals`, relative paths, `javascript:`). A destination
-  from the data is checked per record, and a record with another scheme fails naming the record and the line.
+- Links other than `http:`, `https:`, `mailto:` and `#id` (relative paths, `javascript:`). A destination from the
+  data is checked per record, and a record with another scheme fails naming the record and the line.
 - Images inside text (`Signed ![](sig.png) by us`): put the image in a paragraph of its own.
 
 Some characters have a Markdown meaning: `*`, `_`, `` ` ``, `[`, `<`, `&` and `\`, lines starting with `-`, `+`, `*`,

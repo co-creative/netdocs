@@ -4,6 +4,9 @@
 
 - Page sizes for books and more: `page.size` also takes `A3`, `A5`, `A6`, `B5`, `Legal` and `Executive`, and
   `page.widthCm` with `page.heightCm` set any size, such as a 6 × 9 in trim size.
+- Links inside the document: every heading has an id (from its text as on GitHub, or `{#id}` at its end), and
+  `[text](#id)` jumps to it. A link to an unknown id fails rendering with the line. `outline: true` (or a number of
+  levels) writes PDF bookmarks for the headings.
 
 ## 0.1.0-preview.7
 

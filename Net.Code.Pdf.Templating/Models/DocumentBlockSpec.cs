@@ -16,6 +16,9 @@ internal sealed class DocumentBlockSpec
 
     public int? Level { get; init; }
 
+    /// <summary>A heading's id, the target of <c>#id</c> links: written in the template or derived from the text.</summary>
+    public string? Id { get; set; }
+
     public string? Alignment { get; init; }
 
     public double? FontSize { get; init; }

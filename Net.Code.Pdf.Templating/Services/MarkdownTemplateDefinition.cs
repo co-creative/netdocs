@@ -23,6 +23,9 @@ internal sealed class MarkdownTemplateDefinition
     /// <summary>The front matter <c>conformance</c>; <see langword="null"/> means none.</summary>
     public PdfConformance? Conformance { get; init; }
 
+    /// <summary>The front matter <c>outline</c>: the heading levels of the PDF outline; 0 for none.</summary>
+    public int OutlineLevels { get; init; }
+
     /// <summary>The front matter <c>tagged</c>; <see langword="null"/> means untagged (unless <see cref="Accessibility"/> is set).</summary>
     public bool? Tagged { get; init; }
 
@@ -114,7 +117,11 @@ internal sealed record MarkdownParagraphNode(int LineNumber, IReadOnlyList<Templ
 
 /// <summary>A heading of inline Markdown, before binding.</summary>
 internal sealed record MarkdownHeadingNode(int LineNumber, int Level, IReadOnlyList<TemplateSpan> Spans)
-    : MarkdownTemplateNode(LineNumber);
+    : MarkdownTemplateNode(LineNumber)
+{
+    /// <summary>The id written as <c>{#id}</c> at the end of the heading, or null for one derived from its text.</summary>
+    public string? Id { get; init; }
+}
 
 /// <summary>A fenced or indented code block: literal text and placeholders, without its final line break.</summary>
 internal sealed record MarkdownCodeNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)

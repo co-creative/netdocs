@@ -11,6 +11,12 @@ internal sealed record StyledText(string Text, FontStyle Style, string? Link = n
     /// <summary>The ranges of <see cref="Text"/> bound from placeholders; they never change how the text is laid out.</summary>
     public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
 
+    /// <summary>Set smaller and raised (a footnote reference): <see cref="TextLayouter.SuperscriptScale"/> of the size.</summary>
+    public bool Superscript { get; init; }
+
+    /// <summary>The id of a destination where the text is placed (a footnote reference), or null.</summary>
+    public string? Anchor { get; init; }
+
     /// <summary>The characters <paramref name="start"/> to <paramref name="end"/>, with their segments.</summary>
     public StyledText Slice(int start, int end) =>
         this with { Text = Text[start..end], Segments = SourceSegments.Slice(Segments, start, end) };
@@ -25,6 +31,15 @@ internal sealed record TextSegment(string Text, double Offset, double Width, Fon
 {
     /// <summary>The ranges of <see cref="Text"/> bound from placeholders.</summary>
     public IReadOnlyList<SourceSegment> Sources { get; init; } = [];
+
+    /// <summary>Set smaller and raised, as <see cref="StyledText.Superscript"/>.</summary>
+    public bool Superscript { get; init; }
+
+    /// <summary>The destination placed with the text, as <see cref="StyledText.Anchor"/>.</summary>
+    public string? Anchor { get; init; }
+
+    public static TextSegment Of(StyledText run, double offset, double width) =>
+        new(run.Text, offset, width, run.Style, run.Link) { Sources = run.Segments, Superscript = run.Superscript, Anchor = run.Anchor };
 }
 
 /// <summary>One line of laid-out text; an empty line (from an explicit blank line) has no segments.</summary>
@@ -55,6 +70,12 @@ internal sealed record TextLine(IReadOnlyList<TextSegment> Segments)
 /// </summary>
 internal static class TextLayouter
 {
+    /// <summary>The size of superscript text, relative to the text around it.</summary>
+    public const double SuperscriptScale = 0.65;
+
+    /// <summary>How far superscript text is raised, relative to the size of the text around it.</summary>
+    public const double SuperscriptRise = 0.35;
+
     private const double Tolerance = 1e-6;
     private const char SoftHyphen = '­';
     private const string Hyphen = "-";
@@ -437,7 +458,7 @@ internal static class TextLayouter
         foreach (var run in runs)
         {
             var runWidth = measure.Width(run);
-            segments.Add(new TextSegment(run.Text, offset, runWidth, run.Style, run.Link) { Sources = run.Segments });
+            segments.Add(TextSegment.Of(run, offset, runWidth));
             offset += runWidth;
         }
 
@@ -478,7 +499,7 @@ internal static class TextLayouter
             foreach (var run in runs)
             {
                 var runWidth = measure.Width(run);
-                segments.Add(new TextSegment(run.Text, offset, runWidth, run.Style, run.Link) { Sources = run.Segments });
+                segments.Add(TextSegment.Of(run, offset, runWidth));
                 offset += runWidth;
             }
 
@@ -490,7 +511,8 @@ internal static class TextLayouter
 
     private static void Append(List<StyledText> runs, StyledText piece)
     {
-        if (runs.Count != 0 && runs[^1].Style == piece.Style && runs[^1].Link == piece.Link)
+        if (runs.Count != 0 && runs[^1].Style == piece.Style && runs[^1].Link == piece.Link &&
+            runs[^1].Superscript == piece.Superscript && runs[^1].Anchor == piece.Anchor)
         {
             var last = runs[^1];
             runs[^1] = last with
@@ -572,7 +594,7 @@ internal static class TextLayouter
         {
             try
             {
-                return Font(piece.Style).MeasureWidth(piece.Text, FontSize);
+                return Font(piece.Style).MeasureWidth(piece.Text, piece.Superscript ? FontSize * SuperscriptScale : FontSize);
             }
             catch (MissingGlyphException ex) when (ex.DataPath is null)
             {

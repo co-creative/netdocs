@@ -93,7 +93,12 @@ internal static class LayoutEngine
             state.Add(blocks[index], blocks, index);
         }
 
-        return state.Finish();
+        var headings = blocks
+            .OfType<TextBlock>()
+            .Where(block => block is { HeadingLevel: > 0, Anchor: not null, Position: null })
+            .Select(block => new LaidOutHeading(block.HeadingLevel, string.Concat(block.Spans.Select(span => span.Text)).Trim(), block.Anchor!))
+            .ToArray();
+        return state.Finish() with { Headings = headings, OutlineLevels = spec.OutlineLevels };
     }
 
     private const double Mm = Cm / 10;
@@ -245,6 +250,10 @@ internal static class LayoutEngine
         private readonly Dictionary<object, StructureNode> _listNodes = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<StructureNode, StructureNode> _itemBodies = new(ReferenceEqualityComparer.Instance);
         private (StructureNode Node, string Uri)? _openLink;
+
+        // The destinations placed so far, in order, and their ids (the first place of an id wins).
+        private readonly List<LayoutAnchor> _anchors = [];
+        private readonly HashSet<string> _anchorIds = new(StringComparer.Ordinal);
 
         public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
         {
@@ -478,7 +487,21 @@ internal static class LayoutEngine
             }
 
             _bandPage = null;
-            return new LaidOutDocument(_pageWidth, _pageHeight, pages) { Events = _events.ToArray(), Structure = _structure };
+            return new LaidOutDocument(_pageWidth, _pageHeight, pages)
+            {
+                Events = _events.ToArray(),
+                Structure = _structure,
+                Anchors = _anchors.ToArray(),
+            };
+        }
+
+        // A destination on the current page; an id placed before keeps its first place.
+        private void AddAnchor(string? id, double x, double top)
+        {
+            if (id is not null && _bandPage is null && _anchorIds.Add(id))
+            {
+                _anchors.Add(new LayoutAnchor(id, CurrentPage + 1, x, top));
+            }
         }
 
         // The first page, without an event.
@@ -1032,6 +1055,7 @@ internal static class LayoutEngine
                 }
 
                 var box = new LayoutBox(_frameLeft + padding, _cursor, Math.Max(1, _frameWidth - (2 * padding)), lineHeight);
+                AddAnchor(block.Anchor, box.X, box.Y);
                 Extend(box.X, box.Y, box.Width, box.Height);
                 Placed(block, _cursor, _cursor + lineHeight, _cursor + metrics.Ascent);
                 PlaceLine(line, metrics, block.Style.Face, block.Style.FontSize, _frameLeft + padding, _cursor, TextColor(block), _accent);
@@ -1447,12 +1471,13 @@ internal static class LayoutEngine
                 }
 
                 _node = links[index] ?? content;
+                AddAnchor(segment.Anchor, left + segment.Offset, top);
                 Emit(new TextRun(
                     segment.Text,
                     segment.Style ?? style,
-                    fontSize,
+                    segment.Superscript ? fontSize * TextLayouter.SuperscriptScale : fontSize,
                     left + segment.Offset,
-                    baseline,
+                    segment.Superscript ? baseline - (fontSize * TextLayouter.SuperscriptRise) : baseline,
                     segment.Width,
                     segment.Link is null ? color : linkColor)
                 {

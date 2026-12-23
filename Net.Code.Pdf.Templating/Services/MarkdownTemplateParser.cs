@@ -12,12 +12,15 @@ internal static partial class MarkdownTemplateParser
     public const int MaxNestingDepth = 64;
 
     /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
+    /// <summary>The deepest heading level (<c>#####</c>).</summary>
+    internal const int MaxHeadingLevel = 5;
+
     internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
-        [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
+        [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
         ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
@@ -122,6 +125,7 @@ internal static partial class MarkdownTemplateParser
             Culture = look.FrontMatter.Culture,
             Conformance = frontMatter.Conformance,
             Tagged = frontMatter.Tagged,
+            OutlineLevels = frontMatter.OutlineLevels,
             Accessibility = frontMatter.Accessibility,
             Styles = look.FrontMatter.Styles,
             Markdown = frontMatter.Markdown,
@@ -141,7 +145,7 @@ internal static partial class MarkdownTemplateParser
     {
         if (lines.Count == 0 || !lines[0].Text.Equals("---", StringComparison.Ordinal))
         {
-            return new FrontMatter(null, null, null, [], null, null, null, null, NoStyles, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
+            return new FrontMatter(null, null, null, [], null, null, null, 0, null, NoStyles, MarkdownSettings.Default, null, [], new Dictionary<string, int>(), 0, null, false);
         }
 
         var closingIndex = -1;
@@ -187,6 +191,7 @@ internal static partial class MarkdownTemplateParser
         CultureInfo? culture = null;
         PdfConformance? conformance = null;
         bool? tagged = null;
+        var outlineLevels = 0;
         PdfAccessibility? accessibility = null;
         var markdown = MarkdownSettings.Default;
         DataShape? data = null;
@@ -387,6 +392,21 @@ internal static partial class MarkdownTemplateParser
                 continue;
             }
 
+            if (fullPath.Length == 1 && key.Equals("outline", StringComparison.OrdinalIgnoreCase))
+            {
+                outlineLevels = ParseYamlScalar(rawValue).ToLowerInvariant() switch
+                {
+                    "true" => MaxHeadingLevel,
+                    "false" => 0,
+                    var levels when int.TryParse(levels, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= MaxHeadingLevel => n,
+                    var other => throw CreateParseException(
+                        templateName,
+                        line.LineNumber,
+                        $"outline takes 'true', 'false' or a number of heading levels from 1 to {MaxHeadingLevel}, not '{other}'."),
+                };
+                continue;
+            }
+
             if (fullPath.Length == 1 && key.Equals("tagged", StringComparison.OrdinalIgnoreCase))
             {
                 tagged = ParseYamlScalar(rawValue).ToLowerInvariant() switch
@@ -433,6 +453,7 @@ internal static partial class MarkdownTemplateParser
             culture,
             conformance,
             tagged,
+            outlineLevels,
             accessibility,
             styles,
             markdown,
@@ -1217,6 +1238,7 @@ internal static partial class MarkdownTemplateParser
         CultureInfo? Culture,
         PdfConformance? Conformance,
         bool? Tagged,
+        int OutlineLevels,
         PdfAccessibility? Accessibility,
         IReadOnlyDictionary<string, DocumentStyleSpec> Styles,
         MarkdownSettings Markdown,

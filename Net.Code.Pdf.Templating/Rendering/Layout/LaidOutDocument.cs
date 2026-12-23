@@ -15,7 +15,22 @@ internal sealed record LaidOutDocument(double PageWidth, double PageHeight, IRea
 
     /// <summary>The logical structure: an element per block and the element of every content item.</summary>
     public DocumentStructure Structure { get; init; } = new();
+
+    /// <summary>The destinations of internal links (<c>#id</c>) by id, in the order they were placed.</summary>
+    public IReadOnlyList<LayoutAnchor> Anchors { get; init; } = [];
+
+    /// <summary>The headings in document order, for the outline.</summary>
+    public IReadOnlyList<LaidOutHeading> Headings { get; init; } = [];
+
+    /// <summary>How many heading levels the outline holds; 0 for no outline.</summary>
+    public int OutlineLevels { get; init; }
 }
+
+/// <summary>A destination: the point (<see cref="X"/>, <see cref="Top"/>) on page <see cref="Page"/> (from 1).</summary>
+internal sealed record LayoutAnchor(string Id, int Page, double X, double Top);
+
+/// <summary>A heading with its level, text and id.</summary>
+internal sealed record LaidOutHeading(int Level, string Text, string Id);
 
 internal sealed record LaidOutPage(int Number, IReadOnlyList<LaidOutItem> Items)
 {

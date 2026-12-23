@@ -202,7 +202,11 @@ internal static partial class MarkdownBodyCompiler
 
                 return new MarkdownParagraphNode(context.Line(line), CompileInlines(block, context));
             case MdKind.Heading:
-                return new MarkdownHeadingNode(context.Line(line), block.Level, CompileInlines(block, context));
+                {
+                    var spans = CompileInlines(block, context);
+                    var id = TakeHeadingId(spans);
+                    return new MarkdownHeadingNode(context.Line(line), block.Level, spans) { Id = id };
+                }
             case MdKind.Directive:
                 return CompileDirective(block, context);
             case MdKind.DirectiveBlock:
@@ -601,6 +605,34 @@ internal static partial class MarkdownBodyCompiler
         }
     }
 
+    /// <summary>
+    /// Removes an explicit id (<c>{#id}</c>, with the spaces before it) from the end of a heading's spans and returns
+    /// it; null when the heading has none.
+    /// </summary>
+    private static string? TakeHeadingId(List<TemplateSpan> spans)
+    {
+        if (spans is not [.., { Kind: TemplateSpanKind.Text, Link: null } last] ||
+            HeadingId().Match(last.Text) is not { Success: true } match)
+        {
+            return null;
+        }
+
+        var rest = last.Text[..match.Index];
+        if (rest.Length == 0)
+        {
+            spans.RemoveAt(spans.Count - 1);
+        }
+        else
+        {
+            spans[^1] = last with { Text = rest };
+        }
+
+        return match.Groups[1].Value;
+    }
+
+    /// <summary>Whether a link destination points inside the document: <c>#</c> and an id.</summary>
+    public static bool IsInternal(string destination) => destination.Length > 1 && destination[0] == '#';
+
     private static TemplateLink CompileLink(MdNode node, Context context)
     {
         var destination = context.Placeholders.Split(node.Destination ?? string.Empty).ToList();
@@ -623,11 +655,12 @@ internal static partial class MarkdownBodyCompiler
             return new TemplateLink(destination, context.Line(node.StartLine)) { SchemeFromData = true };
         }
 
-        if (!HasSupportedScheme(prefix.ToString(), out _))
+        if (!HasSupportedScheme(prefix.ToString(), out _) && !IsInternal(prefix.ToString()))
         {
             throw context.Error(
                 node.StartLine,
-                $"Link to '{context.Placeholders.Restore(node.Destination)}': only http, https and mailto links are supported.");
+                $"Link to '{context.Placeholders.Restore(node.Destination)}': only http, https and mailto links and links " +
+                "to a heading ('#id') are supported.");
         }
 
         return new TemplateLink(destination, context.Line(node.StartLine));
@@ -642,6 +675,9 @@ internal static partial class MarkdownBodyCompiler
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9+.-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex Scheme();
+
+    [GeneratedRegex(@"[ \t]*\{#([A-Za-z0-9_.:-]+)\}[ \t]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex HeadingId();
 
     private sealed record Context(MdPlaceholders Placeholders, int FirstLine, string? TemplateName, MarkdownSettings Settings)
     {

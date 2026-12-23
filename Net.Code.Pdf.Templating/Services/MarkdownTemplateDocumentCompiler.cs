@@ -123,6 +123,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             blocks[index].Line = blockLines[index];
         }
 
+        HeadingAnchors.Resolve(blocks, (line, message) => CreateBindingException(line, recordReference, message));
+
         var documentTitle = string.IsNullOrWhiteSpace(_definition.DocumentTitleTemplate)
             ? null
             : Interpolate(_definition.DocumentTitleTemplate!, context, _definition.DocumentTitleLine);
@@ -135,7 +137,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             Theme = _definition.Theme,
             Fonts = _definition.Fonts,
             Styles = _definition.Styles,
-            Blocks = blocks
+            Blocks = blocks,
+            OutlineLevels = _definition.OutlineLevels,
         };
 
         return new BoundDocument(spec, blockLines);
@@ -594,6 +597,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         Text = text,
                         Spans = spans,
                         Level = headingNode.Level,
+                        Id = headingNode.Id,
                         Containers = containers
                     });
                     blockLines.Add(headingNode.LineNumber);
@@ -945,7 +949,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         var destination = string.Concat(link.Destination.Select(part =>
             part.IsPlaceholder ? Interpolate(part.Text, context, link.LineNumber) : part.Text));
-        if (link.SchemeFromData && !MarkdownBodyCompiler.HasSupportedScheme(destination, out var scheme))
+        if (link.SchemeFromData &&
+            !MarkdownBodyCompiler.HasSupportedScheme(destination, out var scheme) &&
+            !MarkdownBodyCompiler.IsInternal(destination))
         {
             var found = scheme.Length == 0 ? "no scheme" : $"the scheme '{scheme}'";
             throw CreateBindingException(

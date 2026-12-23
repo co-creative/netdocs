@@ -108,6 +108,9 @@ internal sealed record TextBlock(
     /// <summary>The heading level (1 to 6), or 0 for a paragraph.</summary>
     public int HeadingLevel { get; init; }
 
+    /// <summary>The id of the destination at the block's first line (a heading's id, a note's), or null.</summary>
+    public string? Anchor { get; init; }
+
     /// <summary>The frame of a paragraph in the flow (<c>border</c>, <c>padding</c> without a position), or null.</summary>
     public FlowFrame? Frame { get; init; }
 
@@ -360,6 +363,7 @@ internal static class LayoutBlockMapper
             MapPosition(block))
         {
             HeadingLevel = heading ? Math.Clamp(block.Level ?? 1, 1, 6) : 0,
+            Anchor = block.Id,
             Frame = heading ? null : MapFlowFrame(block),
             Color = ParseColor(element.Color),
             SpaceBefore = Points(element.SpaceBeforeCm),
@@ -478,7 +482,7 @@ internal static class LayoutBlockMapper
                 span.Text,
                 new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, span.Code ? null : style.Family),
                 span.Link)
-            { Segments = span.Segments }).ToArray()
+            { Segments = span.Segments, Superscript = span.Superscript, Anchor = span.Anchor }).ToArray()
             : [new StyledText(text ?? string.Empty, style.Face)];
 
     private static FlowFrame? MapFlowFrame(DocumentBlockSpec block)

@@ -16,4 +16,7 @@ internal sealed class DocumentTemplateSpec
         new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
 
     public List<DocumentBlockSpec> Blocks { get; init; } = [];
+
+    /// <summary>The heading levels of the PDF outline (front matter <c>outline</c>); 0 for none.</summary>
+    public int OutlineLevels { get; init; }
 }

@@ -189,17 +189,16 @@ public sealed class MarkdownBodyCompilerTests
     }
 
     [Test]
-    [Arguments("[see totals](#totals)")]
     [Arguments("[run](javascript:alert(1))")]
     [Arguments("[doc](../terms.pdf)")]
     [Arguments("[ftp](ftp://example.com)")]
     [Arguments("[empty]()")]
-    [Arguments("[see][ref]\n\n[ref]: #totals")]
+    [Arguments("[see][ref]\n\n[ref]: ftp://example.com")]
     public async Task UnsupportedLinks_FailWithTheLine(string markdown)
     {
         var exception = CompileFails("intro\n\n" + markdown);
 
-        await Assert.That(exception.Message).Contains("only http, https and mailto links are supported");
+        await Assert.That(exception.Message).Contains("only http, https and mailto links and links to a heading ('#id') are supported");
         await Assert.That(exception.Line).IsEqualTo(FirstLine + 2);
     }
 

@@ -384,6 +384,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "conformance" => PdfConformanceNames.AcceptedNames.Split(", "),
             "accessibility" => PdfAccessibilityNames.AcceptedNames.Split(", "),
             "tagged" => Booleans,
+            "outline" => [.. Booleans, "1", "2", "3", "4", "5"],
             "page.size" => PageSizes,
             "markdown.breaks" => Booleans,
             "markdown.blanklines" => BlankLines,

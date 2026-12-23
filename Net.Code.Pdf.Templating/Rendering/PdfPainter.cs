@@ -46,15 +46,25 @@ internal static class PdfPainter
         var pagesReference = writer.Allocate();
 
         var structure = archive.Tagged ? new PdfStructureTree(writer, document.Structure, document.Pages.Count) : null;
-        var painter = new DocumentPainter(writer, resources, structure);
+
+        // Destinations (internal links, the outline) name pages that may come later, so then every page is allocated
+        // first. Without them the objects keep their old order.
+        var needsDestinations = document.OutlineLevels > 0 ||
+            document.Pages.Any(page => page.Items.Any(item => item is LinkItem link && link.Uri.StartsWith('#')));
+        var pageReferences = needsDestinations
+            ? document.Pages.Select(_ => writer.Allocate()).ToArray()
+            : null;
+        var destinations = new Destinations(document, pageReferences);
+        var painter = new DocumentPainter(writer, resources, structure, destinations);
         var kids = new PdfArray();
-        foreach (var page in document.Pages)
+        for (var index = 0; index < document.Pages.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            kids.Add(painter.PaintPage(page, pagesReference, document.PageWidth, document.PageHeight));
+            kids.Add(painter.PaintPage(document.Pages[index], pagesReference, document.PageWidth, document.PageHeight, pageReferences?[index]));
         }
 
         painter.WriteFonts();
+        var outline = PdfOutline.Write(writer, document, destinations);
         var structureRoot = structure?.Write();
 
         writer.Write(pagesReference, new PdfDictionary
@@ -74,6 +84,12 @@ internal static class PdfPainter
             {
                 catalog["OutputIntents"] = PdfArchiveObjects.WriteOutputIntents(writer);
             }
+        }
+
+        if (outline is not null)
+        {
+            catalog["Outlines"] = outline;
+            catalog["PageMode"] = PdfName.Of("UseOutlines");
         }
 
         if (structureRoot is not null)
@@ -97,13 +113,13 @@ internal static class PdfPainter
         return output.ToArray();
     }
 
-    private sealed class DocumentPainter(PdfWriter writer, DocumentResources resources, PdfStructureTree? structure)
+    private sealed class DocumentPainter(PdfWriter writer, DocumentResources resources, PdfStructureTree? structure, Destinations destinations)
     {
         private readonly Dictionary<IFontMetrics, PaintedFont> _fonts = new(ReferenceEqualityComparer.Instance);
         private readonly List<PaintedFont> _fontOrder = [];
         private readonly Dictionary<string, (string Name, PdfReference Reference)> _images = new(StringComparer.Ordinal);
 
-        public PdfReference PaintPage(LaidOutPage page, PdfReference parent, double pageWidth, double pageHeight)
+        public PdfReference PaintPage(LaidOutPage page, PdfReference parent, double pageWidth, double pageHeight, PdfReference? allocated)
         {
             var content = new PdfContentBuilder();
             var pageFonts = new SortedDictionary<string, PdfReference>(StringComparer.Ordinal);
@@ -111,7 +127,7 @@ internal static class PdfPainter
             var annotations = new PdfArray();
 
             // Tagged: the page is allocated first, as the marked-content and annotation references name it.
-            var pageReference = structure is null ? null : writer.Allocate();
+            var pageReference = allocated ?? (structure is null ? null : writer.Allocate());
             var structParents = structure?.BeginPage();
             var marking = new Marking(structure, pageReference);
 
@@ -178,10 +194,13 @@ internal static class PdfPainter
             }
 
             // Tagged: the page's key in the parent tree; with annotations, the tab order follows the structure.
-            pageDictionary["StructParents"] = structParents!.Value;
-            if (annotations.Count > 0)
+            if (structParents is { } key)
             {
-                pageDictionary["Tabs"] = PdfName.Of("S");
+                pageDictionary["StructParents"] = key;
+                if (annotations.Count > 0)
+                {
+                    pageDictionary["Tabs"] = PdfName.Of("S");
+                }
             }
 
             writer.Write(pageReference, pageDictionary);
@@ -190,7 +209,7 @@ internal static class PdfPainter
 
         private PdfReference AddLinkAnnotation(LinkItem link, double pageHeight, PdfReference? page)
         {
-            var annotation = LinkAnnotation(link, pageHeight);
+            var annotation = LinkAnnotation(link, pageHeight, destinations);
             if (structure is null || page is null || structure.AnnotationKey(link) is not { } key)
             {
                 return writer.Add(annotation);
@@ -257,23 +276,36 @@ internal static class PdfPainter
             }
         }
 
-        // A link annotation: printable (/F 4, as PDF/A requires), no border, a URI action with a 7-bit ASCII URI.
-        private static PdfDictionary LinkAnnotation(LinkItem link, double pageHeight)
+        // A link annotation: printable (/F 4, as PDF/A requires), no border, a URI action with a 7-bit ASCII URI, or
+        // for an internal link (#id) the destination of its target.
+        private static PdfDictionary LinkAnnotation(LinkItem link, double pageHeight, Destinations destinations)
         {
             var bottom = pageHeight - link.Top - link.Height;
-            return new PdfDictionary
+            var annotation = new PdfDictionary
             {
                 ["Type"] = PdfName.Of("Annot"),
                 ["Subtype"] = PdfName.Of("Link"),
                 ["Rect"] = PdfArray.Of(link.X, bottom, link.X + link.Width, bottom + link.Height),
                 ["Border"] = PdfArray.Of(0, 0, 0),
                 ["F"] = 4,
-                ["A"] = new PdfDictionary
+            };
+            if (link.Uri.StartsWith('#'))
+            {
+                if (destinations.Of(link.Uri[1..]) is { } destination)
+                {
+                    annotation["Dest"] = destination;
+                }
+            }
+            else
+            {
+                annotation["A"] = new PdfDictionary
                 {
                     ["S"] = PdfName.Of("URI"),
                     ["URI"] = new PdfString(Encoding.ASCII.GetBytes(ToAsciiUri(link.Uri))),
-                },
-            };
+                };
+            }
+
+            return annotation;
         }
 
         /// <summary>
