@@ -1,5 +1,12 @@
 # Release Notes
 
+## Unreleased
+
+- Fallback fonts: `theme.fallbackFonts: [IBM Plex Sans]` sets each character the text's font lacks (`₂`, `→`) in the
+  first listed family that has it, in the same bold or italic. It holds for all text, the header, footer and code
+  included. With fallback fonts a standard body font no longer rejects characters outside WinAnsi.
+- The playground and editors complete the values of `page.facingPages`.
+
 ## 0.1.0-preview.9
 
 Released 2026-12-23.

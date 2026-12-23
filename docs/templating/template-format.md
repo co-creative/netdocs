@@ -215,6 +215,8 @@ Supported keys:
   count. [`:::page`](#page) leaves the bands out on chosen
   pages.
 - `theme.codeFontName`: the font family of code spans, a declared family or a standard font; default `Courier`
+- `theme.fallbackFonts`: declared font families for the characters a font lacks, such as `[IBM Plex Sans]`; see
+  [fallback fonts](#fallback-fonts)
 - `theme.textColor`: the colour of text (`#RRGGBB`): headings, paragraphs, lists, tables, code; default black. Links
   keep `theme.accentColor`, the header and footer stay grey. A [style](#styles) can set its own `color`.
 - `theme.firstPageHeaderText`, `theme.firstPageFooterText`: the header and footer text of page 1 instead of
@@ -1002,11 +1004,42 @@ theme:
   Helvetica. Any other name is a validation error.
 - Standard fonts are not embedded and write the WinAnsi characters (printable ASCII, Latin-1 letters such as `é`,
   `ë`, `ç`, and `€`, `–`, `—`, curly quotes, `…`, `•`, `™`). Other characters (`Ł`, `₹`, Greek, Cyrillic, emoji)
-  need a declared font, and validation names the field and character otherwise.
+  need a declared font, as body font or as a [fallback font](#fallback-fonts), and validation names the field and
+  character otherwise.
 - PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) and PDF/UA (`accessibility: pdfua-1`) require every font to be
   embedded, so a standard font fails validation with a conformance level or PDF/UA; declare a font.
 
 The typography example declares Lato in four styles (SIL Open Font License, `example/fonts` in the repository).
+
+### Fallback fonts
+
+A character the font of its text has no glyph for (`₂` or `→` in a book font) fails rendering. `theme.fallbackFonts`
+lists declared families to take such characters from:
+
+```md
+---
+fonts:
+  Fraunces:
+    regular: fonts/Fraunces9pt-Regular.ttf
+  IBM Plex Sans:
+    regular: fonts/IBMPlexSans-Regular.ttf
+theme:
+  fontName: Fraunces
+  fallbackFonts: [IBM Plex Sans]
+---
+CO₂ emissions → down.
+```
+
+- Each character the text's font lacks is set in the first fallback family that has it, in the same bold or
+  italic face; the rest of the text keeps its font. Here `CO` and `emissions` are Fraunces, `₂` and `→` IBM Plex Sans.
+- It holds for every font (`theme.fontName`, `theme.codeFontName`, a style's `fontName`) and all text: headings,
+  paragraphs, tables, list markers, code, the table of contents, the header and footer.
+- Spaces keep the text's font, and a fallback character doesn't change the line height.
+- A fallback must be a declared family: it is embedded, also for PDF/A. Write a name with a comma in quotes
+  (`["Name, Inc"]`); one name may stand alone (`fallbackFonts: IBM Plex Sans`).
+- With fallback fonts, a standard body font (Helvetica, Times, Courier) can show characters outside WinAnsi too: they
+  come from the fallback. A character that no font has fails rendering, with the template line and the field.
+- A brand file can set the list; a template's own list replaces it.
 
 ### Asset paths
 
@@ -1211,7 +1244,8 @@ and table rows, images, characters the standard fonts can show) are checked for 
 - Margins and `theme.fontSize` must be greater than zero.
 - `theme.accentColor` must be `#RRGGBB`.
 - `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be
-  TrueType (`.ttf`); text set in a standard font must use WinAnsi characters only.
+  TrueType (`.ttf`); text set in a standard font must use WinAnsi characters only, unless `theme.fallbackFonts` is
+  set. Each `theme.fallbackFonts` entry must name a declared family.
 - Images must be PNG, JPEG or SVG (files or `data:` URIs); PNG and JPEG of at most 50 megapixels, and their headers
   must pass the checks rendering makes (PNG colour type and bit depth; JPEG coding process, precision and component count), so a
   valid batch doesn't stop halfway on an image.

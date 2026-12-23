@@ -145,6 +145,6 @@ public sealed partial class DocsSnippetTests
     [GeneratedRegex(@"^fonts:\n(?:[ \t]+.*\n)*", RegexOptions.Multiline)]
     private static partial Regex FontsBlock();
 
-    [GeneratedRegex(@"^[ \t]+(?:fontName|codeFontName):.*\n", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]+(?:fontName|codeFontName|fallbackFonts):.*\n", RegexOptions.Multiline)]
     private static partial Regex FontName();
 }

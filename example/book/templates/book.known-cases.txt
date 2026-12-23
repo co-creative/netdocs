@@ -14,12 +14,9 @@ empty subtitle | title shown
 empty author | title shown
 empty edition | title shown
 
-# Fraunces covers Latin only: Greek and CJK text needs a font that has it.
-non-ASCII title | invalid
+# Fraunces covers Latin only and IBM Plex Sans, its fallback font, adds Greek and Cyrillic: CJK text needs a font
+# that has it.
 CJK title | invalid
-non-ASCII subtitle | invalid
 CJK subtitle | invalid
-non-ASCII author | invalid
 CJK author | invalid
-non-ASCII edition | invalid
 CJK edition | invalid

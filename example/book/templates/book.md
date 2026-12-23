@@ -12,8 +12,14 @@ fonts:
     regular: ../../fonts/Fraunces/Fraunces9pt-Regular.ttf
     italic: ../../fonts/Fraunces/Fraunces9pt-Italic.ttf
     bold: ../../fonts/Fraunces/Fraunces9pt-SemiBold.ttf
+  # Fraunces has no subscript digits and no arrows: they come from IBM Plex Sans (theme.fallbackFonts).
+  IBM Plex Sans:
+    regular: ../../fonts/IBMPlexSans/IBMPlexSans-Regular.ttf
+    italic: ../../fonts/IBMPlexSans/IBMPlexSans-Italic.ttf
+    bold: ../../fonts/IBMPlexSans/IBMPlexSans-SemiBold.ttf
 theme:
   fontName: Fraunces
+  fallbackFonts: [IBM Plex Sans]
   fontSize: 10
   accentColor: "#7A3E1D"
   pageNumberText: "{page}"
@@ -134,5 +140,5 @@ subject for a longer book.
     oldest reading.
 [^woodblock]: The oldest dated printed book that survives was printed from woodblocks.
 [^screw]: The platen is the flat plate that presses the paper onto the type.
-[^ink]: Linseed oil dries by taking up oxygen from the air, not by evaporating.
-[^sizes]: An A0 sheet has an area of one square metre; each next size is half of the one before.
+[^ink]: Linseed oil dries by taking up oxygen (O₂) from the air, not by evaporating.
+[^sizes]: An A0 sheet has an area of one square metre; each next size is half of the one before: A0 → A1 → A2.
