@@ -1,5 +1,10 @@
 # Release Notes
 
+## Unreleased
+
+- Page sizes for books and more: `page.size` also takes `A3`, `A5`, `A6`, `B5`, `Legal` and `Executive`, and
+  `page.widthCm` with `page.heightCm` set any size, such as a 6 × 9 in trim size.
+
 ## 0.1.0-preview.7
 
 Released 2026-12-22.

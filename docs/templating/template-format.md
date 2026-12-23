@@ -191,7 +191,9 @@ Supported keys:
 - `accessibility`: `pdfua-1` renders a PDF that follows PDF/UA-1 (ISO 14289-1): tagged, with the PDF/UA rules checked
   at validation (see [Accessibility](#accessibility)); `none` (the default) adds nothing. It combines with
   `conformance`. The CLI's `--accessibility` and the library's `RenderSettings.Accessibility` override it.
-- `page.size` (`A4` or `Letter`)
+- `page.size`: `A4` (the default), `A3`, `A5`, `A6`, `B5`, `Letter`, `Legal` or `Executive`
+- `page.widthCm`, `page.heightCm`: any page size, such as a book's trim size (6 × 9 in is `15.24` by `22.86`); set
+  both or neither, each from 5 to 200 cm; they win over `page.size`
 - `page.marginsCm` (`[top, left, bottom, right]`)
 - `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
 - `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
@@ -1059,7 +1061,8 @@ block kind (`paragraph.alignment must be one of ...`). Record-level rules (block
 and table rows, images, characters the standard fonts can show) are checked for every record after binding:
 
 - The template body must contain at least one block (an empty file fails with "The template is empty.").
-- `page.size` must be `A4` or `Letter` when specified.
+- `page.size` must be one of the named sizes; `page.widthCm` and `page.heightCm` must be set together, each from 5 to
+  200 cm.
 - Margins and `theme.fontSize` must be greater than zero.
 - `theme.accentColor` must be `#RRGGBB`.
 - `theme.fontName` must name a declared font family or a standard font; declared font files must exist and be

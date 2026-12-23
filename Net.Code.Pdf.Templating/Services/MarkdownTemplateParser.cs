@@ -18,7 +18,7 @@ internal static partial class MarkdownTemplateParser
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
-        ["page"] = ["size", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
+        ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"],
@@ -872,6 +872,16 @@ internal static partial class MarkdownTemplateParser
                 page.Size = ParseYamlScalar(rawValue);
                 return;
 
+            case "page.widthcm":
+                page ??= new PageDraft();
+                page.WidthCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
+                return;
+
+            case "page.heightcm":
+                page ??= new PageDraft();
+                page.HeightCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
+                return;
+
             case "page.marginscm":
                 {
                     var values = ParseYamlNumberArray(rawValue, lineNumber, templateName, expectedCount: 4);
@@ -1221,6 +1231,10 @@ internal static partial class MarkdownTemplateParser
     {
         public string? Size { get; set; }
 
+        public double? WidthCm { get; set; }
+
+        public double? HeightCm { get; set; }
+
         public double? MarginTopCm { get; set; }
 
         public double? MarginBottomCm { get; set; }
@@ -1234,6 +1248,8 @@ internal static partial class MarkdownTemplateParser
             return new DocumentPageSpec
             {
                 Size = Size,
+                WidthCm = WidthCm,
+                HeightCm = HeightCm,
                 MarginTopCm = MarginTopCm,
                 MarginBottomCm = MarginBottomCm,
                 MarginLeftCm = MarginLeftCm,

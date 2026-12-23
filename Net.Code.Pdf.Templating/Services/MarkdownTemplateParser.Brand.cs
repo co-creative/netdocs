@@ -325,6 +325,8 @@ internal static partial class MarkdownTemplateParser
         brand is null ? template : template is null ? brand : new DocumentPageSpec
         {
             Size = template.Size ?? brand.Size,
+            WidthCm = template.WidthCm ?? brand.WidthCm,
+            HeightCm = template.HeightCm ?? brand.HeightCm,
             MarginTopCm = template.MarginTopCm ?? brand.MarginTopCm,
             MarginBottomCm = template.MarginBottomCm ?? brand.MarginBottomCm,
             MarginLeftCm = template.MarginLeftCm ?? brand.MarginLeftCm,
@@ -403,6 +405,8 @@ internal static partial class MarkdownTemplateParser
         Add("culture", frontMatter.Culture?.Name);
         var page = frontMatter.Page;
         Add("page.size", page?.Size);
+        Add("page.widthCm", Format(page?.WidthCm));
+        Add("page.heightCm", Format(page?.HeightCm));
         Add("page.marginTopCm", Format(page?.MarginTopCm), "page.marginsCm");
         Add("page.marginBottomCm", Format(page?.MarginBottomCm), "page.marginsCm");
         Add("page.marginLeftCm", Format(page?.MarginLeftCm), "page.marginsCm");

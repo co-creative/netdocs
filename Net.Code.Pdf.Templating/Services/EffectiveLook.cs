@@ -15,6 +15,8 @@ internal static class EffectiveLook
     [
         ("culture", "invariant"),
         ("page.size", "A4"),
+        ("page.widthCm", "(page.size)"),
+        ("page.heightCm", "(page.size)"),
         ("page.marginTopCm", Number(LayoutEngine.DefaultMarginCm)),
         ("page.marginBottomCm", Number(LayoutEngine.DefaultMarginCm)),
         ("page.marginLeftCm", Number(LayoutEngine.DefaultMarginCm)),

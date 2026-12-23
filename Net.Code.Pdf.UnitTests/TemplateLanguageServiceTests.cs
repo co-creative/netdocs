@@ -41,7 +41,7 @@ public sealed class TemplateLanguageServiceTests
     [Test]
     public async Task Diagnose_SeveralErrors_GivesEachAtItsOwnLine()
     {
-        const string template = "---\npage:\n  size: B5\ntheme:\n  accentColor: blue-ish\n---\n# Quote\n";
+        const string template = "---\npage:\n  size: B7\ntheme:\n  accentColor: blue-ish\n---\n# Quote\n";
 
         var diagnostics = new TemplateLanguageService().Diagnose(template, null);
 
@@ -391,7 +391,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(Labels("---\ntagged: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
         await Assert.That(top).Contains(completion => completion is { Label: "tagged", Insert: "tagged: " });
         await Assert.That(top).Contains(completion => completion is { Label: "accessibility", Insert: "accessibility: " });
-        await Assert.That(Labels("---\npage:\n  size: |^|")).IsEquivalentTo(["A4", "Letter"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\npage:\n  size: |^|")).IsEquivalentTo(["A3", "A4", "A5", "A6", "B5", "Letter", "Legal", "Executive"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nmarkdown:\n  blankLines: |^|")).IsEquivalentTo(["space", "collapse"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nculture: |^|")).Contains("nl-BE");
         await Assert.That(Labels("---\ndata:\n  items[]:\n    amount: |^|")).IsEquivalentTo(["string", "number", "integer", "boolean", "date", "datetime", "any"], CollectionOrdering.Matching);

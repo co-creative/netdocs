@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Diagnostics;
+using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.LanguageService;
@@ -19,7 +20,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
 {
     private static readonly string[] Booleans = ["true", "false"];
     private static readonly string[] Alignments = ["left", "center", "right", "justify"];
-    private static readonly string[] PageSizes = ["A4", "Letter"];
+    private static readonly IReadOnlyList<string> PageSizes = LayoutEngine.PageSizeNames;
     private static readonly string[] StandardFonts = ["Helvetica", "Times", "Courier"];
     private static readonly string[] BlankLines = ["space", "collapse"];
 

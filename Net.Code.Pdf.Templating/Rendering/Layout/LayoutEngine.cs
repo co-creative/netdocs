@@ -96,12 +96,43 @@ internal static class LayoutEngine
         return state.Finish();
     }
 
-    public static (double Width, double Height) ResolvePageSize(string? size)
-    {
-        return size?.Equals("Letter", StringComparison.OrdinalIgnoreCase) == true
-            ? (612, 792)
-            : (21.0 * Cm, 29.7 * Cm);
-    }
+    private const double Mm = Cm / 10;
+    private const double Inch = 72;
+
+    /// <summary>The smallest and largest page side (cm) that <c>page.widthCm</c> and <c>page.heightCm</c> take.</summary>
+    public const double MinimumPageCm = 5;
+
+    public const double MaximumPageCm = 200;
+
+    private static readonly (string Name, double Width, double Height)[] PageSizes =
+    [
+        ("A3", 297 * Mm, 420 * Mm),
+        ("A4", 210 * Mm, 297 * Mm),
+        ("A5", 148 * Mm, 210 * Mm),
+        ("A6", 105 * Mm, 148 * Mm),
+        ("B5", 176 * Mm, 250 * Mm),
+        ("Letter", 8.5 * Inch, 11 * Inch),
+        ("Legal", 8.5 * Inch, 14 * Inch),
+        ("Executive", 7.25 * Inch, 10.5 * Inch),
+    ];
+
+    /// <summary>The names <c>page.size</c> takes.</summary>
+    public static IReadOnlyList<string> PageSizeNames { get; } = PageSizes.Select(size => size.Name).ToArray();
+
+    /// <summary>The size of a named page (case-insensitive) in points, or null for an unknown name.</summary>
+    public static (double Width, double Height)? NamedPageSize(string name) =>
+        PageSizes.FirstOrDefault(size => size.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } found
+            ? (found.Width, found.Height)
+            : null;
+
+    public static (double Width, double Height) ResolvePageSize(string? size) =>
+        (size is null ? null : NamedPageSize(size)) ?? (21.0 * Cm, 29.7 * Cm);
+
+    /// <summary>The page size in points: <c>page.widthCm</c> and <c>page.heightCm</c>, else <c>page.size</c>.</summary>
+    public static (double Width, double Height) ResolvePageSize(DocumentPageSpec? page) =>
+        page is { WidthCm: { } width, HeightCm: { } height }
+            ? (width * Cm, height * Cm)
+            : ResolvePageSize(page?.Size);
 
     /// <summary>Column widths: declared widths, the rest shared, all scaled down when they exceed the width.</summary>
     public static IReadOnlyList<double> ResolveColumnWidths(IReadOnlyList<TableColumn> columns, double availableWidth)
@@ -222,7 +253,7 @@ internal static class LayoutEngine
             _accent = RgbColor.ParseOrDefault(spec.Theme?.AccentColor, RgbColor.DefaultAccent);
             _text = RgbColor.ParseOrDefault(spec.Theme?.TextColor, RgbColor.Black);
 
-            (_pageWidth, _pageHeight) = ResolvePageSize(spec.Page?.Size);
+            (_pageWidth, _pageHeight) = ResolvePageSize(spec.Page);
             var marginTop = (spec.Page?.MarginTopCm ?? DefaultMarginCm) * Cm;
             var marginBottom = (spec.Page?.MarginBottomCm ?? DefaultMarginCm) * Cm;
             _marginRight = (spec.Page?.MarginRightCm ?? DefaultMarginCm) * Cm;

@@ -341,17 +341,32 @@ internal static partial class DocumentTemplateSpecValidator
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(page.Size) &&
-            !page.Size.Equals("A4", StringComparison.OrdinalIgnoreCase) &&
-            !page.Size.Equals("Letter", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(page.Size) && LayoutEngine.NamedPageSize(page.Size) is null)
         {
-            errors.Add("page.size must be either 'A4' or 'Letter' when specified.");
+            errors.Add($"page.size must be one of {string.Join(", ", LayoutEngine.PageSizeNames.Select(name => $"'{name}'"))}, " +
+                "or set page.widthCm and page.heightCm.");
         }
+
+        if (page.WidthCm is null != page.HeightCm is null)
+        {
+            errors.Add("page.widthCm and page.heightCm must be set together.");
+        }
+
+        ValidatePageDimension(page.WidthCm, "page.widthCm", errors);
+        ValidatePageDimension(page.HeightCm, "page.heightCm", errors);
 
         ValidateMargin(page.MarginTopCm, "page.marginTopCm", errors);
         ValidateMargin(page.MarginBottomCm, "page.marginBottomCm", errors);
         ValidateMargin(page.MarginLeftCm, "page.marginLeftCm", errors);
         ValidateMargin(page.MarginRightCm, "page.marginRightCm", errors);
+    }
+
+    private static void ValidatePageDimension(double? value, string label, ICollection<string> errors)
+    {
+        if (value is < LayoutEngine.MinimumPageCm or > LayoutEngine.MaximumPageCm)
+        {
+            errors.Add($"{label} must be between {LayoutEngine.MinimumPageCm} and {LayoutEngine.MaximumPageCm} cm.");
+        }
     }
 
     private static void ValidateMargin(double? value, string label, ICollection<string> errors)
