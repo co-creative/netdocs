@@ -1170,7 +1170,8 @@ internal static class LayoutEngine
                 var width = _resources.GetFont(number.Face).MeasureWidth(text, number.FontSize);
                 var x = number.Right - width;
                 _bandPage = number.Page;
-                _node = number.Node;
+                // A link is a Link element (PDF/UA-1 7.18.5), here in the entry's TOCI.
+                _node = number.Node is null ? null : new StructureNode(StructureRole.Link, number.Node);
                 Begin(number.Origin);
                 if (number.Part is { } part)
                 {

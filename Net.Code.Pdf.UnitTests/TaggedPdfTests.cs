@@ -80,6 +80,25 @@ public sealed class TaggedPdfTests
     }
 
     [Test]
+    public async Task TableOfContents_IsTocWithATociPerEntryAndEveryLinkInALinkElement()
+    {
+        var bytes = Render("documentTitle: T\ntagged: true", ":::toc\n:::\n\n# One\n\nText[^a] and [back](#one).\n\n[^a]: A note.");
+
+        using var pdf = new PdfArchiveReader(bytes);
+        var document = await StructureTree(pdf);
+        await Assert.That(document.ToString()).IsEqualTo("Document(TOC(TOCI(Link,Link)),H1,P(Link,Link),L(LI(Lbl,LBody(P))))");
+
+        // Every link annotation (the toc entry, its page number, the note reference, the link) has a Link parent.
+        var annotations = pdf.Document.GetPage(1).Dictionary.Data["Annots"];
+        foreach (var annotation in ((ArrayToken)pdf.Resolve(annotations)).Data.Select(token => (DictionaryToken)pdf.Resolve(token)))
+        {
+            var key = ((NumericToken)annotation.Data["StructParent"]).Int;
+            var parent = (DictionaryToken)ParentTreeEntry(pdf, key);
+            await Assert.That(((NameToken)parent.Data["S"]).Data).IsEqualTo("Link");
+        }
+    }
+
+    [Test]
     public async Task Link_IsALinkElementWithItsTextAndAnnotation()
     {
         var bytes = Render("documentTitle: T\ntagged: true", "Pay at [the shop](https://shop.example) today.");
