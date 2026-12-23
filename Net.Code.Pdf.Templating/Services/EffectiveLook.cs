@@ -33,6 +33,7 @@ internal static class EffectiveLook
         ("theme.firstPageFooterText", "(theme.footerText)"),
         ("theme.pageNumberText", LayoutEngine.DefaultPageNumberText),
         ("theme.lineHeight", "(the font's)"),
+        ("theme.fallbackFonts", "(none)"),
     ];
 
     /// <summary>

@@ -394,6 +394,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "page.facingpages" => Booleans,
             "markdown.blanklines" => BlankLines,
             "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
+            "theme.fallbackfonts" => DeclaredFontFamilies(template),
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".fontname", StringComparison.Ordinal) =>
                 [.. DeclaredFontFamilies(template), .. StandardFonts],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".alignment", StringComparison.Ordinal) => Alignments,

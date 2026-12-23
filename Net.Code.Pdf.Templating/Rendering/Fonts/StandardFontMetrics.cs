@@ -38,9 +38,8 @@ internal sealed class StandardFontMetrics : IFontMetrics
     {
         if (!TryGetCode(codePoint, out var code) || !Data.TryGetWidth(code, out var width))
         {
-            throw new InvalidOperationException(
-                $"The standard font {DisplayName} cannot write {FontMetricsExtensions.DescribeCodePoint(codePoint)}; declare a " +
-                "font in the fonts section and use it as theme.fontName.");
+            // Validation rejects such characters unless the document has fallback fonts; then none of them has it.
+            throw new MissingGlyphException(DisplayName, codePoint);
         }
 
         return width / Thousand;

@@ -17,6 +17,7 @@ internal sealed class DocumentResources : ILayoutResources
     private readonly ResolvedFontFamily _family;
     private readonly ResolvedFontFamily _codeFamily;
     private readonly IReadOnlyList<DocumentFontFamilySpec> _declared;
+    private readonly ResolvedFontFamily[] _fallbacks;
     private readonly Dictionary<string, ResolvedFontFamily> _families = new(StringComparer.OrdinalIgnoreCase);
     private readonly AssetLoader _assets;
     private readonly PdfConformance _conformance;
@@ -34,6 +35,7 @@ internal sealed class DocumentResources : ILayoutResources
             ? code
             : throw new InvalidOperationException(FontRegistry.UnknownFontMessage(spec.Theme!.CodeFontName!, "theme.codeFontName"));
         _declared = spec.Fonts;
+        _fallbacks = [.. (spec.Theme?.FallbackFonts ?? []).Select(name => FontRegistry.Resolve(name, spec.Fonts))];
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
         _conformance = conformance;
     }
@@ -45,13 +47,32 @@ internal sealed class DocumentResources : ILayoutResources
             return cached;
         }
 
-        var family = style.Code ? _codeFamily : style.Family is { } name ? Family(name) : _family;
+        var family = style.Fallback > 0 ? _fallbacks[style.Fallback - 1]
+            : style.Code ? _codeFamily
+            : style.Family is { } name ? Family(name)
+            : _family;
         var metrics = family.Declared is { } declared
             ? LoadTrueType(declared, style)
             : GetStandardFont(FontRegistry.GetStandardFont(family.Standard, style));
 
         _fontsByStyle[style] = metrics;
         return metrics;
+    }
+
+    public bool HasFallbacks => _fallbacks.Length > 0;
+
+    public FontStyle? Fallback(FontStyle style, int codePoint)
+    {
+        for (var i = 1; i <= _fallbacks.Length; i++)
+        {
+            var fallback = style with { Fallback = i };
+            if (GetFont(fallback).CanRender(codePoint))
+            {
+                return fallback;
+            }
+        }
+
+        return null;
     }
 
     // A family a style names (validated with the template, so it resolves).

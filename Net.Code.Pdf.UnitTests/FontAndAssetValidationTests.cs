@@ -111,7 +111,7 @@ public sealed class FontAndAssetValidationTests
         await Assert.That(metrics.CanRender('é')).IsTrue();
         await Assert.That(Math.Round(metrics.GetAdvanceWidth('€'), 3)).IsEqualTo(Math.Round(0.556, 3));
         await Assert.That(metrics.CanRender('Ł')).IsFalse();
-        Assert.ThrowsExactly<InvalidOperationException>(() => metrics.GetAdvanceWidth('Ł'));
+        Assert.ThrowsExactly<MissingGlyphException>(() => metrics.GetAdvanceWidth('Ł'));
     }
 
     [Test]

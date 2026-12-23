@@ -94,6 +94,8 @@ internal static class TextLayouter
     /// <summary>
     /// Lays out styled spans; <paramref name="fonts"/> gives the metrics of each face. The first line is
     /// <paramref name="firstLineIndent"/> narrower and its segments start that far in (a book paragraph's indent).
+    /// With <paramref name="fallback"/>, a character its face has no glyph for is set in the face it returns
+    /// (<see cref="SplitByFace"/>).
     /// </summary>
     public static IReadOnlyList<TextLine> Layout(
         IReadOnlyList<StyledText> spans,
@@ -101,10 +103,16 @@ internal static class TextLayouter
         double fontSize,
         double width,
         TextAlignment alignment,
-        double firstLineIndent = 0)
+        double firstLineIndent = 0,
+        Func<FontStyle, int, FontStyle?>? fallback = null)
     {
         ArgumentNullException.ThrowIfNull(spans);
         ArgumentNullException.ThrowIfNull(fonts);
+
+        if (fallback is not null)
+        {
+            spans = SplitByFace(spans, fonts, fallback);
+        }
 
         var measure = new Measure(fonts, fontSize);
         var lines = new List<TextLine>();
@@ -144,6 +152,108 @@ internal static class TextLayouter
     }
 
     // The spans of every explicit line (split at '\n'), tabs as spaces.
+    /// <summary>
+    /// Splits each span where a character its face has no glyph for is set in the face <paramref name="fallback"/>
+    /// returns (a fallback font); a character no face has stays, and measuring it fails. Characters that are never
+    /// drawn (<see cref="IsInvisible"/>) stay in the span's face. A span its face covers is kept as it is.
+    /// </summary>
+    public static IReadOnlyList<StyledText> SplitByFace(
+        IReadOnlyList<StyledText> spans,
+        Func<FontStyle, IFontMetrics> fonts,
+        Func<FontStyle, int, FontStyle?> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(spans);
+        ArgumentNullException.ThrowIfNull(fonts);
+        ArgumentNullException.ThrowIfNull(fallback);
+
+        List<StyledText>? result = null;
+        for (var index = 0; index < spans.Count; index++)
+        {
+            var span = spans[index];
+            var pieces = SplitByFace(span, fonts(span.Style), fallback);
+            if (pieces is null)
+            {
+                result?.Add(span);
+                continue;
+            }
+
+            result ??= [.. spans.Take(index)];
+            result.AddRange(pieces);
+        }
+
+        return result ?? spans;
+    }
+
+    // The pieces of one span by face, or null when its face writes every character.
+    private static List<StyledText>? SplitByFace(StyledText span, IFontMetrics font, Func<FontStyle, int, FontStyle?> fallback)
+    {
+        List<StyledText>? pieces = null;
+        var start = 0;
+        var face = span.Style;
+        var position = 0;
+        foreach (var rune in span.Text.EnumerateRunes())
+        {
+            var target = IsInvisible(rune.Value) || font.CanRender(rune.Value)
+                ? span.Style
+                : fallback(span.Style, rune.Value) ?? span.Style;
+            if (target != face)
+            {
+                pieces ??= [];
+                if (position > start)
+                {
+                    pieces.Add(span.Slice(start, position) with { Style = face });
+                }
+
+                start = position;
+                face = target;
+            }
+
+            position += rune.Utf16SequenceLength;
+        }
+
+        if (pieces is null)
+        {
+            return null;
+        }
+
+        if (position > start)
+        {
+            pieces.Add(span.Slice(start, position) with { Style = face });
+        }
+
+        return pieces;
+    }
+
+    /// <summary>
+    /// A text in one face as runs by face, each with its offset from the start of the text and its width: one run
+    /// when the document has no fallback fonts or the face writes every character.
+    /// </summary>
+    public static IReadOnlyList<(StyledText Piece, double Offset, double Width)> Runs(StyledText text, ILayoutResources resources, double fontSize)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(resources);
+
+        var pieces = resources.HasFallbacks ? SplitByFace([text], resources.GetFont, resources.Fallback) : [text];
+        var runs = new List<(StyledText, double, double)>(pieces.Count);
+        var offset = 0d;
+        foreach (var piece in pieces)
+        {
+            var width = resources.GetFont(piece.Style).MeasureWidth(piece.Text, fontSize);
+            runs.Add((piece, offset, width));
+            offset += width;
+        }
+
+        return runs;
+    }
+
+    /// <summary>
+    /// Characters that are never drawn: white space, control characters, the soft hyphen and the zero-width
+    /// characters. They keep the face of their text.
+    /// </summary>
+    public static bool IsInvisible(int codePoint) =>
+        codePoint is SoftHyphen or '\u200B' or '\u200C' or '\u200D' or '\u2060' or '\uFEFF' ||
+        (Rune.IsValid(codePoint) && (Rune.IsWhiteSpace(new Rune(codePoint)) || Rune.IsControl(new Rune(codePoint))));
+
     private static List<List<StyledText>> SplitExplicitLines(IReadOnlyList<StyledText> spans)
     {
         var lines = new List<List<StyledText>> { new() };

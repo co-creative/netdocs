@@ -144,6 +144,16 @@ internal static partial class DocumentTemplateSpecValidator
                 errors.Add(FontRegistry.UnknownFontMessage(name, $"styles.{element}.fontName"));
             }
         }
+
+        // A fallback is embedded: a declared family, never a standard font.
+        for (var i = 0; i < (theme?.FallbackFonts?.Count ?? 0); i++)
+        {
+            var name = theme!.FallbackFonts![i];
+            if (!FontRegistry.TryResolve(name, fonts, out var fallback) || fallback.IsStandard)
+            {
+                errors.Add($"theme.fallbackFonts[{i}] '{name}' is not a font family declared in the fonts section; a fallback font is embedded, so it can't be a standard font.");
+            }
+        }
     }
 
     private static void ValidateFontFile(string? path, string label, ICollection<string> errors)
@@ -162,8 +172,14 @@ internal static partial class DocumentTemplateSpecValidator
     // Standard fonts are not embedded and are written with WinAnsiEncoding: only its characters can be shown. Code
     // spans are checked against the code family; everything else against the font of its element's style, else the
     // body family.
+    // With fallback fonts a character outside WinAnsi is set in a fallback font; layout fails on one that none has.
     private static void ValidateStandardFontText(DocumentTemplateSpec spec, ICollection<string> errors)
     {
+        if (spec.Theme?.FallbackFonts is { Count: > 0 })
+        {
+            return;
+        }
+
         // The family of the first element (by precedence) whose style names a font, else of the theme's key; null
         // when it is embedded (any character can be shown).
         (ResolvedFontFamily? Family, string Key) FontOf(IEnumerable<string> elements, bool code = false)

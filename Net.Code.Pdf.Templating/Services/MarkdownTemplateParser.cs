@@ -22,7 +22,7 @@ internal static partial class MarkdownTemplateParser
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
         ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm", "facingPages"],
-        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight"],
+        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"],
         ["styles.table"] = ["header", "body"],
@@ -966,6 +966,11 @@ internal static partial class MarkdownTemplateParser
                 theme.CodeFontName = ParseYamlScalar(rawValue);
                 return;
 
+            case "theme.fallbackfonts":
+                theme ??= new ThemeDraft();
+                theme.FallbackFonts = ParseYamlNameList(rawValue, lineNumber, templateName, "theme.fallbackFonts");
+                return;
+
             case "theme.textcolor":
                 theme ??= new ThemeDraft();
                 theme.TextColor = ParseYamlScalar(rawValue);
@@ -1017,6 +1022,56 @@ internal static partial class MarkdownTemplateParser
                     lineNumber,
                     $"Unsupported front matter key '{fullPath}'." + SuggestFrontMatterKey(fullPathSegments));
         }
+    }
+
+    // A list of names: '[Name, "Other Name"]' (names quoted when they hold a comma), or one name.
+    private static string[] ParseYamlNameList(string rawValue, int lineNumber, string? templateName, string key)
+    {
+        var trimmed = rawValue.Trim();
+        var inner = trimmed.Length >= 2 && trimmed[0] == '[' && trimmed[^1] == ']' ? trimmed[1..^1] : trimmed;
+        var names = new List<string>();
+        var current = new System.Text.StringBuilder();
+        char? quote = null;
+        foreach (var c in inner)
+        {
+            if (quote is { } open)
+            {
+                if (c == open)
+                {
+                    quote = null;
+                }
+                else
+                {
+                    current.Append(c);
+                }
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c == ',')
+            {
+                names.Add(current.ToString().Trim());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        if (quote is not null)
+        {
+            throw CreateParseException(templateName, lineNumber, $"{key} has an unclosed quote.");
+        }
+
+        names.Add(current.ToString().Trim());
+        if (names.Any(name => name.Length == 0))
+        {
+            throw CreateParseException(templateName, lineNumber, $"{key} takes a list of font family names, such as '[Noto Sans, \"DejaVu Sans\"]'.");
+        }
+
+        return [.. names];
     }
 
     private static double[] ParseYamlNumberArray(
@@ -1394,6 +1449,8 @@ internal static partial class MarkdownTemplateParser
 
         public double? LineHeight { get; set; }
 
+        public IReadOnlyList<string>? FallbackFonts { get; set; }
+
         public DocumentThemeSpec ToSpec()
         {
             return new DocumentThemeSpec
@@ -1409,6 +1466,7 @@ internal static partial class MarkdownTemplateParser
                 FirstPageFooterText = FirstPageFooterText,
                 PageNumberText = PageNumberText,
                 LineHeight = LineHeight,
+                FallbackFonts = FallbackFonts,
             };
         }
     }

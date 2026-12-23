@@ -68,6 +68,21 @@ public sealed class BrandFileTests
     }
 
     [Test]
+    public async Task BrandFallbackFonts_AreReplacedByTheTemplatesList()
+    {
+        var assets = Assets(("acme.yml", "theme:\n  fallbackFonts: [Brand Sans]\n"));
+
+        var branded = Compile("---\nbrand: acme.yml\n---\nBody", assets);
+        var own = Compile("---\nbrand: acme.yml\ntheme:\n  fallbackFonts: [Own Sans, \"Other\"]\n---\nBody", assets);
+
+        await Assert.That(branded.Theme!.FallbackFonts).IsEquivalentTo(["Brand Sans"], CollectionOrdering.Matching);
+        await Assert.That(own.Theme!.FallbackFonts).IsEquivalentTo(["Own Sans", "Other"], CollectionOrdering.Matching);
+        var effective = EffectiveLook.Of(own).ToDictionary(value => value.Key);
+        await Assert.That((effective["theme.fallbackFonts"].Value, effective["theme.fallbackFonts"].Source)).IsEqualTo(("[Own Sans, Other]", LookSource.Template));
+        await Assert.That(EffectiveLook.Of(Compile("---\n---\nBody", Assets())).Single(value => value.Key == "theme.fallbackFonts").Value).IsEqualTo("(none)");
+    }
+
+    [Test]
     public async Task Override_IsWarnedWithBothValuesAndAnUnsafeFix()
     {
         var template = DocumentTemplate.Parse(

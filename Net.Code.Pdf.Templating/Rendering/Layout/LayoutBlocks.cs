@@ -258,17 +258,21 @@ internal static class LayoutBlockMapper
 
     /// <summary>
     /// Maps every block; <paramref name="markerFont"/> (the regular face, at <paramref name="baseFontSize"/>) measures
-    /// list markers for their column.
+    /// list markers for their column, with the fallback fonts of <paramref name="resources"/> when given.
     /// </summary>
     public static IReadOnlyList<LayoutBlock> Map(
         IReadOnlyList<DocumentBlockSpec> blocks,
         double baseFontSize,
         IFontMetrics markerFont,
         IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null,
-        double? lineHeight = null)
+        double? lineHeight = null,
+        ILayoutResources? resources = null)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(markerFont);
+        Func<string, double, double> measureMarker = resources is null
+            ? (text, size) => markerFont.MeasureWidth(text, size)
+            : (text, size) => TextLayouter.Runs(new StyledText(text, FontStyle.Regular), resources, size) is var runs ? runs[^1].Offset + runs[^1].Width : 0;
         styles ??= new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
         var marker = ElementStyles.ListMarker(baseFontSize, styles);
         var quote = MapQuoteBox(styles.GetValueOrDefault("quote"));
@@ -288,7 +292,7 @@ internal static class LayoutBlockMapper
             {
                 block = block with
                 {
-                    Containers = path.Select(container => MapContainer(container, containers, columns, marker, markerFont, quote)).ToArray()
+                    Containers = path.Select(container => MapContainer(container, containers, columns, marker, measureMarker, quote)).ToArray()
                 };
             }
 
@@ -387,7 +391,7 @@ internal static class LayoutBlockMapper
         Dictionary<DocumentContainerSpec, LayoutContainer> containers,
         Dictionary<DocumentListSpec, double> columns,
         DocumentStyleSpec marker,
-        IFontMetrics markerFont,
+        Func<string, double, double> measureMarker,
         QuoteBox? quote)
     {
         var fontSize = marker.FontSize!.Value;
@@ -412,7 +416,7 @@ internal static class LayoutBlockMapper
             var list = container.List ?? throw new InvalidOperationException("A list item needs its list.");
             if (!columns.TryGetValue(list, out var column))
             {
-                column = list.Markers.Select(marker => markerFont.MeasureWidth(marker, fontSize)).DefaultIfEmpty(0).Max();
+                column = list.Markers.Select(marker => measureMarker(marker, fontSize)).DefaultIfEmpty(0).Max();
                 columns[list] = column;
             }
 

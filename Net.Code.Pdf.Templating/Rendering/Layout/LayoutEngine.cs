@@ -95,7 +95,7 @@ internal static class LayoutEngine
         ArgumentNullException.ThrowIfNull(resources);
 
         var state = new LayoutState(spec, resources);
-        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular), spec.Styles, spec.Theme?.LineHeight);
+        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular), spec.Styles, spec.Theme?.LineHeight, resources);
         for (var index = 0; index < blocks.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -309,9 +309,7 @@ internal static class LayoutEngine
             var bandFont = resources.GetFont(FontStyle.Regular);
             var bandLineHeight = bandFont.LineHeight(BandFontSize);
 
-            IReadOnlyList<TextLine> Band(string? text) => string.IsNullOrWhiteSpace(text)
-                ? []
-                : TextLayouter.Layout(text, bandFont, BandFontSize, _width, TextAlignment.Center);
+            IReadOnlyList<TextLine> Band(string? text) => string.IsNullOrWhiteSpace(text) ? [] : BandLayout(text);
 
             // Page 1 has its own header and footer text when the theme sets one ("" leaves it out); the body keeps
             // room for the taller of the two, so every page has the same body.
@@ -342,12 +340,7 @@ internal static class LayoutEngine
             _pageNumberText = spec.Theme?.PageNumberText ?? DefaultPageNumberText;
             var pageNumberLines = string.IsNullOrWhiteSpace(_pageNumberText)
                 ? 0
-                : TextLayouter.Layout(
-                    FormatPageNumber(_pageNumberText, WidestPageNumber, WidestPageNumber),
-                    bandFont,
-                    BandFontSize,
-                    _width,
-                    TextAlignment.Center).Count;
+                : BandLayout(FormatPageNumber(_pageNumberText, WidestPageNumber, WidestPageNumber)).Count;
 
             _footerBottom = _pageHeight - Math.Min(MaxBandDistance, marginBottom / 2);
             var footerHeight = (_footerTextLineCount + pageNumberLines) * bandLineHeight;
@@ -545,12 +538,7 @@ internal static class LayoutEngine
 
                 var pageNumber = string.IsNullOrWhiteSpace(_pageNumberText) || !bands.Footer || !bands.PageNumber
                     ? []
-                    : TextLayouter.Layout(
-                        FormatPageNumber(_pageNumberText, index + 1, pageCount),
-                        bandFont,
-                        BandFontSize,
-                        _width,
-                        TextAlignment.Center);
+                    : BandLayout(FormatPageNumber(_pageNumberText, index + 1, pageCount));
                 var footerText = bands.Footer
                     ? BandLines(index == 0 ? _firstFooterText : _footerText, index == 0 ? _firstFooterTextLines : _footerTextLines, index, pageCount, _footerTextLineCount, bandFont)
                     : [];
@@ -825,14 +813,18 @@ internal static class LayoutEngine
                 var container = block.Containers[level];
                 if (container.Kind == DocumentContainerKind.ListItem && container.Marker is { } marker && _placedMarkers.Add(container))
                 {
-                    var font = _resources.GetFont(FontStyle.Regular);
                     var markerSize = container.MarkerFontSize > 0 ? container.MarkerFontSize : BaseFontSize;
-                    var width = font.MeasureWidth(marker, markerSize);
+                    var runs = TextLayouter.Runs(new StyledText(marker, FontStyle.Regular), _resources, markerSize);
+                    var width = runs[^1].Offset + runs[^1].Width;
 
                     // The marker is the item's label, before its body whatever was placed first.
                     var content = _node;
                     _node = ContainerNode(container, ContainerParent(block.Containers, level)).AddFirst(StructureRole.Lbl);
-                    Emit(new TextRun(marker, FontStyle.Regular, markerSize, left + container.MarkerColumn - width, baseline, width, container.MarkerColor ?? _text));
+                    foreach (var (piece, offset, pieceWidth) in runs)
+                    {
+                        Emit(new TextRun(piece.Text, piece.Style, markerSize, left + container.MarkerColumn - width + offset, baseline, pieceWidth, container.MarkerColor ?? _text));
+                    }
+
                     _node = content;
                 }
                 else if (container.Kind == DocumentContainerKind.Quote)
@@ -951,7 +943,7 @@ internal static class LayoutEngine
                     $"line does not fit on a page ({ContentHeight / Cm:0.##} cm available).");
             }
 
-            var lines = BreakCodeLines(block.Text, block.Segments, font, block.FontSize, Math.Max(1, _frameWidth - (2 * CodePadding)));
+            var lines = BreakCodeLines(block.Text, block.Segments, codePoint => Advance(face, font, codePoint, block.FontSize), Math.Max(1, _frameWidth - (2 * CodePadding)));
             var next = 0;
             while (next < lines.Count)
             {
@@ -971,12 +963,15 @@ internal static class LayoutEngine
                     if (text.Length != 0)
                     {
                         var lineTop = _cursor + CodePadding + (i * lineHeight);
-                        Emit(new TextRun(text, face, block.FontSize, _frameLeft + CodePadding, lineTop + ascent, width, block.Color ?? _text)
+                        foreach (var (piece, offset, pieceWidth) in Faced(new StyledText(text, face) { Segments = segments }, block.FontSize, width))
                         {
-                            Segments = segments,
-                            LineTop = lineTop,
-                            LineHeight = lineHeight
-                        });
+                            Emit(new TextRun(piece.Text, piece.Style, block.FontSize, _frameLeft + CodePadding + offset, lineTop + ascent, pieceWidth, block.Color ?? _text)
+                            {
+                                Segments = piece.Segments,
+                                LineTop = lineTop,
+                                LineHeight = lineHeight
+                            });
+                        }
                     }
                 }
 
@@ -998,8 +993,7 @@ internal static class LayoutEngine
         private static List<(string Text, double Width, IReadOnlyList<SourceSegment> Segments)> BreakCodeLines(
             string text,
             IReadOnlyList<SourceSegment> segments,
-            IFontMetrics font,
-            double fontSize,
+            Func<int, double> advanceOf,
             double width)
         {
             var lines = new List<(string, double, IReadOnlyList<SourceSegment>)>();
@@ -1032,7 +1026,7 @@ internal static class LayoutEngine
                     var piece = rune.Value == '\t' ? new string(' ', CodeTabSize - (column % CodeTabSize)) : rune.ToString();
                     foreach (var character in piece.EnumerateRunes())
                     {
-                        var advance = font.MeasureWidth(character.ToString(), fontSize);
+                        var advance = advanceOf(character.Value);
                         if (line.Length != 0 && lineWidth + advance > width + Tolerance)
                         {
                             lines.Add((line.ToString(), lineWidth, SourceSegments.Concat(pieces)));
@@ -1127,9 +1121,29 @@ internal static class LayoutEngine
             return null;
         }
 
+        // The fallback lookup for TextLayouter: null without fallback fonts, so text is never split.
+        private Func<FontStyle, int, FontStyle?>? Fallbacks => _resources.HasFallbacks ? _resources.Fallback : null;
+
+        // A header, footer or page number text: centred in the body font, at the band size.
+        private IReadOnlyList<TextLine> BandLayout(string text) =>
+            TextLayouter.Layout([new StyledText(text, FontStyle.Regular)], _resources.GetFont, BandFontSize, _width, TextAlignment.Center, fallback: Fallbacks);
+
+        // A text in one face as runs by face; a text its face writes keeps its width as measured by the caller.
+        private IReadOnlyList<(StyledText Piece, double Offset, double Width)> Faced(StyledText text, double fontSize, double width)
+        {
+            var runs = TextLayouter.Runs(text, _resources, fontSize);
+            return runs.Count == 1 && runs[0].Piece == text ? [(text, 0, width)] : runs;
+        }
+
+        // The advance of one character in the face it is set in (its own, or a fallback's), in points.
+        private double Advance(FontStyle face, IFontMetrics font, int codePoint, double fontSize) =>
+            !font.CanRender(codePoint) && !TextLayouter.IsInvisible(codePoint) && Fallbacks is { } fallback && fallback(face, codePoint) is { } other
+                ? _resources.GetFont(other).GetAdvanceWidth(codePoint) * fontSize
+                : font.GetAdvanceWidth(codePoint) * fontSize;
+
         private (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
         {
-            var lines = TextLayouter.Layout(block.Spans, _resources.GetFont, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent);
+            var lines = TextLayouter.Layout(block.Spans, _resources.GetFont, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks);
             return (lines, LineMetrics.Of(block, _resources));
         }
 
@@ -1269,7 +1283,7 @@ internal static class LayoutEngine
             {
                 var indent = (entry.Level - shallowest) * TocIndent;
                 var width = Math.Max(MinimumContentWidth, _frameWidth - indent - numberColumn);
-                var lines = TextLayouter.Layout([new StyledText(entry.Text, face, "#" + entry.Id)], _ => font, fontSize, width, TextAlignment.Left);
+                var lines = TextLayouter.Layout([new StyledText(entry.Text, face, "#" + entry.Id)], _resources.GetFont, fontSize, width, TextAlignment.Left, fallback: Fallbacks);
                 var height = lines.Count * metrics.LineHeight;
                 if (!AtPageTop && _cursor + height > _bottom + Tolerance)
                 {
@@ -1656,7 +1670,7 @@ internal static class LayoutEngine
             {
                 var value = column < values.Count ? values[column] : [];
                 var cellWidth = Math.Max(1, widths[column] - (2 * CellHorizontalPadding));
-                cells[column] = TextLayouter.Layout(value, _resources.GetFont, text.FontSize, cellWidth, columns[column].Alignment);
+                cells[column] = TextLayouter.Layout(value, _resources.GetFont, text.FontSize, cellWidth, columns[column].Alignment, fallback: Fallbacks);
                 maxLines = Math.Max(maxLines, cells[column].Count);
             }
 
@@ -1883,14 +1897,14 @@ internal static class LayoutEngine
                 return fixedLines;
             }
 
-            var ellipsis = font.CanRender('\u2026') ? "\u2026" : "...";
+            var ellipsis = font.CanRender('\u2026') || _resources.Fallback(FontStyle.Regular, '\u2026') is not null ? "\u2026" : "...";
             var h1 = HeadingOn(page, 1);
             var h2 = HeadingOn(page, 2);
             var (shortH1, shortH2) = (h1, h2);
             while (true)
             {
                 var resolved = Resolve(text!, (Shortened(h1, shortH1), Shortened(h2, shortH2), page + 1, pageCount));
-                var lines = string.IsNullOrWhiteSpace(resolved) ? [] : TextLayouter.Layout(resolved, font, BandFontSize, _width, TextAlignment.Center);
+                var lines = string.IsNullOrWhiteSpace(resolved) ? [] : BandLayout(resolved);
                 if (lines.Count <= reserved || (shortH1.Length == 0 && shortH2.Length == 0))
                 {
                     return lines.Count <= reserved ? lines : lines.Take(reserved).ToArray();
