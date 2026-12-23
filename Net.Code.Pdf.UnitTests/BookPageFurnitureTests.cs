@@ -74,20 +74,23 @@ public sealed class BookPageFurnitureTests
     }
 
     [Test]
-    public async Task RunningHeader_ReservesTheWidestTitle_SoTheBodyStartsAtTheSameTop()
+    public async Task RunningHeader_ShortensALongTitle_SoTheBodyKeepsItsTop()
     {
         var longTitle = string.Join(' ', Enumerable.Repeat("A very long chapter title", 8));
-        var document = Layout(
-            "Before any chapter." + PageBreak + $"# {longTitle}\n\nText." + PageBreak + "# Short\n\nText.",
-            "theme:\n  headerText: \"{h1}\"");
+        var plain = Layout("Text.", "theme:\n  headerText: \"Fixed\"");
+        var document = Layout($"# {longTitle}\n\nText." + PageBreak + "# Short\n\nText.", "theme:\n  headerText: \"{h1}\"");
 
-        var tops = document.Pages.Select(page => Math.Round(BodyRuns(page).Min(run => run.LineTop), 4)).Distinct().ToArray();
-        await Assert.That(tops).HasSingleItem();
+        // One header line, as for a fixed one-line header: the body starts at the same height.
+        var top = BodyRuns(plain.Pages[0]).Min(run => run.LineTop);
+        foreach (var page in document.Pages)
+        {
+            await Assert.That(Math.Round(BodyRuns(page).Min(run => run.LineTop), 4)).IsEqualTo(Math.Round(top, 4));
+        }
 
-        // The long title wraps in the header, and the header stays above the body.
-        var header = document.Pages[1].Blocks.Single(block => block.Kind == LayoutBlockKind.Header);
-        await Assert.That(header.Items.OfType<TextRun>().Select(run => run.Baseline).Distinct().Count()).IsGreaterThan(1);
-        await Assert.That(header.Box.Y + header.Box.Height).IsLessThanOrEqualTo(tops[0]);
+        var header = Header(document.Pages[0]);
+        await Assert.That(header).EndsWith("\u2026");
+        await Assert.That(longTitle).StartsWith(header.TrimEnd('\u2026'));
+        await Assert.That(Header(document.Pages[1])).IsEqualTo("Short");
     }
 
     [Test]

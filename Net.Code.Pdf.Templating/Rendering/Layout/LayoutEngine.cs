@@ -315,15 +315,14 @@ internal static class LayoutEngine
 
             // Page 1 has its own header and footer text when the theme sets one ("" leaves it out); the body keeps
             // room for the taller of the two, so every page has the same body.
-            // A text with {h1}, {h2}, {page} or {pages} is laid out per page; the band reserves the lines of the text
-            // with the widest value of each.
+            // A text with {h1}, {h2}, {page} or {pages} is laid out per page. The band reserves the lines of the text
+            // with one-letter titles and the widest page numbers: a title that doesn't fit them is shortened, so the
+            // body's height doesn't depend on the length of a heading.
             _headerText = spec.Theme?.HeaderText;
             _footerText = spec.Theme?.FooterText;
             _firstHeaderText = spec.Theme?.FirstPageHeaderText ?? _headerText;
             _firstFooterText = spec.Theme?.FirstPageFooterText ?? _footerText;
-            var widest = new[] { _headerText, _footerText, _firstHeaderText, _firstFooterText }.Any(HasTokens)
-                ? WidestTokenValues(bandFont)
-                : (H1: string.Empty, H2: string.Empty, Page: WidestPageNumber, Pages: WidestPageNumber);
+            var widest = (H1: "x", H2: "x", Page: WidestPageNumber, Pages: WidestPageNumber);
             int Reserved(string? text) => Band(text is null ? null : Resolve(text, widest)).Count;
             _headerLines = Band(_headerText);
             _footerTextLines = Band(_footerText);
@@ -1873,17 +1872,10 @@ internal static class LayoutEngine
                 values.Page,
                 values.Pages);
 
-        // The widest heading of each level in the band font, and the widest page numbers: what the bands reserve.
-        private (string H1, string H2, int Page, int Pages) WidestTokenValues(IFontMetrics font)
-        {
-            // A character the band font can't show is rejected by validation; here it counts as half an em.
-            double Width(string text) => text.EnumerateRunes().Sum(rune => font.CanRender(rune.Value) ? font.GetAdvanceWidth(rune.Value) : 0.5);
-            string Widest(int level) => _headingTexts.Values.Where(heading => heading.Level == level).Select(heading => heading.Text)
-                .OrderByDescending(Width).ThenBy(text => text, StringComparer.Ordinal).FirstOrDefault() ?? string.Empty;
-            return (Widest(1), Widest(2), WidestPageNumber, WidestPageNumber);
-        }
-
-        // A band's lines on page index <paramref name="page"/>: its tokens resolved, cut to the lines it reserved.
+        /// <summary>
+        /// A band's lines on page index <paramref name="page"/>, its tokens resolved: a title too long for the lines
+        /// the band reserved is shortened, the longer of the two first, and ends in an ellipsis.
+        /// </summary>
         private IReadOnlyList<TextLine> BandLines(string? text, IReadOnlyList<TextLine> fixedLines, int page, int pageCount, int reserved, IFontMetrics font)
         {
             if (!HasTokens(text))
@@ -1891,9 +1883,33 @@ internal static class LayoutEngine
                 return fixedLines;
             }
 
-            var resolved = Resolve(text!, (HeadingOn(page, 1), HeadingOn(page, 2), page + 1, pageCount));
-            var lines = string.IsNullOrWhiteSpace(resolved) ? [] : TextLayouter.Layout(resolved, font, BandFontSize, _width, TextAlignment.Center);
-            return lines.Count <= reserved ? lines : lines.Take(reserved).ToArray();
+            var ellipsis = font.CanRender('\u2026') ? "\u2026" : "...";
+            var h1 = HeadingOn(page, 1);
+            var h2 = HeadingOn(page, 2);
+            var (shortH1, shortH2) = (h1, h2);
+            while (true)
+            {
+                var resolved = Resolve(text!, (Shortened(h1, shortH1), Shortened(h2, shortH2), page + 1, pageCount));
+                var lines = string.IsNullOrWhiteSpace(resolved) ? [] : TextLayouter.Layout(resolved, font, BandFontSize, _width, TextAlignment.Center);
+                if (lines.Count <= reserved || (shortH1.Length == 0 && shortH2.Length == 0))
+                {
+                    return lines.Count <= reserved ? lines : lines.Take(reserved).ToArray();
+                }
+
+                if (shortH1.Length >= shortH2.Length)
+                {
+                    shortH1 = DropLast(shortH1);
+                }
+                else
+                {
+                    shortH2 = DropLast(shortH2);
+                }
+            }
+
+            string Shortened(string full, string kept) => kept.Length == full.Length ? full : kept.TrimEnd() + ellipsis;
+
+            static string DropLast(string value) =>
+                value.Length >= 2 && char.IsLowSurrogate(value[^1]) && char.IsHighSurrogate(value[^2]) ? value[..^2] : value[..^1];
         }
 
         /// <summary>
