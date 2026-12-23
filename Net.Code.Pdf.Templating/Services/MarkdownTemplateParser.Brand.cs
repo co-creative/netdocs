@@ -360,6 +360,7 @@ internal static partial class MarkdownTemplateParser
             FirstPageHeaderText = template.FirstPageHeaderText ?? brand.FirstPageHeaderText,
             FirstPageFooterText = template.FirstPageFooterText ?? brand.FirstPageFooterText,
             PageNumberText = template.PageNumberText ?? brand.PageNumberText,
+            LineHeight = template.LineHeight ?? brand.LineHeight,
         };
 
     // The brand's families first, in its order, each style from the template when it sets one; then the template's own.
@@ -422,6 +423,7 @@ internal static partial class MarkdownTemplateParser
         Add("theme.firstPageHeaderText", theme?.FirstPageHeaderText);
         Add("theme.firstPageFooterText", theme?.FirstPageFooterText);
         Add("theme.pageNumberText", theme?.PageNumberText);
+        Add("theme.lineHeight", Format(theme?.LineHeight));
         foreach (var (element, _) in DocumentStyles.Elements)
         {
             foreach (var (property, value) in frontMatter.Styles.GetValueOrDefault(element)?.SetProperties() ?? [])

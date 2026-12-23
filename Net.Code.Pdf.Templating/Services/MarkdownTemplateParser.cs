@@ -22,7 +22,7 @@ internal static partial class MarkdownTemplateParser
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
         ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
-        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"],
+        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"],
         ["styles.table"] = ["header", "body"],
@@ -961,6 +961,11 @@ internal static partial class MarkdownTemplateParser
                 theme.FontSize = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
                 return;
 
+            case "theme.lineheight":
+                theme ??= new ThemeDraft();
+                theme.LineHeight = ParseLineHeight(rawValue, lineNumber, templateName, "theme.lineHeight");
+                return;
+
             case "theme.accentcolor":
                 theme ??= new ThemeDraft();
                 theme.AccentColor = ParseYamlScalar(rawValue);
@@ -1119,6 +1124,11 @@ internal static partial class MarkdownTemplateParser
             "alignment" => new DocumentStyleSpec { Alignment = ParseYamlScalar(rawValue) },
             "spaceBefore" => new DocumentStyleSpec { SpaceBeforeCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
             "spaceAfter" => new DocumentStyleSpec { SpaceAfterCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
+            "lineHeight" => new DocumentStyleSpec { LineHeight = ParseLineHeight(rawValue, lineNumber, templateName, key) },
+            "firstLineIndent" => new DocumentStyleSpec { FirstLineIndentCm = ParseLength(rawValue, lineNumber, templateName, key) },
+            "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
+            "border" => new DocumentStyleSpec { Border = ParseQuoteBorder(rawValue, lineNumber, templateName, key) },
+            "borderColor" => new DocumentStyleSpec { BorderColor = ParseYamlScalar(rawValue) },
             _ => new DocumentStyleSpec { Background = ParseYamlScalar(rawValue) },
         };
         styles[element] = value.Over(styles.GetValueOrDefault(element));
@@ -1172,6 +1182,36 @@ internal static partial class MarkdownTemplateParser
         }
 
         return pairs;
+    }
+
+    /// <summary>The limits of a line height, as a multiple of the font size.</summary>
+    internal const double MinimumLineHeight = 1, MaximumLineHeight = 3;
+
+    private static double ParseLineHeight(string rawValue, int lineNumber, string? templateName, string keyName)
+    {
+        var value = ParseYamlDouble(rawValue, lineNumber, templateName, keyName);
+        return value is >= MinimumLineHeight and <= MaximumLineHeight
+            ? value
+            : throw CreateParseException(templateName, lineNumber,
+                $"{keyName} takes a multiple of the font size from 1 to 3 (such as 1.4), not '{ParseYamlScalar(rawValue)}'.");
+    }
+
+    // A length in cm that is zero or more.
+    private static double ParseLength(string rawValue, int lineNumber, string? templateName, string keyName)
+    {
+        var value = ParseYamlDouble(rawValue, lineNumber, templateName, keyName);
+        return value >= 0 ? value : throw CreateParseException(templateName, lineNumber, $"{keyName} can't be negative.");
+    }
+
+    /// <summary>The values of <c>styles.quote.border</c>.</summary>
+    internal static readonly string[] QuoteBorders = ["left", "box", "none"];
+
+    private static string ParseQuoteBorder(string rawValue, int lineNumber, string? templateName, string keyName)
+    {
+        var value = ParseYamlScalar(rawValue);
+        return QuoteBorders.FirstOrDefault(border => border.Equals(value, StringComparison.OrdinalIgnoreCase))
+            ?? throw CreateParseException(templateName, lineNumber,
+                $"{keyName} takes {string.Join(", ", QuoteBorders)}, not '{value}'." + NameSuggestion.DidYouMean(value, QuoteBorders));
     }
 
     private static double ParseYamlDouble(string rawValue, int lineNumber, string? templateName, string keyName)
@@ -1334,6 +1374,8 @@ internal static partial class MarkdownTemplateParser
 
         public string? PageNumberText { get; set; }
 
+        public double? LineHeight { get; set; }
+
         public DocumentThemeSpec ToSpec()
         {
             return new DocumentThemeSpec
@@ -1347,7 +1389,8 @@ internal static partial class MarkdownTemplateParser
                 FooterText = FooterText,
                 FirstPageHeaderText = FirstPageHeaderText,
                 FirstPageFooterText = FirstPageFooterText,
-                PageNumberText = PageNumberText
+                PageNumberText = PageNumberText,
+                LineHeight = LineHeight,
             };
         }
     }

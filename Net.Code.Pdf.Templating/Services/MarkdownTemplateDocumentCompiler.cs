@@ -329,6 +329,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownImageNode imageNode:
                     ValidatePlaceholders(imageNode.Path, imageNode.LineNumber);
                     ValidatePlaceholders(imageNode.Alt, imageNode.LineNumber);
+                    ValidatePlaceholders(imageNode.Caption, imageNode.LineNumber);
                     break;
                 case MarkdownThematicBreakNode:
                     break;
@@ -698,6 +699,22 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         Containers = containers
                     });
                     blockLines.Add(imageNode.LineNumber);
+
+                    // The title prints as the image's caption, a paragraph in the caption style kept with the image.
+                    if (imageNode.Caption.Length != 0)
+                    {
+                        var caption = Interpolate(imageNode.Caption, context, imageNode.LineNumber);
+                        blocks.Add(new DocumentBlockSpec
+                        {
+                            Type = DocumentBlockTypes.Paragraph,
+                            Text = caption,
+                            Spans = [new DocumentSpanSpec { Text = caption }],
+                            Caption = true,
+                            Containers = containers
+                        });
+                        blockLines.Add(imageNode.LineNumber);
+                    }
+
                     break;
                 }
             case MarkdownCodeNode codeNode:

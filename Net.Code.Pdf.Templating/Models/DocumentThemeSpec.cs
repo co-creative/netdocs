@@ -31,4 +31,7 @@ internal sealed class DocumentThemeSpec
     /// means <c>"{page} / {pages}"</c> and an empty text leaves the page number out.
     /// </summary>
     public string? PageNumberText { get; init; }
+
+    /// <summary>The line height of text as a multiple of the font size; null for the font's own line spacing.</summary>
+    public double? LineHeight { get; init; }
 }

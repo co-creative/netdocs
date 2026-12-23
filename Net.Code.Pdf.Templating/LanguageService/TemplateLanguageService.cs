@@ -395,6 +395,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".fontname", StringComparison.Ordinal) =>
                 [.. DeclaredFontFamilies(template), .. StandardFonts],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".alignment", StringComparison.Ordinal) => Alignments,
+            "styles.quote.border" => MarkdownTemplateParser.QuoteBorders,
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && (key.EndsWith(".bold", StringComparison.Ordinal) || key.EndsWith(".italic", StringComparison.Ordinal)) => Booleans,
             _ => [],
         };

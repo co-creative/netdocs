@@ -43,6 +43,9 @@ internal sealed class DocumentBlockSpec
     /// <summary>An image's alternative text (bound); empty or <see langword="null"/> for a decorative image.</summary>
     public string? AltText { get; init; }
 
+    /// <summary>Whether a paragraph is an image's caption (from the image's title), set in the <c>caption</c> style.</summary>
+    public bool Caption { get; init; }
+
     public double? WidthCm { get; init; }
 
     public double? HeightCm { get; init; }

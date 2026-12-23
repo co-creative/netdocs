@@ -46,7 +46,7 @@ internal static partial class DocumentTemplateSpecValidator
                 errors.Add($"{key}.fontSize must be greater than zero.");
             }
 
-            foreach (var (value, property) in new[] { (style.Color, "color"), (style.Background, "background") })
+            foreach (var (value, property) in new[] { (style.Color, "color"), (style.Background, "background"), (style.BorderColor, "borderColor") })
             {
                 if (value is not null && !HexColorPattern().IsMatch(value))
                 {

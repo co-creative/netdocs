@@ -378,10 +378,10 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(top).Contains(completion => completion is { Label: "data", Kind: CompletionKind.Key, Insert: "data:" });
         await Assert.That(top).Contains(completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
-        await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
-        await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    header:\n      |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "background"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  heading:\n    alignment: |^|")).IsEquivalentTo(["left", "center", "right", "justify"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  quote:\n    italic: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);

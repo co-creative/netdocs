@@ -91,21 +91,27 @@ internal static class TextLayouter
             .ToArray();
     }
 
-    /// <summary>Lays out styled spans; <paramref name="fonts"/> gives the metrics of each face.</summary>
+    /// <summary>
+    /// Lays out styled spans; <paramref name="fonts"/> gives the metrics of each face. The first line is
+    /// <paramref name="firstLineIndent"/> narrower and its segments start that far in (a book paragraph's indent).
+    /// </summary>
     public static IReadOnlyList<TextLine> Layout(
         IReadOnlyList<StyledText> spans,
         Func<FontStyle, IFontMetrics> fonts,
         double fontSize,
         double width,
-        TextAlignment alignment)
+        TextAlignment alignment,
+        double firstLineIndent = 0)
     {
         ArgumentNullException.ThrowIfNull(spans);
         ArgumentNullException.ThrowIfNull(fonts);
 
         var measure = new Measure(fonts, fontSize);
         var lines = new List<TextLine>();
+        var indent = Math.Clamp(firstLineIndent, 0, width / 2);
         foreach (var explicitLine in SplitExplicitLines(spans))
         {
+            var first = lines.Count == 0 && indent > 0;
             var words = SplitWords(explicitLine);
             if (words.Count == 0)
             {
@@ -114,11 +120,17 @@ internal static class TextLayouter
             }
 
             var broken = new Dictionary<int, string?>();
-            var brokenLines = BreakIntoLines(words, measure, width, broken);
+            var brokenLines = BreakIntoLines(words, measure, width, broken, first ? indent : 0);
             for (var i = 0; i < brokenLines.Count; i++)
             {
                 var isLast = i == brokenLines.Count - 1;
-                var line = Align(brokenLines[i], measure, width, alignment, isLast);
+                var shift = first && i == 0 ? indent : 0;
+                var line = Align(brokenLines[i], measure, width - shift, alignment, isLast);
+                if (shift > 0)
+                {
+                    line = line with { Segments = line.Segments.Select(segment => segment with { Offset = segment.Offset + shift }).ToArray() };
+                }
+
                 if (broken.TryGetValue(i, out var path))
                 {
                     line = line with { Overflow = true, OverflowPath = path };
@@ -254,7 +266,7 @@ internal static class TextLayouter
     }
 
     // The lines, and the indexes of those that end in a word broken because it didn't fit, with the word's data path.
-    private static List<List<Word>> BreakIntoLines(List<Word> words, Measure measure, double width, Dictionary<int, string?> broken)
+    private static List<List<Word>> BreakIntoLines(List<Word> words, Measure measure, double fullWidth, Dictionary<int, string?> broken, double firstLineIndent = 0)
     {
         var lines = new List<List<Word>>();
         var current = new List<Word>();
@@ -265,6 +277,8 @@ internal static class TextLayouter
             var rest = word;
             while (true)
             {
+                // The first line is narrower by the indent.
+                var width = lines.Count == 0 ? fullWidth - firstLineIndent : fullWidth;
                 var visible = rest.Visible();
                 var restWidth = measure.Width(visible.Pieces);
                 var leading = current.Count != 0 ? measure.GapWidth(current[^1]) : 0;

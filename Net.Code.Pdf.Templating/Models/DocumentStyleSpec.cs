@@ -25,8 +25,23 @@ internal sealed class DocumentStyleSpec
 
     public double? SpaceAfterCm { get; init; }
 
-    /// <summary>The fill of a table's header row, <c>#RRGGBB</c>.</summary>
+    /// <summary>The fill of a table's header row or of a block quote, <c>#RRGGBB</c>.</summary>
     public string? Background { get; init; }
+
+    /// <summary>The line height as a multiple of the font size (1 to 3); null for the font's own line spacing.</summary>
+    public double? LineHeight { get; init; }
+
+    /// <summary>The indent of a paragraph's first line after another paragraph (cm).</summary>
+    public double? FirstLineIndentCm { get; init; }
+
+    /// <summary>A block quote's border: <c>left</c> (the rule), <c>box</c> or <c>none</c>.</summary>
+    public string? Border { get; init; }
+
+    /// <summary>The colour of a block quote's rule or frame, <c>#RRGGBB</c>; null for the accent colour.</summary>
+    public string? BorderColor { get; init; }
+
+    /// <summary>The space between a block quote's box and its text (cm).</summary>
+    public double? PaddingCm { get; init; }
 
     /// <summary>This style on top of <paramref name="below"/>: what this one sets wins, the rest comes from below.</summary>
     public DocumentStyleSpec Over(DocumentStyleSpec? below) => below is null ? this : new DocumentStyleSpec
@@ -40,6 +55,11 @@ internal sealed class DocumentStyleSpec
         SpaceBeforeCm = SpaceBeforeCm ?? below.SpaceBeforeCm,
         SpaceAfterCm = SpaceAfterCm ?? below.SpaceAfterCm,
         Background = Background ?? below.Background,
+        LineHeight = LineHeight ?? below.LineHeight,
+        FirstLineIndentCm = FirstLineIndentCm ?? below.FirstLineIndentCm,
+        Border = Border ?? below.Border,
+        BorderColor = BorderColor ?? below.BorderColor,
+        PaddingCm = PaddingCm ?? below.PaddingCm,
     };
 
     /// <summary>The properties that are set, by their front matter names, in a fixed order.</summary>
@@ -55,6 +75,11 @@ internal sealed class DocumentStyleSpec
             ("spaceBefore", SpaceBeforeCm),
             ("spaceAfter", SpaceAfterCm),
             ("background", Background),
+            ("lineHeight", LineHeight),
+            ("firstLineIndent", FirstLineIndentCm),
+            ("border", Border),
+            ("borderColor", BorderColor),
+            ("padding", PaddingCm),
         }
         .Where(entry => entry.Value is not null)
         .Select(entry => (entry.Property, entry.Value!));
@@ -63,7 +88,7 @@ internal sealed class DocumentStyleSpec
 /// <summary>The elements of the <c>styles</c> section and the properties each one takes.</summary>
 internal static class DocumentStyles
 {
-    private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter"];
+    private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight"];
 
     /// <summary>The elements in the order the docs list them, with their properties.</summary>
     public static IReadOnlyList<(string Element, string[] Properties)> Elements { get; } =
@@ -74,9 +99,10 @@ internal static class DocumentStyles
         ("h3", Text),
         ("h4", Text),
         ("h5", Text),
-        ("paragraph", Text),
+        ("paragraph", [.. Text, "firstLineIndent"]),
         ("list", Text),
-        ("quote", Text),
+        ("quote", [.. Text, "background", "border", "borderColor", "padding"]),
+        ("caption", Text),
         ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter"]),
         ("table.header", ["fontName", "fontSize", "bold", "italic", "color", "background"]),
         ("table.body", ["fontName", "fontSize", "bold", "italic", "color"]),

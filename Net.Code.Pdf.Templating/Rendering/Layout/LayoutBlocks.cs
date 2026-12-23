@@ -55,6 +55,9 @@ internal abstract record LayoutBlock(int Index)
     /// <summary>How far the containers indent the block (points).</summary>
     public double Indent => Containers.Sum(container => container.Indent);
 
+    /// <summary>How far the containers keep the block from the right edge (points): a boxed quote's padding.</summary>
+    public double RightIndent => Containers.Sum(container => container.RightIndent);
+
     /// <summary>
     /// Extra space before the block (points), from blank lines in the template: left out at the top of a page, and
     /// ignored by positioned blocks.
@@ -63,6 +66,9 @@ internal abstract record LayoutBlock(int Index)
 
     /// <summary>The template line the block comes from (0 when unknown).</summary>
     public int Line { get; init; }
+
+    /// <summary>Space after the block where boxed quotes end, for a block without a space after of its own (points).</summary>
+    public double SpaceAfterQuote { get; init; }
 }
 
 /// <summary>
@@ -88,7 +94,24 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
 
     /// <summary>The marker's colour (the list style's); null for the text colour.</summary>
     public RgbColor? MarkerColor { get; init; }
+
+    /// <summary>The space kept from the right edge (points): a boxed quote's padding.</summary>
+    public double RightIndent { get; init; }
+
+    /// <summary>A block quote's box (<c>styles.quote</c> background, border, padding); null for the plain left rule.</summary>
+    public QuoteBox? Box { get; init; }
 }
+
+/// <summary>A block quote's border: the left rule, a frame on four sides, or none.</summary>
+internal enum QuoteBorder
+{
+    Left,
+    Box,
+    None
+}
+
+/// <summary>How a block quote is drawn when its style sets a background, border or padding (points).</summary>
+internal sealed record QuoteBox(RgbColor? Background, QuoteBorder Border, RgbColor? BorderColor, double Padding);
 
 /// <summary>
 /// A heading or a paragraph: styled spans whose faces already include the block's own bold and italic
@@ -119,6 +142,12 @@ internal sealed record TextBlock(
 
     /// <summary>The frame's padding, or 0.</summary>
     public double FramePadding => Frame?.Padding ?? 0;
+
+    /// <summary>The line height as a multiple of the font size; null for the fonts' own line spacing.</summary>
+    public double? LineHeight { get; init; }
+
+    /// <summary>The indent of the first line (points): set on a paragraph that follows another paragraph.</summary>
+    public double FirstLineIndent { get; init; }
 }
 
 /// <summary>A table column; the header cell's spans already carry the header row's bold face.</summary>
@@ -168,6 +197,9 @@ internal sealed record ImageBlock(
     /// <summary>The data paths the image path was bound from.</summary>
     public IReadOnlyList<string> DataPaths { get; init; } = [];
 
+    /// <summary>Whether the next block is the image's caption, which must start on the same page.</summary>
+    public bool KeepWithCaption { get; init; }
+
     /// <summary>The alternative text; empty or <see langword="null"/> for a decorative image.</summary>
     public string? Alt { get; init; }
 }
@@ -179,6 +211,9 @@ internal sealed record TocBlock(int Index, IReadOnlyList<DocumentTocEntrySpec> E
 {
     /// <summary>The text colour (the paragraph style's); null for the theme's text colour.</summary>
     public RgbColor? Color { get; init; }
+
+    /// <summary>The line height as a multiple of the font size (the paragraph style's); null for the font's own.</summary>
+    public double? LineHeight { get; init; }
 }
 
 internal sealed record SpacerBlock(int Index, double Height) : LayoutBlock(Index);
@@ -225,19 +260,21 @@ internal static class LayoutBlockMapper
         IReadOnlyList<DocumentBlockSpec> blocks,
         double baseFontSize,
         IFontMetrics markerFont,
-        IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null)
+        IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null,
+        double? lineHeight = null)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(markerFont);
         styles ??= new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
         var marker = ElementStyles.ListMarker(baseFontSize, styles);
+        var quote = MapQuoteBox(styles.GetValueOrDefault("quote"));
 
         var containers = new Dictionary<DocumentContainerSpec, LayoutContainer>(ReferenceEqualityComparer.Instance);
         var columns = new Dictionary<DocumentListSpec, double>(ReferenceEqualityComparer.Instance);
         var result = new List<LayoutBlock>(blocks.Count);
         for (var index = 0; index < blocks.Count; index++)
         {
-            var block = Map(blocks[index], index, baseFontSize, styles) with { Line = blocks[index].Line };
+            var block = Map(blocks[index], index, baseFontSize, styles, lineHeight) with { Line = blocks[index].Line };
             if (blocks[index].ExtraLinesBefore > 0)
             {
                 block = block with { SpaceBefore = block.SpaceBefore + (blocks[index].ExtraLinesBefore * markerFont.LineHeight(baseFontSize)) };
@@ -247,15 +284,98 @@ internal static class LayoutBlockMapper
             {
                 block = block with
                 {
-                    Containers = path.Select(container => MapContainer(container, containers, columns, marker, markerFont)).ToArray()
+                    Containers = path.Select(container => MapContainer(container, containers, columns, marker, markerFont, quote)).ToArray()
                 };
+            }
+
+            if (block is ImageBlock { Position: null } image && index + 1 < blocks.Count && blocks[index + 1].Caption)
+            {
+                block = image with { KeepWithCaption = true };
+            }
+
+            if (block is TextBlock text && FollowsParagraph(blocks, index))
+            {
+                var indent = Points(ElementStyles.Paragraph(blocks[index].Containers, baseFontSize, styles).FirstLineIndentCm);
+                block = text with { FirstLineIndent = indent };
             }
 
             result.Add(block);
         }
 
         ApplyListSpacing(blocks, result);
+        ApplyQuotePadding(blocks, result);
         return result;
+    }
+
+    // A quote style that sets any of background, border, borderColor or padding draws a box; otherwise the rule.
+    private static QuoteBox? MapQuoteBox(DocumentStyleSpec? quote)
+    {
+        if (quote is null || (quote.Background is null && quote.Border is null && quote.BorderColor is null && quote.PaddingCm is null))
+        {
+            return null;
+        }
+
+        var border = quote.Border?.ToLowerInvariant() switch
+        {
+            "box" => QuoteBorder.Box,
+            "none" => QuoteBorder.None,
+            _ => QuoteBorder.Left,
+        };
+        return new QuoteBox(ParseColor(quote.Background), border, ParseColor(quote.BorderColor), Points(quote.PaddingCm));
+    }
+
+    /// <summary>
+    /// A boxed quote's padding above its first block and below its last: added to their space, so the box reaches
+    /// that far beyond the text.
+    /// </summary>
+    private static void ApplyQuotePadding(IReadOnlyList<DocumentBlockSpec> specs, List<LayoutBlock> blocks)
+    {
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            var previous = index > 0 ? specs[index - 1].Containers ?? [] : [];
+            var next = index + 1 < specs.Count ? specs[index + 1].Containers ?? [] : [];
+            var before = 0d;
+            var after = 0d;
+            for (var level = 0; level < blocks[index].Containers.Count; level++)
+            {
+                if (blocks[index].Containers[level] is not { Kind: DocumentContainerKind.Quote, Box.Padding: > 0 } quote)
+                {
+                    continue;
+                }
+
+                var spec = specs[index].Containers![level];
+                before += previous.Contains(spec) ? 0 : quote.Box.Padding;
+                after += next.Contains(spec) ? 0 : quote.Box.Padding;
+            }
+
+            blocks[index] = blocks[index] with { SpaceBefore = blocks[index].SpaceBefore + before };
+            blocks[index] = (blocks[index], after) switch
+            {
+                (_, 0) => blocks[index],
+                (TextBlock text, _) => text with { SpaceAfter = text.SpaceAfter + after },
+                (EmptyItemBlock empty, _) => empty with { SpaceAfter = empty.SpaceAfter + after },
+                (CodeBlock code, _) => code with { SpaceAfter = code.SpaceAfter + after },
+                _ => blocks[index] with { SpaceAfterQuote = after },
+            };
+        }
+    }
+
+    // A flow paragraph directly after another flow paragraph in the same containers: a book indents its first line.
+    // After a heading, list, quote, image, table, code block, divider, directive or the start, it isn't.
+    private static bool FollowsParagraph(IReadOnlyList<DocumentBlockSpec> blocks, int index)
+    {
+        static bool IsFlowParagraph(DocumentBlockSpec block) =>
+            block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase) && !block.Caption &&
+            block.LeftCm is null && block.TopCm is null && block.Border != true && block.PaddingCm is null;
+
+        if (index == 0 || !IsFlowParagraph(blocks[index]) || !IsFlowParagraph(blocks[index - 1]))
+        {
+            return false;
+        }
+
+        var path = blocks[index].Containers ?? [];
+        var previous = blocks[index - 1].Containers ?? [];
+        return path.Count == previous.Count && path.Zip(previous).All(pair => ReferenceEquals(pair.First, pair.Second));
     }
 
     private static LayoutContainer MapContainer(
@@ -263,7 +383,8 @@ internal static class LayoutBlockMapper
         Dictionary<DocumentContainerSpec, LayoutContainer> containers,
         Dictionary<DocumentListSpec, double> columns,
         DocumentStyleSpec marker,
-        IFontMetrics markerFont)
+        IFontMetrics markerFont,
+        QuoteBox? quote)
     {
         var fontSize = marker.FontSize!.Value;
         if (containers.TryGetValue(container, out var mapped))
@@ -273,7 +394,14 @@ internal static class LayoutBlockMapper
 
         if (container.Kind == DocumentContainerKind.Quote)
         {
-            mapped = new LayoutContainer(DocumentContainerKind.Quote, QuoteIndent);
+            // A boxed quote with padding: the text starts that far inside the box (and the rule), and keeps it on the right.
+            mapped = quote is { Padding: > 0 } box
+                ? new LayoutContainer(DocumentContainerKind.Quote, box.Padding + (box.Border == QuoteBorder.Left ? LayoutEngine.QuoteRuleWidth : 0))
+                {
+                    RightIndent = box.Padding,
+                    Box = box,
+                }
+                : new LayoutContainer(DocumentContainerKind.Quote, QuoteIndent) { Box = quote };
         }
         else
         {
@@ -353,7 +481,7 @@ internal static class LayoutBlockMapper
     private static double Points(double? cm) => (cm ?? 0) * PointsPerCentimeter;
 
     // A heading or paragraph: its element style, with the directive's own attributes (on the block) over it.
-    private static TextBlock MapText(DocumentBlockSpec block, int index, DocumentStyleSpec element, bool heading)
+    private static TextBlock MapText(DocumentBlockSpec block, int index, DocumentStyleSpec element, bool heading, double? lineHeight)
     {
         var style = new TextStyle(
             block.FontSize ?? element.FontSize!.Value,
@@ -374,19 +502,28 @@ internal static class LayoutBlockMapper
             Frame = heading ? null : MapFlowFrame(block),
             Color = ParseColor(element.Color),
             SpaceBefore = Points(element.SpaceBeforeCm),
+            LineHeight = element.LineHeight ?? lineHeight,
         };
     }
 
-    private static LayoutBlock Map(DocumentBlockSpec block, int index, double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles)
+    private static LayoutBlock Map(
+        DocumentBlockSpec block,
+        int index,
+        double baseFontSize,
+        IReadOnlyDictionary<string, DocumentStyleSpec> styles,
+        double? lineHeight)
     {
         if (Is(block, DocumentBlockTypes.Heading))
         {
-            return MapText(block, index, ElementStyles.Heading(block.Level ?? 1, baseFontSize, styles), heading: true);
+            return MapText(block, index, ElementStyles.Heading(block.Level ?? 1, baseFontSize, styles), heading: true, lineHeight);
         }
 
         if (Is(block, DocumentBlockTypes.Paragraph))
         {
-            return MapText(block, index, ElementStyles.Paragraph(block.Containers, baseFontSize, styles), heading: false);
+            var element = block.Caption
+                ? ElementStyles.Caption(block.Containers, baseFontSize, styles)
+                : ElementStyles.Paragraph(block.Containers, baseFontSize, styles);
+            return MapText(block, index, element, heading: false, lineHeight);
         }
 
         if (Is(block, DocumentBlockTypes.Table))
@@ -480,6 +617,7 @@ internal static class LayoutBlockMapper
                 Points(paragraph.SpaceAfterCm))
             {
                 Color = ParseColor(paragraph.Color),
+                LineHeight = paragraph.LineHeight ?? lineHeight,
             };
         }
 

@@ -46,6 +46,30 @@ internal static class ElementStyles
         return style;
     }
 
+    /// <summary>The size of a caption relative to its paragraph style.</summary>
+    public const double CaptionScale = 0.85;
+
+    private const double CaptionSpaceAfterCm = 0.25;
+
+    /// <summary>
+    /// An image's caption: <c>caption</c> over the built-in caption look (0.85 times the paragraph size, no indent)
+    /// over the paragraph style of its place.
+    /// </summary>
+    public static DocumentStyleSpec Caption(
+        IReadOnlyList<DocumentContainerSpec>? containers,
+        double baseFontSize,
+        IReadOnlyDictionary<string, DocumentStyleSpec> styles)
+    {
+        var paragraph = Paragraph(containers, baseFontSize, styles);
+        var builtIn = new DocumentStyleSpec
+        {
+            FontSize = paragraph.FontSize!.Value * CaptionScale,
+            SpaceBeforeCm = 0,
+            SpaceAfterCm = CaptionSpaceAfterCm,
+        };
+        return Of(styles, "caption").Over(builtIn.Over(paragraph));
+    }
+
     /// <summary>The style of a list's markers: the list's own, over the paragraph style.</summary>
     public static DocumentStyleSpec ListMarker(double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
         Of(styles, "list").Over(Of(styles, "paragraph").Over(BodyText(baseFontSize)));

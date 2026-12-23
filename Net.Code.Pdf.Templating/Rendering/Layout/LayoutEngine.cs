@@ -95,7 +95,7 @@ internal static class LayoutEngine
         ArgumentNullException.ThrowIfNull(resources);
 
         var state = new LayoutState(spec, resources);
-        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular), spec.Styles);
+        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular), spec.Styles, spec.Theme?.LineHeight);
         for (var index = 0; index < blocks.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -387,7 +387,7 @@ internal static class LayoutEngine
                     RepeatOnLaterPages(image, position);
                     break;
                 case ImageBlock image:
-                    AddFlowImage(image);
+                    AddFlowImage(image, image.KeepWithCaption && blocks[index + 1] is TextBlock caption ? CaptionStartHeight(caption) : 0);
                     break;
                 case DividerBlock divider:
                     AddDivider(divider);
@@ -409,6 +409,12 @@ internal static class LayoutEngine
                     break;
                 default:
                     throw new InvalidOperationException($"blocks[{block.Index}] has an unsupported block type.");
+            }
+
+            // A boxed quote's padding below a last block that has no space after of its own (an image, a table).
+            if (block.SpaceAfterQuote > 0)
+            {
+                _cursor = Math.Min(_bottom, _cursor + block.SpaceAfterQuote);
             }
         }
 
@@ -447,12 +453,12 @@ internal static class LayoutEngine
         {
             PlaceTocNumbers();
 
-            foreach (var rule in _quoteRules)
+            while (_quoteRules.Count > 0)
             {
+                var rule = _quoteRules[0];
+                _quoteRules.RemoveAt(0);
                 DrawQuoteRule(rule);
             }
-
-            _quoteRules.Clear();
 
             // The bands and the copies of repeated blocks are page furniture.
             _node = null;
@@ -701,7 +707,7 @@ internal static class LayoutEngine
         /// <summary>The left edge and width of a flow block inside its lists and quotes.</summary>
         private (double Left, double Width) FrameOf(LayoutBlock block)
         {
-            var indent = block.Indent;
+            var indent = block.Indent + block.RightIndent;
             if (indent <= 0)
             {
                 return (_left, _width);
@@ -714,7 +720,7 @@ internal static class LayoutEngine
                     $"than {MinimumContentWidth / Cm:0.##} cm of the {_width / Cm:0.##} cm body width for its content.");
             }
 
-            return (_left + indent, _width - indent);
+            return (_left + block.Indent, _width - indent);
         }
 
         /// <summary>
@@ -725,6 +731,7 @@ internal static class LayoutEngine
         private void Placed(LayoutBlock block, double top, double bottom, double baseline)
         {
             var left = _left;
+            var right = _left + _width;
             for (var level = 0; level < block.Containers.Count; level++)
             {
                 var container = block.Containers[level];
@@ -750,7 +757,12 @@ internal static class LayoutEngine
                     }
                     else
                     {
-                        var rule = new QuoteRule(container, page, left + (QuoteRuleWidth / 2), top, bottom);
+                        var rule = new QuoteRule(container, page, left + (QuoteRuleWidth / 2), top, bottom)
+                        {
+                            Left = left,
+                            Right = right,
+                            ItemIndex = _pages[page].Count,
+                        };
                         if (index >= 0)
                         {
                             DrawQuoteRule(_quoteRules[index]);
@@ -764,21 +776,62 @@ internal static class LayoutEngine
                 }
 
                 left += container.Indent;
+                right -= container.RightIndent;
             }
         }
 
         // Draws the rules of the block quotes that end before block, which isn't inside them.
         private void CloseQuoteRules(LayoutBlock block)
         {
-            foreach (var rule in _quoteRules.Where(rule => !block.Containers.Contains(rule.Container)).ToArray())
+            // Drawing a box moves the items of the quotes still open, so each rule is taken from the list as it is now.
+            while (_quoteRules.FindIndex(rule => !block.Containers.Contains(rule.Container)) is var index and >= 0)
             {
+                var rule = _quoteRules[index];
+                _quoteRules.RemoveAt(index);
                 DrawQuoteRule(rule);
-                _quoteRules.Remove(rule);
             }
         }
 
-        private void DrawQuoteRule(QuoteRule rule) =>
-            _pages[rule.Page].Add(new LineItem(rule.X, rule.Top, rule.X, rule.Bottom, QuoteRuleWidth, _accent));
+        private void DrawQuoteRule(QuoteRule rule)
+        {
+            if (rule.Container.Box is not { } box)
+            {
+                _pages[rule.Page].Add(new LineItem(rule.X, rule.Top, rule.X, rule.Bottom, QuoteRuleWidth, _accent));
+                return;
+            }
+
+            // A boxed quote: under its text (inserted where its first item on the page went), the padding around it.
+            var top = Math.Max(_top, rule.Top - box.Padding);
+            var bottom = Math.Min(_bottom, rule.Bottom + box.Padding);
+            var color = box.BorderColor ?? _accent;
+            var items = new List<LaidOutItem>();
+            if (box.Background is { } fill)
+            {
+                items.Add(new RectangleItem(rule.Left, top, rule.Right - rule.Left, bottom - top, fill, null, 0));
+            }
+
+            switch (box.Border)
+            {
+                case QuoteBorder.Left:
+                    items.Add(new LineItem(rule.X, top, rule.X, bottom, QuoteRuleWidth, color));
+                    break;
+                case QuoteBorder.Box:
+                    items.Add(new RectangleItem(rule.Left, top, rule.Right - rule.Left, bottom - top, null, color, QuoteRuleWidth / 2));
+                    break;
+            }
+
+            var page = _pages[rule.Page];
+            page.InsertRange(rule.ItemIndex, items);
+
+            // The quotes still open on this page put their box later: their items moved along.
+            for (var index = 0; index < _quoteRules.Count; index++)
+            {
+                if (_quoteRules[index] is var open && !ReferenceEquals(open, rule) && open.Page == rule.Page && open.ItemIndex >= rule.ItemIndex)
+                {
+                    _quoteRules[index] = open with { ItemIndex = open.ItemIndex + items.Count };
+                }
+            }
+        }
 
         // The baseline of a block's first line when it isn't text (an image, a divider, a table row).
         private double MarkerBaseline(double top) => top + (_resources.GetFont(FontStyle.Regular).Ascent * BaseFontSize);
@@ -987,7 +1040,7 @@ internal static class LayoutEngine
 
         private (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
         {
-            var lines = TextLayouter.Layout(block.Spans, _resources.GetFont, block.Style.FontSize, width, block.Alignment);
+            var lines = TextLayouter.Layout(block.Spans, _resources.GetFont, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent);
             return (lines, LineMetrics.Of(block, _resources));
         }
 
@@ -1118,7 +1171,7 @@ internal static class LayoutEngine
             var face = toc.Style.Face;
             var font = _resources.GetFont(face);
             var fontSize = toc.Style.FontSize;
-            var metrics = LineMetrics.Of([face], fontSize, _resources);
+            var metrics = LineMetrics.Of([face], fontSize, _resources).At(toc.LineHeight, fontSize);
             var numberColumn = font.MeasureWidth(WidestPageNumber.ToString(CultureInfo.InvariantCulture), fontSize) + TocNumberGap;
             var shallowest = toc.Entries.Min(entry => entry.Level);
             var color = toc.Color ?? _text;
@@ -1305,7 +1358,15 @@ internal static class LayoutEngine
             return (width, height);
         }
 
-        private void AddFlowImage(ImageBlock block)
+        // The room an image's caption needs below the image: the gap and the caption's first line.
+        private double CaptionStartHeight(TextBlock caption)
+        {
+            var (lines, metrics) = MeasureText(caption, FrameOf(caption).Width);
+            return lines.Count == 0 ? 0 : ImageSpaceAfter + caption.SpaceBefore + metrics.LineHeight;
+        }
+
+        // A flow image; <paramref name="keepWith"/> is the room its caption needs on the same page (0 without one).
+        private void AddFlowImage(ImageBlock block, double keepWith = 0)
         {
             var (width, height) = ResolveFlowImageSize(block, _frameWidth);
 
@@ -1316,7 +1377,9 @@ internal static class LayoutEngine
                     $"on a page ({ContentHeight / Cm:0.##} cm available).");
             }
 
-            if (!AtPageTop && _cursor + height > _bottom + Tolerance)
+            // With its caption when they fit on a page together.
+            var needed = height + keepWith <= ContentHeight + Tolerance ? height + keepWith : height;
+            if (!AtPageTop && _cursor + needed > _bottom + Tolerance)
             {
                 NewPage(PageBreakCause.Content);
             }
@@ -1656,7 +1719,15 @@ internal static class LayoutEngine
         private readonly record struct LineMetrics(double LineHeight, double Ascent)
         {
             public static LineMetrics Of(TextBlock block, ILayoutResources resources) =>
-                Of(block.Spans.Select(span => span.Style).Append(block.Style.Face), block.Style.FontSize, resources);
+                Of(block.Spans.Select(span => span.Style).Append(block.Style.Face), block.Style.FontSize, resources)
+                    .At(block.LineHeight, block.Style.FontSize);
+
+            /// <summary>
+            /// These metrics with a line height of <paramref name="factor"/> times the font size, the difference split
+            /// above and below the text (half-leading); unchanged without a factor.
+            /// </summary>
+            public LineMetrics At(double? factor, double fontSize) =>
+                factor is { } value ? new LineMetrics(value * fontSize, Ascent + (((value * fontSize) - LineHeight) / 2)) : this;
 
             public static LineMetrics Of(IEnumerable<FontStyle> faces, double fontSize, ILayoutResources resources)
             {
@@ -1667,7 +1738,17 @@ internal static class LayoutEngine
             }
         }
 
-        private sealed record QuoteRule(LayoutContainer Container, int Page, double X, double Top, double Bottom);
+        private sealed record QuoteRule(LayoutContainer Container, int Page, double X, double Top, double Bottom)
+        {
+            /// <summary>The left edge of the quote's box (points).</summary>
+            public double Left { get; init; }
+
+            /// <summary>The right edge of the quote's box (points).</summary>
+            public double Right { get; init; }
+
+            /// <summary>The index of the page's first item of the quote, where its box goes (under the text).</summary>
+            public int ItemIndex { get; init; }
+        }
 
         // The data path of the first placeholder text in lines, if any.
         private static string? FirstPath(IReadOnlyList<TextLine> lines) =>
