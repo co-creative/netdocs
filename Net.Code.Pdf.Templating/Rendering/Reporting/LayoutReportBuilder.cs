@@ -51,7 +51,8 @@ internal static class LayoutReportBuilder
     /// <summary>
     /// The text of runs in the order they were written: a run that continues the previous one on its baseline follows
     /// it directly, a run further along the same baseline after a space (unless the previous run ends with one, as the
-    /// words of a justified line do), and a run on another baseline after <c>\n</c>.
+    /// words of a justified line do), and a run on another line after <c>\n</c>. A raised run (a footnote reference)
+    /// has its own baseline but the line top of its line.
     /// </summary>
     internal static string JoinText(IReadOnlyList<TextRun> runs)
     {
@@ -61,7 +62,10 @@ internal static class LayoutReportBuilder
         {
             if (previous is not null)
             {
-                if (Math.Abs(run.Baseline - previous.Baseline) > Adjacent)
+                var sameLine = Math.Abs(run.Baseline - previous.Baseline) <= Adjacent ||
+                    (run.LineHeight > 0 && Math.Abs(run.LineTop - previous.LineTop) <= Adjacent &&
+                        Math.Abs(run.LineHeight - previous.LineHeight) <= Adjacent);
+                if (!sameLine)
                 {
                     text.Append('\n');
                 }

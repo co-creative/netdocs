@@ -87,8 +87,8 @@ public sealed class FontFormatTests
         using var fromWoff2 = PdfDocument.Open(Render("TestWeb-Regular.woff2", Text));
         using var fromTtf = PdfDocument.Open(Render("TestWeb-Regular.ttf", Text));
 
-        var woff2Letters = fromWoff2.GetPage(1).Letters.Select(letter => (letter.Value, Math.Round(letter.GlyphRectangle.Width, 3), Math.Round(letter.GlyphRectangle.Height, 3)));
-        var ttfLetters = fromTtf.GetPage(1).Letters.Select(letter => (letter.Value, Math.Round(letter.GlyphRectangle.Width, 3), Math.Round(letter.GlyphRectangle.Height, 3)));
+        var woff2Letters = fromWoff2.GetPage(1).Letters.Select(letter => (letter.Value, Math.Round(letter.BoundingBox.Width, 3), Math.Round(letter.BoundingBox.Height, 3)));
+        var ttfLetters = fromTtf.GetPage(1).Letters.Select(letter => (letter.Value, Math.Round(letter.BoundingBox.Width, 3), Math.Round(letter.BoundingBox.Height, 3)));
         await Assert.That(fromWoff2.GetPage(1).Text).Contains(Text, StringComparison.Ordinal);
         await Assert.That(woff2Letters).IsEquivalentTo(ttfLetters, CollectionOrdering.Matching);
     }

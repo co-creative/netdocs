@@ -1,4 +1,5 @@
 using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Abstractions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Actions;
 using UglyToad.PdfPig.Outline;
@@ -261,5 +262,21 @@ public sealed class BookOutputTests
         using var document = PdfDocument.Open(bytes);
 
         await Assert.That(document.GetPage(1).Text).Contains("Source: NBB.", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task LayoutReport_NamesTheTableOfContents()
+    {
+        var template = DocumentTemplate.Parse("# One\n\n:::toc\n:::\n\n## Two\n\nText[^a]\n\n[^a]: A note.\n");
+
+        var report = await template.LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+        var json = report.ToJson();
+
+        var toc = report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.TableOfContents);
+        var paragraph = report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.Paragraph);
+        await Assert.That(toc.Line).IsEqualTo(3);
+        await Assert.That(toc.Text).IsEqualTo("Two 1");
+        await Assert.That(paragraph.Text).IsEqualTo("Text1");
+        await Assert.That(json).Contains("\"kind\": \"tableOfContents\"", StringComparison.Ordinal);
     }
 }

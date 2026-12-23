@@ -89,7 +89,7 @@ band. A block that continues on the next page appears on both pages, each part w
 
 | Property | Meaning |
 | --- | --- |
-| `kind` | `heading`, `paragraph`, `listItem`, `quote`, `code`, `table`, `tableRow`, `image`, `divider`, `header` or `footer`. |
+| `kind` | `heading`, `paragraph`, `listItem`, `quote`, `code`, `table`, `tableRow`, `image`, `divider`, `header`, `footer` or `tableOfContents` (a [`:::toc`](template-format.md#table-of-contents); its text holds the entries). Footnotes are a `divider` and `listItem`s. |
 | `line` | The template line the block comes from, counted from the top of the file (front matter included), as in error messages; `null` for `header` and `footer`. |
 | `row` | Only on `tableRow`: the body row, counted from 0, or `null` for the header row. |
 | `box` | The block's part on this page: `x`, `y` (the top-left corner, from the top-left corner of the page, y downwards), `width` and `height`, in points. |

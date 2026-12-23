@@ -1145,7 +1145,8 @@ internal static class LayoutEngine
                     _cursor += metrics.LineHeight;
                 }
 
-                _tocNumbers.Add(new TocNumber(CurrentPage, entry.Id, _frameLeft + _frameWidth, lineTop, metrics, face, fontSize, color, _node, _origin));
+                var part = Part();
+                _tocNumbers.Add(new TocNumber(CurrentPage, entry.Id, _frameLeft + _frameWidth, lineTop, metrics, face, fontSize, color, _node, _origin, part, part?.Items.Count ?? 0));
                 _cursor += TocEntrySpace;
             }
 
@@ -1157,6 +1158,7 @@ internal static class LayoutEngine
         private void PlaceTocNumbers()
         {
             var pages = _anchors.ToDictionary(anchor => anchor.Id, anchor => anchor.Page, StringComparer.Ordinal);
+            var inserted = new Dictionary<PartBuilder, int>();
             foreach (var number in _tocNumbers)
             {
                 if (!pages.TryGetValue(number.Id, out var page))
@@ -1170,13 +1172,34 @@ internal static class LayoutEngine
                 _bandPage = number.Page;
                 _node = number.Node;
                 Begin(number.Origin);
-                Extend(x, number.Top, width, number.Metrics.LineHeight);
-                Emit(new TextRun(text, number.Face, number.FontSize, x, number.Top + number.Metrics.Ascent, width, number.Color)
+                if (number.Part is { } part)
                 {
-                    LineTop = number.Top,
-                    LineHeight = number.Metrics.LineHeight,
-                });
-                Emit(new LinkItem("#" + number.Id, x, number.Top, width, number.Metrics.LineHeight));
+                    // The number belongs to its entry's part of the report, after the entry's text.
+                    _part = part;
+                    inserted.TryGetValue(part, out var before);
+                    part.Extend(x, number.Top, width, number.Metrics.LineHeight);
+                    var at = number.ItemIndex + before;
+                    var count = part.Items.Count;
+                    Emit(new TextRun(text, number.Face, number.FontSize, x, number.Top + number.Metrics.Ascent, width, number.Color)
+                    {
+                        LineTop = number.Top,
+                        LineHeight = number.Metrics.LineHeight,
+                    });
+                    Emit(new LinkItem("#" + number.Id, x, number.Top, width, number.Metrics.LineHeight));
+                    var added = part.Items.GetRange(count, part.Items.Count - count);
+                    part.Items.RemoveRange(count, added.Count);
+                    part.Items.InsertRange(at, added);
+                    inserted[part] = before + added.Count;
+                }
+                else
+                {
+                    Emit(new TextRun(text, number.Face, number.FontSize, x, number.Top + number.Metrics.Ascent, width, number.Color)
+                    {
+                        LineTop = number.Top,
+                        LineHeight = number.Metrics.LineHeight,
+                    });
+                    Emit(new LinkItem("#" + number.Id, x, number.Top, width, number.Metrics.LineHeight));
+                }
             }
 
             _bandPage = null;
@@ -1193,7 +1216,9 @@ internal static class LayoutEngine
             double FontSize,
             RgbColor Color,
             StructureNode? Node,
-            Origin Origin);
+            Origin Origin,
+            PartBuilder? Part,
+            int ItemIndex);
 
         /// <summary>Ends the current page's part of a framed paragraph: its bottom padding, then its border.</summary>
         private void CloseFlowFramePart(TextBlock block, double partTop, double padding)

@@ -196,6 +196,7 @@ internal static class LayoutReportJson
         LayoutBlockKind.Divider => "divider",
         LayoutBlockKind.Header => "header",
         LayoutBlockKind.Footer => "footer",
+        LayoutBlockKind.TableOfContents => "tableOfContents",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 
