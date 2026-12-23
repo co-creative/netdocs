@@ -386,6 +386,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(Labels("---\nstyles:\n  heading:\n    alignment: |^|")).IsEquivalentTo(["left", "center", "right", "justify"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  quote:\n    italic: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  h1:\n    fontName: |^|")).Contains("Times");
+        await Assert.That(Labels("---\npage:\n  facingPages: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nconformance: |^|")).IsEquivalentTo(["none", "pdfa-2b", "pdfa-3b"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\naccessibility: |^|")).IsEquivalentTo(["none", "pdfua-1"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\ntagged: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
