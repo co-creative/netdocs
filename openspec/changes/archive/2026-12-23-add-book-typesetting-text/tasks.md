@@ -10,5 +10,5 @@
 ## 2. Verification
 
 - [x] 2.1 Tests, `tools/ci-extra.sh`, existing snapshots unchanged
-- [ ] 2.2 The hoe-economie-werkt book renders with the new keys (copy, read only)
-- [ ] 2.3 veraPDF: the book as PDF/UA-1 + PDF/A-2b with captions and boxes
+- [x] 2.2 The hoe-economie-werkt book renders with the new keys (copy, read only)
+- [x] 2.3 veraPDF: the book as PDF/UA-1 + PDF/A-2b with captions and boxes

@@ -3,7 +3,6 @@
 ## Purpose
 Lets applications generate PDFs in-process from a template and one record at a time, with assets from disk or
 memory and output to a stream or byte array.
-
 ## Requirements
 ### Requirement: Parse once, render many
 The library SHALL parse and validate a template once from a string, a file path or an embedded resource, and the
@@ -67,4 +66,12 @@ Every binding, validation or asset error SHALL state the template name, the line
 #### Scenario: Missing field
 - **WHEN** a record lacks a field the template uses
 - **THEN** the error message contains the template name, the line number and the field path
+
+### Requirement: Rendering without data
+`netpdf template render`, `check`, `snapshot` and `layout` SHALL accept a missing `--data`, and then render one empty
+record, as with the data `[{}]`.
+
+#### Scenario: A book
+- **WHEN** `netpdf template render --template book.md --output book.pdf` runs without `--data`
+- **THEN** it writes book.pdf from one empty record and exits with 0
 
