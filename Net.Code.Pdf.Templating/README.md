@@ -65,7 +65,7 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
   (`InMemoryAssetProvider`), from embedded resources (`EmbeddedResourceAssetProvider`, or
   `DocumentTemplate.FromResource`), or a `data:` URI PNG, JPEG or SVG in the record. SVG images are drawn as vectors (a static subset:
   paths, shapes, transforms, solid colours, opacity, linear and radial gradients).
-- Fonts: TrueType fonts declared in the template are embedded; output is the same on Windows, Linux, macOS and in
+- Fonts: fonts declared in the template (TrueType, OpenType/CFF, WOFF, WOFF2) are embedded; output is the same on Windows, Linux, macOS and in
   containers, as subsets with no limit on characters. Without a declared font, the PDF standard fonts are used
   (WinAnsi characters: Western European letters, `€`, curly quotes).
 - Archiving: PDF/A-2b and PDF/A-3b (`RenderSettings.Conformance` or `conformance: pdfa-3b`), file attachments with

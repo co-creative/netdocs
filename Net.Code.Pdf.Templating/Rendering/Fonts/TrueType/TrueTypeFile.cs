@@ -39,10 +39,12 @@ internal sealed class TrueTypeFile
         var file = new FontData(data, "table directory");
 
         var version = file.UInt32(0);
-        if (version is not (0x00010000 or 0x74727565))
+        if (version is not (0x00010000 or 0x74727565 or CffVersion))
         {
-            throw new InvalidDataException("The data is not a TrueType font (sfnt version 0x00010000 or 'true').");
+            throw new InvalidDataException("The data is not an OpenType font (sfnt version 0x00010000, 'true' or 'OTTO').");
         }
+
+        IsCff = version == CffVersion;
 
         int tableCount = file.UInt16(4);
         file.Slice(12, tableCount * 16L);
@@ -105,8 +107,17 @@ internal sealed class TrueTypeFile
         _hmtx = Record("hmtx");
         Table("hmtx").Slice(0, NumberOfHMetrics * 4L);
 
-        _glyf = Record("glyf");
-        _glyphOffsets = ReadGlyphOffsets(Table("loca"), _glyf.Length);
+        // CFF outlines are embedded whole, so only TrueType outlines are read.
+        if (IsCff)
+        {
+            IsCidKeyed = ReadIsCidKeyed(Table("CFF "));
+            _glyphOffsets = [];
+        }
+        else
+        {
+            _glyf = Record("glyf");
+            _glyphOffsets = ReadGlyphOffsets(Table("loca"), _glyf.Length);
+        }
         if (requireCharacterMap || _tables.ContainsKey("cmap"))
         {
             _cmap = CharacterMap.Read(Table("cmap"), NumGlyphs);
@@ -247,6 +258,102 @@ internal sealed class TrueTypeFile
         }
     }
 
+    private const uint CffVersion = 0x4F54544F; // 'OTTO'
+
+    /// <summary>Whether the outlines are CFF (an OpenType font with sfnt version 'OTTO'), not TrueType.</summary>
+    public bool IsCff { get; }
+
+    /// <summary>Whether the CFF outlines are CID-keyed (the Top DICT has <c>ROS</c>): their glyphs are named by CID.</summary>
+    public bool IsCidKeyed { get; }
+
+    // The Top DICT of a CFF table holds the ROS operator (12 30) in a CID-keyed font.
+    private static bool ReadIsCidKeyed(FontData cff)
+    {
+        long position = cff.Byte(2);
+        position = SkipIndex(cff, position);
+        int count = cff.UInt16(position);
+        if (count == 0)
+        {
+            throw new InvalidDataException("The 'CFF ' table has no Top DICT.");
+        }
+
+        int offSize = cff.Byte(position + 2);
+        var offsets = position + 3;
+        var dataStart = offsets + ((count + 1) * offSize) - 1;
+        var start = dataStart + ReadOffset(cff, offsets, offSize);
+        var end = dataStart + ReadOffset(cff, offsets + offSize, offSize);
+        for (var at = start; at < end;)
+        {
+            int b = cff.Byte(at);
+            if (b == 12)
+            {
+                if (cff.Byte(at + 1) == 30)
+                {
+                    return true;
+                }
+
+                at += 2;
+            }
+            else if (b <= 21)
+            {
+                at++;
+            }
+            else if (b == 28)
+            {
+                at += 3;
+            }
+            else if (b == 29)
+            {
+                at += 5;
+            }
+            else if (b == 30)
+            {
+                at++;
+                while (at < end && (cff.Byte(at) & 0x0F) != 0x0F && (cff.Byte(at) & 0xF0) != 0xF0)
+                {
+                    at++;
+                }
+
+                at++;
+            }
+            else
+            {
+                at += b <= 246 ? 1 : 2;
+            }
+        }
+
+        return false;
+    }
+
+    private static long SkipIndex(FontData cff, long position)
+    {
+        int count = cff.UInt16(position);
+        if (count == 0)
+        {
+            return position + 2;
+        }
+
+        int offSize = cff.Byte(position + 2);
+        var offsets = position + 3;
+        return offsets + ((count + 1) * offSize) - 1 + ReadOffset(cff, offsets + (count * offSize), offSize);
+    }
+
+    private static long ReadOffset(FontData cff, long position, int offSize)
+    {
+        if (offSize is < 1 or > 4)
+        {
+            throw new InvalidDataException($"The 'CFF ' table has an offset size of {offSize}.");
+        }
+
+        long value = 0;
+        for (var i = 0; i < offSize; i++)
+        {
+            value = (value << 8) | cff.Byte(position + i);
+        }
+
+        return value;
+    }
+
     /// <summary>The glyph for a Unicode code point, or 0 (.notdef) when the font has none.</summary>
     public ushort GetGlyphId(int codePoint) => _cmap?.Lookup(codePoint) ?? 0;
 
@@ -262,6 +369,11 @@ internal sealed class TrueTypeFile
     public ReadOnlySpan<byte> GetGlyph(int glyphId)
     {
         CheckGlyph(glyphId);
+        if (IsCff)
+        {
+            throw new InvalidOperationException("A CFF font has no TrueType outlines.");
+        }
+
         var start = _glyphOffsets[glyphId];
         var end = _glyphOffsets[glyphId + 1];
         return _data.AsSpan(_glyf.Offset + (int)start, (int)(end - start));

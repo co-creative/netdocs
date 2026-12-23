@@ -153,9 +153,9 @@ internal static partial class DocumentTemplateSpecValidator
             return;
         }
 
-        if (!Path.GetExtension(path).Equals(".ttf", StringComparison.OrdinalIgnoreCase))
+        if (!FontRegistry.IsFontFileName(path))
         {
-            errors.Add($"{label} must be a TrueType font file (.ttf): '{path}'.");
+            errors.Add($"{label} must be a font file ({FontRegistry.SupportedFontFiles}): '{path}'.");
         }
     }
 
@@ -291,7 +291,7 @@ internal static partial class DocumentTemplateSpecValidator
 
             errors.Add(
                 $"{label}{DataPathAt(spans, offset)} contains {FontMetricsExtensions.DescribeCodePoint(rune.Value)}, which the standard font " +
-                $"{family.Name} cannot write (standard fonts support the WinAnsi characters only); declare a TrueType " +
+                $"{family.Name} cannot write (standard fonts support the WinAnsi characters only); declare a " +
                 $"font in the fonts section and use it as {key}.");
             return;
         }

@@ -328,7 +328,7 @@ in JSON. The command returns 1 when a check fails or a case is invalid:
 ```text
 netpdf template check --template invoice.md --data one-invoice.json --cases
 case "unbroken customer.name", check "no layout problems": OVERFLOW: A word is broken because it doesn't fit the line (page 1, line 59, customer.name)
-case "CJK customer.name": invalid: Font Lato (Lato-Regular.ttf) has no glyph for '山' (U+5C71) in 'customer.name'; declare a TrueType font that has it in the fonts section and use it for this text. (in '/home/me/invoices/invoice.md' at line 59 for record 'CJK customer.name')
+case "CJK customer.name": invalid: Font Lato (Lato-Regular.ttf) has no glyph for '山' (U+5C71) in 'customer.name'; declare a font that has it in the fonts section and use it for this text. (in '/home/me/invoices/invoice.md' at line 59 for record 'CJK customer.name')
 case "many totals", check "fits one page": 6 pages, max 1 (page 2, line 69)
 70 case(s): 284 check(s) passed, 20 failed, 1 skipped, 9 case(s) invalid.
 ```

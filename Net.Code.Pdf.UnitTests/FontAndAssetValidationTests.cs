@@ -199,9 +199,10 @@ public sealed class FontAndAssetValidationTests
     }
 
     [Test]
-    [Arguments(new byte[] { 0x4F, 0x54, 0x54, 0x4F }, "CFF outlines")]
+    [Arguments(new byte[] { 0x4F, 0x54, 0x54, 0x4F }, "can't be read")]
     [Arguments(new byte[] { 0x74, 0x74, 0x63, 0x66 }, "collection")]
-    [Arguments(new byte[] { 0x77, 0x4F, 0x46, 0x46 }, "not a TrueType font")]
+    [Arguments(new byte[] { 0x77, 0x4F, 0x46, 0x46 }, "The web font is truncated or damaged.")]
+    [Arguments(new byte[] { 0x41, 0x42, 0x43, 0x44 }, "is not a font file (.ttf, .otf, .woff or .woff2)")]
     public async Task Validate_FontFileThatIsNotTrueType_Fails(byte[] header, string expected)
     {
         var fileSystem = SeededFileSystem();
@@ -224,7 +225,7 @@ public sealed class FontAndAssetValidationTests
             ---
             fonts:
               Brand:
-                regular: brand.otf
+                regular: brand.pfb
             theme:
               fontName: Brand
             ---
@@ -235,7 +236,7 @@ public sealed class FontAndAssetValidationTests
         var result = service.Validate(new TemplateValidationOptions(template, V("templates", "doc.md")));
 
         await Assert.That(result.IsValid).IsFalse();
-        await Assert.That(result.Errors).Contains(error => error.Contains("fonts.Brand.regular must be a TrueType font file (.ttf)", StringComparison.Ordinal));
+        await Assert.That(result.Errors).Contains(error => error.Contains("fonts.Brand.regular must be a font file (.ttf, .otf, .woff or .woff2)", StringComparison.Ordinal));
     }
 
     [Test]
@@ -296,7 +297,7 @@ public sealed class FontAndAssetValidationTests
         await Assert.That(error).Contains("theme.footerText contains '₹' (U+20B9)", StringComparison.Ordinal);
         await Assert.That(error).Contains("blocks[0].text ('name') contains 'Ł' (U+0141)", StringComparison.Ordinal);
         await Assert.That(error).Contains("WinAnsi characters only", StringComparison.Ordinal);
-        await Assert.That(error).Contains("declare a TrueType font", StringComparison.Ordinal);
+        await Assert.That(error).Contains("declare a font", StringComparison.Ordinal);
     }
 
     [Test]

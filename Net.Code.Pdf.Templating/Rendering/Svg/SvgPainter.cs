@@ -374,7 +374,8 @@ internal static class SvgPainter
             try
             {
                 // A font whose licence forbids subsetting is embedded whole, as in the PDF.
-                program = metrics.Font.AllowsSubsetting
+                // CFF outlines are embedded whole too, as in the PDF.
+                program = metrics.Font.AllowsSubsetting && !metrics.Font.IsCff
                     ? WebFontSubsetter.Subset(metrics.Font, codePoints, family)
                     : metrics.Font.Data.ToArray();
             }
@@ -383,8 +384,9 @@ internal static class SvgPainter
                 throw new InvalidOperationException($"Font {metrics.DisplayName} is not a readable TrueType font: {ex.Message}", ex);
             }
 
-            return "@font-face{font-family:\"" + family + "\";src:url(data:font/ttf;base64," + Convert.ToBase64String(program) +
-                ") format(\"truetype\")}\n";
+            var (mime, format) = metrics.Font.IsCff ? ("font/otf", "opentype") : ("font/ttf", "truetype");
+            return "@font-face{font-family:\"" + family + "\";src:url(data:" + mime + ";base64," + Convert.ToBase64String(program) +
+                ") format(\"" + format + "\")}\n";
         }
 
         // "np-" and 8 hex digits of the MD5 of the font's display name (family and file name): the same font gets the

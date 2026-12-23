@@ -904,12 +904,11 @@ public sealed partial class DocumentTemplate
 
         try
         {
-            var bytes = loader.ReadAll(path, label);
-            var error = FontRegistry.CheckTrueTypeSignature(bytes, $"{label} '{path}'")
-                ?? FontRegistry.CheckEmbeddingPermission(bytes, $"{label} '{path}'");
+            var (bytes, error) = FontRegistry.ReadFontFile(loader.ReadAll(path, label), $"{label} '{path}'");
+            error ??= FontRegistry.CheckEmbeddingPermission(bytes, $"{label} '{path}'");
             if (error is null)
             {
-                fonts[path] = bytes;
+                fonts[path] = bytes!;
             }
             else
             {

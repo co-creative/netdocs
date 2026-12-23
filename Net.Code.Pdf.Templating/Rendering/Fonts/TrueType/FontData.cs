@@ -15,6 +15,8 @@ internal readonly ref struct FontData(ReadOnlySpan<byte> bytes, string table)
 
     public ReadOnlySpan<byte> Bytes => _bytes;
 
+    public byte Byte(long offset) => Slice(offset, 1)[0];
+
     public ushort UInt16(long offset) => BinaryPrimitives.ReadUInt16BigEndian(Slice(offset, 2));
 
     public short Int16(long offset) => BinaryPrimitives.ReadInt16BigEndian(Slice(offset, 2));

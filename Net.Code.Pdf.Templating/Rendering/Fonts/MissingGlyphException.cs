@@ -14,5 +14,5 @@ internal sealed class MissingGlyphException(string font, int codePoint) : Invali
     public override string Message =>
         $"Font {font} has no glyph for {FontMetricsExtensions.DescribeCodePoint(codePoint)}" +
         (DataPath is null ? string.Empty : $" in '{DataPath}'") +
-        "; declare a TrueType font that has it in the fonts section and use it for this text.";
+        "; declare a font that has it in the fonts section and use it for this text.";
 }

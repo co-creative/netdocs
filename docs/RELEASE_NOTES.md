@@ -10,6 +10,9 @@
 - Footnotes: `text[^1]` with `[^1]: note`. A reference prints as a superscript number linked to its note; the notes
   print as a numbered list at `:::footnotes` (the notes referenced since the previous one) and at the end.
 - A table of contents: `:::toc levels=2` lists the headings after it with their page numbers, each entry linked.
+- Fonts as they are distributed: a declared font may be OpenType with CFF outlines (`.otf`, embedded whole), WOFF or
+  WOFF2 (unpacked when read; WOFF2 not in the browser playground), next to TrueType. Messages say "declare a font"
+  instead of "declare a TrueType font".
 
 ## 0.1.0-preview.7
 

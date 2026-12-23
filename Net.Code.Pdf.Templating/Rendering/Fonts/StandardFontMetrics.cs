@@ -40,7 +40,7 @@ internal sealed class StandardFontMetrics : IFontMetrics
         {
             throw new InvalidOperationException(
                 $"The standard font {DisplayName} cannot write {FontMetricsExtensions.DescribeCodePoint(codePoint)}; declare a " +
-                "TrueType font in the fonts section and use it as theme.fontName.");
+                "font in the fonts section and use it as theme.fontName.");
         }
 
         return width / Thousand;

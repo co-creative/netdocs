@@ -269,7 +269,7 @@ byte[] pdf = template.Render(record, new RenderSettings
 sRGB output intent and an XMP packet declaring the level, title and dates. A template selects a level with the front
 matter key `conformance: pdfa-3b`; `RenderSettings.Conformance` overrides it (`PdfConformance.None` turns it off).
 Validation fails before anything is laid out when the document can't conform: the PDF standard fonts are not
-embedded, so a conformant document needs a declared TrueType font as `theme.fontName` (the error names the standard
+embedded, so a conformant document needs a declared font as `theme.fontName` (the error names the standard
 font). The CLI option is `--conformance none|pdfa-2b|pdfa-3b`. PDF/A-1 and PDF/A level "a" are not supported; for
 tagged PDF and PDF/UA-1 see [Render settings](#render-settings).
 
@@ -424,7 +424,7 @@ with a `culture` then fails to parse. Turn invariant globalization off and insta
 before `%` in some cultures).
 
 Formatted values may contain `€`, `£`, accented month names and no-break spaces. The PDF standard fonts write the
-WinAnsi characters, which cover these; for other characters (`₹`, `zł`, non-Latin scripts) declare a TrueType font
+WinAnsi characters, which cover these; for other characters (`₹`, `zł`, non-Latin scripts) declare a font
 in the template.
 
 ## Blazor WebAssembly

@@ -447,7 +447,7 @@ public sealed class BlockRenderingTests
 
         var exception = Assert.ThrowsExactly<Net.Code.Pdf.Templating.DocumentTemplateException>(() => template.Render(new { }));
 
-        await Assert.That(exception.Message).Contains("Font Plain (plain.ttf) has no glyph for '\u2022' (U+2022); declare a TrueType font that has it", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("Font Plain (plain.ttf) has no glyph for '\u2022' (U+2022); declare a font that has it", StringComparison.Ordinal);
         await Assert.That(exception.Message).Contains("for record 1", StringComparison.Ordinal);
     }
 

@@ -91,6 +91,13 @@ internal sealed class PdfType0Font
         // A font whose licence forbids subsetting (OS/2 fsType 0x0100) is embedded whole, without a subset tag.
         ReadOnlyMemory<byte> program;
         string baseFont;
+        if (Font.IsCff)
+        {
+            // CFF outlines: the whole OpenType file, under a CIDFontType0 whose CIDs are the glyph ids.
+            WriteCff(writer, used);
+            return;
+        }
+
         if (Font.AllowsSubsetting)
         {
             var subset = TrueTypeSubsetter.Subset(Font, used);
@@ -120,6 +127,43 @@ internal sealed class PdfType0Font
             ["FontDescriptor"] = descriptor,
             ["W"] = Widths(used),
             ["CIDToGIDMap"] = PdfName.Of("Identity"),
+        });
+
+        writer.Write(Reference, new PdfDictionary
+        {
+            ["Type"] = PdfName.Of("Font"),
+            ["Subtype"] = PdfName.Of("Type0"),
+            ["BaseFont"] = PdfName.Of(baseFont),
+            ["Encoding"] = PdfName.Of("Identity-H"),
+            ["DescendantFonts"] = PdfArray.Of(descendant),
+            ["ToUnicode"] = toUnicode,
+        });
+    }
+
+    // An OpenType font with (name-keyed) CFF outlines: embedded whole as FontFile3 /OpenType (PDF 1.6), a CIDFontType0
+    // descendant with Identity-H, so a CID is a glyph id; widths and ToUnicode as for TrueType.
+    private void WriteCff(PdfWriter writer, ushort[] used)
+    {
+        var baseFont = PostScriptName(MaxNameLength);
+        var fontFile = writer.Add(new PdfStream(new PdfDictionary { ["Subtype"] = PdfName.Of("OpenType") }, Font.Data));
+        var descriptor = Descriptor(baseFont, fontFile);
+        descriptor.Remove("FontFile2");
+        descriptor["FontFile3"] = fontFile;
+        var descriptorReference = writer.Add(descriptor);
+        var toUnicode = writer.Add(new PdfStream(new PdfDictionary(), ToUnicode(used)));
+        var descendant = writer.Add(new PdfDictionary
+        {
+            ["Type"] = PdfName.Of("Font"),
+            ["Subtype"] = PdfName.Of("CIDFontType0"),
+            ["BaseFont"] = PdfName.Of(baseFont),
+            ["CIDSystemInfo"] = new PdfDictionary
+            {
+                ["Registry"] = PdfString.FromText("Adobe"),
+                ["Ordering"] = PdfString.FromText("Identity"),
+                ["Supplement"] = 0,
+            },
+            ["FontDescriptor"] = descriptorReference,
+            ["W"] = Widths(used),
         });
 
         writer.Write(Reference, new PdfDictionary

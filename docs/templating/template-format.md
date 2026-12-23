@@ -180,7 +180,7 @@ Supported keys:
 - `culture`: an IETF tag such as `nl-BE`, `fr-BE` or `en-GB` for the formatting filters (see
   [Formatting values](#formatting-values)); without it the invariant culture applies
 - `conformance`: `pdfa-2b` or `pdfa-3b` renders an archival PDF/A file, `none` (the default) a plain PDF; it needs a
-  declared TrueType font as `theme.fontName` (and as `theme.codeFontName` when the template has code spans, see
+  declared font as `theme.fontName` (and as `theme.codeFontName` when the template has code spans, see
   [Fonts](#fonts)) and RGB or grayscale JPEGs (a CMYK JPEG fails
   validation). The CLI's `--conformance` and the library's
   `RenderSettings.Conformance` override it. Attachments (PDF/A-3b) are added through the library, see
@@ -890,12 +890,12 @@ formats it in the template's culture:
   unknown and parsing fails.
 - Formatted values may contain non-ASCII characters (`€`, `£`, `é` in month names) and no-break spaces. A standard
   font writes the WinAnsi characters (see [Fonts](#fonts)), which cover most Western European formats; other
-  characters (for example `₹` or `zł`) need a declared TrueType font. With a standard font, no-break spaces are
+  characters (for example `₹` or `zł`) need a declared font. With a standard font, no-break spaces are
   written as plain spaces.
 
 ## Fonts
 
-A template declares the font families it uses, with TrueType files relative to the template (see [asset
+A template declares the font families it uses, with font files relative to the template (see [asset
 paths](#asset-paths) for files outside the template's folder). Declared fonts are embedded in the PDF, so the output
 is the same on Windows, Linux, macOS and in containers; fonts installed on the machine are never used.
 
@@ -915,13 +915,20 @@ theme:
 - `regular` is required; a missing `bold`, `italic` or `boldItalic` falls back to `regular`.
 - Code spans use `theme.codeFontName` (default `Courier`), a declared family or a standard font, in the bold or
   italic face of the text around them. Its characters are checked against that family.
-- Only TrueType outlines (`.ttf`) are supported, not OpenType/CFF (`.otf`) or collections (`.ttc`). Check that the
-  font's licence allows embedding. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
+- A font file is TrueType (`.ttf`), OpenType with CFF outlines (`.otf`), WOFF (`.woff`) or WOFF2 (`.woff2`), as
+  fonts come from Google Fonts or Fontsource; the file's content counts, not its extension. A WOFF or WOFF2 file is
+  unpacked when it is read, so it renders exactly as the font it was made from. Font collections (`.ttc`) and
+  CID-keyed OpenType fonts (some CJK `.otf` fonts) fail validation: use the `.ttf` version. Check that the font's
+  licence allows embedding.
+- WOFF2 needs a Brotli decoder, which .NET doesn't have in the browser: in the [playground](playground.md) a WOFF2
+  font fails validation, with a message to convert it to `.ttf`, `.otf` or `.woff`. The library and `netpdf` read it
+  everywhere else. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
   "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
   a font marked "no subsetting" is embedded whole.
 - There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
-  example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only the
-  glyphs the document uses (or whole, when the font forbids subsetting).
+  example `𝐀`, U+1D400) work when the font has them. Each TrueType face is embedded once, as a subset holding only
+  the glyphs the document uses (or whole, when the font forbids subsetting). A face with CFF outlines (`.otf`) is
+  embedded whole, which makes the file larger by the size of the font (Inter's regular face is about 300 KB).
 - Symbol fonts with only a Windows Symbol `cmap` (such as Wingdings) work: their characters are U+F020-U+F0FF,
   and as in other applications the plain codes U+0020-U+00FF select the same glyphs (`A` gives the font's
   U+F041 glyph).
@@ -932,7 +939,7 @@ theme:
   `ë`, `ç`, and `€`, `–`, `—`, curly quotes, `…`, `•`, `™`). Other characters (`Ł`, `₹`, Greek, Cyrillic, emoji)
   need a declared font, and validation names the field and character otherwise.
 - PDF/A (`conformance: pdfa-2b` or `pdfa-3b`) and PDF/UA (`accessibility: pdfua-1`) require every font to be
-  embedded, so a standard font fails validation with a conformance level or PDF/UA; declare a TrueType font.
+  embedded, so a standard font fails validation with a conformance level or PDF/UA; declare a font.
 
 The typography example declares Lato in four styles (SIL Open Font License, `example/fonts` in the repository).
 

@@ -145,27 +145,78 @@ internal static class FontRegistry
     public const int SignatureLength = 4;
 
     /// <summary>
-    /// Checks the sfnt version of a font file: TrueType outlines (0x00010000 or 'true') are accepted; returns an
-    /// error message otherwise.
+    /// Checks the sfnt version of a font file (after <see cref="WebFontDecoder"/>): TrueType outlines (0x00010000 or
+    /// 'true') and CFF outlines ('OTTO') are accepted; returns an error message otherwise.
     /// </summary>
     public static string? CheckTrueTypeSignature(ReadOnlySpan<byte> header, string label)
     {
-        if (header.StartsWith((ReadOnlySpan<byte>)[0x00, 0x01, 0x00, 0x00]) || header.StartsWith("true"u8))
+        if (header.StartsWith((ReadOnlySpan<byte>)[0x00, 0x01, 0x00, 0x00]) || header.StartsWith("true"u8) || header.StartsWith("OTTO"u8))
         {
             return null;
         }
 
-        if (header.StartsWith("OTTO"u8))
-        {
-            return $"{label} is an OpenType font with CFF outlines; only TrueType outlines (.ttf) are supported.";
-        }
-
         if (header.StartsWith("ttcf"u8))
         {
-            return $"{label} is a TrueType collection; declare a single TrueType font file (.ttf).";
+            return $"{label} is a font collection; declare a single font file ({SupportedFontFiles}).";
         }
 
-        return $"{label} is not a TrueType font file (.ttf).";
+        return $"{label} is not a font file ({SupportedFontFiles}).";
+    }
+
+    /// <summary>The font files a template can declare, for messages.</summary>
+    public const string SupportedFontFiles = ".ttf, .otf, .woff or .woff2";
+
+    private static readonly string[] FontFileExtensions = [".ttf", ".otf", ".woff", ".woff2"];
+
+    /// <summary>Whether a path names a font file a template can declare, by its extension.</summary>
+    public static bool IsFontFileName(string path) =>
+        FontFileExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The font file as the renderer reads it: a WOFF or WOFF2 file unpacked (<see cref="WebFontDecoder"/>), any
+    /// other file as it is. Returns an error message instead when it can't: a damaged web font, a WOFF2 font in the
+    /// browser, a CID-keyed CFF font.
+    /// </summary>
+    public static (byte[]? Font, string? Error) ReadFontFile(byte[] file, string label)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        if (WebFontDecoder.IsWoff2(file) && !WebFontDecoder.CanDecodeWoff2)
+        {
+            return (null, $"{label} is a WOFF2 font, which can't be read in the browser; convert it to .ttf, .otf or .woff.");
+        }
+
+        byte[] font;
+        try
+        {
+            font = WebFontDecoder.Decode(file);
+        }
+        catch (InvalidDataException ex)
+        {
+            return (null, $"{label} can't be read: {ex.Message}");
+        }
+
+        if (CheckTrueTypeSignature(font, label) is { } error)
+        {
+            return (null, error);
+        }
+
+        if (font.AsSpan().StartsWith("OTTO"u8))
+        {
+            try
+            {
+                if (TrueTypeFile.Parse(font).IsCidKeyed)
+                {
+                    return (null, $"{label} is a CID-keyed OpenType font (CFF with a CID mapping), which isn't supported; use the .ttf version of the font.");
+                }
+            }
+            catch (InvalidDataException ex)
+            {
+                return (null, $"{label} can't be read: {ex.Message}");
+            }
+        }
+
+        return (font, null);
     }
 
     /// <summary>

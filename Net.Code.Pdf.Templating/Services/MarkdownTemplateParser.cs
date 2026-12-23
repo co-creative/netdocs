@@ -589,7 +589,7 @@ internal static partial class MarkdownTemplateParser
             throw CreateParseException(
                 templateName,
                 lineNumber,
-                "Font declarations must be nested as 'fonts:', then '<family name>:', then 'regular: <file.ttf>' " +
+                "Font declarations must be nested as 'fonts:', then '<family name>:', then 'regular: <font file>' " +
                 "(and optionally bold, italic, boldItalic).");
         }
 

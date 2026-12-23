@@ -81,10 +81,13 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
   licence file next to it (`ADOBE-CORE14-NOTICE.txt`, `sRGB2014-LICENSE.txt`, `ENTITIES-NOTICE.txt`, packed into the NuGet package). The
   CommonMark conformance data is CC BY-SA 4.0 test data with its licence in `Net.Code.Pdf.UnitTests/CommonMark/`; it is
   never packed.
-- Fonts are declared in the template (`fonts:` front matter, TrueType `.ttf` only) and embedded; never read fonts
-  from the operating system. Undeclared names fall back to the PDF standard fonts (Helvetica/Arial, Times,
-  Courier), written with WinAnsiEncoding; validation rejects characters outside WinAnsi. TrueType faces are
-  embedded once as Type 0 / Identity-H subsets (no character limit, non-BMP characters included).
+- Fonts are declared in the template (`fonts:` front matter: `.ttf`, `.otf` with CFF outlines, `.woff`, `.woff2`)
+  and embedded; never read fonts from the operating system. WOFF and WOFF2 are unpacked when read
+  (`WebFontDecoder`; WOFF2 uses Brotli, unsupported in the browser, so it is guarded there). Undeclared names fall
+  back to the PDF standard fonts (Helvetica/Arial, Times, Courier), written with WinAnsiEncoding; validation rejects
+  characters outside WinAnsi. TrueType faces are embedded once as Type 0 / Identity-H subsets (no character limit,
+  non-BMP characters included); CFF faces whole, as a CIDFontType0 with `FontFile3 /OpenType`. The test fonts in
+  `Net.Code.Pdf.UnitTests/Fonts/` are made by `tools/make-test-fonts.py`.
 - The library runs in the browser (Blazor WebAssembly): its project declares `SupportedPlatform browser`, so an API
   the browser lacks (such as `System.Security.Cryptography.MD5`; use the own `Md5`) fails the build.
 - Rendering is byte-deterministic: same template, data, assets and settings give the same bytes on every OS and in

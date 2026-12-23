@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Diagnostics;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Services;
 
@@ -304,7 +305,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             {
                 foreach (var style in MarkdownTemplateParser.FontStyles)
                 {
-                    add(style, CompletionKind.Key, "a .ttf file", style + ": ");
+                    add(style, CompletionKind.Key, "a font file (.ttf, .otf, .woff, .woff2)", style + ": ");
                 }
             }
 
@@ -374,7 +375,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
 
         if (section.Count == 2 && section[0].Equals("fonts", StringComparison.OrdinalIgnoreCase))
         {
-            return _assetNames.Where(name => name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase));
+            return _assetNames.Where(FontRegistry.IsFontFileName);
         }
 
         var key = string.Join(".", section.Append(context.Name!)).ToLowerInvariant();

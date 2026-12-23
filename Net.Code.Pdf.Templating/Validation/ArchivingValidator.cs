@@ -53,7 +53,7 @@ internal static partial class ArchivingValidator
                 ? $"theme.fontName is not set, so the standard font {family.Name} is used"
                 : $"theme.fontName '{theme.FontName.Trim()}' is the standard font {family.Name}";
             errors.Add(
-                $"{source}, which is not embedded; {level} every font to be embedded: declare a TrueType font " +
+                $"{source}, which is not embedded; {level} every font to be embedded: declare a font " +
                 "in the fonts section and use it as theme.fontName.");
         }
 
@@ -64,7 +64,7 @@ internal static partial class ArchivingValidator
             {
                 errors.Add(
                     $"styles.{element}.fontName '{name.Trim()}' is the standard font {styled.Name}, which is not embedded; " +
-                    $"{level} every font to be embedded: declare a TrueType font in the fonts section and use it as " +
+                    $"{level} every font to be embedded: declare a font in the fonts section and use it as " +
                     $"styles.{element}.fontName.");
             }
         }
@@ -75,7 +75,7 @@ internal static partial class ArchivingValidator
                 ? $"the template has code and theme.codeFontName is not set, so the standard font {code.Name} is used"
                 : $"the template has code and theme.codeFontName '{theme.CodeFontName.Trim()}' is the standard font {code.Name}";
             errors.Add(
-                $"{source}, which is not embedded; {level} every font to be embedded: declare a TrueType font " +
+                $"{source}, which is not embedded; {level} every font to be embedded: declare a font " +
                 "in the fonts section and use it as theme.codeFontName.");
         }
 

@@ -81,8 +81,8 @@ Every error is a `DocumentTemplateException` whose message names the template, t
 |---|---|---|
 | `Field 'customer.vat' could not be resolved` | The record has no such field, and the data section doesn't declare it optional. | Add the field to the record, fix the name (the message suggests a close one), or declare it optional: `vat: string?`. |
 | An unknown filter, or a filter on a value of the wrong type | `{{ total | currncy:EUR }}`, or `currency` on text. | Use a [filter](templating/template-format.md#formatting-values) that exists and suits the value; the diagnostic's safe fix corrects a misspelt name. |
-| A character the standard font can't show | Text outside WinAnsi in Helvetica, Times or Courier. | Declare a TrueType font under `fonts:` and use it. |
-| A standard font with a conformance level or `pdfua-1` | PDF/A and PDF/UA need every font embedded. | Declare a TrueType font and set `theme.fontName` to it. |
+| A character the standard font can't show | Text outside WinAnsi in Helvetica, Times or Courier. | Declare a font under `fonts:` and use it. |
+| A standard font with a conformance level or `pdfua-1` | PDF/A and PDF/UA need every font embedded. | Declare a font and set `theme.fontName` to it. |
 | `resolves outside the asset root` | An image path leaves the asset root (`..`, an absolute path). | Keep assets under the root, or choose a wider root with `DirectoryAssetProvider(root, baseDirectory)`. |
 | A table row that doesn't fit on a page | One row is taller than the page. | Shorten the cell text or split the row. |
 | `The template is empty.` | The body has no block. | Write the body below the front matter. |

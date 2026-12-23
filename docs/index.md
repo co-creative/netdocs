@@ -17,11 +17,12 @@ from JSON files, and also splits and merges PDFs.
 
 - **Templates:** CommonMark Markdown with pipe tables: headings, bold, italic, code, clickable links, lists, block
   quotes, code blocks, dividers and images. `:::` directives add positioned text, sized images, tables with rows
-  from the data, conditionals, spacers and page breaks. Headings stay with the block after them.
+  from the data, conditionals, spacers and page breaks. Headings stay with the block after them. For books: page
+  sizes, links to headings, bookmarks, a table of contents and footnotes.
 - **Formatting:** `{{ value | number:2 }}`, `currency:EUR`, `percent`, `date:d MMMM yyyy`, `default:"-"` in the
   template's culture.
-- **Fonts:** TrueType fonts declared in the template are embedded as subsets, so the output is the same on Windows,
-  Linux, macOS and in containers. Without a declared font, the PDF standard fonts Helvetica, Times and Courier.
+- **Fonts:** fonts declared in the template (`.ttf`, `.otf`, `.woff`, `.woff2`) are embedded, so the output is the
+  same on Windows, Linux, macOS and in containers. Without a declared font, the PDF standard fonts Helvetica, Times and Courier.
 - **Images:** PNG and JPEG from files, memory, embedded resources or `data:` URIs; SVG drawn as vectors, gradients
   included.
 - **Archiving:** PDF/A-2b and PDF/A-3b, with file attachments (for example the UBL XML of an invoice) and custom
