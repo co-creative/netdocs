@@ -1,0 +1,141 @@
+using System.Globalization;
+using Net.Code.Pdf.Templating.Models;
+
+namespace Net.Code.Pdf.Templating.Services;
+
+/// <summary>
+/// What a bound document's blocks get once all of them are known: footnote numbers and the notes, and the entries of
+/// every table of contents.
+/// </summary>
+internal static class BookBlocks
+{
+    /// <summary>The id of note <paramref name="number"/>, the target of its references.</summary>
+    public static string NoteId(int number) => string.Create(CultureInfo.InvariantCulture, $"fn-{number}");
+
+    /// <summary>
+    /// Numbers the footnote references in document order (a note keeps the number of its first reference), links each
+    /// to its note, and puts the notes in place of each <c>:::footnotes</c> block (the notes first referenced since the
+    /// previous one) and at the end (the rest), each after a divider, as a tight numbered list. Notes no reference
+    /// names are left out. Returns the ids of the notes.
+    /// </summary>
+    public static IReadOnlyCollection<string> ResolveFootnotes(
+        List<DocumentBlockSpec> blocks,
+        IReadOnlyList<MarkdownFootnoteNode> definitions,
+        Func<MarkdownFootnoteNode, List<DocumentSpanSpec>> bind)
+    {
+        var byLabel = new Dictionary<string, MarkdownFootnoteNode>(StringComparer.OrdinalIgnoreCase);
+        foreach (var definition in definitions)
+        {
+            byLabel.TryAdd(definition.Label, definition);
+        }
+
+        var numbers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var pending = new List<(int Number, MarkdownFootnoteNode Note)>();
+        var result = new List<DocumentBlockSpec>(blocks.Count);
+        foreach (var block in blocks)
+        {
+            if (block.Type.Equals(DocumentBlockTypes.Footnotes, StringComparison.OrdinalIgnoreCase))
+            {
+                result.AddRange(Notes(pending, block.Line, bind));
+                pending.Clear();
+                continue;
+            }
+
+            if (block.Spans is { } spans && spans.Any(span => span.FootnoteLabel is not null))
+            {
+                for (var index = 0; index < spans.Count; index++)
+                {
+                    if (spans[index].FootnoteLabel is not { } label || !byLabel.TryGetValue(label, out var note))
+                    {
+                        continue;
+                    }
+
+                    if (!numbers.TryGetValue(label, out var number))
+                    {
+                        number = numbers.Count + 1;
+                        numbers[label] = number;
+                        pending.Add((number, note));
+                    }
+
+                    spans[index] = new DocumentSpanSpec
+                    {
+                        Text = number.ToString(CultureInfo.InvariantCulture),
+                        Bold = spans[index].Bold,
+                        Italic = spans[index].Italic,
+                        Superscript = true,
+                        FootnoteLabel = label,
+                        Link = "#" + NoteId(number),
+                    };
+                }
+
+                block.Text = string.Concat(spans.Select(span => span.Text));
+            }
+
+            result.Add(block);
+        }
+
+        var last = blocks.Count == 0 ? 0 : blocks[^1].Line;
+        result.AddRange(Notes(pending, last, bind));
+        blocks.Clear();
+        blocks.AddRange(result);
+        return numbers.Values.Order().Select(NoteId).ToArray();
+    }
+
+    private static IEnumerable<DocumentBlockSpec> Notes(
+        IReadOnlyList<(int Number, MarkdownFootnoteNode Note)> notes,
+        int line,
+        Func<MarkdownFootnoteNode, List<DocumentSpanSpec>> bind)
+    {
+        if (notes.Count == 0)
+        {
+            yield break;
+        }
+
+        yield return new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Line = line };
+        var list = new DocumentListSpec
+        {
+            Tight = true,
+            Markers = notes.Select(note => Marker(note.Number)).ToArray(),
+        };
+        foreach (var (number, note) in notes)
+        {
+            var spans = bind(note);
+            var item = new DocumentContainerSpec { Kind = DocumentContainerKind.ListItem, Marker = Marker(number), List = list };
+            yield return new DocumentBlockSpec
+            {
+                Type = DocumentBlockTypes.Paragraph,
+                Text = string.Concat(spans.Select(span => span.Text)),
+                Spans = spans,
+                Containers = [item],
+                Id = NoteId(number),
+                Line = note.LineNumber,
+            };
+        }
+    }
+
+    private static string Marker(int number) => string.Create(CultureInfo.InvariantCulture, $"{number}.");
+
+    /// <summary>Gives every table of contents the headings after it, up to its level (<see cref="DocumentBlockSpec.Level"/>).</summary>
+    public static void FillTablesOfContents(IReadOnlyList<DocumentBlockSpec> blocks)
+    {
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            var toc = blocks[index];
+            if (!toc.Type.Equals(DocumentBlockTypes.Toc, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var levels = toc.Level ?? DefaultTocLevels;
+            toc.TocEntries = blocks
+                .Skip(index + 1)
+                .Where(block => block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
+                                block.Level <= levels && block.Id is not null && block.LeftCm is null)
+                .Select(block => new DocumentTocEntrySpec(block.Level ?? 1, (block.Text ?? string.Empty).Trim(), block.Id!))
+                .ToList();
+        }
+    }
+
+    /// <summary>The heading levels a <c>:::toc</c> without <c>levels</c> lists.</summary>
+    public const int DefaultTocLevels = 3;
+}

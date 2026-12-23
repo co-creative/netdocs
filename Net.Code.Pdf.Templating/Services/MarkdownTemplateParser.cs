@@ -15,7 +15,7 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The deepest heading level (<c>#####</c>).</summary>
     internal const int MaxHeadingLevel = 5;
 
-    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if", "each"];
+    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if", "each", "toc", "footnotes"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -61,6 +61,8 @@ internal static partial class MarkdownTemplateParser
         ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt", "pages"],
         ["spacer"] = ["spacingCm", "spacing"],
         ["pagebreak"] = [],
+        ["toc"] = ["levels"],
+        ["footnotes"] = [],
         ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths"],
         ["if"] = ["condition"],
         ["each"] = ["from"],
@@ -108,12 +110,14 @@ internal static partial class MarkdownTemplateParser
 
         var bodyLines = lines.Skip(frontMatter.BodyStartIndex).ToArray();
         var diagnostics = new BodyDiagnostics();
+        var footnotes = new List<MarkdownFootnoteNode>();
         var nodes = MarkdownBodyCompiler.Compile(
             string.Join('\n', bodyLines.Select(line => line.Text)),
             frontMatter.BodyStartIndex + 1,
             templateName,
             frontMatter.Markdown,
-            diagnostics);
+            diagnostics,
+            footnotes);
 
         return new MarkdownTemplateDefinition
         {
@@ -131,6 +135,7 @@ internal static partial class MarkdownTemplateParser
             Markdown = frontMatter.Markdown,
             Data = frontMatter.Data,
             Checks = frontMatter.Checks,
+            Footnotes = footnotes,
             FrontMatterLines = look.FrontMatter.Lines,
             Brand = look.Brand,
             Look = look.Values,
@@ -776,6 +781,8 @@ internal static partial class MarkdownTemplateParser
             name.Equals("image", StringComparison.Ordinal) ||
             name.Equals("spacer", StringComparison.Ordinal) ||
             name.Equals("pagebreak", StringComparison.Ordinal) ||
+            name.Equals("toc", StringComparison.Ordinal) ||
+            name.Equals("footnotes", StringComparison.Ordinal) ||
             name.Equals("table", StringComparison.Ordinal))
         {
             return;

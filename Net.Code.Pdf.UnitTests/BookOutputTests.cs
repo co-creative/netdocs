@@ -161,4 +161,105 @@ public sealed class BookOutputTests
 
         await Assert.That(Render(Template)).IsEquivalentTo(Render(Template), CollectionOrdering.Matching);
     }
+
+    [Test]
+    public async Task Toc_ListsTheHeadingsAfterIt_WithTheirPages()
+    {
+        const string Template = "# Inhoud\n\n:::toc levels=2\n:::\n\n:::pageBreak\n:::\n\n# One\n\n## One point one\n\n### Deep\n\n" +
+            ":::pageBreak\n:::\n\n# Two\n";
+
+        using var document = PdfDocument.Open(Render(Template));
+
+        var first = document.GetPage(1).GetWords().Select(word => word.Text).ToArray();
+        await Assert.That(string.Join(" ", first)).IsEqualTo("Inhoud One 2 One point one 2 Two 3 1 / 3");
+        await Assert.That(LinkPages(document, 1)).IsEquivalentTo([2, 2, 2, 2, 3, 3], CollectionOrdering.Any);
+    }
+
+    [Test]
+    public async Task Toc_NumbersAreRightAligned_AndEntriesIndentedByLevel()
+    {
+        const string Template = "---\npage:\n  marginsCm: [2, 2, 2, 2]\n---\n:::toc\n:::\n\n# A\n\n## B\n";
+
+        using var document = PdfDocument.Open(Render(Template));
+
+        var words = document.GetPage(1).GetWords().ToArray();
+        var a = words.First(word => word.Text == "A");
+        var b = words.First(word => word.Text == "B");
+        var numbers = words.Where(word => word.Text == "1").ToArray();
+        var right = document.GetPage(1).Width - (2 * 72 / 2.54);
+        await Assert.That(numbers.Length).IsGreaterThanOrEqualTo(2);
+        await Assert.That(Math.Abs(numbers[0].BoundingBox.Right - right)).IsLessThan(1.0);
+        await Assert.That(b.BoundingBox.Left - a.BoundingBox.Left).IsGreaterThan(13d);
+    }
+
+    [Test]
+    public async Task Toc_LevelsOutOfRange_Fail()
+    {
+        var exception = ParseFails(":::toc levels=6\n:::\n\n# A\n");
+
+        await Assert.That(exception.Message).Contains("'levels' must be a heading level from 1 to 5", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task Footnotes_NumberInReferenceOrder_AndPrintAtTheEnd()
+    {
+        const string Template = "Prices rise[^b] and fall[^a]. Again[^b].\n\n[^a]: Note A.\n[^b]: Note *B*,\n  on two lines.\n\nThe end.\n";
+
+        using var document = PdfDocument.Open(Render(Template));
+
+        var text = document.GetPage(1).Text;
+        await Assert.That(text).StartsWith("Prices rise1 and fall2. Again1.The end.1.Note B,on two lines.2.Note A.", StringComparison.Ordinal);
+        await Assert.That(LinkPages(document, 1)).IsEquivalentTo([1, 1, 1], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task FootnoteReference_IsSuperscript()
+    {
+        using var document = PdfDocument.Open(Render("Text[^1]\n\n[^1]: The note.\n"));
+
+        var letters = document.GetPage(1).Letters;
+        var t = letters.First(letter => letter.Value == "T");
+        var one = letters.First(letter => letter.Value == "1");
+        await Assert.That(Math.Round(one.PointSize, 2)).IsEqualTo(6.5);
+        await Assert.That(Math.Round(one.StartBaseLine.Y - t.StartBaseLine.Y, 2)).IsEqualTo(3.5);
+    }
+
+    [Test]
+    public async Task FootnotesDirective_PrintsTheNotesSoFar()
+    {
+        const string Template = "# One\n\nA[^a] B[^b]\n\n:::footnotes\n:::\n\n:::pageBreak\n:::\n\n# Two\n\nC[^c] A again[^a]\n\n" +
+            "[^a]: Alpha.\n[^b]: Beta.\n[^c]: Gamma.\n[^unused]: Never printed.\n";
+
+        using var document = PdfDocument.Open(Render(Template));
+
+        await Assert.That(document.GetPage(1).Text).IsEqualTo("OneA1 B21.Alpha.2.Beta.1 / 2");
+        await Assert.That(document.GetPage(2).Text).IsEqualTo("TwoC3 A again13.Gamma.2 / 2");
+        await Assert.That(LinkPages(document, 2)).IsEquivalentTo([2, 1], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ReferenceWithoutDefinition_StaysText()
+    {
+        using var document = PdfDocument.Open(Render("Text[^x] here.\n"));
+
+        await Assert.That(document.GetPage(1).Text).Contains("Text[^x] here.", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task FootnoteInACodeBlock_IsCode()
+    {
+        using var document = PdfDocument.Open(Render("```\n[^a]: not a note\n```\n\nText[^a]\n"));
+
+        await Assert.That(document.GetPage(1).Text).Contains("[^a]: not a note", StringComparison.Ordinal);
+        await Assert.That(document.GetPage(1).Text).Contains("Text[^a]", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task Footnote_WithPlaceholders_BindsTheRecord()
+    {
+        var bytes = DocumentTemplate.Parse("Total[^t]\n\n[^t]: Source: {{ source }}.\n").Render(new { source = "NBB" });
+        using var document = PdfDocument.Open(bytes);
+
+        await Assert.That(document.GetPage(1).Text).Contains("Source: NBB.", StringComparison.Ordinal);
+    }
 }

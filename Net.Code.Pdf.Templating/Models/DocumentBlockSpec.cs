@@ -6,7 +6,7 @@ internal sealed class DocumentBlockSpec
 {
     public string Type { get; init; } = string.Empty;
 
-    public string? Text { get; init; }
+    public string? Text { get; set; }
 
     /// <summary>
     /// Inline Markdown: <see cref="Text"/> as styled pieces (a hard line break is a <c>\n</c>), or <see langword="null"/>
@@ -16,8 +16,14 @@ internal sealed class DocumentBlockSpec
 
     public int? Level { get; init; }
 
-    /// <summary>A heading's id, the target of <c>#id</c> links: written in the template or derived from the text.</summary>
+    /// <summary>
+    /// A heading's id, the target of <c>#id</c> links: written in the template or derived from the text; a note's id
+    /// (<c>fn-1</c>).
+    /// </summary>
     public string? Id { get; set; }
+
+    /// <summary>The entries of a table of contents: the headings after it, up to its <see cref="Level"/>.</summary>
+    public List<DocumentTocEntrySpec>? TocEntries { get; set; }
 
     public string? Alignment { get; init; }
 
@@ -93,3 +99,6 @@ internal sealed class DocumentBlockSpec
     /// <summary>The ranges of a code block's <see cref="Text"/> bound from placeholders.</summary>
     public IReadOnlyList<SourceSegment> TextSegments { get; init; } = [];
 }
+
+/// <summary>An entry of a table of contents: a heading's level, text and id.</summary>
+internal sealed record DocumentTocEntrySpec(int Level, string Text, string Id);

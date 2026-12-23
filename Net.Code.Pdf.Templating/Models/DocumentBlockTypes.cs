@@ -15,4 +15,12 @@ internal static class DocumentBlockTypes
 
     /// <summary>A list item without content: only its marker is shown.</summary>
     public const string EmptyItem = "EmptyItem";
+
+    /// <summary>A table of contents (<c>:::toc</c>): <see cref="DocumentBlockSpec.TocEntries"/> with their page numbers.</summary>
+    public const string Toc = "Toc";
+
+    /// <summary>
+    /// Where the notes referenced so far print (<c>:::footnotes</c>); replaced by the notes when the record is bound.
+    /// </summary>
+    public const string Footnotes = "Footnotes";
 }

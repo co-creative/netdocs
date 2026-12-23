@@ -14,9 +14,6 @@ internal sealed record StyledText(string Text, FontStyle Style, string? Link = n
     /// <summary>Set smaller and raised (a footnote reference): <see cref="TextLayouter.SuperscriptScale"/> of the size.</summary>
     public bool Superscript { get; init; }
 
-    /// <summary>The id of a destination where the text is placed (a footnote reference), or null.</summary>
-    public string? Anchor { get; init; }
-
     /// <summary>The characters <paramref name="start"/> to <paramref name="end"/>, with their segments.</summary>
     public StyledText Slice(int start, int end) =>
         this with { Text = Text[start..end], Segments = SourceSegments.Slice(Segments, start, end) };
@@ -35,11 +32,8 @@ internal sealed record TextSegment(string Text, double Offset, double Width, Fon
     /// <summary>Set smaller and raised, as <see cref="StyledText.Superscript"/>.</summary>
     public bool Superscript { get; init; }
 
-    /// <summary>The destination placed with the text, as <see cref="StyledText.Anchor"/>.</summary>
-    public string? Anchor { get; init; }
-
     public static TextSegment Of(StyledText run, double offset, double width) =>
-        new(run.Text, offset, width, run.Style, run.Link) { Sources = run.Segments, Superscript = run.Superscript, Anchor = run.Anchor };
+        new(run.Text, offset, width, run.Style, run.Link) { Sources = run.Segments, Superscript = run.Superscript };
 }
 
 /// <summary>One line of laid-out text; an empty line (from an explicit blank line) has no segments.</summary>
@@ -512,7 +506,7 @@ internal static class TextLayouter
     private static void Append(List<StyledText> runs, StyledText piece)
     {
         if (runs.Count != 0 && runs[^1].Style == piece.Style && runs[^1].Link == piece.Link &&
-            runs[^1].Superscript == piece.Superscript && runs[^1].Anchor == piece.Anchor)
+            runs[^1].Superscript == piece.Superscript)
         {
             var last = runs[^1];
             runs[^1] = last with

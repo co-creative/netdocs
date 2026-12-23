@@ -26,6 +26,9 @@ internal sealed partial class MdInlineParser
     private readonly Dictionary<string, (string Destination, string Title)> _references;
     private readonly List<MdUnresolvedReference>? _unresolved;
 
+    // The labels of the defined footnotes (case-insensitive); a [^label] with another label stays text.
+    private IReadOnlySet<string> _footnotes = new HashSet<string>();
+
     // Openers ('[' positions) of a label already reported as part of a full reference ([text][label]).
     private readonly HashSet<int> _reportedLabels = [];
     private string _subject = string.Empty;
@@ -50,9 +53,10 @@ internal sealed partial class MdInlineParser
     public static void ParseAll(
         MdNode document,
         Dictionary<string, (string Destination, string Title)> references,
-        List<MdUnresolvedReference>? unresolved = null)
+        List<MdUnresolvedReference>? unresolved = null,
+        IReadOnlySet<string>? footnotes = null)
     {
-        var parser = new MdInlineParser(references, unresolved);
+        var parser = new MdInlineParser(references, unresolved) { _footnotes = footnotes ?? new HashSet<string>() };
         foreach (var block in document.Descendants().Where(node => node.Kind is MdKind.Paragraph or MdKind.Heading or MdKind.TableCell).ToList())
         {
             parser.Parse(block);
@@ -99,7 +103,7 @@ internal sealed partial class MdInlineParser
             '\\' => ParseBackslash(block),
             '`' => ParseBackticks(block),
             '*' or '_' => HandleDelimiter(c, block),
-            '[' => ParseOpenBracket(block),
+            '[' => ParseFootnoteReference(block) || ParseOpenBracket(block),
             '!' => ParseBang(block),
             ']' => ParseCloseBracket(block),
             '<' => ParseAutolink(block) || ParseHtmlTag(block),
@@ -117,6 +121,31 @@ internal sealed partial class MdInlineParser
     }
 
     private MdNode Text(string literal) => MdNode.Text(literal, _line);
+
+    // [^label] with a defined label (an extension, as on GitHub): the label is anything up to ']' without spaces.
+    private bool ParseFootnoteReference(MdNode block)
+    {
+        if (_footnotes.Count == 0 || _position + 2 >= _subject.Length || _subject[_position + 1] != '^')
+        {
+            return false;
+        }
+
+        var close = _subject.IndexOf(']', _position + 2);
+        if (close < 0)
+        {
+            return false;
+        }
+
+        var label = _subject[(_position + 2)..close];
+        if (label.Length == 0 || label.Any(char.IsWhiteSpace) || !_footnotes.Contains(label))
+        {
+            return false;
+        }
+
+        _position = close + 1;
+        Append(block, new MdNode(MdKind.FootnoteReference, _line) { Literal = label });
+        return true;
+    }
 
     private static void Append(MdNode block, MdNode node) => block.AppendChild(node);
 

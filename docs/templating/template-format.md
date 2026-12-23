@@ -495,6 +495,28 @@ stop every four characters. A line too long for the width breaks at the characte
 work inside, and their values print literally. A fence's info string (` ```js `) is ignored: there's no syntax
 highlighting. For PDF/A, set `theme.codeFontName` to a declared font, as for code spans.
 
+### Footnotes
+
+```md
+Money is a promise to pay[^promise]. Banks create most of it[^banks].
+
+[^promise]: See the central bank's own explanation.
+[^banks]: [Money creation in the modern economy](https://example.com/money-creation),
+  a paper from 2014.
+```
+
+- `[^label]` refers to the note `[^label]: text`. The label is any text without spaces or `]` and is not printed;
+  case doesn't matter. A reference prints as a superscript number that links to its note. Notes are numbered in the
+  order of their first reference, and a note referenced again keeps its number.
+- A definition starts at the left margin; the lines after it that are indented belong to it. A note is one
+  paragraph of inline Markdown (emphasis, code, links, placeholders); it can't refer to another note. Definitions
+  can stand anywhere in the body and print nothing where they stand.
+- The notes print as a numbered list, after a divider, in the `list` style: at each [`:::footnotes`](#footnotes-here)
+  the notes referenced since the previous one, and at the end of the document the rest. A book can end each chapter
+  with `:::footnotes`.
+- A note without a reference is left out. `[^label]` without a definition prints as written.
+- Notes print as endnotes, not at the bottom of the page.
+
 ### Thematic breaks and images
 
 ```md
@@ -558,6 +580,8 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 | [`:::each`](#repeated-blocks) | Blocks repeated for every item of an array: lists, paragraphs, headings, tables |
 | [`:::spacer`](#spacer) | Vertical space |
 | [`:::pageBreak`](#page-break) | A new page |
+| [`:::toc`](#table-of-contents) | A table of contents: the headings after it with their page numbers |
+| [`:::footnotes`](#footnotes-here) | The [footnotes](#footnotes) referenced so far |
 
 Directives are allowed at the top level of the body and inside `:::if` and `:::each`; a `:::` line inside a list item or a block
 quote fails parsing. A directive line interrupts a paragraph. Write a divider as a thematic break (`---`):
@@ -680,6 +704,30 @@ references and references to other files fail. SVG images are allowed in PDF/A f
 :::pageBreak
 :::
 ```
+
+### Table of contents
+
+```md
+# Contents
+
+:::toc levels=2
+:::
+```
+
+Lists the headings that come after it, up to `levels` (1 to 5, default 3), each on its own line in the paragraph
+style: the title indented 0.5 cm per level below the shallowest, the page number right-aligned, and the whole entry
+linked to its heading. A long title wraps before the page numbers' column. Headings before the directive (its own
+title, a title page) are not listed. Headings from `:::if` and `:::each` are listed as rendered.
+
+### Footnotes here
+
+```md
+:::footnotes
+:::
+```
+
+Prints the [footnotes](#footnotes) referenced since the previous `:::footnotes` (or since the start). The notes
+not printed by one print at the end of the document.
 
 ### Conditional
 
@@ -947,6 +995,7 @@ the roles come from the Markdown and the directives:
 | Code blocks | `Code` |
 | Tables, pipe or `:::table` | `Table`, with the header row in `THead` (its cells `TH`, scope column) and the rows in `TBody` (`TR`, `TD`); a table without rows (an empty `rowsFrom`) holds its header row directly |
 | Links | `Link`, with its text and the link annotation |
+| `:::toc` | `TOC`, with a `TOCI` per entry holding its title, page number and links |
 | Images with alternative text | `Figure`, with the alt text |
 
 Everything else is an artifact, which assistive technology skips: the header, footer and page numbers, a table's

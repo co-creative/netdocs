@@ -174,6 +174,13 @@ internal sealed record ImageBlock(
 
 internal sealed record DividerBlock(int Index) : LayoutBlock(Index);
 
+/// <summary>A table of contents: its entries in the paragraph style, each linked to its heading.</summary>
+internal sealed record TocBlock(int Index, IReadOnlyList<DocumentTocEntrySpec> Entries, TextStyle Style, double SpaceAfter) : LayoutBlock(Index)
+{
+    /// <summary>The text colour (the paragraph style's); null for the theme's text colour.</summary>
+    public RgbColor? Color { get; init; }
+}
+
 internal sealed record SpacerBlock(int Index, double Height) : LayoutBlock(Index);
 
 internal sealed record PageBreakBlock(int Index) : LayoutBlock(Index);
@@ -463,6 +470,19 @@ internal static class LayoutBlockMapper
             };
         }
 
+        if (Is(block, DocumentBlockTypes.Toc))
+        {
+            var paragraph = ElementStyles.Paragraph(block.Containers, baseFontSize, styles);
+            return new TocBlock(
+                index,
+                block.TocEntries ?? [],
+                new TextStyle(paragraph.FontSize!.Value, paragraph.Bold!.Value, paragraph.Italic!.Value, paragraph.FontName),
+                Points(paragraph.SpaceAfterCm))
+            {
+                Color = ParseColor(paragraph.Color),
+            };
+        }
+
         if (Is(block, DocumentBlockTypes.EmptyItem))
         {
             var item = ElementStyles.Paragraph(block.Containers, baseFontSize, styles);
@@ -482,7 +502,7 @@ internal static class LayoutBlockMapper
                 span.Text,
                 new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, span.Code ? null : style.Family),
                 span.Link)
-            { Segments = span.Segments, Superscript = span.Superscript, Anchor = span.Anchor }).ToArray()
+            { Segments = span.Segments, Superscript = span.Superscript }).ToArray()
             : [new StyledText(text ?? string.Empty, style.Face)];
 
     private static FlowFrame? MapFlowFrame(DocumentBlockSpec block)

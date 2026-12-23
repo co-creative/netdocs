@@ -20,8 +20,8 @@ internal sealed class DocumentSpanSpec
     /// <summary>Set smaller and raised: a footnote reference.</summary>
     public bool Superscript { get; init; }
 
-    /// <summary>The id of a destination at the text (a footnote reference), or null.</summary>
-    public string? Anchor { get; init; }
+    /// <summary>The label of the note a footnote reference refers to; its text becomes the note's number.</summary>
+    public string? FootnoteLabel { get; init; }
 
     /// <summary>The ranges of <see cref="Text"/> bound from placeholders, with their data paths (none for fixed text).</summary>
     public IReadOnlyList<SourceSegment> Segments { get; init; } = [];

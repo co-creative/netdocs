@@ -27,7 +27,9 @@ internal enum StructureRole
     TH,
     TD,
     Figure,
-    Link
+    Link,
+    TOC,
+    TOCI
 }
 
 /// <summary>

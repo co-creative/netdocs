@@ -419,6 +419,8 @@ internal static partial class DocumentTemplateSpecValidator
                 !Is(block, DocumentBlockTypes.Divider) &&
                 !Is(block, DocumentBlockTypes.EmptyItem) &&
                 !Is(block, DocumentBlockTypes.Code) &&
+                !Is(block, DocumentBlockTypes.Toc) &&
+                !Is(block, DocumentBlockTypes.Footnotes) &&
                 !Is(block, DocumentBlockTypes.PageBreak))
             {
                 errors.Add($"{label}.type '{block.Type}' is unsupported.");

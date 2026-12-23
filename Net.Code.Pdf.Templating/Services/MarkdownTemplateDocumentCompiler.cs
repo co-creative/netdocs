@@ -123,7 +123,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             blocks[index].Line = blockLines[index];
         }
 
-        HeadingAnchors.Resolve(blocks, (line, message) => CreateBindingException(line, recordReference, message));
+        var noteIds = BookBlocks.ResolveFootnotes(blocks, _definition.Footnotes, note => BindSpans(note.Spans, context));
+        HeadingAnchors.Resolve(blocks, (line, message) => CreateBindingException(line, recordReference, message), noteIds);
+        BookBlocks.FillTablesOfContents(blocks);
+        blockLines = blocks.Select(block => block.Line).ToList();
 
         var documentTitle = string.IsNullOrWhiteSpace(_definition.DocumentTitleTemplate)
             ? null
@@ -264,6 +267,16 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     .ToList(),
                 Borders = options.Borders
             };
+        }
+
+        if (node.Name.Equals("toc", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DocumentBlockSpec { Type = DocumentBlockTypes.Toc, Level = ParseTocLevels(node), TocEntries = [] };
+        }
+
+        if (node.Name.Equals("footnotes", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DocumentBlockSpec { Type = DocumentBlockTypes.Footnotes };
         }
 
         return new DocumentBlockSpec { Type = DocumentBlockTypes.PageBreak };
@@ -518,6 +531,28 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             if (!string.IsNullOrWhiteSpace(node.Body))
             {
                 throw CreateBindingException(node.LineNumber, "Directive 'pageBreak' does not accept body content.");
+            }
+
+            return;
+        }
+
+        if (node.Name.Equals("toc", StringComparison.OrdinalIgnoreCase))
+        {
+            ParseTocLevels(node);
+            if (!string.IsNullOrWhiteSpace(node.Body))
+            {
+                throw CreateBindingException(node.LineNumber, "Directive 'toc' does not accept body content: it lists the headings after it.");
+            }
+
+            return;
+        }
+
+        if (node.Name.Equals("footnotes", StringComparison.OrdinalIgnoreCase))
+        {
+            EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["footnotes"]);
+            if (!string.IsNullOrWhiteSpace(node.Body))
+            {
+                throw CreateBindingException(node.LineNumber, "Directive 'footnotes' does not accept body content: it prints the notes referenced before it.");
             }
 
             return;
@@ -847,6 +882,19 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 continue;
             }
 
+            if (span.Kind == TemplateSpanKind.FootnoteReference)
+            {
+                result.Add(new DocumentSpanSpec
+                {
+                    Text = span.Text,
+                    Bold = span.Style.HasFlag(TemplateSpanStyle.Bold),
+                    Italic = span.Style.HasFlag(TemplateSpanStyle.Italic),
+                    Superscript = true,
+                    FootnoteLabel = span.Text,
+                });
+                continue;
+            }
+
             string? link = null;
             if (span.Link is { } templateLink && !links.TryGetValue(templateLink, out link))
             {
@@ -858,7 +906,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             var italic = span.Style.HasFlag(TemplateSpanStyle.Italic);
             var code = span.Style.HasFlag(TemplateSpanStyle.Code);
             IReadOnlyList<SourceSegment> segments = paths[index] is { } path ? [new SourceSegment(0, text.Length, path)] : [];
-            if (result is [.., var last] && last.Bold == bold && last.Italic == italic && last.Code == code && last.Link == link)
+            if (result is [.., { FootnoteLabel: null } last] && last.Bold == bold && last.Italic == italic && last.Code == code && last.Link == link)
             {
                 result[^1] = new DocumentSpanSpec
                 {
@@ -1035,6 +1083,16 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             {
                 Type = DocumentBlockTypes.PageBreak
             };
+        }
+
+        if (node.Name.Equals("toc", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DocumentBlockSpec { Type = DocumentBlockTypes.Toc, Level = ParseTocLevels(node) };
+        }
+
+        if (node.Name.Equals("footnotes", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DocumentBlockSpec { Type = DocumentBlockTypes.Footnotes };
         }
 
         if (node.Name.Equals("table", StringComparison.OrdinalIgnoreCase))
@@ -1686,6 +1744,26 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             throw CreateBindingException(node.LineNumber, message);
         }
+    }
+
+    // The levels of a :::toc: 1 to 5, by default 3.
+    private int ParseTocLevels(MarkdownDirectiveNode node)
+    {
+        EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["toc"]);
+        if (!TryGetAttribute(node.Attributes, out var value, "levels"))
+        {
+            return BookBlocks.DefaultTocLevels;
+        }
+
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var levels) ||
+            levels is < 1 or > MarkdownTemplateParser.MaxHeadingLevel)
+        {
+            throw CreateBindingException(
+                node.LineNumber,
+                $"Directive 'toc' attribute 'levels' must be a heading level from 1 to {MarkdownTemplateParser.MaxHeadingLevel}, not '{value}'.");
+        }
+
+        return levels;
     }
 
     private double? ParseNullableDoubleAttribute(MarkdownDirectiveNode node, params string[] names)

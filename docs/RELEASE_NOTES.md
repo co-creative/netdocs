@@ -7,6 +7,9 @@
 - Links inside the document: every heading has an id (from its text as on GitHub, or `{#id}` at its end), and
   `[text](#id)` jumps to it. A link to an unknown id fails rendering with the line. `outline: true` (or a number of
   levels) writes PDF bookmarks for the headings.
+- Footnotes: `text[^1]` with `[^1]: note`. A reference prints as a superscript number linked to its note; the notes
+  print as a numbered list at `:::footnotes` (the notes referenced since the previous one) and at the end.
+- A table of contents: `:::toc levels=2` lists the headings after it with their page numbers, each entry linked.
 
 ## 0.1.0-preview.7
 

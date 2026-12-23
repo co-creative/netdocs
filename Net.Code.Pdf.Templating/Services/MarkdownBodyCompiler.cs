@@ -21,7 +21,8 @@ internal static partial class MarkdownBodyCompiler
         int firstLine,
         string? templateName,
         MarkdownSettings? settings = null,
-        BodyDiagnostics? diagnostics = null)
+        BodyDiagnostics? diagnostics = null,
+        List<MarkdownFootnoteNode>? footnotes = null)
     {
         var context = new Context(new MdPlaceholders(), firstLine, templateName, settings ?? MarkdownSettings.Default)
         {
@@ -42,9 +43,11 @@ internal static partial class MarkdownBodyCompiler
 
         MdNode document;
         var unresolved = new List<MdUnresolvedReference>();
+        var (markdown, definitions) = MdFootnotes.Extract(protectedBody);
+        var labels = definitions.Select(definition => definition.Label).ToHashSet(StringComparer.OrdinalIgnoreCase);
         try
         {
-            document = MdBlockParser.Parse(protectedBody, unresolved);
+            document = MdBlockParser.Parse(markdown, unresolved, labels);
         }
         catch (MdSyntaxException ex)
         {
@@ -57,7 +60,48 @@ internal static partial class MarkdownBodyCompiler
 
         var nodes = CompileBlocks(document, context, depth: 0);
         WarnUnresolvedReferences(unresolved, context);
+        foreach (var definition in definitions)
+        {
+            var note = CompileFootnote(definition, labels, context);
+            footnotes?.Add(note);
+        }
+
         return nodes;
+    }
+
+    // A note's text is one paragraph of inline Markdown; its lines count from the definition's line.
+    private static MarkdownFootnoteNode CompileFootnote(MdFootnoteDefinition definition, IReadOnlySet<string> labels, Context context)
+    {
+        MdNode document;
+        try
+        {
+            document = MdBlockParser.Parse(definition.Text, null, labels);
+        }
+        catch (MdSyntaxException ex)
+        {
+            throw context.Error(definition.Line + ex.Line - 1, ex.Message);
+        }
+
+        foreach (var node in document.Descendants())
+        {
+            node.StartLine += definition.Line - 1;
+        }
+
+        var blocks = document.Children.ToArray();
+        if (blocks is not [{ Kind: MdKind.Paragraph } paragraph])
+        {
+            throw context.Error(
+                definition.Line,
+                $"Footnote '[^{context.Placeholders.Restore(definition.Label)}]' must be one paragraph of text.");
+        }
+
+        var spans = CompileInlines(paragraph, context);
+        if (spans.Any(span => span.Kind == TemplateSpanKind.FootnoteReference))
+        {
+            throw context.Error(definition.Line, "A footnote can't refer to another footnote.");
+        }
+
+        return new MarkdownFootnoteNode(context.Line(definition.Line), definition.Label, spans);
     }
 
     // Brackets that print as text because no definition matches; not when a placeholder is inside ([{{ n }}]).
@@ -572,6 +616,9 @@ internal static partial class MarkdownBodyCompiler
                 throw context.Error(
                     node.StartLine,
                     "Images must be alone in their paragraph: write '![alt](path)' on a line of its own, or use :::image.");
+            case MdKind.FootnoteReference:
+                spans.Add(new TemplateSpan(TemplateSpanKind.FootnoteReference, node.Literal!, style, link, context.Line(node.StartLine)));
+                break;
             case MdKind.HtmlInline when IsBreakTag(node.Literal):
                 // <br>: the one tag accepted, a hard line break, also where a line can't end (a table cell).
                 spans.Add(new TemplateSpan(TemplateSpanKind.LineBreak, string.Empty, style, link, context.Line(node.StartLine)));

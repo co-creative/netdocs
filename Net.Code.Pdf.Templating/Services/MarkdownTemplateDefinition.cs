@@ -59,6 +59,9 @@ internal sealed class MarkdownTemplateDefinition
 
     public List<MarkdownTemplateNode> Nodes { get; init; } = [];
 
+    /// <summary>The footnote definitions, in template order.</summary>
+    public IReadOnlyList<MarkdownFootnoteNode> Footnotes { get; init; } = [];
+
     /// <summary>The template's warnings, by line.</summary>
     public IReadOnlyList<TemplateWarning> Warnings { get; init; } = [];
 
@@ -190,7 +193,13 @@ internal enum TemplateSpanKind
 
     /// <summary>A hard line break.</summary>
     LineBreak,
+
+    /// <summary>A footnote reference; <see cref="TemplateSpan.Text"/> is the note's label. It prints its number.</summary>
+    FootnoteReference,
 }
+
+/// <summary>A footnote definition (<c>[^label]: text</c>): its label and inline text, printed with the notes.</summary>
+internal sealed record MarkdownFootnoteNode(int LineNumber, string Label, IReadOnlyList<TemplateSpan> Spans);
 
 /// <summary>A run of inline content in one style, before binding.</summary>
 internal sealed record TemplateSpan(TemplateSpanKind Kind, string Text, TemplateSpanStyle Style, TemplateLink? Link, int LineNumber);

@@ -26,6 +26,15 @@ internal static class LayoutEngine
     public const double BandGap = 0.2 * Cm;
 
     public const double TableSpaceAfter = 0.2 * Cm;
+
+    /// <summary>How far a table of contents indents an entry per level below the shallowest.</summary>
+    public const double TocIndent = 0.5 * Cm;
+
+    /// <summary>The least space between an entry's title and its page number.</summary>
+    public const double TocNumberGap = 0.3 * Cm;
+
+    /// <summary>The space after each entry of a table of contents.</summary>
+    public const double TocEntrySpace = 0.05 * Cm;
     public const double ImageSpaceAfter = 0.2 * Cm;
     public const double DividerSpaceBefore = 0.1 * Cm;
     public const double DividerSpaceAfter = 0.2 * Cm;
@@ -251,6 +260,9 @@ internal static class LayoutEngine
         private readonly Dictionary<StructureNode, StructureNode> _itemBodies = new(ReferenceEqualityComparer.Instance);
         private (StructureNode Node, string Uri)? _openLink;
 
+        // The page numbers of the tables of contents, written once every heading's page is known.
+        private readonly List<TocNumber> _tocNumbers = [];
+
         // The destinations placed so far, in order, and their ids (the first place of an id wins).
         private readonly List<LayoutAnchor> _anchors = [];
         private readonly HashSet<string> _anchorIds = new(StringComparer.Ordinal);
@@ -392,6 +404,9 @@ internal static class LayoutEngine
                 case CodeBlock code:
                     AddCode(code);
                     break;
+                case TocBlock toc:
+                    AddToc(toc);
+                    break;
                 default:
                     throw new InvalidOperationException($"blocks[{block.Index}] has an unsupported block type.");
             }
@@ -430,6 +445,8 @@ internal static class LayoutEngine
 
         public LaidOutDocument Finish()
         {
+            PlaceTocNumbers();
+
             foreach (var rule in _quoteRules)
             {
                 DrawQuoteRule(rule);
@@ -589,6 +606,7 @@ internal static class LayoutEngine
                 TextBlock => StructureRole.P,
                 CodeBlock => StructureRole.Code,
                 TableBlock => StructureRole.Table,
+                TocBlock => StructureRole.TOC,
                 ImageBlock image when !string.IsNullOrWhiteSpace(image.Alt) => StructureRole.Figure,
                 _ => (StructureRole?)null
             };
@@ -676,6 +694,7 @@ internal static class LayoutEngine
             ImageBlock => LayoutBlockKind.Image,
             DividerBlock => LayoutBlockKind.Divider,
             EmptyItemBlock => LayoutBlockKind.ListItem,
+            TocBlock => LayoutBlockKind.TableOfContents,
             _ => null
         };
 
@@ -1084,6 +1103,98 @@ internal static class LayoutEngine
             _cursor += block.SpaceAfter;
         }
 
+        /// <summary>
+        /// A table of contents: per entry its title, indented by level below the shallowest, wrapped left of a column
+        /// for the page number (as wide as the widest number), an entry kept on one page. The numbers are placed by
+        /// <see cref="PlaceTocNumbers"/>, so the layout needs one pass.
+        /// </summary>
+        private void AddToc(TocBlock toc)
+        {
+            if (toc.Entries.Count == 0)
+            {
+                return;
+            }
+
+            var face = toc.Style.Face;
+            var font = _resources.GetFont(face);
+            var fontSize = toc.Style.FontSize;
+            var metrics = LineMetrics.Of([face], fontSize, _resources);
+            var numberColumn = font.MeasureWidth(WidestPageNumber.ToString(CultureInfo.InvariantCulture), fontSize) + TocNumberGap;
+            var shallowest = toc.Entries.Min(entry => entry.Level);
+            var color = toc.Color ?? _text;
+            var tocNode = _node;
+            foreach (var entry in toc.Entries)
+            {
+                var indent = (entry.Level - shallowest) * TocIndent;
+                var width = Math.Max(MinimumContentWidth, _frameWidth - indent - numberColumn);
+                var lines = TextLayouter.Layout([new StyledText(entry.Text, face, "#" + entry.Id)], _ => font, fontSize, width, TextAlignment.Left);
+                var height = lines.Count * metrics.LineHeight;
+                if (!AtPageTop && _cursor + height > _bottom + Tolerance)
+                {
+                    NewPage(PageBreakCause.Content);
+                }
+
+                _node = tocNode is null ? null : new StructureNode(StructureRole.TOCI, tocNode);
+                var lineTop = _cursor;
+                foreach (var line in lines)
+                {
+                    lineTop = _cursor;
+                    Extend(_frameLeft + indent, _cursor, width, metrics.LineHeight);
+                    Placed(toc, _cursor, _cursor + metrics.LineHeight, _cursor + metrics.Ascent);
+                    PlaceLine(line, metrics, face, fontSize, _frameLeft + indent, _cursor, color, color);
+                    _cursor += metrics.LineHeight;
+                }
+
+                _tocNumbers.Add(new TocNumber(CurrentPage, entry.Id, _frameLeft + _frameWidth, lineTop, metrics, face, fontSize, color, _node, _origin));
+                _cursor += TocEntrySpace;
+            }
+
+            _node = tocNode;
+            _cursor += toc.SpaceAfter;
+        }
+
+        // Each table of contents entry's page number, right-aligned on its last line and linked to its heading.
+        private void PlaceTocNumbers()
+        {
+            var pages = _anchors.ToDictionary(anchor => anchor.Id, anchor => anchor.Page, StringComparer.Ordinal);
+            foreach (var number in _tocNumbers)
+            {
+                if (!pages.TryGetValue(number.Id, out var page))
+                {
+                    continue;
+                }
+
+                var text = page.ToString(CultureInfo.InvariantCulture);
+                var width = _resources.GetFont(number.Face).MeasureWidth(text, number.FontSize);
+                var x = number.Right - width;
+                _bandPage = number.Page;
+                _node = number.Node;
+                Begin(number.Origin);
+                Extend(x, number.Top, width, number.Metrics.LineHeight);
+                Emit(new TextRun(text, number.Face, number.FontSize, x, number.Top + number.Metrics.Ascent, width, number.Color)
+                {
+                    LineTop = number.Top,
+                    LineHeight = number.Metrics.LineHeight,
+                });
+                Emit(new LinkItem("#" + number.Id, x, number.Top, width, number.Metrics.LineHeight));
+            }
+
+            _bandPage = null;
+            _node = null;
+        }
+
+        private sealed record TocNumber(
+            int Page,
+            string Id,
+            double Right,
+            double Top,
+            LineMetrics Metrics,
+            FontStyle Face,
+            double FontSize,
+            RgbColor Color,
+            StructureNode? Node,
+            Origin Origin);
+
         /// <summary>Ends the current page's part of a framed paragraph: its bottom padding, then its border.</summary>
         private void CloseFlowFramePart(TextBlock block, double partTop, double padding)
         {
@@ -1471,7 +1582,6 @@ internal static class LayoutEngine
                 }
 
                 _node = links[index] ?? content;
-                AddAnchor(segment.Anchor, left + segment.Offset, top);
                 Emit(new TextRun(
                     segment.Text,
                     segment.Style ?? style,

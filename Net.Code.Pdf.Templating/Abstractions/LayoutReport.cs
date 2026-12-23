@@ -136,7 +136,10 @@ public enum LayoutBlockKind
     Header,
 
     /// <summary>The footer band (<c>theme.footerText</c> and the page number).</summary>
-    Footer
+    Footer,
+
+    /// <summary>A table of contents (<c>:::toc</c>): its entries' titles and page numbers.</summary>
+    TableOfContents
 }
 
 /// <summary>Something layout did that a reader may want to check.</summary>

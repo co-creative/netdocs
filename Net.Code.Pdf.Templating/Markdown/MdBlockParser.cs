@@ -46,7 +46,10 @@ internal sealed partial class MdBlockParser
     /// Parses <paramref name="markdown"/>; with <paramref name="unresolvedReferences"/>, collects the bracketed text
     /// that looked like a link reference but has no definition.
     /// </summary>
-    public static MdNode Parse(string markdown, List<MdUnresolvedReference>? unresolvedReferences = null)
+    public static MdNode Parse(
+        string markdown,
+        List<MdUnresolvedReference>? unresolvedReferences = null,
+        IReadOnlySet<string>? footnotes = null)
     {
         var parser = new MdBlockParser();
         var text = markdown.Replace('\0', '�');
@@ -76,7 +79,7 @@ internal sealed partial class MdBlockParser
         }
 
         parser.Finalize(parser._document, count);
-        MdInlineParser.ParseAll(parser._document, parser._references, unresolvedReferences);
+        MdInlineParser.ParseAll(parser._document, parser._references, unresolvedReferences, footnotes);
         return parser._document;
     }
 

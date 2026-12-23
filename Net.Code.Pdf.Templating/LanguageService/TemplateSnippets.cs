@@ -41,6 +41,15 @@ internal static partial class TemplateSnippets
         new("page-break", "Page break", "Start a new page", SnippetPlacement.Body,
             ":::pageBreak\n" +
             ":::\n"),
+        new("toc", "Table of contents", "The headings after it with their page numbers", SnippetPlacement.Body,
+            ":::toc levels=${1:2}\n" +
+            ":::\n"),
+        new("footnote", "Footnote", "A reference and its note, numbered and printed with the notes", SnippetPlacement.Body,
+            "[^${1:1}]\n\n" +
+            "[^${1:1}]: ${2:The note.}\n"),
+        new("footnotes", "Notes here", "Print the notes referenced so far (the rest print at the end)", SnippetPlacement.Body,
+            ":::footnotes\n" +
+            ":::\n"),
         new("list", "List", "A bullet list", SnippetPlacement.Body,
             "- ${1:First item}\n" +
             "- ${2:Second item}\n"),

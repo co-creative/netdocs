@@ -31,6 +31,9 @@ internal enum MdKind
     Link,
     Image,
     HtmlInline,
+
+    /// <summary>A footnote reference, <c>[^label]</c>, to a defined note; <see cref="MdNode.Literal"/> is the label.</summary>
+    FootnoteReference,
 }
 
 internal enum MdAlignment
