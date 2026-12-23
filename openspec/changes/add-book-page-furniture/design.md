@@ -6,11 +6,12 @@ heading that starts on the page, else of the last one before it: a chapter openi
 after it the same chapter. `{h2}` likewise for level 2, but a level-1 heading after the last level-2 heading clears
 it (a new chapter has no section yet). The heading text is its plain text, without footnote markers.
 
-The body's top is fixed for the whole document, so the header must reserve its height before layout. The reservation
-uses the header text with each token replaced by its widest possible value: the widest level-1 and level-2 heading of
-the document (measured in the band font) and the widest page numbers, as `pageNumberText` already does. A header that
-would still need more lines on a page is cut to the reserved lines (the last one kept whole), so it never runs into
-the body.
+The body's top is fixed for the whole document, so a band reserves its height before layout: the lines of its text
+with one-letter titles and the widest page numbers, as `pageNumberText` already does. A title too long for those lines
+is shortened, the longer of the two first, and ends in an ellipsis (`…`, or `...` when the band font lacks it). A
+running header is one line in a book, and the body's height then doesn't depend on the length of a heading. (The first
+version reserved room for the widest title; the book example's title page, a level-1 heading never shown in a header,
+then shortened every page.)
 
 ### Bare pages
 `:::page` is a block with no content: it marks the page the layout is on when it reaches it (a `:::page` right after

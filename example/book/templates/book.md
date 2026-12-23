@@ -2,9 +2,11 @@
 documentTitle: "{{ title }}"
 culture: en-GB
 # A book: A5 pages, a table of contents, footnotes, links to headings and bookmarks (the PDF outline).
+# Facing pages: the left margin is the inner one, at the binding, and the even pages mirror it.
 page:
   size: A5
-  marginsCm: [2.0, 1.8, 2.2, 1.8]
+  marginsCm: [2.0, 2.1, 2.2, 1.5]
+  facingPages: true
 fonts:
   Fraunces:
     regular: ../../fonts/Fraunces/Fraunces9pt-Regular.ttf
@@ -15,6 +17,8 @@ theme:
   fontSize: 10
   accentColor: "#7A3E1D"
   pageNumberText: "{page}"
+  # The running header: the chapter of the page.
+  headerText: "{h1}"
   # Book leading: lines 1.35 times the font size apart.
   lineHeight: 1.35
 # Book paragraphs: justified, no space between them, the first line indented after a paragraph. Side notes are block
@@ -37,6 +41,9 @@ checks:
     noEvents: all
 ---
 
+:::page header=false footer=false
+:::
+
 # {{ title }} {#title}
 
 :::paragraph fontSize=13
@@ -47,7 +54,10 @@ checks:
 
 {{ edition }}
 
-:::pageBreak
+:::pageBreak side=right
+:::
+
+:::page header=false
 :::
 
 ## Contents {#contents}
@@ -55,7 +65,7 @@ checks:
 :::toc levels=2
 :::
 
-:::pageBreak
+:::pageBreak side=right
 :::
 
 # Before the press {#before-the-press}

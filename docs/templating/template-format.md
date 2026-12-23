@@ -199,8 +199,21 @@ Supported keys:
   both or neither, each from 5 to 200 cm; they win over `page.size`
 - `page.marginsCm` (`[top, left, bottom, right]`)
 - `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
+- `page.facingPages`: `true` sets the pages as a book's spreads: page 1 is a right-hand page, the even pages are
+  left-hand pages, `page.marginLeftCm` is the inner margin (at the binding) and `page.marginRightCm` the outer one,
+  mirrored on the even pages. The text, its images and the header and footer move with the margins; blocks
+  positioned with `left` and `top` keep their place on the page. Default `false`. See also
+  [`:::pageBreak side=right`](#page-break).
 - `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
 - `theme.fontName`, `theme.fontSize`, `theme.accentColor`, `theme.headerText`, `theme.footerText`
+- Running headers: the header and footer texts (with the `firstPage` ones below) replace `{h1}` with the title of
+  the page's chapter (level-1 heading) and `{h2}` with its section (level 2): the first one that starts on the page,
+  else the last one before it; a new chapter clears `{h2}` until its first section. `{page}` and `{pages}` print the
+  page number and count, so `headerText: "{h1} · {page}"` with `pageNumberText: ""` moves the page number to the
+  header. The band keeps the lines its text needs with short titles: a longer title is shortened and ends in `…`,
+  so the body starts at the same height on every page. A heading positioned with `:::paragraph left=` doesn't
+  count. [`:::page`](#page) leaves the bands out on chosen
+  pages.
 - `theme.codeFontName`: the font family of code spans, a declared family or a standard font; default `Courier`
 - `theme.textColor`: the colour of text (`#RRGGBB`): headings, paragraphs, lists, tables, code; default black. Links
   keep `theme.accentColor`, the header and footer stay grey. A [style](#styles) can set its own `color`.
@@ -607,7 +620,8 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 | [`:::if`](#conditional) | Blocks shown only when a condition is true |
 | [`:::each`](#repeated-blocks) | Blocks repeated for every item of an array: lists, paragraphs, headings, tables |
 | [`:::spacer`](#spacer) | Vertical space |
-| [`:::pageBreak`](#page-break) | A new page |
+| [`:::pageBreak`](#page-break) | A new page, or the next right-hand page (`side=right`) |
+| [`:::page`](#page) | The page without its header, footer or page number |
 | [`:::toc`](#table-of-contents) | A table of contents: the headings after it with their page numbers |
 | [`:::footnotes`](#footnotes-here) | The [footnotes](#footnotes) referenced so far |
 
@@ -731,7 +745,29 @@ references and references to other files fail. SVG images are allowed in PDF/A f
 ```md
 :::pageBreak
 :::
+
+:::pageBreak side=right
+:::
 ```
+
+Starts a new page. `side=right` starts the next content on a right-hand (odd) page and `side=left` on a left-hand
+(even) one: when the next page is on the other side, the page in between stays blank, without header, footer, page
+number or repeated blocks (`pages=all`). Use it for chapters, with or without
+[`page.facingPages`](#front-matter); the blank page still counts.
+
+### Page
+
+```md
+:::page footer=false
+:::
+
+# Paper, Ink and Type
+```
+
+Sets the page it is on, the page the layout has reached at the directive: `header=false` leaves out the header text,
+`footer=false` the footer text and the page number, `pageNumber=false` the page number only. Use it for a title
+page, a part title or a chapter opening. The page keeps its number (the next page is still 2), and the body keeps
+its size. After a `:::pageBreak` it sets the new page.
 
 ### Table of contents
 

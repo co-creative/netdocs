@@ -11,6 +11,13 @@
 - Image captions: the title of `![alt](figure.png "Caption")` prints under the image in the new `caption` style, on
   the same page as the image.
 - Boxed quotes: `styles.quote` takes `background`, `border` (`left`, `box` or `none`), `borderColor` and `padding`.
+- Running headers: `{h1}` and `{h2}` in `theme.headerText` and `theme.footerText` print the chapter and section of
+  the page, `{page}` and `{pages}` the page number. A header or footer text with one of these four tokens as literal
+  text now prints the value.
+- `:::page header=false footer=false pageNumber=false` leaves the header, the footer or the page number out on its
+  page.
+- Facing pages: `page.facingPages: true` mirrors the margins on the even pages, and `:::pageBreak side=right` (or
+  `left`) adds a blank page when the next page is on the wrong side.
 
 ## 0.1.0-preview.8
 

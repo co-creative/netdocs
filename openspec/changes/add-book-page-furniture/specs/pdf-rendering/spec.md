@@ -2,8 +2,13 @@
 
 ### Requirement: Running headers
 A heading token in a band SHALL print the first heading of that level that starts on the page, else the last one
-before it; a level-1 heading SHALL clear `{h2}`. The band SHALL reserve room for the widest heading of each level, so
-the body has the same top on every page.
+before it; a level-1 heading SHALL clear `{h2}`. The band SHALL keep the lines its text needs with one-letter titles,
+and a longer title SHALL be shortened to fit them, ending in an ellipsis, so the body has the same top on every page.
+
+#### Scenario: Long chapter title
+- **WHEN** `theme.headerText` is `"{h1}"` and a chapter title is wider than the text block
+- **THEN** the header shows the start of the title ending in `…` on one line, and the body starts where it does with a
+  one-line header
 
 #### Scenario: Section cleared by a new chapter
 - **WHEN** `theme.headerText` is `"{h2}"` and page 7 starts chapter 2 before any of its sections
