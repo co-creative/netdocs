@@ -3,6 +3,7 @@ using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
+using Net.Code.Pdf.Templating.Rendering.Images.Svg;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Validation;
 
@@ -12,7 +13,7 @@ namespace Net.Code.Pdf.Templating.Rendering;
 /// Loads the fonts and images of one document through the template's assets: declared TrueType files and images
 /// (or <c>data:</c> URI images), standard fonts from the Adobe Core14 metrics tables. Each asset is read once.
 /// </summary>
-internal sealed class DocumentResources : ILayoutResources
+internal sealed class DocumentResources : ILayoutResources, ISvgFonts
 {
     private readonly ResolvedFontFamily _family;
     private readonly ResolvedFontFamily _codeFamily;
@@ -75,6 +76,21 @@ internal sealed class DocumentResources : ILayoutResources
         return null;
     }
 
+    public IReadOnlyList<(IFontMetrics Face, string Text)> Faces(string? families, bool bold, bool italic, string text)
+    {
+        // The first declared family of the list, else the body font: generic names and fonts that aren't declared
+        // (sans-serif, Arial) don't fail, as a browser falls back too.
+        var family = (families ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => name.Trim('"', '\''))
+            .Select(name => _declared.FirstOrDefault(declared => declared.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Name)
+            .FirstOrDefault(name => name is not null);
+        var style = new FontStyle(bold, italic, Family: family);
+        var span = new StyledText(text, style);
+        IReadOnlyList<StyledText> pieces = HasFallbacks ? TextLayouter.SplitByFace([span], GetFont, Fallback) : [span];
+        return [.. pieces.Select(piece => (GetFont(piece.Style), piece.Text))];
+    }
+
     // A family a style names (validated with the template, so it resolves).
     private ResolvedFontFamily Family(string name)
     {
@@ -135,7 +151,7 @@ internal sealed class DocumentResources : ILayoutResources
 
         var label = $"image '{AssetLoader.Describe(imagePath)}'";
         var bytes = _assets.ReadImage(imagePath, "image");
-        var info = ImageInfo.Read(bytes, label);
+        var info = ImageInfo.Read(bytes, label, this);
         if (ArchivingValidator.ValidateImage(_conformance, info, label) is { } error)
         {
             throw new InvalidOperationException(error);

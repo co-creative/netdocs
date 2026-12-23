@@ -101,6 +101,26 @@ internal static class SvgNumbers
         return Finite(Number(trimmed[..unitStart], name, line) * factor, line);
     }
 
+    /// <summary>
+    /// A length that may be relative to a font: <c>em</c> (times <paramref name="fontSize"/>), <c>ex</c> (half of
+    /// that), else as <see cref="Length"/> with percentages of <paramref name="percentBase"/>.
+    /// </summary>
+    public static double FontLength(string text, string name, int line, double fontSize, double percentBase)
+    {
+        var trimmed = text.Trim();
+        if (trimmed.EndsWith("em", StringComparison.OrdinalIgnoreCase))
+        {
+            return Finite(Number(trimmed[..^2], name, line) * fontSize, line);
+        }
+
+        if (trimmed.EndsWith("ex", StringComparison.OrdinalIgnoreCase))
+        {
+            return Finite(Number(trimmed[..^2], name, line) * fontSize / 2, line);
+        }
+
+        return Length(trimmed, name, line, percentBase);
+    }
+
     /// <summary>A list of numbers separated by spaces or commas (<c>viewBox</c>, <c>stroke-dasharray</c>).</summary>
     public static double[] List(string text, string name, int line)
     {

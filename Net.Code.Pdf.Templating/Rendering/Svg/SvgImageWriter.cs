@@ -1,4 +1,5 @@
 using System.Text;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images.Svg;
 
 namespace Net.Code.Pdf.Templating.Rendering.Svg;
@@ -48,17 +49,28 @@ internal static class SvgImageWriter
 
         WriteAttributes(svg, root, skip: ["x", "y", "width", "height", "viewBox", "preserveAspectRatio"]);
         svg.Append('>');
+        var faces = new TextFaces(image);
+        var body = new StringBuilder();
         foreach (var child in root.Children)
         {
-            WriteElement(svg, child);
+            WriteElement(body, child, faces);
         }
 
+        // The page's @font-face rules don't reach an image (a data: URI): its text brings its own subsets.
+        faces.WriteStyle(svg);
+        svg.Append(body);
         svg.Append("</svg></svg>");
         return svg.ToString();
     }
 
-    private static void WriteElement(StringBuilder svg, SvgElement element)
+    private static void WriteElement(StringBuilder svg, SvgElement element, TextFaces faces)
     {
+        if (element.Name == "text")
+        {
+            WriteText(svg, element, faces);
+            return;
+        }
+
         svg.Append('<').Append(element.Name);
         WriteAttributes(svg, element, skip: []);
         if (element.Children.Count == 0)
@@ -70,10 +82,99 @@ internal static class SvgImageWriter
         svg.Append('>');
         foreach (var child in element.Children)
         {
-            WriteElement(svg, child);
+            WriteElement(svg, child, faces);
         }
 
         svg.Append("</").Append(element.Name).Append('>');
+    }
+
+    // A text as its runs, each a <tspan> at its laid-out position and width, in the face the PDF uses.
+    private static void WriteText(StringBuilder svg, SvgElement element, TextFaces faces)
+    {
+        var runs = faces.RunsOf(element);
+        if (runs is null)
+        {
+            return;
+        }
+
+        svg.Append("<text");
+        WriteAttributes(svg, element, skip: ["x", "y"]);
+        svg.Append(" xml:space=\"preserve\">");
+        foreach (var run in runs)
+        {
+            svg.Append("<tspan x=\"").Append(SvgPainter.Number(run.X))
+                .Append("\" y=\"").Append(SvgPainter.Number(run.Y))
+                .Append("\" font-size=\"").Append(SvgPainter.Number(run.FontSize)).Append("\" ");
+            faces.AppendFont(svg, run);
+            if (run.Width > 0)
+            {
+                svg.Append(" textLength=\"").Append(SvgPainter.Number(run.Width)).Append("\" lengthAdjust=\"spacingAndGlyphs\"");
+            }
+
+            svg.Append('>');
+            SvgPainter.AppendEscaped(svg, run.Text);
+            svg.Append("</tspan>");
+        }
+
+        svg.Append("</text>");
+    }
+
+    /// <summary>The faces an image's text uses, each embedded once with the characters it writes.</summary>
+    private sealed class TextFaces(SvgImage image)
+    {
+        private readonly Dictionary<TrueTypeFontMetrics, (string Family, SortedSet<int> CodePoints)> _faces = new(ReferenceEqualityComparer.Instance);
+        private readonly List<TrueTypeFontMetrics> _order = [];
+
+        // The runs of a text element: the first style it was laid out in (a <use> may draw it again).
+        public IReadOnlyList<SvgTextRun>? RunsOf(SvgElement element) =>
+            image.TextRuns.Where(entry => ReferenceEquals(entry.Key.Text, element)).Select(entry => entry.Value).FirstOrDefault();
+
+        public void AppendFont(StringBuilder svg, SvgTextRun run)
+        {
+            switch (run.Face)
+            {
+                case TrueTypeFontMetrics trueType:
+                    if (!_faces.TryGetValue(trueType, out var face))
+                    {
+                        face = (SvgPainter.PageFonts.StableFamily(trueType), []);
+                        _faces[trueType] = face;
+                        _order.Add(trueType);
+                    }
+
+                    foreach (var rune in run.Text.EnumerateRunes())
+                    {
+                        face.CodePoints.Add(rune.Value);
+                    }
+
+                    svg.Append("font-family=\"").Append(face.Family).Append("\" font-weight=\"normal\" font-style=\"normal\"");
+                    break;
+                case StandardFontMetrics standard:
+                    var (family, bold, italic) = SvgPainter.PageFonts.Generic(standard.Font);
+                    svg.Append("font-family=\"").Append(family)
+                        .Append("\" font-weight=\"").Append(bold ? "bold" : "normal")
+                        .Append("\" font-style=\"").Append(italic ? "italic" : "normal").Append('"');
+                    break;
+                case var other:
+                    throw new InvalidOperationException($"Unsupported font metrics {other.GetType().Name}.");
+            }
+        }
+
+        public void WriteStyle(StringBuilder svg)
+        {
+            if (_order.Count == 0)
+            {
+                return;
+            }
+
+            svg.Append("<style>\n");
+            foreach (var metrics in _order)
+            {
+                var (family, codePoints) = _faces[metrics];
+                svg.Append(SvgPainter.PageFonts.FaceRule(metrics, family, codePoints));
+            }
+
+            svg.Append("</style>");
+        }
     }
 
     private static void WriteAttributes(StringBuilder svg, SvgElement element, string[] skip)

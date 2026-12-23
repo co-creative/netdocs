@@ -103,6 +103,9 @@ internal sealed class PdfContentBuilder
         return Numbers(size).Operator("Tf");
     }
 
+    /// <summary>Sets the text rendering mode (<c>Tr</c>): 0 fill, 1 stroke, 2 fill and stroke, 3 invisible.</summary>
+    public PdfContentBuilder SetTextRenderingMode(int mode) => Numbers(mode).Operator("Tr");
+
     /// <summary>Moves to the start of the next line, offset from the start of the current one (<c>Td</c>).</summary>
     public PdfContentBuilder MoveText(double x, double y) => Numbers(x, y).Operator("Td");
 

@@ -78,6 +78,30 @@ internal sealed record SvgStyle
 
     public bool Visible { get; init; } = true;
 
+    /// <summary>The <c>font-family</c> list as written; null for the body font.</summary>
+    public string? FontFamily { get; init; }
+
+    /// <summary>The font size in user units (CSS's initial 16px).</summary>
+    public double FontSize { get; init; } = 16;
+
+    /// <summary><c>font-weight</c> 600 and up, <c>bold</c> or <c>bolder</c>.</summary>
+    public bool Bold { get; init; }
+
+    /// <summary><c>font-style</c> <c>italic</c> or <c>oblique</c>.</summary>
+    public bool Italic { get; init; }
+
+    /// <summary><c>text-anchor</c>: the part of the text at its x, as a fraction of its width (start 0, middle 0.5, end 1).</summary>
+    public double Anchor { get; init; }
+
+    /// <summary><c>dominant-baseline</c>: auto, alphabetic, middle, central or hanging.</summary>
+    public string Baseline { get; init; } = "auto";
+
+    /// <summary>
+    /// A font property this library can't read, with its line: it fails only on text, so a drawing without text
+    /// renders as before.
+    /// </summary>
+    public SvgException? FontError { get; init; }
+
     // Painting properties this library doesn't implement: anything but their initial value fails.
     private static readonly (string Name, string Initial, string Hint)[] Unsupported =
     [
@@ -199,6 +223,85 @@ internal sealed record SvgStyle
         if (Own(element, "visibility") is { } visibility)
         {
             style = style with { Visible = visibility.Trim() == "visible" };
+        }
+
+        try
+        {
+            style = style.ApplyFont(element, line);
+        }
+        catch (SvgException ex)
+        {
+            style = style with { FontError = ex };
+        }
+
+        return style;
+    }
+
+    private SvgStyle ApplyFont(SvgElement element, int line)
+    {
+        var style = this;
+        if (Own(element, "font-family") is { } family)
+        {
+            style = style with { FontFamily = family };
+        }
+
+        if (Own(element, "font-size") is { } size)
+        {
+            var value = SvgNumbers.FontLength(size, "font-size", line, FontSize, FontSize);
+            style = style with { FontSize = value >= 0 ? value : throw new SvgException($"font-size=\"{size}\" is negative", line) };
+        }
+
+        if (Own(element, "font-weight") is { } weight)
+        {
+            var trimmed = weight.Trim().ToLowerInvariant();
+            style = style with
+            {
+                Bold = trimmed switch
+                {
+                    "normal" or "lighter" => false,
+                    "bold" or "bolder" => true,
+                    _ when int.TryParse(trimmed, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number is >= 1 and <= 1000 => number >= 600,
+                    _ => throw new SvgException($"font-weight=\"{weight}\" must be normal, bold or a number from 1 to 1000", line),
+                },
+            };
+        }
+
+        if (Own(element, "font-style") is { } fontStyle)
+        {
+            style = style with
+            {
+                Italic = fontStyle.Trim().ToLowerInvariant() switch
+                {
+                    "normal" => false,
+                    "italic" or "oblique" => true,
+                    _ => throw new SvgException($"font-style=\"{fontStyle}\" must be normal, italic or oblique", line),
+                },
+            };
+        }
+
+        if (Own(element, "text-anchor") is { } anchor)
+        {
+            style = style with
+            {
+                Anchor = anchor.Trim() switch
+                {
+                    "start" => 0,
+                    "middle" => 0.5,
+                    "end" => 1,
+                    _ => throw new SvgException($"text-anchor=\"{anchor}\" must be start, middle or end", line),
+                },
+            };
+        }
+
+        if (Own(element, "dominant-baseline") is { } baseline)
+        {
+            var trimmed = baseline.Trim();
+            style = style with
+            {
+                Baseline = trimmed is "auto" or "alphabetic" or "middle" or "central" or "hanging"
+                    ? trimmed
+                    : throw new SvgException($"dominant-baseline=\"{baseline}\" isn't supported (use auto, alphabetic, middle, central or hanging)", line),
+            };
         }
 
         return style;

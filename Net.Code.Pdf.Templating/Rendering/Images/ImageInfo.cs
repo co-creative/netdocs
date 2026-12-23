@@ -56,13 +56,14 @@ internal sealed record ImageInfo(ImageFormat Format, int WidthPixels, int Height
 
     /// <summary>
     /// Reads the format and size; throws when the bytes are not a well-formed PNG or JPEG header, or an SVG image this
-    /// library can draw (an SVG is parsed and converted completely).
+    /// library can draw (an SVG is parsed and converted completely; its text laid out in <paramref name="fonts"/>,
+    /// or only checked without them).
     /// </summary>
-    public static ImageInfo Read(byte[] bytes, string label)
+    public static ImageInfo Read(byte[] bytes, string label, ISvgFonts? fonts = null)
     {
         if (!TryDetectFormat(bytes, out _) && SvgDocument.LooksLikeSvg(bytes))
         {
-            var svg = SvgImage.Create(bytes, label);
+            var svg = SvgImage.Create(bytes, label, fonts);
             return new ImageInfo(ImageFormat.Svg, (int)Math.Ceiling(svg.BoxWidth), (int)Math.Ceiling(svg.BoxHeight), 0)
             {
                 NaturalWidth = svg.BoxWidth,

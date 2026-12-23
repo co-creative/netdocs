@@ -14,6 +14,9 @@ internal sealed class SvgElement(string name, int line)
 
     public List<SvgElement> Children { get; } = [];
 
+    /// <summary>The characters of a <c>text</c> element, as written (whitespace not yet collapsed); null elsewhere.</summary>
+    public string? Text { get; set; }
+
     public string? this[string attribute] => Attributes.TryGetValue(attribute, out var value) ? value : null;
 }
 
@@ -31,7 +34,7 @@ internal sealed class SvgDocument
     private static readonly HashSet<string> Supported =
     [
         "svg", "g", "defs", "use", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
-        "linearGradient", "radialGradient", "stop",
+        "linearGradient", "radialGradient", "stop", "text",
     ];
 
     private static readonly HashSet<string> Metadata = ["title", "desc", "metadata"];
@@ -46,6 +49,9 @@ internal sealed class SvgDocument
 
     /// <summary>Elements by <c>id</c>, the first one when an id repeats.</summary>
     public IReadOnlyDictionary<string, SvgElement> Ids { get; }
+
+    /// <summary>Whether the drawing has a <c>text</c> element: then it needs the document's fonts.</summary>
+    public bool HasText { get; private init; }
 
     /// <summary>Whether the bytes look like an SVG file: an XML declaration, a comment, a DOCTYPE or <c>&lt;svg</c> first.</summary>
     public static bool LooksLikeSvg(ReadOnlySpan<byte> bytes)
@@ -94,13 +100,15 @@ internal sealed class SvgDocument
 
             var count = 0;
             var root = ReadElement(reader, info, ids, depth: 0, inDefs: false, ref count)!;
-            return new SvgDocument(root, ids);
+            return new SvgDocument(root, ids) { HasText = ContainsText(root) };
         }
         catch (XmlException ex)
         {
             throw new SvgException($"the XML is not valid: {ex.Message}", ex.LineNumber);
         }
     }
+
+    private static bool ContainsText(SvgElement element) => element.Name == "text" || element.Children.Any(ContainsText);
 
     private static bool IsSvg(string ns) => ns.Length == 0 || ns == Namespace;
 
@@ -199,9 +207,14 @@ internal sealed class SvgDocument
                     element.Children.Add(child);
                 }
             }
+            else if (name == "text" && reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace)
+            {
+                element.Text += reader.Value;
+                reader.Read();
+            }
             else
             {
-                // Text (only <text> would use it, and that fails above) and CDATA.
+                // Text outside <text> and CDATA: not drawn.
                 reader.Read();
             }
         }
@@ -214,7 +227,7 @@ internal sealed class SvgDocument
     {
         var hint = name switch
         {
-            "text" or "tspan" or "textPath" => ": convert the text to paths in your editor (fonts must be declared in the template)",
+            "tspan" or "textPath" => ": write each line as its own <text> element",
             "style" => ": save the SVG with presentation attributes or inline styles instead of a style sheet",
             "image" => ": SVG images can't contain raster images; place the PNG or JPEG as its own image block",
             "clipPath" or "mask" => ": clipping and masks aren't supported yet",

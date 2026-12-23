@@ -16,12 +16,14 @@ internal sealed class SvgImage : IPaintedXObject
 
     private readonly byte[] _content;
     private readonly Converter _converter;
+    private readonly Viewport _viewport;
 
-    private SvgImage(string contentHash, double width, double height, byte[] content, Converter converter, SvgDocument document)
+    private SvgImage(string contentHash, Viewport viewport, byte[] content, Converter converter, SvgDocument document)
     {
         ContentHash = contentHash;
-        BoxWidth = width;
-        BoxHeight = height;
+        BoxWidth = viewport.WidthPoints;
+        BoxHeight = viewport.HeightPoints;
+        _viewport = viewport;
         _content = content;
         _converter = converter;
         Document = document;
@@ -36,36 +38,82 @@ internal sealed class SvgImage : IPaintedXObject
     /// <summary>The parsed drawing (only the supported elements), for the SVG pages.</summary>
     public SvgDocument Document { get; }
 
-    /// <summary>Parses and converts an SVG file; throws <see cref="InvalidOperationException"/> naming <paramref name="label"/>.</summary>
-    public static SvgImage Create(byte[] svg, string label)
+    /// <summary>Whether the drawing has text, which <see cref="Write(PdfWriter, ISvgFontWriter)"/> writes.</summary>
+    public bool HasText => Document.HasText;
+
+    /// <summary>
+    /// The runs of each <c>text</c> element (with the style it was drawn in), laid out with the fonts given to
+    /// <see cref="Create"/>; empty without them.
+    /// </summary>
+    public IReadOnlyDictionary<(SvgElement Text, SvgStyle Style), IReadOnlyList<SvgTextRun>> TextRuns => _converter.TextRuns;
+
+    /// <summary>
+    /// Parses and converts an SVG file; throws <see cref="InvalidOperationException"/> naming <paramref name="label"/>.
+    /// With <paramref name="fonts"/> its text is laid out in the document's fonts; without, only checked.
+    /// </summary>
+    public static SvgImage Create(byte[] svg, string label, ISvgFonts? fonts = null)
     {
         try
         {
             var document = SvgDocument.Parse(svg);
             var viewport = Viewport.Of(document.Root);
-            var converter = new Converter(document, viewport);
+            var converter = new Converter(document, viewport, fonts, null, null);
             var content = new PdfContentBuilder();
             converter.RenderRoot(content);
-            return new SvgImage(PdfImage.HashOf(svg), viewport.WidthPoints, viewport.HeightPoints, content.ToArray(), converter, document);
+            return new SvgImage(PdfImage.HashOf(svg), viewport, content.ToArray(), converter, document);
         }
         catch (SvgException ex)
         {
-            var where = ex.Line > 0 ? $" (line {ex.Line} of the SVG)" : string.Empty;
-            throw new InvalidOperationException($"{label} is not a supported SVG image: {ex.Message}{where}.", ex);
+            throw Failure(label, ex);
         }
     }
 
-    public PdfReference Write(PdfWriter writer)
+    private static InvalidOperationException Failure(string label, SvgException ex)
+    {
+        var where = ex.Line > 0 ? $" (line {ex.Line} of the SVG)" : string.Empty;
+        return new InvalidOperationException($"{label} is not a supported SVG image: {ex.Message}{where}.", ex);
+    }
+
+    public PdfReference Write(PdfWriter writer) => Write(writer, _converter, _content);
+
+    /// <summary>
+    /// Writes the image with its text shown in the painter's fonts: the drawing is converted again, with the runs
+    /// laid out by <see cref="Create"/>, so the glyphs it uses are in the document's subsets.
+    /// </summary>
+    public PdfReference Write(PdfWriter writer, ISvgFontWriter fonts)
+    {
+        ArgumentNullException.ThrowIfNull(fonts);
+        if (!HasText)
+        {
+            return Write(writer);
+        }
+
+        var converter = new Converter(Document, _viewport, null, fonts, _converter.TextRuns);
+        var content = new PdfContentBuilder();
+        converter.RenderRoot(content);
+        return Write(writer, converter, content.ToArray());
+    }
+
+    private PdfReference Write(PdfWriter writer, Converter converter, byte[] formContent)
     {
         ArgumentNullException.ThrowIfNull(writer);
+        PdfDictionary? fontResources = null;
+        if (converter.Fonts.Count > 0)
+        {
+            fontResources = new PdfDictionary();
+            foreach (var (name, reference) in converter.Fonts)
+            {
+                fontResources[name] = reference;
+            }
+        }
 
         // Graphics states and patterns are shared by every form; the XObjects differ: a group (numbered after the
         // groups nested in it) lists only the groups before it, so no form refers to itself.
         PdfReference? states = null;
-        if (_converter.GraphicsStates.Count > 0)
+        if (converter.GraphicsStates.Count > 0)
         {
             var dictionary = new PdfDictionary();
-            foreach (var (name, fillAlpha, strokeAlpha) in _converter.GraphicsStates)
+            foreach (var (name, fillAlpha, strokeAlpha) in converter.GraphicsStates)
             {
                 dictionary[name] = new PdfDictionary { ["Type"] = PdfName.Of("ExtGState"), ["ca"] = fillAlpha, ["CA"] = strokeAlpha };
             }
@@ -74,10 +122,10 @@ internal sealed class SvgImage : IPaintedXObject
         }
 
         PdfReference? patterns = null;
-        if (_converter.Patterns.Count > 0)
+        if (converter.Patterns.Count > 0)
         {
             var dictionary = new PdfDictionary();
-            foreach (var (name, pattern) in _converter.Patterns)
+            foreach (var (name, pattern) in converter.Patterns)
             {
                 dictionary[name] = pattern;
             }
@@ -86,9 +134,9 @@ internal sealed class SvgImage : IPaintedXObject
         }
 
         var groups = new PdfDictionary();
-        foreach (var (name, content) in _converter.Groups)
+        foreach (var (name, content) in converter.Groups)
         {
-            var reference = writer.Add(Form(content, Resources(states, patterns, groups), transparencyGroup: true));
+            var reference = writer.Add(Form(content, Resources(states, patterns, groups, fontResources), transparencyGroup: true));
             var next = new PdfDictionary();
             foreach (var (key, value) in groups)
             {
@@ -99,12 +147,17 @@ internal sealed class SvgImage : IPaintedXObject
             groups = next;
         }
 
-        return writer.Add(Form(_content, Resources(states, patterns, groups), transparencyGroup: false));
+        return writer.Add(Form(formContent, Resources(states, patterns, groups, fontResources), transparencyGroup: false));
     }
 
-    private static PdfDictionary Resources(PdfReference? states, PdfReference? patterns, PdfDictionary groups)
+    private static PdfDictionary Resources(PdfReference? states, PdfReference? patterns, PdfDictionary groups, PdfDictionary? fonts)
     {
         var resources = new PdfDictionary();
+        if (fonts is not null)
+        {
+            resources["Font"] = fonts;
+        }
+
         if (states is not null)
         {
             resources["ExtGState"] = states;
@@ -247,9 +300,21 @@ internal sealed class SvgImage : IPaintedXObject
     private readonly record struct Paint(SvgColor Color, string? Pattern, double Alpha);
 
     /// <summary>Walks the element tree and writes content, collecting the graphics states, patterns and groups.</summary>
-    private sealed class Converter(SvgDocument document, Viewport viewport)
+    private sealed class Converter(
+        SvgDocument document,
+        Viewport viewport,
+        ISvgFonts? fonts,
+        ISvgFontWriter? fontWriter,
+        IReadOnlyDictionary<(SvgElement, SvgStyle), IReadOnlyList<SvgTextRun>>? laidOut)
     {
         private readonly SvgBudget _budget = new();
+        private readonly Dictionary<(SvgElement, SvgStyle), IReadOnlyList<SvgTextRun>> _textRuns = [];
+
+        /// <summary>The runs of each text element laid out in this conversion (with fonts).</summary>
+        public IReadOnlyDictionary<(SvgElement Text, SvgStyle Style), IReadOnlyList<SvgTextRun>> TextRuns => laidOut ?? _textRuns;
+
+        /// <summary>The fonts the text was shown in (with a font writer), by resource name.</summary>
+        public SortedDictionary<string, PdfReference> Fonts { get; } = new(StringComparer.Ordinal);
         private readonly Dictionary<(double, double), string> _statesByAlpha = [];
         private readonly HashSet<SvgElement> _useStack = [];
 
@@ -307,6 +372,9 @@ internal sealed class SvgImage : IPaintedXObject
                 case "use":
                     RenderUse(element, style, matrix, opacity, content, useDepth);
                     break;
+                case "text":
+                    RenderText(element, style, matrix, opacity, content);
+                    break;
                 default:
                     if (Shape(element) is { IsEmpty: false } path)
                     {
@@ -315,6 +383,89 @@ internal sealed class SvgImage : IPaintedXObject
 
                     break;
             }
+        }
+
+        private void RenderText(SvgElement element, SvgStyle style, SvgMatrix matrix, double opacity, PdfContentBuilder content)
+        {
+            SvgText.Check(element, style);
+            var text = SvgText.Collapse(element.Text);
+            var size = style.FontSize;
+            var x = SvgText.Coordinate(element, "x", size, viewport.ViewWidth) + SvgText.Coordinate(element, "dx", size, viewport.ViewWidth);
+            var y = SvgText.Coordinate(element, "y", size, viewport.ViewHeight) + SvgText.Coordinate(element, "dy", size, viewport.ViewHeight);
+            if (text.Length == 0 || size <= 0)
+            {
+                return;
+            }
+
+            _budget.AddPathCommand(element.Line);
+            if (fonts is not null && !_textRuns.ContainsKey((element, style)))
+            {
+                _textRuns[(element, style)] = SvgText.Layout(element, text, style, x, y, fonts);
+            }
+
+            if (fontWriter is null || !style.Visible || !TextRuns.TryGetValue((element, style), out var runs))
+            {
+                return;
+            }
+
+            var fill = style.Fill.Kind == SvgPaintKind.None ? (Paint?)null
+                : style.Fill.Kind == SvgPaintKind.CurrentColor ? new Paint(style.Color, null, style.Color.Alpha)
+                : new Paint(style.Fill.Color, null, style.Fill.Color.Alpha);
+            var stroke = style.StrokeWidth <= 0 || style.Stroke.Kind == SvgPaintKind.None ? (Paint?)null
+                : style.Stroke.Kind == SvgPaintKind.CurrentColor ? new Paint(style.Color, null, style.Color.Alpha)
+                : new Paint(style.Stroke.Color, null, style.Stroke.Color.Alpha);
+            if (fill is null && stroke is null)
+            {
+                return;
+            }
+
+            if (opacity < 1 && fill is not null && stroke is not null)
+            {
+                InGroup(opacity, content, group => DrawText(runs, style, matrix, fill, stroke, group));
+                return;
+            }
+
+            DrawText(runs, style, matrix, fill is { } f ? f with { Alpha = f.Alpha * opacity } : null, stroke is { } s ? s with { Alpha = s.Alpha * opacity } : null, content);
+        }
+
+        // The runs as text in the element's user space; the text matrix flips y back so the glyphs stand upright.
+        private void DrawText(IReadOnlyList<SvgTextRun> runs, SvgStyle style, SvgMatrix matrix, Paint? fill, Paint? stroke, PdfContentBuilder content)
+        {
+            var fillAlpha = fill?.Alpha * style.FillOpacity ?? 1;
+            var strokeAlpha = stroke?.Alpha * style.StrokeOpacity ?? 1;
+            content.SaveState().Transform(matrix.A, matrix.B, matrix.C, matrix.D, matrix.E, matrix.F);
+            if (fillAlpha < 1 || strokeAlpha < 1)
+            {
+                content.SetGraphicsState(GraphicsState(fillAlpha, strokeAlpha));
+            }
+
+            if (fill is { } f)
+            {
+                content.SetFillColor(f.Color.R / 255d, f.Color.G / 255d, f.Color.B / 255d);
+            }
+
+            if (stroke is { } s)
+            {
+                content.SetStrokeColor(s.Color.R / 255d, s.Color.G / 255d, s.Color.B / 255d)
+                    .SetLineWidth(style.StrokeWidth)
+                    .SetLineStyle(style.LineCap, style.LineJoin, style.MiterLimit);
+            }
+
+            content.BeginText();
+            if (stroke is not null)
+            {
+                content.SetTextRenderingMode(fill is null ? 1 : 2);
+            }
+
+            foreach (var run in runs)
+            {
+                var (name, reference) = fontWriter!.Use(run.Face);
+                Fonts[name] = reference;
+                content.SetFont(name, run.FontSize).SetTextMatrix(1, 0, 0, -1, run.X, run.Y);
+                fontWriter.Show(content, run.Face, run.Text);
+            }
+
+            content.EndText().RestoreState();
         }
 
         private void RenderUse(SvgElement use, SvgStyle style, SvgMatrix matrix, double opacity, PdfContentBuilder content, int useDepth)

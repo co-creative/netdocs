@@ -114,6 +114,7 @@ internal static class PdfPainter
     }
 
     private sealed class DocumentPainter(PdfWriter writer, DocumentResources resources, PdfStructureTree? structure, Destinations destinations)
+        : Images.Svg.ISvgFontWriter
     {
         private readonly Dictionary<IFontMetrics, PaintedFont> _fonts = new(ReferenceEqualityComparer.Instance);
         private readonly List<PaintedFont> _fontOrder = [];
@@ -366,7 +367,9 @@ internal static class PdfPainter
             var image = resources.GetPdfImage(item.ImagePath);
             if (!_images.TryGetValue(image.ContentHash, out var added))
             {
-                added = ($"Im{_images.Count + 1}", image.Write(writer));
+                // An SVG with text shows it in the document's fonts, so its glyphs are in their subsets.
+                var reference = image is Images.Svg.SvgImage { HasText: true } svg ? svg.Write(writer, this) : image.Write(writer);
+                added = ($"Im{_images.Count + 1}", reference);
                 _images[image.ContentHash] = added;
             }
 
@@ -394,6 +397,14 @@ internal static class PdfPainter
                     .Stroke();
             }
         }
+
+        public (string Name, PdfReference Reference) Use(IFontMetrics face)
+        {
+            var font = GetFont(face);
+            return (font.ResourceName, font.Reference);
+        }
+
+        public void Show(PdfContentBuilder content, IFontMetrics face, string text) => GetFont(face).Show(content, text);
 
         private PaintedFont GetFont(IFontMetrics metrics)
         {

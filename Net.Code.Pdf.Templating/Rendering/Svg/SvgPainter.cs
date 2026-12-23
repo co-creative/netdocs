@@ -302,7 +302,7 @@ internal static class SvgPainter
     /// The fonts of one page (or of the whole document, with shared fonts): declared faces with the characters they
     /// write, in first-use order.
     /// </summary>
-    private sealed class PageFonts(DocumentResources resources, SvgPaintOptions options)
+    internal sealed class PageFonts(DocumentResources resources, SvgPaintOptions options)
     {
         private readonly Dictionary<TrueTypeFontMetrics, (string Family, SortedSet<int> CodePoints)> _faces =
             new(ReferenceEqualityComparer.Instance);
@@ -368,7 +368,7 @@ internal static class SvgPainter
             }
         }
 
-        private static string FaceRule(TrueTypeFontMetrics metrics, string family, SortedSet<int> codePoints)
+        internal static string FaceRule(TrueTypeFontMetrics metrics, string family, SortedSet<int> codePoints)
         {
             byte[] program;
             try
@@ -391,13 +391,13 @@ internal static class SvgPainter
 
         // "np-" and 8 hex digits of the MD5 of the font's display name (family and file name): the same font gets the
         // same family in every render.
-        private static string StableFamily(TrueTypeFontMetrics metrics)
+        internal static string StableFamily(TrueTypeFontMetrics metrics)
         {
             var hash = Pdf.Md5.HashData(Encoding.UTF8.GetBytes(metrics.DisplayName));
             return "np-" + Convert.ToHexStringLower(hash.AsSpan(0, 4));
         }
 
-        private static (string Family, bool Bold, bool Italic) Generic(StandardFont font) => font switch
+        internal static (string Family, bool Bold, bool Italic) Generic(StandardFont font) => font switch
         {
             StandardFont.TimesRoman => ("serif", false, false),
             StandardFont.TimesBold => ("serif", true, false),
