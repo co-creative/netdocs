@@ -16,13 +16,15 @@ binding every internal link must name an id, else a `DocumentTemplateException` 
 record). This is a bind-time check, so `template validate` with data and `render` find it.
 
 ### Destinations are laid-out items
-Layout emits an `AnchorItem(Id, X, Top)` where a heading's first line, a footnote reference or a note is placed. As
-an item it moves with a heading that is pushed to the next page. It draws nothing; every consumer of items (PDF and
-SVG painters, the structure, the layout report) skips it. `LinkItem` with `#id` becomes a link annotation with a
+Layout records an anchor `(Id, Page, X, Top)` where a block with an id (a heading, a note) places its first line,
+so it moves with a heading that is pushed to the next page. Anchors are a list on the laid-out document, not page
+items, so no consumer of items has to skip them. `LinkItem` with `#id` becomes a link annotation with a
 `/Dest [page /XYZ x y null]`.
 
-The painter allocates all page objects first only when the document has anchors (a destination names a page that
-may come later). Without anchors the object order, and so the bytes, are as before.
+The painter allocates all page objects first only when the document has an internal link or an outline (a
+destination names a page that may come later). Every heading has an anchor, so allocating for anchors alone would
+change the bytes of every document with headings; without internal links and outline the object order, and so the
+bytes, are as before.
 
 ### The outline and the table of contents use the heading list
 The laid-out document carries the headings (level, text, id). The outline nests them by level (a level skip nests
@@ -42,9 +44,10 @@ definition with that label exists (case-insensitive, as GitHub). Without a defin
 CommonMark. A definition without references prints nothing, as on GitHub.
 
 At compile time a reference becomes a superscript span with the note's number (first-reference order), linked to
-`#fn-N` and anchoring `fnref-N`. Notes print as an ordered list in the `footnote` style (default 0.85 × body size),
-each item anchoring `fn-N`, at each `:::footnotes` directive (the notes referenced since the previous one) and at the
-end of the document (the rest), after a short rule. A note's text is inline Markdown (links, emphasis).
+`#fn-N`. Notes print as a tight numbered list in the `list` style, each item anchoring `fn-N`, at each `:::footnotes`
+directive (the notes referenced since the previous one) and at the end of the document (the rest), after a divider.
+A note is one paragraph and holds no reference. (A `footnote` style of its own, smaller than the body, is left for
+later: it needs a new style key.) A note's text is inline Markdown (links, emphasis).
 
 Bottom-of-page notes need layout to reserve space below the body while placing lines, splitting long notes across
 pages: a later change.
@@ -64,7 +67,8 @@ CIDs equal to glyph ids (the CFF is name-keyed; a CID-keyed CFF maps CIDs throug
 Identity mapping must equal GIDs, so CID-keyed fonts are rejected for now). Not subset: Inter's regular face is
 about 300 KB. In the review page (SVG) a CFF face is embedded whole too.
 
-`BrotliDecoder` is unsupported in the browser: there, a WOFF2 font fails with "convert it to .ttf or .woff".
+`BrotliDecoder` is unsupported in the browser: there, a WOFF2 font fails with "convert it to .ttf, .otf or .woff".
+A CID-keyed CFF font (its Top DICT has `ROS`) fails validation: use the `.ttf` version.
 
 ### Page size
 Named sizes in mm (ISO 216: A3 297×420, A4, A5 148×210, A6 105×148, B5 176×250; Letter, Legal 8.5×14 in, Executive

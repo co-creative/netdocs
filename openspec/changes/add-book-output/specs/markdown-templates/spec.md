@@ -21,7 +21,7 @@ and the record; two headings with the same explicit id SHALL fail parsing, namin
 ### Requirement: Footnotes
 `text[^label]` SHALL be a reference to the note defined by `[^label]: text` (continuation lines indented); without a
 definition it SHALL stay text. A reference SHALL print as a superscript number, notes numbered in the order of their
-first reference, linked to its note. Notes SHALL print as a numbered list in the `footnote` style where a
+first reference, linked to its note. Notes SHALL print as a numbered list in the `list` style, after a divider, where a
 `:::footnotes` directive stands (the notes referenced since the previous one) and the remaining notes at the end of the
 document. A note referenced twice SHALL keep its number and print once.
 
