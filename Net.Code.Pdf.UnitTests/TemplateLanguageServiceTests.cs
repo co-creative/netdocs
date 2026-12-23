@@ -216,7 +216,7 @@ public sealed class TemplateLanguageServiceTests
         // On request (Ctrl+Space), the directive names, inserted after the ':::'.
         await Assert.That(CompletionContextFinder.Find(text, offset, requested: true).Kind).IsEqualTo(CompletionContextKind.DirectiveName);
         var completions = service.Complete(text, offset, null, requested: true);
-        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
         foreach (var completion in completions)
         {
             await Assert.That((completion.From, completion.To)).IsEqualTo((offset, offset));
@@ -252,7 +252,7 @@ public sealed class TemplateLanguageServiceTests
     {
         var labels = Labels("# Hi\n\n:::|^|");
 
-        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "table", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -261,7 +261,7 @@ public sealed class TemplateLanguageServiceTests
         var completions = Complete("# Hi\n\n:::|^|");
 
         await Assert.That(completions.Single(completion => completion.Label == "table").Insert).IsEqualTo("table ");
-        await Assert.That(completions.Single(completion => completion.Label == "pageBreak").Insert).IsEqualTo("pageBreak");
+        await Assert.That(completions.Single(completion => completion.Label == "footnotes").Insert).IsEqualTo("footnotes");
     }
 
     [Test]

@@ -21,6 +21,7 @@ internal static class EffectiveLook
         ("page.marginBottomCm", Number(LayoutEngine.DefaultMarginCm)),
         ("page.marginLeftCm", Number(LayoutEngine.DefaultMarginCm)),
         ("page.marginRightCm", Number(LayoutEngine.DefaultMarginCm)),
+        ("page.facingPages", "false"),
         ("theme.fontName", FontRegistry.DefaultFontName),
         ("theme.codeFontName", FontRegistry.DefaultCodeFontName),
         ("theme.fontSize", Number(LayoutEngine.DefaultFontSize)),

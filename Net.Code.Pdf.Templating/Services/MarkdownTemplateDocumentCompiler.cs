@@ -279,7 +279,35 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return new DocumentBlockSpec { Type = DocumentBlockTypes.Footnotes };
         }
 
-        return new DocumentBlockSpec { Type = DocumentBlockTypes.PageBreak };
+        if (node.Name.Equals("page", StringComparison.OrdinalIgnoreCase))
+        {
+            return PageBlock(node);
+        }
+
+        return new DocumentBlockSpec { Type = DocumentBlockTypes.PageBreak, Side = ParsePageSide(node) };
+    }
+
+    // A :::page directive: the bands its page leaves out.
+    private DocumentBlockSpec PageBlock(MarkdownDirectiveNode node) => new()
+    {
+        Type = DocumentBlockTypes.Page,
+        ShowHeader = ParseNullableBooleanAttribute(node, "header"),
+        ShowFooter = ParseNullableBooleanAttribute(node, "footer"),
+        ShowPageNumber = ParseNullableBooleanAttribute(node, "pageNumber"),
+    };
+
+    // side= on :::pageBreak: right or left, in any case; null without it.
+    private string? ParsePageSide(MarkdownDirectiveNode node)
+    {
+        if (!TryGetAttribute(node.Attributes, out var value, "side"))
+        {
+            return null;
+        }
+
+        return MarkdownTemplateParser.PageSides.FirstOrDefault(side => side.Equals(value, StringComparison.OrdinalIgnoreCase))
+            ?? throw CreateBindingException(
+                node.LineNumber,
+                $"Directive 'pageBreak' attribute 'side' takes {string.Join(" or ", MarkdownTemplateParser.PageSides)}, not '{value}'.");
     }
 
     private static bool IsCode(TemplateSpan span) => span.Style.HasFlag(TemplateSpanStyle.Code);
@@ -529,9 +557,22 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         if (node.Name.Equals("pagebreak", StringComparison.OrdinalIgnoreCase))
         {
             EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["pagebreak"]);
+            ParsePageSide(node);
             if (!string.IsNullOrWhiteSpace(node.Body))
             {
                 throw CreateBindingException(node.LineNumber, "Directive 'pageBreak' does not accept body content.");
+            }
+
+            return;
+        }
+
+        if (node.Name.Equals("page", StringComparison.OrdinalIgnoreCase))
+        {
+            EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["page"]);
+            PageBlock(node);
+            if (!string.IsNullOrWhiteSpace(node.Body))
+            {
+                throw CreateBindingException(node.LineNumber, "Directive 'page' does not accept body content: it sets the page it is on.");
             }
 
             return;
@@ -1098,8 +1139,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             return new DocumentBlockSpec
             {
-                Type = DocumentBlockTypes.PageBreak
+                Type = DocumentBlockTypes.PageBreak,
+                Side = ParsePageSide(node)
             };
+        }
+
+        if (node.Name.Equals("page", StringComparison.OrdinalIgnoreCase))
+        {
+            return PageBlock(node);
         }
 
         if (node.Name.Equals("toc", StringComparison.OrdinalIgnoreCase))

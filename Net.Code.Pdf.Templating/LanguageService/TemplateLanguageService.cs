@@ -51,7 +51,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         ["paragraph"] = "a paragraph with its own style or position",
         ["image"] = "an image with a size, alignment or position",
         ["spacer"] = "vertical space",
-        ["pageBreak"] = "a new page",
+        ["pageBreak"] = "a new page (side=right: a right-hand page)",
+        ["page"] = "the page without its header, footer or page number",
         ["table"] = "a pipe table, with rows from the data",
         ["if"] = "blocks shown only when a field is true",
         ["each"] = "blocks repeated for every item of an array",
@@ -130,7 +131,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
 
                 break;
             case CompletionContextKind.DirectiveName:
-                // A space only before attributes: 'pageBreak' has none, so Enter after it ends the line.
+                // A space only before attributes: 'footnotes' has none, so Enter after it ends the line.
                 foreach (var name in MarkdownTemplateParser.DirectiveNames)
                 {
                     var hasAttributes = MarkdownTemplateParser.DirectiveAttributes[name.ToLowerInvariant()].Length > 0;
@@ -390,6 +391,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "outline" => [.. Booleans, "1", "2", "3", "4", "5"],
             "page.size" => PageSizes,
             "markdown.breaks" => Booleans,
+            "page.facingPages" => Booleans,
             "markdown.blanklines" => BlankLines,
             "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".fontname", StringComparison.Ordinal) =>
@@ -436,7 +438,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
     private IEnumerable<string> AttributeValues(string directive, string attribute) => attribute switch
     {
         "borders" when directive == "table" => MarkdownTemplateParser.TableBorderValues,
-        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" => Booleans,
+        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" => Booleans,
+        "side" when directive == "pageBreak" => MarkdownTemplateParser.PageSides,
         "alignment" => Alignments,
         "pages" => MarkdownTemplateParser.PagesValues,
         "path" or "imagePath" => _assetNames.Where(name =>

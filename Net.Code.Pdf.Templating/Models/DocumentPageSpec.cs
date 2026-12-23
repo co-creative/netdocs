@@ -17,4 +17,10 @@ internal sealed class DocumentPageSpec
     public double? MarginLeftCm { get; init; }
 
     public double? MarginRightCm { get; init; }
+
+    /// <summary>
+    /// Facing pages: <see cref="MarginLeftCm"/> is the inner and <see cref="MarginRightCm"/> the outer margin, mirrored on
+    /// the even (left-hand) pages.
+    /// </summary>
+    public bool? FacingPages { get; init; }
 }

@@ -15,13 +15,13 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The deepest heading level (<c>#####</c>).</summary>
     internal const int MaxHeadingLevel = 5;
 
-    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "table", "if", "each", "toc", "footnotes"];
+    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "if", "each", "toc", "footnotes"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
-        ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm"],
+        ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm", "facingPages"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"],
@@ -60,13 +60,17 @@ internal static partial class MarkdownTemplateParser
         ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment", "pages"],
         ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt", "pages"],
         ["spacer"] = ["spacingCm", "spacing"],
-        ["pagebreak"] = [],
+        ["pagebreak"] = ["side"],
+        ["page"] = ["header", "footer", "pageNumber"],
         ["toc"] = ["levels"],
         ["footnotes"] = [],
         ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths"],
         ["if"] = ["condition"],
         ["each"] = ["from"],
     };
+
+    /// <summary>The values of the <c>:::pageBreak</c> attribute <c>side</c>.</summary>
+    internal static readonly string[] PageSides = ["right", "left"];
 
     /// <summary>The values of the <c>:::table</c> attribute <c>borders</c>.</summary>
     internal static readonly string[] TableBorderValues = ["grid", "rows", "none"];
@@ -781,6 +785,7 @@ internal static partial class MarkdownTemplateParser
             name.Equals("image", StringComparison.Ordinal) ||
             name.Equals("spacer", StringComparison.Ordinal) ||
             name.Equals("pagebreak", StringComparison.Ordinal) ||
+            name.Equals("page", StringComparison.Ordinal) ||
             name.Equals("toc", StringComparison.Ordinal) ||
             name.Equals("footnotes", StringComparison.Ordinal) ||
             name.Equals("table", StringComparison.Ordinal))
@@ -939,6 +944,16 @@ internal static partial class MarkdownTemplateParser
             case "page.marginrightcm":
                 page ??= new PageDraft();
                 page.MarginRightCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
+                return;
+
+            case "page.facingpages":
+                page ??= new PageDraft();
+                page.FacingPages = ParseYamlScalar(rawValue).ToLowerInvariant() switch
+                {
+                    "true" => true,
+                    "false" => false,
+                    var other => throw CreateParseException(templateName, lineNumber, $"page.facingPages takes 'true' or 'false', not '{other}'."),
+                };
                 return;
 
             case "theme.fontname":
@@ -1312,6 +1327,8 @@ internal static partial class MarkdownTemplateParser
 
         public double? MarginRightCm { get; set; }
 
+        public bool? FacingPages { get; set; }
+
         public DocumentPageSpec ToSpec()
         {
             return new DocumentPageSpec
@@ -1322,7 +1339,8 @@ internal static partial class MarkdownTemplateParser
                 MarginTopCm = MarginTopCm,
                 MarginBottomCm = MarginBottomCm,
                 MarginLeftCm = MarginLeftCm,
-                MarginRightCm = MarginRightCm
+                MarginRightCm = MarginRightCm,
+                FacingPages = FacingPages
             };
         }
     }

@@ -23,4 +23,7 @@ internal static class DocumentBlockTypes
     /// Where the notes referenced so far print (<c>:::footnotes</c>); replaced by the notes when the record is bound.
     /// </summary>
     public const string Footnotes = "Footnotes";
+
+    /// <summary>A <c>:::page</c> directive: which bands the page it is on leaves out.</summary>
+    public const string Page = "Page";
 }

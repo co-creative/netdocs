@@ -218,7 +218,11 @@ internal sealed record TocBlock(int Index, IReadOnlyList<DocumentTocEntrySpec> E
 
 internal sealed record SpacerBlock(int Index, double Height) : LayoutBlock(Index);
 
-internal sealed record PageBreakBlock(int Index) : LayoutBlock(Index);
+/// <summary>A page break; <paramref name="Side"/> right or left starts on an odd or even page, null on the next page.</summary>
+internal sealed record PageBreakBlock(int Index, string? Side = null) : LayoutBlock(Index);
+
+/// <summary>A <c>:::page</c> directive: which bands the page it is on keeps (false leaves one out).</summary>
+internal sealed record PageBandsBlock(int Index, bool Header, bool Footer, bool PageNumber) : LayoutBlock(Index);
 
 /// <summary>A code block: its lines in the code font, spaces kept, broken at the character that no longer fits.</summary>
 internal sealed record CodeBlock(int Index, string Text, double FontSize, double SpaceAfter) : LayoutBlock(Index)
@@ -592,7 +596,12 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.PageBreak))
         {
-            return new PageBreakBlock(index);
+            return new PageBreakBlock(index, block.Side);
+        }
+
+        if (Is(block, DocumentBlockTypes.Page))
+        {
+            return new PageBandsBlock(index, block.ShowHeader ?? true, block.ShowFooter ?? true, block.ShowPageNumber ?? true);
         }
 
         if (Is(block, DocumentBlockTypes.Code))

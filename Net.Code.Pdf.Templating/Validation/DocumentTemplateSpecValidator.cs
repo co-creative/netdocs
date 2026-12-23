@@ -197,6 +197,26 @@ internal static partial class DocumentTemplateSpecValidator
         Check(spec.Theme?.FirstPageFooterText, "theme.firstPageFooterText", bands);
         Check(spec.Theme?.PageNumberText, "theme.pageNumberText", bands);
 
+        // {h1} and {h2} print the chapter and section titles in the band font as well.
+        string?[] bandTexts = [spec.Theme?.HeaderText, spec.Theme?.FooterText, spec.Theme?.FirstPageHeaderText, spec.Theme?.FirstPageFooterText];
+        for (var level = 1; level <= 2; level++)
+        {
+            var token = $"{{h{level}}}";
+            if (!bandTexts.Any(text => text?.Contains(token, StringComparison.Ordinal) == true))
+            {
+                continue;
+            }
+
+            for (var index = 0; index < spec.Blocks.Count; index++)
+            {
+                var block = spec.Blocks[index];
+                if (Is(block, DocumentBlockTypes.Heading) && block.Level == level && block.LeftCm is null)
+                {
+                    Check(block.Text, $"blocks[{index}].text (in the header or footer through {token})", bands);
+                }
+            }
+        }
+
         for (var index = 0; index < spec.Blocks.Count; index++)
         {
             var block = spec.Blocks[index];
@@ -421,6 +441,7 @@ internal static partial class DocumentTemplateSpecValidator
                 !Is(block, DocumentBlockTypes.Code) &&
                 !Is(block, DocumentBlockTypes.Toc) &&
                 !Is(block, DocumentBlockTypes.Footnotes) &&
+                !Is(block, DocumentBlockTypes.Page) &&
                 !Is(block, DocumentBlockTypes.PageBreak))
             {
                 errors.Add($"{label}.type '{block.Type}' is unsupported.");

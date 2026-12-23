@@ -218,6 +218,24 @@ internal static class LayoutEngine
         private readonly double _pageHeight;
         private readonly double _marginRight;
         private readonly double _left;
+
+        // Facing pages: how far the flow content and the bands of an even page move right (0 without facing pages),
+        // and whether what is being placed is positioned in page coordinates (never moved).
+        private readonly double _mirrorShift;
+        private bool _absolute;
+
+        // The bands each page keeps (a :::page directive, a blank page), and the headings in the order they were
+        // placed, for {h1} and {h2} in the bands.
+        private readonly List<PageBands> _pageBands = [];
+        private readonly IReadOnlyDictionary<int, (int Level, string Text)> _headingTexts;
+        private readonly HashSet<int> _placedHeadings = [];
+        private readonly List<(int Page, int Level, string Text)> _headings = [];
+        private readonly string? _headerText;
+        private readonly string? _footerText;
+        private readonly string? _firstHeaderText;
+        private readonly string? _firstFooterText;
+        private readonly int _headerLineCount;
+        private readonly int _footerTextLineCount;
         private readonly double _width;
         private readonly double _top;
         private readonly double _bottom;
@@ -280,6 +298,11 @@ internal static class LayoutEngine
             _marginRight = (spec.Page?.MarginRightCm ?? DefaultMarginCm) * Cm;
             _left = (spec.Page?.MarginLeftCm ?? DefaultMarginCm) * Cm;
             _width = Math.Max(1, _pageWidth - _left - _marginRight);
+            _mirrorShift = spec.Page?.FacingPages == true ? _marginRight - _left : 0;
+            _headingTexts = spec.Blocks
+                .Select((block, index) => (block, index))
+                .Where(entry => entry.block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) && entry.block.Level is 1 or 2 && entry.block.LeftCm is null)
+                .ToDictionary(entry => entry.index, entry => (entry.block.Level!.Value, (entry.block.Text ?? string.Empty).Trim()));
 
             // Bands: header text at the top, footer text plus "page X / Y" at the bottom. The body keeps the
             // margins unless a band needs more room.
@@ -292,11 +315,23 @@ internal static class LayoutEngine
 
             // Page 1 has its own header and footer text when the theme sets one ("" leaves it out); the body keeps
             // room for the taller of the two, so every page has the same body.
-            _headerLines = Band(spec.Theme?.HeaderText);
-            _footerTextLines = Band(spec.Theme?.FooterText);
-            _firstHeaderLines = spec.Theme?.FirstPageHeaderText is { } firstHeader ? Band(firstHeader) : _headerLines;
-            _firstFooterTextLines = spec.Theme?.FirstPageFooterText is { } firstFooter ? Band(firstFooter) : _footerTextLines;
-            var headerLineCount = Math.Max(_headerLines.Count, _firstHeaderLines.Count);
+            // A text with {h1}, {h2}, {page} or {pages} is laid out per page; the band reserves the lines of the text
+            // with the widest value of each.
+            _headerText = spec.Theme?.HeaderText;
+            _footerText = spec.Theme?.FooterText;
+            _firstHeaderText = spec.Theme?.FirstPageHeaderText ?? _headerText;
+            _firstFooterText = spec.Theme?.FirstPageFooterText ?? _footerText;
+            var widest = new[] { _headerText, _footerText, _firstHeaderText, _firstFooterText }.Any(HasTokens)
+                ? WidestTokenValues(bandFont)
+                : (H1: string.Empty, H2: string.Empty, Page: WidestPageNumber, Pages: WidestPageNumber);
+            int Reserved(string? text) => Band(text is null ? null : Resolve(text, widest)).Count;
+            _headerLines = Band(_headerText);
+            _footerTextLines = Band(_footerText);
+            _firstHeaderLines = Band(_firstHeaderText);
+            _firstFooterTextLines = Band(_firstFooterText);
+            _headerLineCount = Math.Max(Reserved(_headerText), Reserved(_firstHeaderText));
+            _footerTextLineCount = Math.Max(Reserved(_footerText), Reserved(_firstFooterText));
+            var headerLineCount = _headerLineCount;
 
             _headerTop = Math.Min(MaxBandDistance, marginTop / 2);
             _top = headerLineCount == 0
@@ -316,7 +351,7 @@ internal static class LayoutEngine
                     TextAlignment.Center).Count;
 
             _footerBottom = _pageHeight - Math.Min(MaxBandDistance, marginBottom / 2);
-            var footerHeight = (Math.Max(_footerTextLines.Count, _firstFooterTextLines.Count) + pageNumberLines) * bandLineHeight;
+            var footerHeight = (_footerTextLineCount + pageNumberLines) * bandLineHeight;
             _bottom = Math.Min(_pageHeight - marginBottom, _footerBottom - footerHeight - BandGap);
 
             if (_bottom - _top < 1)
@@ -395,8 +430,24 @@ internal static class LayoutEngine
                 case SpacerBlock spacer:
                     _cursor = Math.Min(_bottom, _cursor + spacer.Height);
                     break;
-                case PageBreakBlock:
+                case PageBreakBlock pageBreak:
                     NewPage(PageBreakCause.Explicit);
+
+                    // A chapter on a right-hand (odd) page: the page in between stays blank, without bands.
+                    if (pageBreak.Side is { } side && (_pages.Count % 2 == 0) == side.Equals("right", StringComparison.Ordinal))
+                    {
+                        _pageBands[^1] = PageBands.None;
+                        NewPage(PageBreakCause.Explicit);
+                    }
+
+                    break;
+                case PageBandsBlock bands:
+                    _pageBands[^1] = _pageBands[^1] with
+                    {
+                        Header = _pageBands[^1].Header && bands.Header,
+                        Footer = _pageBands[^1].Footer && bands.Footer,
+                        PageNumber = _pageBands[^1].PageNumber && bands.PageNumber,
+                    };
                     break;
                 case EmptyItemBlock empty:
                     AddEmptyItem(empty);
@@ -447,7 +498,7 @@ internal static class LayoutEngine
 
         // Positioned blocks don't move the cursor, and a page break starts a page anyway.
         private static double SpaceBeforeOf(LayoutBlock block) =>
-            block is PageBreakBlock or TextBlock { Position: not null } or ImageBlock { Position: not null } ? 0 : block.SpaceBefore;
+            block is PageBreakBlock or PageBandsBlock or TextBlock { Position: not null } or ImageBlock { Position: not null } ? 0 : block.SpaceBefore;
 
         public LaidOutDocument Finish()
         {
@@ -472,7 +523,8 @@ internal static class LayoutEngine
                 var items = _pages[index];
 
                 _bandPage = index;
-                foreach (var repeated in _repeated.Where(repeated => index >= repeated.FirstPage))
+                var bands = _pageBands[index];
+                foreach (var repeated in _repeated.Where(repeated => index >= repeated.FirstPage && bands != PageBands.None))
                 {
                     Begin(repeated.Origin);
                     switch (repeated.Block)
@@ -487,9 +539,12 @@ internal static class LayoutEngine
                 }
 
                 Begin(new Origin(LayoutBlockKind.Header, null, [], null));
-                PlaceLines(index == 0 ? _firstHeaderLines : _headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
+                var headerLines = bands.Header
+                    ? BandLines(index == 0 ? _firstHeaderText : _headerText, index == 0 ? _firstHeaderLines : _headerLines, index, pageCount, _headerLineCount, bandFont)
+                    : [];
+                PlaceLines(headerLines, bandFont, FontStyle.Regular, BandFontSize, _left, _headerTop, RgbColor.Gray);
 
-                var pageNumber = string.IsNullOrWhiteSpace(_pageNumberText)
+                var pageNumber = string.IsNullOrWhiteSpace(_pageNumberText) || !bands.Footer || !bands.PageNumber
                     ? []
                     : TextLayouter.Layout(
                         FormatPageNumber(_pageNumberText, index + 1, pageCount),
@@ -497,7 +552,10 @@ internal static class LayoutEngine
                         BandFontSize,
                         _width,
                         TextAlignment.Center);
-                var footerLines = (index == 0 ? _firstFooterTextLines : _footerTextLines).Concat(pageNumber).ToArray();
+                var footerText = bands.Footer
+                    ? BandLines(index == 0 ? _firstFooterText : _footerText, index == 0 ? _firstFooterTextLines : _footerTextLines, index, pageCount, _footerTextLineCount, bandFont)
+                    : [];
+                var footerLines = footerText.Concat(pageNumber).ToArray();
                 var footerTop = _footerBottom - (footerLines.Length * bandLineHeight);
                 Begin(new Origin(LayoutBlockKind.Footer, null, [], null));
                 PlaceLines(footerLines, bandFont, FontStyle.Regular, BandFontSize, _left, footerTop, RgbColor.Gray);
@@ -523,7 +581,7 @@ internal static class LayoutEngine
         {
             if (id is not null && _bandPage is null && _anchorIds.Add(id))
             {
-                _anchors.Add(new LayoutAnchor(id, CurrentPage + 1, x, top));
+                _anchors.Add(new LayoutAnchor(id, CurrentPage + 1, x + ShiftOf(CurrentPage), top));
             }
         }
 
@@ -532,6 +590,7 @@ internal static class LayoutEngine
         {
             _pages.Add([]);
             _parts.Add([]);
+            _pageBands.Add(PageBands.All);
             _cursor = _top;
         }
 
@@ -545,7 +604,7 @@ internal static class LayoutEngine
                 PageBreakCause.KeepWithNext => "a heading kept with the block after it",
                 _ => "content that didn't fit"
             };
-            _events.Add(new LayoutEvent(
+            AddEvent(new LayoutEvent(
                 LayoutEventType.PageBreak,
                 page,
                 Box: null,
@@ -588,7 +647,7 @@ internal static class LayoutEngine
         // Places an item on the current page, in the part of what is being placed.
         private void Emit(LaidOutItem item)
         {
-            item = item with { Line = _origin.Line };
+            item = Mirrored(item, CurrentPage) with { Line = _origin.Line };
             _pages[CurrentPage].Add(item);
             Part()?.Items.Add(item);
 
@@ -684,10 +743,34 @@ internal static class LayoutEngine
         }
 
         // Extends the box of the current part.
-        private void Extend(double x, double y, double width, double height) => Part()?.Extend(x, y, width, height);
+        private void Extend(double x, double y, double width, double height) => Part()?.Extend(x + ShiftOf(CurrentPage), y, width, height);
+
+        // Facing pages: how far flow content on page index <paramref name="page"/> moves right; positioned content stays.
+        private double ShiftOf(int page) => _absolute || page % 2 == 0 ? 0 : _mirrorShift;
+
+        private LaidOutItem Mirrored(LaidOutItem item, int page)
+        {
+            var shift = ShiftOf(page);
+            return shift == 0 ? item : item switch
+            {
+                TextRun run => run with { X = run.X + shift },
+                ImageItem image => image with { X = image.X + shift },
+                LinkItem link => link with { X = link.X + shift },
+                LineItem line => line with { X1 = line.X1 + shift, X2 = line.X2 + shift },
+                RectangleItem rectangle => rectangle with { X = rectangle.X + shift },
+                _ => item,
+            };
+        }
+
+        // An event of the layout report, its box moved as the content it points at.
+        private void AddEvent(LayoutEvent layoutEvent)
+        {
+            var shift = ShiftOf(layoutEvent.Page - 1);
+            _events.Add(layoutEvent.Box is { } box && shift != 0 ? layoutEvent with { Box = box with { X = box.X + shift } } : layoutEvent);
+        }
 
         private void Overflow(LayoutBox box, string? dataPath, string message) =>
-            _events.Add(new LayoutEvent(LayoutEventType.Overflow, CurrentPage + 1, box, _origin.Line, dataPath, message));
+            AddEvent(new LayoutEvent(LayoutEventType.Overflow, CurrentPage + 1, box, _origin.Line, dataPath, message));
 
         private static LayoutBlockKind? KindOf(LayoutBlock block) => block switch
         {
@@ -730,6 +813,12 @@ internal static class LayoutEngine
         /// </summary>
         private void Placed(LayoutBlock block, double top, double bottom, double baseline)
         {
+            // A chapter or section title for {h1} and {h2}: on the page of its first line.
+            if (block is TextBlock { Position: null } && _headingTexts.TryGetValue(block.Index, out var heading) && _placedHeadings.Add(block.Index))
+            {
+                _headings.Add((CurrentPage, heading.Level, heading.Text));
+            }
+
             var left = _left;
             var right = _left + _width;
             for (var level = 0; level < block.Containers.Count; level++)
@@ -796,7 +885,7 @@ internal static class LayoutEngine
         {
             if (rule.Container.Box is not { } box)
             {
-                _pages[rule.Page].Add(new LineItem(rule.X, rule.Top, rule.X, rule.Bottom, QuoteRuleWidth, _accent));
+                _pages[rule.Page].Add(Mirrored(new LineItem(rule.X, rule.Top, rule.X, rule.Bottom, QuoteRuleWidth, _accent), rule.Page));
                 return;
             }
 
@@ -821,7 +910,7 @@ internal static class LayoutEngine
             }
 
             var page = _pages[rule.Page];
-            page.InsertRange(rule.ItemIndex, items);
+            page.InsertRange(rule.ItemIndex, items.Select(item => Mirrored(item, rule.Page)));
 
             // The quotes still open on this page put their box later: their items moved along.
             for (var index = 0; index < _quoteRules.Count; index++)
@@ -1004,6 +1093,7 @@ internal static class LayoutEngine
                 {
                     case TextBlock { Position: not null }:
                     case ImageBlock { Position: not null }:
+                    case PageBandsBlock:
                         continue;
                     case TextBlock { KeepTogether: true } heading:
                         {
@@ -1109,7 +1199,7 @@ internal static class LayoutEngine
 
                     if (!block.KeepTogether && firstPart && linesOnPage == 1 && lines.Count > 1)
                     {
-                        _events.Add(new LayoutEvent(
+                        AddEvent(new LayoutEvent(
                             LayoutEventType.Orphan,
                             CurrentPage + 1,
                             lastLineBox,
@@ -1143,7 +1233,7 @@ internal static class LayoutEngine
 
             if (!block.KeepTogether && !firstPart && linesOnPage == 1 && lines.Count > 1)
             {
-                _events.Add(new LayoutEvent(
+                AddEvent(new LayoutEvent(
                     LayoutEventType.Widow,
                     CurrentPage + 1,
                     lastLineBox,
@@ -1231,7 +1321,7 @@ internal static class LayoutEngine
                     // The number belongs to its entry's part of the report, after the entry's text.
                     _part = part;
                     inserted.TryGetValue(part, out var before);
-                    part.Extend(x, number.Top, width, number.Metrics.LineHeight);
+                    part.Extend(x + ShiftOf(CurrentPage), number.Top, width, number.Metrics.LineHeight);
                     var at = number.ItemIndex + before;
                     var count = part.Items.Count;
                     Emit(new TextRun(text, number.Face, number.FontSize, x, number.Top + number.Metrics.Ascent, width, number.Color)
@@ -1290,7 +1380,34 @@ internal static class LayoutEngine
             }
         }
 
+        // Positioned content is placed in page coordinates: facing pages don't move it.
         private void AddPositionedText(TextBlock block, FramePosition position)
+        {
+            _absolute = true;
+            try
+            {
+                AddPositionedTextAt(block, position);
+            }
+            finally
+            {
+                _absolute = false;
+            }
+        }
+
+        private void AddPositionedImage(ImageBlock block, FramePosition position)
+        {
+            _absolute = true;
+            try
+            {
+                AddPositionedImageAt(block, position);
+            }
+            finally
+            {
+                _absolute = false;
+            }
+        }
+
+        private void AddPositionedTextAt(TextBlock block, FramePosition position)
         {
             var frameWidth = position.Width ?? Math.Max(Cm, _pageWidth - position.Left - _marginRight);
             var textWidth = Math.Max(1, frameWidth - (2 * position.Padding));
@@ -1397,7 +1514,7 @@ internal static class LayoutEngine
             _cursor += height + ImageSpaceAfter;
         }
 
-        private void AddPositionedImage(ImageBlock block, FramePosition position)
+        private void AddPositionedImageAt(ImageBlock block, FramePosition position)
         {
             var info = _resources.GetImage(block.ImagePath);
             var (width, height) = ResolveImageSize(block.Width, block.Height, block.KeepAspectRatio, info.NaturalWidth, info.NaturalHeight);
@@ -1498,7 +1615,7 @@ internal static class LayoutEngine
                     partStart = true;
                     if (header is not null)
                     {
-                        _events.Add(new LayoutEvent(
+                        AddEvent(new LayoutEvent(
                             LayoutEventType.HeaderRepeated,
                             CurrentPage + 1,
                             new LayoutBox(_frameLeft, _cursor, widths.Sum(), header.Height),
@@ -1572,7 +1689,7 @@ internal static class LayoutEngine
             var left = _frameLeft;
             var tableLine = _origin.Line;
             Begin(new Origin(LayoutBlockKind.TableRow, tableLine, [], rowIndex));
-            tablePart?.Extend(left, _cursor, tableWidth, row.Height);
+            tablePart?.Extend(left + ShiftOf(CurrentPage), _cursor, tableWidth, row.Height);
             Extend(left, _cursor, tableWidth, row.Height);
             if (fill is { } fillColor)
             {
@@ -1736,6 +1853,68 @@ internal static class LayoutEngine
                     fonts.Max(font => font.LineHeight(fontSize)),
                     fonts.Max(font => font.Ascent * fontSize));
             }
+        }
+
+        /// <summary>The bands a page keeps.</summary>
+        private readonly record struct PageBands(bool Header, bool Footer, bool PageNumber)
+        {
+            public static PageBands All => new(true, true, true);
+
+            public static PageBands None => new(false, false, false);
+        }
+
+        private static bool HasTokens(string? text) =>
+            text is not null && (text.Contains("{h1}", StringComparison.Ordinal) || text.Contains("{h2}", StringComparison.Ordinal) ||
+                                 text.Contains("{page}", StringComparison.Ordinal) || text.Contains("{pages}", StringComparison.Ordinal));
+
+        private static string Resolve(string text, (string H1, string H2, int Page, int Pages) values) =>
+            FormatPageNumber(
+                text.Replace("{h1}", values.H1, StringComparison.Ordinal).Replace("{h2}", values.H2, StringComparison.Ordinal),
+                values.Page,
+                values.Pages);
+
+        // The widest heading of each level in the band font, and the widest page numbers: what the bands reserve.
+        private (string H1, string H2, int Page, int Pages) WidestTokenValues(IFontMetrics font)
+        {
+            // A character the band font can't show is rejected by validation; here it counts as half an em.
+            double Width(string text) => text.EnumerateRunes().Sum(rune => font.CanRender(rune.Value) ? font.GetAdvanceWidth(rune.Value) : 0.5);
+            string Widest(int level) => _headingTexts.Values.Where(heading => heading.Level == level).Select(heading => heading.Text)
+                .OrderByDescending(Width).ThenBy(text => text, StringComparer.Ordinal).FirstOrDefault() ?? string.Empty;
+            return (Widest(1), Widest(2), WidestPageNumber, WidestPageNumber);
+        }
+
+        // A band's lines on page index <paramref name="page"/>: its tokens resolved, cut to the lines it reserved.
+        private IReadOnlyList<TextLine> BandLines(string? text, IReadOnlyList<TextLine> fixedLines, int page, int pageCount, int reserved, IFontMetrics font)
+        {
+            if (!HasTokens(text))
+            {
+                return fixedLines;
+            }
+
+            var resolved = Resolve(text!, (HeadingOn(page, 1), HeadingOn(page, 2), page + 1, pageCount));
+            var lines = string.IsNullOrWhiteSpace(resolved) ? [] : TextLayouter.Layout(resolved, font, BandFontSize, _width, TextAlignment.Center);
+            return lines.Count <= reserved ? lines : lines.Take(reserved).ToArray();
+        }
+
+        /// <summary>
+        /// The title for {h1} or {h2} on page index <paramref name="page"/>: the first heading of that level on the
+        /// page, else the last one before it; a level-1 heading clears the level-2 title.
+        /// </summary>
+        private string HeadingOn(int page, int level)
+        {
+            var onPage = _headings.Where(heading => heading.Page == page).ToArray();
+            if (onPage.FirstOrDefault(heading => heading.Level == level) is { Text: { } first })
+            {
+                return first;
+            }
+
+            if (level == 2 && onPage.Any(heading => heading.Level == 1))
+            {
+                return string.Empty;
+            }
+
+            var before = _headings.LastOrDefault(heading => heading.Page < page && heading.Level <= level);
+            return before.Text is { } text && before.Level == level ? text : string.Empty;
         }
 
         private sealed record QuoteRule(LayoutContainer Container, int Page, double X, double Top, double Bottom)
