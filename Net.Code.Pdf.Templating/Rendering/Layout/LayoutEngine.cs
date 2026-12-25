@@ -106,7 +106,7 @@ internal static class LayoutEngine
         var headings = blocks
             .OfType<TextBlock>()
             .Where(block => block is { HeadingLevel: > 0, Anchor: not null, Position: null })
-            .Select(block => new LaidOutHeading(block.HeadingLevel, string.Concat(block.Spans.Select(span => span.Text)).Trim(), block.Anchor!))
+            .Select(block => new LaidOutHeading(block.HeadingLevel, string.Concat(block.Spans.Where(span => !span.Superscript).Select(span => span.Text)).Trim(), block.Anchor!))
             .ToArray();
         return state.Finish() with { Headings = headings, OutlineLevels = spec.OutlineLevels };
     }

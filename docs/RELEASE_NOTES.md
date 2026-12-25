@@ -6,6 +6,9 @@
   Dutch, French, German and English; `theme.hyphenate: nl` names the language. It holds for paragraphs, list items,
   quotes, captions and notes, and `hyphenate` in a style turns it on or off for that element. A word with a soft hyphen
   breaks only there. Without the key nothing changes.
+- A footnote reference in a table cell prints its number and its note prints with the others; before, the cell showed
+  the label and the note was missing. A reference in a heading no longer adds its number to the heading's id, table of
+  contents entry, bookmark and running header.
 
 ## 0.1.0-preview.10
 

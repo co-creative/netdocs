@@ -226,6 +226,31 @@ public sealed class BookOutputTests
     }
 
     [Test]
+    public async Task FootnotesInATable_AreNumberedRowByRow_AndPrint()
+    {
+        const string Template = "| A[^a] | B |\n|---|---|\n| x[^b] | y[^c] |\n\nText[^d].\n\n[^d]: note d\n[^c]: note c\n[^b]: note b\n[^a]: note a\n";
+        var report = await DocumentTemplate.Parse(Template).LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+        var texts = report.Pages[0].Blocks.Where(block => block.Line is not null && block.Text.Length > 0).Select(block => block.Text);
+        await Assert.That(texts).IsEquivalentTo(
+            ["A1 B", "x2 y3", "Text4.", "1. note a", "2. note b", "3. note c", "4. note d"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task FootnoteInAHeading_StaysOutOfItsTitle()
+    {
+        const string Template = "---\noutline: true\ntheme:\n  headerText: \"{h1}\"\n---\n:::toc\n:::\n\n# Money[^a]\n\nSee [money](#money).\n\n[^a]: note\n";
+        using var document = PdfDocument.Open(Render(Template));
+        var report = await DocumentTemplate.Parse(Template).LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+        await Assert.That(document.TryGetBookmarks(out var bookmarks)).IsTrue();
+        await Assert.That(bookmarks!.Roots.Single().Title).IsEqualTo("Money");
+        await Assert.That(report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.Header).Text).IsEqualTo("Money");
+        await Assert.That(report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.TableOfContents).Text).StartsWith("Money").And.DoesNotContain("Money1");
+        await Assert.That(report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.Heading).Text).IsEqualTo("Money1");
+    }
+
+    [Test]
     public async Task FootnotesDirective_PrintsTheNotesSoFar()
     {
         const string Template = "# One\n\nA[^a] B[^b]\n\n:::footnotes\n:::\n\n:::pageBreak\n:::\n\n# Two\n\nC[^c] A again[^a]\n\n" +

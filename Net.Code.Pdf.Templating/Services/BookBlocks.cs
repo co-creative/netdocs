@@ -41,7 +41,11 @@ internal static class BookBlocks
                 continue;
             }
 
-            if (block.Spans is { } spans && spans.Any(span => span.FootnoteLabel is not null))
+            // A block's own text, and a table's cells: its header row, then row by row.
+            var texts = (block.Spans is null ? [] : new[] { block.Spans })
+                .Concat((block.Columns ?? []).Select(column => column.HeaderSpans).OfType<List<DocumentSpanSpec>>())
+                .Concat((block.CellSpans ?? []).SelectMany(row => row));
+            foreach (var spans in texts.Where(spans => spans.Any(span => span.FootnoteLabel is not null)))
             {
                 for (var index = 0; index < spans.Count; index++)
                 {
@@ -68,7 +72,12 @@ internal static class BookBlocks
                     };
                 }
 
-                block.Text = string.Concat(spans.Select(span => span.Text));
+                // A heading's text names it in the table of contents, the running header and its id: without the number.
+                if (ReferenceEquals(spans, block.Spans))
+                {
+                    var heading = block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase);
+                    block.Text = string.Concat(spans.Where(span => !heading || span.FootnoteLabel is null).Select(span => span.Text));
+                }
             }
 
             result.Add(block);
