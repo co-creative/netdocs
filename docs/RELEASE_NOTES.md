@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.11
+
+Released 2026-12-25.
 
 - Automatic hyphenation: `theme.hyphenate: true` breaks long words with a hyphen in the language of `culture`, for
   Dutch, French, German and English; `theme.hyphenate: nl` names the language. It holds for paragraphs, list items,
