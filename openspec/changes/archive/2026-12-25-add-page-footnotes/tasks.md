@@ -8,4 +8,4 @@
 
 - [x] 2.1 Tests; output without the keys unchanged
 - [x] 2.2 `tools/ci-extra.sh`; the book's changed pages looked at and approved
-- [ ] 2.3 veraPDF on the book (conformance workflow)
+- [x] 2.3 veraPDF on the book (conformance workflow)
