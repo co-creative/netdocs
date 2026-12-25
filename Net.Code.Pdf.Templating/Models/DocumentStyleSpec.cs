@@ -108,6 +108,7 @@ internal static class DocumentStyles
         ("list", Text),
         ("quote", [.. Text, "background", "border", "borderColor", "padding"]),
         ("caption", Text),
+        ("footnote", Text),
         ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter"]),
         ("table.header", ["fontName", "fontSize", "bold", "italic", "color", "background"]),
         ("table.body", ["fontName", "fontSize", "bold", "italic", "color"]),

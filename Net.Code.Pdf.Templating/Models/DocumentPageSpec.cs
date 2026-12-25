@@ -23,4 +23,7 @@ internal sealed class DocumentPageSpec
     /// the even (left-hand) pages.
     /// </summary>
     public bool? FacingPages { get; init; }
+
+    /// <summary>Whether notes print at the bottom of the page that refers to them, instead of as endnotes.</summary>
+    public bool? Footnotes { get; init; }
 }

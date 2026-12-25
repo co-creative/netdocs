@@ -7,6 +7,8 @@ page:
   size: A5
   marginsCm: [2.0, 2.1, 2.2, 1.5]
   facingPages: true
+  # Notes at the bottom of the page that refers to them.
+  footnotes: true
 fonts:
   Fraunces:
     regular: ../../fonts/Fraunces/Fraunces9pt-Regular.ttf
@@ -131,12 +133,6 @@ sheet folded once.[^sizes]
 Cheap printed books changed who could read, what they read and how quickly news and ideas travelled. The chapters
 [before the press](#before-the-press) and [on the press itself](#the-press) describe the tools; their effect is a
 subject for a longer book.
-
-:::pageBreak
-:::
-
-:::footnotes
-:::
 
 [^copies]: A copy of a copy carries the mistakes of both, which is why scholars compare manuscripts to find the
     oldest reading.

@@ -379,7 +379,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(top).Contains(completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
         await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"], CollectionOrdering.Matching);
-        await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "caption", "footnote", "code", "table"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    header:\n      |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "background"], CollectionOrdering.Matching);
@@ -390,6 +390,8 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(Labels("---\nfonts:\n  Lato:\n    regular: a.ttf\ntheme:\n  fallbackFonts: |^|")).IsEquivalentTo(["Lato"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\ntheme:\n  hyphenate: |^|")).IsEquivalentTo(["true", "false", "nl", "fr", "de", "en-US", "en-GB"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  quote:\n    hyphenate: |^|")).Contains("nl");
+        await Assert.That(Labels("---\npage:\n  footnotes: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  footnote:\n    |^|")).Contains("fontSize");
         await Assert.That(Labels("---\nconformance: |^|")).IsEquivalentTo(["none", "pdfa-2b", "pdfa-3b"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\naccessibility: |^|")).IsEquivalentTo(["none", "pdfua-1"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\ntagged: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);

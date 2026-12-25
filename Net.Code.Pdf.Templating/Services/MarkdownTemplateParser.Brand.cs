@@ -332,6 +332,7 @@ internal static partial class MarkdownTemplateParser
             MarginLeftCm = template.MarginLeftCm ?? brand.MarginLeftCm,
             MarginRightCm = template.MarginRightCm ?? brand.MarginRightCm,
             FacingPages = template.FacingPages ?? brand.FacingPages,
+            Footnotes = template.Footnotes ?? brand.Footnotes,
         };
 
     // Element by element, property by property: the template's over the brand's.
@@ -416,6 +417,7 @@ internal static partial class MarkdownTemplateParser
         Add("page.marginLeftCm", Format(page?.MarginLeftCm), "page.marginsCm");
         Add("page.marginRightCm", Format(page?.MarginRightCm), "page.marginsCm");
         Add("page.facingPages", page?.FacingPages is { } facing ? (facing ? "true" : "false") : null);
+        Add("page.footnotes", page?.Footnotes is { } footnotes ? (footnotes ? "true" : "false") : null);
         var theme = frontMatter.Theme;
         Add("theme.fontName", theme?.FontName);
         Add("theme.codeFontName", theme?.CodeFontName);

@@ -139,7 +139,10 @@ public enum LayoutBlockKind
     Footer,
 
     /// <summary>A table of contents (<c>:::toc</c>): its entries' titles and page numbers.</summary>
-    TableOfContents
+    TableOfContents,
+
+    /// <summary>A note at the bottom of a page (<c>page.footnotes</c>), or its part on that page; its number is one of its runs.</summary>
+    Footnote
 }
 
 /// <summary>Something layout did that a reader may want to check.</summary>

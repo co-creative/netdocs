@@ -6,6 +6,12 @@
   Dutch, French, German and English; `theme.hyphenate: nl` names the language. It holds for paragraphs, list items,
   quotes, captions and notes, and `hyphenate` in a style turns it on or off for that element. A word with a soft hyphen
   breaks only there. Without the key nothing changes.
+- Footnotes at the bottom of the page: `page.footnotes: true` prints each note on the page that refers to it, under a
+  short rule and in smaller type. A line moves to the next page with its note when the note doesn't fit; a very long note
+  continues there. Without the key notes stay endnotes. The layout report names such a note `footnote`
+  (`LayoutBlockKind.Footnote`).
+- `styles.footnote` sets the look of notes, at the bottom of the page or as endnotes.
+- Editors and the playground complete `styles.caption`.
 - A footnote reference in a table cell prints its number and its note prints with the others; before, the cell showed
   the label and the note was missing. A reference in a heading no longer adds its number to the heading's id, table of
   contents entry, bookmark and running header.

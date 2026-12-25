@@ -70,6 +70,26 @@ internal static class ElementStyles
         return Of(styles, "caption").Over(builtIn.Over(paragraph));
     }
 
+    /// <summary>
+    /// A note: <c>footnote</c> over the style of its place (a list item); at the bottom of a page it is smaller by
+    /// default, as a caption is.
+    /// </summary>
+    public static DocumentStyleSpec Footnote(
+        IReadOnlyList<DocumentContainerSpec>? containers,
+        double baseFontSize,
+        IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        Footnote(Paragraph(containers, baseFontSize, styles), containers?.Select(container => container.List?.Notes).LastOrDefault(), styles);
+
+    /// <summary>The style of the numbers of a list of notes: that of the notes.</summary>
+    public static DocumentStyleSpec FootnoteMarker(DocumentNotePlace place, double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        Footnote(ListMarker(baseFontSize, styles), place, styles);
+
+    private static DocumentStyleSpec Footnote(DocumentStyleSpec below, DocumentNotePlace? place, IReadOnlyDictionary<string, DocumentStyleSpec> styles)
+    {
+        var builtIn = place == DocumentNotePlace.PageBottom ? new DocumentStyleSpec { FontSize = below.FontSize!.Value * CaptionScale } : DocumentStyleSpec.Empty;
+        return Of(styles, "footnote").Over(builtIn.Over(below));
+    }
+
     /// <summary>The style of a list's markers: the list's own, over the paragraph style.</summary>
     public static DocumentStyleSpec ListMarker(double baseFontSize, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
         Of(styles, "list").Over(Of(styles, "paragraph").Over(BodyText(baseFontSize)));

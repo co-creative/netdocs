@@ -16,12 +16,14 @@ internal static class BookBlocks
     /// Numbers the footnote references in document order (a note keeps the number of its first reference), links each
     /// to its note, and puts the notes in place of each <c>:::footnotes</c> block (the notes first referenced since the
     /// previous one) and at the end (the rest), each after a divider, as a tight numbered list. Notes no reference
-    /// names are left out. Returns the ids of the notes.
+    /// names are left out. With <paramref name="atPageBottom"/> all notes go at the end without a divider: the layout
+    /// places them at the bottom of the pages. Returns the ids of the notes.
     /// </summary>
     public static IReadOnlyCollection<string> ResolveFootnotes(
         List<DocumentBlockSpec> blocks,
         IReadOnlyList<MarkdownFootnoteNode> definitions,
-        Func<MarkdownFootnoteNode, List<DocumentSpanSpec>> bind)
+        Func<MarkdownFootnoteNode, List<DocumentSpanSpec>> bind,
+        bool atPageBottom = false)
     {
         var byLabel = new Dictionary<string, MarkdownFootnoteNode>(StringComparer.OrdinalIgnoreCase);
         foreach (var definition in definitions)
@@ -36,7 +38,7 @@ internal static class BookBlocks
         {
             if (block.Type.Equals(DocumentBlockTypes.Footnotes, StringComparison.OrdinalIgnoreCase))
             {
-                result.AddRange(Notes(pending, block.Line, bind));
+                result.AddRange(Notes(pending, block.Line, bind, atPageBottom));
                 pending.Clear();
                 continue;
             }
@@ -84,7 +86,7 @@ internal static class BookBlocks
         }
 
         var last = blocks.Count == 0 ? 0 : blocks[^1].Line;
-        result.AddRange(Notes(pending, last, bind));
+        result.AddRange(Notes(pending, last, bind, atPageBottom));
         blocks.Clear();
         blocks.AddRange(result);
         return numbers.Values.Order().Select(NoteId).ToArray();
@@ -93,17 +95,23 @@ internal static class BookBlocks
     private static IEnumerable<DocumentBlockSpec> Notes(
         IReadOnlyList<(int Number, MarkdownFootnoteNode Note)> notes,
         int line,
-        Func<MarkdownFootnoteNode, List<DocumentSpanSpec>> bind)
+        Func<MarkdownFootnoteNode, List<DocumentSpanSpec>> bind,
+        bool atPageBottom)
     {
         if (notes.Count == 0)
         {
             yield break;
         }
 
-        yield return new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Line = line };
+        if (!atPageBottom)
+        {
+            yield return new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Line = line };
+        }
+
         var list = new DocumentListSpec
         {
             Tight = true,
+            Notes = atPageBottom ? DocumentNotePlace.PageBottom : DocumentNotePlace.Flow,
             Markers = notes.Select(note => Marker(note.Number)).ToArray(),
         };
         foreach (var (number, note) in notes)
@@ -117,6 +125,7 @@ internal static class BookBlocks
                 Spans = spans,
                 Containers = [item],
                 Id = NoteId(number),
+                Footnote = true,
                 Line = note.LineNumber,
             };
         }

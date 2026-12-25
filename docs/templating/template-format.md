@@ -226,6 +226,8 @@ Supported keys:
   default the font's own line spacing. It applies to headings, paragraphs, list items, quotes, captions, the table
   of contents and notes; a [style](#styles) can set its own `lineHeight`. Tables, code blocks and the header and
   footer keep the font's spacing.
+- `page.footnotes`: `true` prints [footnotes](#footnotes) at the bottom of the page that refers to them; default `false`,
+  as endnotes
 - `theme.hyphenate`: hyphenates body text: `true` in the language of `culture`, or a language (`nl`, `fr`, `de`,
   `en-US`, `en-GB`); default `false`; see [hyphenation](#hyphenation)
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
@@ -256,6 +258,7 @@ styles:
   paragraph: { alignment: justify, lineHeight: 1.4, firstLineIndent: 0.5, spaceAfter: 0 }
   quote: { italic: true, color: "#555555" }
   caption: { fontSize: 8, italic: true }
+  footnote: { fontSize: 7.5 }
   list: { spaceAfter: 0.1 }
   code: { fontSize: 8.5 }
   table:
@@ -271,6 +274,7 @@ styles:
 | `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding` |
 | `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties |
 | `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` | all text properties |
+| `footnote` | [footnotes](#footnotes) and their numbers, over `list` and `paragraph` | all text properties |
 | `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter` |
 | `table.header` | the header row | `fontName`, `fontSize`, `bold`, `italic`, `color`, `background` |
 | `table.body` | the body rows | `fontName`, `fontSize`, `bold`, `italic`, `color` |
@@ -553,11 +557,32 @@ Money is a promise to pay[^promise]. Banks create most of it[^banks].
 - A definition starts at the left margin; the lines after it that are indented belong to it. A note is one
   paragraph of inline Markdown (emphasis, code, links, placeholders); it can't refer to another note. Definitions
   can stand anywhere in the body and print nothing where they stand.
+- A reference can stand in a paragraph, heading, list, quote, caption or table cell.
 - The notes print as a numbered list, after a divider, in the `list` style: at each [`:::footnotes`](#footnotes-here)
   the notes referenced since the previous one, and at the end of the document the rest. A book can end each chapter
   with `:::footnotes`.
 - A note without a reference is left out. `[^label]` without a definition prints as written.
-- Notes print as endnotes, not at the bottom of the page.
+- `styles.footnote` sets the look of the notes and their numbers, such as a smaller size (see [Styles](#styles)).
+
+With `page.footnotes: true` the notes print at the bottom of the page instead:
+
+```md
+---
+page:
+  footnotes: true
+styles:
+  footnote: { fontSize: 7.5 }
+---
+Money is a promise to pay[^promise].
+
+[^promise]: See the central bank's own explanation.
+```
+
+- Each note prints once, on the page of its first reference, under a short rule above the footer. It is 0.85 times the
+  paragraph size unless `styles.footnote` sets a size.
+- A line, or a table row, whose note doesn't fit below it moves to the next page with the note. This can leave some space
+  at the bottom of the page. A note too long for the page it moves to continues at the bottom of the next one.
+- `:::footnotes` has nothing to print then, so it fails.
 
 ### Thematic breaks and images
 
@@ -817,7 +842,8 @@ title, a title page) are not listed. Headings from `:::if` and `:::each` are lis
 ```
 
 Prints the [footnotes](#footnotes) referenced since the previous `:::footnotes` (or since the start). The notes
-not printed by one print at the end of the document.
+not printed by one print at the end of the document. With `page.footnotes: true` the notes are at the bottom of the
+pages, and the directive fails.
 
 ### Conditional
 

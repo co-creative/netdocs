@@ -270,7 +270,7 @@ internal static partial class DocumentTemplateSpecValidator
             // A heading: its level, then heading. A paragraph: its innermost container's style first, then paragraph.
             string[] elements = Is(block, DocumentBlockTypes.Heading)
                 ? [$"h{block.Level ?? 1}", "heading"]
-                : [.. (block.Containers ?? []).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list"), "paragraph"];
+                : [.. (block.Containers ?? []).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list").Prepend(block.Footnote ? "footnote" : null).OfType<string>(), "paragraph"];
             var plainSpans = block.Spans?.Where(span => !span.Code).ToList();
             var plain = plainSpans is null ? block.Text : string.Concat(plainSpans.Select(span => span.Text));
             Check(plain, $"{label}.text", FontOf(elements), plainSpans);

@@ -22,10 +22,20 @@ internal sealed class DocumentContainerSpec
     public DocumentListSpec? List { get; init; }
 }
 
+/// <summary>Where notes print: in the flow (endnotes) or at the bottom of the page that refers to them.</summary>
+internal enum DocumentNotePlace
+{
+    Flow,
+    PageBottom
+}
+
 /// <summary>A bullet or ordered list: the markers of all its items (for the marker column) and its spacing.</summary>
 internal sealed class DocumentListSpec
 {
     public bool Tight { get; init; }
+
+    /// <summary>For the list of the notes: where they print; null for any other list.</summary>
+    public DocumentNotePlace? Notes { get; init; }
 
     public IReadOnlyList<string> Markers { get; init; } = [];
 }

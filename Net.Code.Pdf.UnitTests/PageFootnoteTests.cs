@@ -1,0 +1,203 @@
+using System.Globalization;
+using System.Text;
+using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Abstractions;
+using TUnit.Assertions.Enums;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.Actions;
+
+namespace Net.Code.Pdf.UnitTests;
+
+/// <summary>Footnotes at the bottom of the page and their style (issue #4, openspec add-page-footnotes).</summary>
+public sealed class PageFootnoteTests
+{
+    private const double Tolerance = 0.01;
+
+    // A page 10 cm wide with a body of the given height in cm.
+    private static string FrontMatter(double bodyCm = 10, string more = "") => string.Create(
+        CultureInfo.InvariantCulture,
+        $"---\npage:\n  widthCm: 10\n  heightCm: {bodyCm + 4}\n  marginsCm: [2, 1, 2, 1]\n  footnotes: true\ntheme:\n  fontSize: 10\n{more}---\n");
+
+    private static Task<LayoutReport> Layout(string template) =>
+        DocumentTemplate.Parse(template).LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+    private static IEnumerable<LayoutReportBlock> Notes(LayoutReportPage page) => page.Blocks.Where(block => block.Kind == LayoutBlockKind.Footnote);
+
+    private static IEnumerable<LayoutReportBlock> Body(LayoutReportPage page) => page.Blocks.Where(block =>
+        block.Kind is not (LayoutBlockKind.Footnote or LayoutBlockKind.Header or LayoutBlockKind.Footer) && block.Runs.Count != 0);
+
+    private static string Lines(int count, string line = "Body text.") => string.Join("\n", Enumerable.Repeat(line, count));
+
+    [Test]
+    public async Task Notes_PrintAtTheBottomOfTheirPage_InOrder()
+    {
+        var report = await Layout(FrontMatter() + "One[^a] and two[^b].\n\n:::pageBreak\n:::\n\nThree[^c], again[^a].\n\n[^c]: note c\n[^b]: note b\n[^a]: note a\n");
+
+        await Assert.That(Notes(report.Pages[0]).Select(note => note.Text)).IsEquivalentTo(["1. note a", "2. note b"], CollectionOrdering.Matching);
+        await Assert.That(Notes(report.Pages[1]).Select(note => note.Text)).IsEquivalentTo(["3. note c"], CollectionOrdering.Matching);
+        await Assert.That(report.Pages.SelectMany(page => page.Blocks)).DoesNotContain(block => block.Kind == LayoutBlockKind.Divider);
+
+        // The last note ends at the bottom margin, in 0.85 times the text size.
+        var last = Notes(report.Pages[0]).Last();
+        await Assert.That(last.Box.Y + last.Box.Height).IsEqualTo(12 * 72 / 2.54).Within(Tolerance);
+        await Assert.That(last.Runs[0].FontSize).IsEqualTo(8.5).Within(Tolerance);
+        await Assert.That(last.Runs[^1].FontSize).IsEqualTo(8.5).Within(Tolerance);
+    }
+
+    [Test]
+    public async Task ALine_MovesToTheNextPage_WithTheNoteThatDoesNotFit()
+    {
+        // The body holds a number of lines; the reference is on the last one that fits without its note.
+        var plain = await Layout(FrontMatter(5) + Lines(40));
+        var fitting = plain.Pages[0].Blocks[0].Text.Split('\n').Length;
+        var report = await Layout(FrontMatter(5) + Lines(fitting - 1) + "\nLast line[^a].\nAfter.\n\n[^a]: note\n");
+
+        await Assert.That(Notes(report.Pages[0])).IsEmpty();
+        await Assert.That(Body(report.Pages[1]).First().Text).StartsWith("Last line1.");
+        await Assert.That(Notes(report.Pages[1])).HasSingleItem();
+    }
+
+    [Test]
+    public async Task AHeading_CountsTheNotesOfTheLineItStaysWith()
+    {
+        var plain = await Layout(FrontMatter(5) + Lines(40));
+        var fitting = plain.Pages[0].Blocks[0].Text.Split('\n').Length;
+        var report = await Layout(FrontMatter(5) + Lines(fitting - 4) + "\n\n##### Heading\n\nText[^a].\n\n[^a]: note\n");
+
+        await Assert.That(report.Pages.Count).IsEqualTo(2);
+        await Assert.That(Body(report.Pages[1]).Select(block => block.Text)).IsEquivalentTo(["Heading", "Text1."], CollectionOrdering.Matching);
+        await Assert.That(report.Events).Contains(item => item.Cause == PageBreakCause.KeepWithNext);
+    }
+
+    [Test]
+    public async Task ANoteLongerThanAPage_ContinuesOnTheNextPages()
+    {
+        var words = string.Join(' ', Enumerable.Range(1, 400).Select(number => "w" + number.ToString(CultureInfo.InvariantCulture)));
+        var report = await Layout(FrontMatter(4) + "Text[^a].\n\nMore text.\n\n[^a]: " + words + "\n");
+
+        var parts = report.Pages.SelectMany(Notes).ToArray();
+        await Assert.That(parts.Length).IsGreaterThan(2);
+        await Assert.That(string.Join(' ', parts.Select(part => part.Text)).Replace('\n', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .IsEquivalentTo(("1. " + words).Split(' '), CollectionOrdering.Matching);
+        await Assert.That(Body(report.Pages[^1]).Single().Text).IsEqualTo("More text.");
+    }
+
+    [Test]
+    public async Task ATableRow_MovesWithItsNote_BelowTheRepeatedHeader()
+    {
+        var rows = string.Concat(Enumerable.Range(1, 12).Select(row => $"| row {row}[^n{row}] | x |\n"));
+        var notes = string.Concat(Enumerable.Range(1, 12).Select(row => $"[^n{row}]: note {row}\n"));
+        var report = await Layout(FrontMatter(6) + "| A | B |\n|---|---|\n" + rows + "\n" + notes);
+
+        await Assert.That(report.Pages.Count).IsGreaterThan(1);
+        foreach (var page in report.Pages)
+        {
+            var shown = page.Blocks.Where(block => block.Kind == LayoutBlockKind.TableRow && block.Row is not null).Select(block => block.Row!.Value + 1);
+            await Assert.That(Notes(page).Select(note => note.Text)).IsEquivalentTo(shown.Select(row => $"{row}. note {row}"), CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task ACaption_AndPositionedText_HaveNotesToo()
+    {
+        const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        var report = await Layout(FrontMatter() + $":::paragraph left=1 top=1 width=5\nBox[^b]\n:::\n\n![Dot]({Pixel} \"A dot\")\n\nText[^a].\n\n[^a]: note a\n[^b]: note b\n");
+
+        await Assert.That(Notes(report.Pages[0]).Select(note => note.Text)).IsEquivalentTo(["1. note b", "2. note a"], CollectionOrdering.Matching);
+    }
+
+    /// <summary>Every body height from 3 to 9 cm, with notes of one to many lines: the properties that must always hold.</summary>
+    [Test]
+    public async Task AtEveryPageHeight_NothingOverlaps_AndEveryNotePrintsOnceFromItsReferencesPage()
+    {
+        var body = new StringBuilder();
+        var notes = new StringBuilder();
+        for (var number = 1; number <= 14; number++)
+        {
+            if (number % 5 == 0)
+            {
+                body.Append(CultureInfo.InvariantCulture, $"## Heading {number}\n\n");
+            }
+
+            var words = string.Join(' ', Enumerable.Repeat("words", number * 7 % 23));
+            body.Append(CultureInfo.InvariantCulture, $"{(number % 4 == 0 ? "> " : number % 3 == 0 ? "- " : "")}Paragraph {number} {words} ref{number}[^n{number}] {words}.\n\n");
+            notes.Append(CultureInfo.InvariantCulture, $"[^n{number}]: note{number} {string.Join(' ', Enumerable.Repeat("text", number * 11 % 47))} end{number}\n");
+        }
+
+        for (var height = 3d; height <= 9; height += 0.25)
+        {
+            var report = await Layout(FrontMatter(height, "styles:\n  quote: { background: \"#EEEEEE\", padding: 0.2 }\n") + body + "\n" + notes);
+            var label = string.Create(CultureInfo.InvariantCulture, $"body of {height} cm");
+            foreach (var page in report.Pages)
+            {
+                var top = Notes(page).Select(note => note.Box.Y).DefaultIfEmpty((height + 2) * 72 / 2.54).Min();
+                await Assert.That(Body(page).Select(block => block.Box.Y + block.Box.Height).DefaultIfEmpty(0).Max()).IsLessThanOrEqualTo(top + Tolerance).Because(label);
+                await Assert.That(Notes(page).Select(note => note.Box.Y + note.Box.Height).DefaultIfEmpty(0).Max()).IsLessThanOrEqualTo(((height + 2) * 72 / 2.54) + Tolerance).Because(label);
+            }
+
+            for (var number = 1; number <= 14; number++)
+            {
+                int PageOf(string word, bool note) => report.Pages.Single(page => (note ? Notes(page) : Body(page))
+                    .Any(block => block.Text.Split(' ', '\n').Any(text => text == word))).Number;
+                await Assert.That(PageOf($"note{number}", note: true)).IsEqualTo(PageOf($"ref{number}{number}", note: false)).Because($"{label}, note {number}");
+                await Assert.That(PageOf($"end{number}", note: true)).IsGreaterThanOrEqualTo(PageOf($"note{number}", note: true)).Because($"{label}, note {number}");
+            }
+        }
+    }
+
+    [Test]
+    public async Task References_LinkToTheirNote_AndTaggedNotesAreAList()
+    {
+        const string Template = "---\npage:\n  footnotes: true\ntagged: true\n---\nText[^a].\n\n:::pageBreak\n:::\n\nAgain[^a].\n\n[^a]: note\n";
+        using var document = PdfDocument.Open(DocumentTemplate.Parse(Template).Render(new { }));
+
+        await Assert.That(document.GetPage(1).Text).Contains("note");
+        await Assert.That(document.GetPage(2).Text).DoesNotContain("note");
+        foreach (var page in document.GetPages())
+        {
+            var link = page.GetAnnotations().Single();
+            await Assert.That(((GoToAction)link.Action!).Destination.PageNumber).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task Rendering_IsDeterministic()
+    {
+        var template = DocumentTemplate.Parse(FrontMatter() + "Text[^a].\n\n[^a]: note\n");
+
+        await Assert.That(template.Render(new { }).AsSpan().SequenceEqual(template.Render(new { }))).IsTrue();
+    }
+
+    // --- Settings ------------------------------------------------------------------------------------------------
+
+    [Test]
+    public async Task FootnoteStyle_SetsNotesAndTheirNumbers_AlsoOfEndnotes()
+    {
+        const string Style = "styles:\n  footnote: { fontSize: 7, color: \"#336699\" }\n";
+        var atBottom = await Layout(FrontMatter(more: Style) + "Text[^a].\n\n[^a]: note\n");
+        var endnotes = await Layout($"---\n{Style}---\nText[^a].\n\n[^a]: note\n");
+        var plain = await Layout("Text[^a].\n\n[^a]: note\n");
+
+        await Assert.That(Notes(atBottom.Pages[0]).Single().Runs).DoesNotContain(run => Math.Abs(run.FontSize - 7) > Tolerance);
+        await Assert.That(endnotes.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.ListItem).Runs).DoesNotContain(run => Math.Abs(run.FontSize - 7) > Tolerance);
+        await Assert.That(plain.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.ListItem).Runs[^1].FontSize)
+            .IsEqualTo(plain.Pages[0].Blocks[0].Runs[0].FontSize);
+    }
+
+    [Test]
+    public async Task FootnotesDirective_WithPageFootnotes_Fails()
+    {
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\npage:\n  footnotes: true\n---\nText[^a].\n\n:::footnotes\n:::\n\n[^a]: note\n"));
+
+        await Assert.That(error.Message).Contains("page.footnotes");
+        await Assert.That(error.Line).IsEqualTo(7);
+    }
+
+    [Test]
+    public async Task ANote_WithACharacterOutsideWinAnsi_FailsAtItsLine()
+    {
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\npage:\n  footnotes: true\n---\nText[^a].\n\n[^a]: CO₂\n").Render(new { }));
+
+        await Assert.That(error.Line).IsEqualTo(7);
+    }
+}

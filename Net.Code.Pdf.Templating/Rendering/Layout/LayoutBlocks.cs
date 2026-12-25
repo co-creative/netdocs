@@ -134,6 +134,9 @@ internal sealed record TextBlock(
     /// <summary>The id of the destination at the block's first line (a heading's id, a note's), or null.</summary>
     public string? Anchor { get; init; }
 
+    /// <summary>Whether this is a note for the bottom of the page that refers to it, not part of the flow.</summary>
+    public bool PageNote { get; init; }
+
     /// <summary>The frame of a paragraph in the flow (<c>border</c>, <c>padding</c> without a position), or null.</summary>
     public FlowFrame? Frame { get; init; }
 
@@ -295,7 +298,13 @@ internal static class LayoutBlockMapper
             {
                 block = block with
                 {
-                    Containers = path.Select(container => MapContainer(container, containers, columns, marker, measureMarker, quote)).ToArray()
+                    Containers = path.Select(container => MapContainer(
+                        container,
+                        containers,
+                        columns,
+                        container.List?.Notes is { } place ? ElementStyles.FootnoteMarker(place, baseFontSize, styles) : marker,
+                        measureMarker,
+                        quote)).ToArray()
                 };
             }
 
@@ -532,10 +541,13 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.Paragraph))
         {
-            var element = block.Caption
-                ? ElementStyles.Caption(block.Containers, baseFontSize, styles)
+            var element = block.Caption ? ElementStyles.Caption(block.Containers, baseFontSize, styles)
+                : block.Footnote ? ElementStyles.Footnote(block.Containers, baseFontSize, styles)
                 : ElementStyles.Paragraph(block.Containers, baseFontSize, styles);
-            return MapText(block, index, element, heading: false, lineHeight);
+            return MapText(block, index, element, heading: false, lineHeight) with
+            {
+                PageNote = block.Footnote && block.Containers is [.., { List.Notes: DocumentNotePlace.PageBottom }]
+            };
         }
 
         if (Is(block, DocumentBlockTypes.Table))

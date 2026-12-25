@@ -22,10 +22,10 @@ internal static partial class MarkdownTemplateParser
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
-        ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm", "facingPages"],
+        ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm", "facingPages", "footnotes"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"],
         ["markdown"] = ["breaks", "blankLines"],
-        ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"],
+        ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "caption", "footnote", "code", "table"],
         ["styles.table"] = ["header", "body"],
         ["styles.heading"] = DocumentStyles.PropertiesOf("heading")!,
         ["styles.h1"] = DocumentStyles.PropertiesOf("h1")!,
@@ -36,6 +36,8 @@ internal static partial class MarkdownTemplateParser
         ["styles.paragraph"] = DocumentStyles.PropertiesOf("paragraph")!,
         ["styles.list"] = DocumentStyles.PropertiesOf("list")!,
         ["styles.quote"] = DocumentStyles.PropertiesOf("quote")!,
+        ["styles.caption"] = DocumentStyles.PropertiesOf("caption")!,
+        ["styles.footnote"] = DocumentStyles.PropertiesOf("footnote")!,
         ["styles.code"] = DocumentStyles.PropertiesOf("code")!,
         ["styles.table.header"] = DocumentStyles.PropertiesOf("table.header")!,
         ["styles.table.body"] = DocumentStyles.PropertiesOf("table.body")!,
@@ -949,12 +951,12 @@ internal static partial class MarkdownTemplateParser
 
             case "page.facingpages":
                 page ??= new PageDraft();
-                page.FacingPages = ParseYamlScalar(rawValue).ToLowerInvariant() switch
-                {
-                    "true" => true,
-                    "false" => false,
-                    var other => throw CreateParseException(templateName, lineNumber, $"page.facingPages takes 'true' or 'false', not '{other}'."),
-                };
+                page.FacingPages = ParseBoolean(rawValue, lineNumber, templateName, "page.facingPages");
+                return;
+
+            case "page.footnotes":
+                page ??= new PageDraft();
+                page.Footnotes = ParseBoolean(rawValue, lineNumber, templateName, "page.footnotes");
                 return;
 
             case "theme.fontname":
@@ -1183,19 +1185,12 @@ internal static partial class MarkdownTemplateParser
                 NameSuggestion.DidYouMean(property, properties));
         }
 
-        bool ParseBoolean() => ParseYamlScalar(rawValue).ToLowerInvariant() switch
-        {
-            "true" => true,
-            "false" => false,
-            var other => throw CreateParseException(templateName, lineNumber, $"{key} takes 'true' or 'false', not '{other}'."),
-        };
-
         var value = name switch
         {
             "fontName" => new DocumentStyleSpec { FontName = ParseYamlScalar(rawValue) },
             "fontSize" => new DocumentStyleSpec { FontSize = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
-            "bold" => new DocumentStyleSpec { Bold = ParseBoolean() },
-            "italic" => new DocumentStyleSpec { Italic = ParseBoolean() },
+            "bold" => new DocumentStyleSpec { Bold = ParseBoolean(rawValue, lineNumber, templateName, key) },
+            "italic" => new DocumentStyleSpec { Italic = ParseBoolean(rawValue, lineNumber, templateName, key) },
             "color" => new DocumentStyleSpec { Color = ParseYamlScalar(rawValue) },
             "alignment" => new DocumentStyleSpec { Alignment = ParseYamlScalar(rawValue) },
             "spaceBefore" => new DocumentStyleSpec { SpaceBeforeCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
@@ -1288,6 +1283,14 @@ internal static partial class MarkdownTemplateParser
                 $"{keyName} takes 'true' (the language of 'culture'), 'false' or a language with hyphenation patterns " +
                 $"({string.Join(", ", HyphenationLanguages.Names)}), not '{value}'.");
     }
+
+    private static bool ParseBoolean(string rawValue, int lineNumber, string? templateName, string keyName) =>
+        ParseYamlScalar(rawValue).ToLowerInvariant() switch
+        {
+            "true" => true,
+            "false" => false,
+            var other => throw CreateParseException(templateName, lineNumber, $"{keyName} takes 'true' or 'false', not '{other}'."),
+        };
 
     // A length in cm that is zero or more.
     private static double ParseLength(string rawValue, int lineNumber, string? templateName, string keyName)
@@ -1407,6 +1410,8 @@ internal static partial class MarkdownTemplateParser
 
         public bool? FacingPages { get; set; }
 
+        public bool? Footnotes { get; set; }
+
         public DocumentPageSpec ToSpec()
         {
             return new DocumentPageSpec
@@ -1418,7 +1423,8 @@ internal static partial class MarkdownTemplateParser
                 MarginBottomCm = MarginBottomCm,
                 MarginLeftCm = MarginLeftCm,
                 MarginRightCm = MarginRightCm,
-                FacingPages = FacingPages
+                FacingPages = FacingPages,
+                Footnotes = Footnotes
             };
         }
     }
