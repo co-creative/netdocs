@@ -1,6 +1,7 @@
 using System.Text;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
@@ -53,7 +54,8 @@ internal sealed record TextLine(IReadOnlyList<TextSegment> Segments)
 /// Breaks text into lines: explicit line breaks first, then greedy breaking at spaces; a word that doesn't fit breaks
 /// at its last soft hyphen (U+00AD) where the part before it plus a hyphen still fits, and a word wider than the line
 /// that has no such soft hyphen breaks at the character that no longer fits. Soft hyphens are invisible and take no
-/// width; at a line break the line ends with <c>-</c> instead (only when the face has a hyphen).
+/// width; at a line break the line ends with <c>-</c> instead (only when the face has a hyphen). With a hyphenator, a word
+/// that doesn't fit gets soft hyphens where its language allows a break.
 /// <para>
 /// The text is a sequence of styled spans. A word may cross spans (<c>**foo**bar</c> is one word), and each piece is
 /// measured in its own face; a space takes the face of the span it is in. A line is written as one segment per run of
@@ -69,6 +71,9 @@ internal static class TextLayouter
 
     /// <summary>How far superscript text is raised, relative to the size of the text around it.</summary>
     public const double SuperscriptRise = 0.35;
+
+    /// <summary>The most lines in a row that end in an automatic hyphen.</summary>
+    public const int MaximumHyphenatedLines = 3;
 
     private const double Tolerance = 1e-6;
     private const char SoftHyphen = '­';
@@ -95,7 +100,7 @@ internal static class TextLayouter
     /// Lays out styled spans; <paramref name="fonts"/> gives the metrics of each face. The first line is
     /// <paramref name="firstLineIndent"/> narrower and its segments start that far in (a book paragraph's indent).
     /// With <paramref name="fallback"/>, a character its face has no glyph for is set in the face it returns
-    /// (<see cref="SplitByFace"/>).
+    /// (<see cref="SplitByFace"/>). With <paramref name="hyphenator"/>, words that don't fit break where it allows.
     /// </summary>
     public static IReadOnlyList<TextLine> Layout(
         IReadOnlyList<StyledText> spans,
@@ -104,7 +109,8 @@ internal static class TextLayouter
         double width,
         TextAlignment alignment,
         double firstLineIndent = 0,
-        Func<FontStyle, int, FontStyle?>? fallback = null)
+        Func<FontStyle, int, FontStyle?>? fallback = null,
+        Hyphenator? hyphenator = null)
     {
         ArgumentNullException.ThrowIfNull(spans);
         ArgumentNullException.ThrowIfNull(fonts);
@@ -128,7 +134,7 @@ internal static class TextLayouter
             }
 
             var broken = new Dictionary<int, string?>();
-            var brokenLines = BreakIntoLines(words, measure, width, broken, first ? indent : 0);
+            var brokenLines = BreakIntoLines(words, measure, width, broken, first ? indent : 0, hyphenator);
             for (var i = 0; i < brokenLines.Count; i++)
             {
                 var isLast = i == brokenLines.Count - 1;
@@ -376,15 +382,17 @@ internal static class TextLayouter
     }
 
     // The lines, and the indexes of those that end in a word broken because it didn't fit, with the word's data path.
-    private static List<List<Word>> BreakIntoLines(List<Word> words, Measure measure, double fullWidth, Dictionary<int, string?> broken, double firstLineIndent = 0)
+    private static List<List<Word>> BreakIntoLines(List<Word> words, Measure measure, double fullWidth, Dictionary<int, string?> broken, double firstLineIndent, Hyphenator? hyphenator)
     {
         var lines = new List<List<Word>>();
         var current = new List<Word>();
         var currentWidth = 0d;
+        var hyphenatedLines = 0;
 
         foreach (var word in words)
         {
             var rest = word;
+            var automatic = false;
             while (true)
             {
                 // The first line is narrower by the indent.
@@ -399,13 +407,22 @@ internal static class TextLayouter
                     break;
                 }
 
-                // Break at the last soft hyphen whose part plus a hyphen still fits on this line.
-                if (TrySplitAtSoftHyphen(rest, width - currentWidth - leading, measure) is var (head, tail))
+                if (!automatic && hyphenator is not null && Hyphenate(rest, hyphenator) is { } hyphenated)
+                {
+                    rest = hyphenated;
+                    automatic = true;
+                }
+
+                // Break at the last soft hyphen whose part plus a hyphen still fits on this line; an automatic one not
+                // on too many lines in a row, unless the word has the line to itself.
+                var tooMany = automatic && current.Count != 0 && hyphenatedLines >= MaximumHyphenatedLines;
+                if (!tooMany && TrySplitAtSoftHyphen(rest, width - currentWidth - leading, measure) is var (head, tail))
                 {
                     current.Add(head);
                     lines.Add(current);
                     current = [];
                     currentWidth = 0;
+                    hyphenatedLines++;
                     rest = tail;
                     continue;
                 }
@@ -415,6 +432,7 @@ internal static class TextLayouter
                     lines.Add(current);
                     current = [];
                     currentWidth = 0;
+                    hyphenatedLines = 0;
                     continue;
                 }
 
@@ -430,6 +448,7 @@ internal static class TextLayouter
                     }
 
                     lines.Add([pieces[i]]);
+                    hyphenatedLines = 0;
                 }
 
                 current.Add(pieces[^1]);
@@ -444,6 +463,39 @@ internal static class TextLayouter
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// The word with a soft hyphen at every place <paramref name="hyphenator"/> allows a break; null when there is none
+    /// or part of the word is code.
+    /// </summary>
+    private static Word? Hyphenate(Word word, Hyphenator hyphenator)
+    {
+        if (word.Pieces.Any(piece => piece.Style.Code))
+        {
+            return null;
+        }
+
+        var points = hyphenator.BreakPoints(word.Text());
+        if (points.Count == 0)
+        {
+            return null;
+        }
+
+        var position = 0;
+        var pieces = new List<StyledText>(word.Pieces.Count);
+        foreach (var piece in word.Pieces)
+        {
+            var start = position;
+            var (text, segments) = SourceSegments.Rewrite(
+                piece.Text,
+                piece.Segments,
+                (text, index) => points.Contains(start + index) ? $"{SoftHyphen}{text[index]}" : text[index].ToString());
+            pieces.Add(piece with { Text = text, Segments = segments });
+            position += piece.Text.Length;
+        }
+
+        return word with { Pieces = pieces };
     }
 
     /// <summary>

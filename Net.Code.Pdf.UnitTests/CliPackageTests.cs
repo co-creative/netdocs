@@ -30,6 +30,7 @@ public sealed partial class CliPackageTests
     [Arguments("ADOBE-CORE14-NOTICE.txt")]
     [Arguments("sRGB2014-LICENSE.txt")]
     [Arguments("ENTITIES-NOTICE.txt")]
+    [Arguments("HYPHENATION-NOTICE.txt")]
     public async Task Project_PacksTheNotices(string notice)
     {
         await Assert.That(Project.Descendants("None")).Contains(item =>

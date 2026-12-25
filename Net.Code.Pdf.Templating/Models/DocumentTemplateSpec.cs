@@ -1,8 +1,13 @@
+using System.Globalization;
+
 namespace Net.Code.Pdf.Templating.Models;
 
 internal sealed class DocumentTemplateSpec
 {
     public string? DocumentTitle { get; init; }
+
+    /// <summary>The culture the record was bound with: the language of <c>hyphenate: true</c>.</summary>
+    public CultureInfo Culture { get; init; } = CultureInfo.InvariantCulture;
 
     public DocumentPageSpec? Page { get; init; }
 

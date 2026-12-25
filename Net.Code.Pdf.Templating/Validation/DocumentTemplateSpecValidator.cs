@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 
@@ -89,6 +90,7 @@ internal static partial class DocumentTemplateSpecValidator
         ArgumentNullException.ThrowIfNull(spec);
 
         var errors = new List<string>();
+        errors.AddRange(HyphenationLanguages.Validate(spec.Theme?.Hyphenate, spec.Styles, spec.Culture));
         ValidateBlocks(spec.Blocks, errors);
         ValidateStandardFontText(spec, errors);
         return errors;

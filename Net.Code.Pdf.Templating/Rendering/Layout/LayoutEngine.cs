@@ -2,6 +2,7 @@ using System.Globalization;
 using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
@@ -285,9 +286,15 @@ internal static class LayoutEngine
         private readonly List<LayoutAnchor> _anchors = [];
         private readonly HashSet<string> _anchorIds = new(StringComparer.Ordinal);
 
+        // theme.hyphenate and the language of 'true'.
+        private readonly string? _hyphenate;
+        private readonly CultureInfo _culture;
+
         public LayoutState(DocumentTemplateSpec spec, ILayoutResources resources)
         {
             _resources = resources;
+            _hyphenate = spec.Theme?.Hyphenate;
+            _culture = spec.Culture;
             BaseFontSize = spec.Theme?.FontSize is > 0 ? spec.Theme.FontSize.Value : DefaultFontSize;
             _accent = RgbColor.ParseOrDefault(spec.Theme?.AccentColor, RgbColor.DefaultAccent);
             _text = RgbColor.ParseOrDefault(spec.Theme?.TextColor, RgbColor.Black);
@@ -1141,9 +1148,12 @@ internal static class LayoutEngine
                 ? _resources.GetFont(other).GetAdvanceWidth(codePoint) * fontSize
                 : font.GetAdvanceWidth(codePoint) * fontSize;
 
+        private Hyphenator? HyphenatorOf(TextBlock block) =>
+            HyphenationLanguages.For(block.Hyphenate, block.HeadingLevel > 0, _hyphenate, _culture);
+
         private (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
         {
-            var lines = TextLayouter.Layout(block.Spans, _resources.GetFont, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks);
+            var lines = TextLayouter.Layout(block.Spans, _resources.GetFont, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks, HyphenatorOf(block));
             return (lines, LineMetrics.Of(block, _resources));
         }
 

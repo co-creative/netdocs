@@ -115,3 +115,6 @@ example/**/snapshots/** text eol=lf
 
 # Shell scripts run in bash, also from Git Bash on Windows: LF in every checkout.
 *.sh text eol=lf
+
+# The hyphenation patterns and their notice are embedded and packed: the same bytes on every OS.
+Net.Code.Pdf.Templating/Rendering/Hyphenation/**/*.txt text eol=lf

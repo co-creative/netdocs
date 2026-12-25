@@ -34,6 +34,7 @@ internal static class EffectiveLook
         ("theme.pageNumberText", LayoutEngine.DefaultPageNumberText),
         ("theme.lineHeight", "(the font's)"),
         ("theme.fallbackFonts", "(none)"),
+        ("theme.hyphenate", "false"),
     ];
 
     /// <summary>

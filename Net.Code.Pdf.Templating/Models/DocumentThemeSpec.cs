@@ -35,6 +35,9 @@ internal sealed class DocumentThemeSpec
     /// <summary>The line height of text as a multiple of the font size; null for the font's own line spacing.</summary>
     public double? LineHeight { get; init; }
 
+    /// <summary>Automatic hyphenation of body text: <c>true</c> (the culture's language), <c>false</c> or a language; null for none.</summary>
+    public string? Hyphenate { get; init; }
+
     /// <summary>
     /// Declared font families searched, in order, for a character the face of its text has no glyph for
     /// (<c>theme.fallbackFonts</c>); <see langword="null"/> when not set.

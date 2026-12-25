@@ -28,6 +28,7 @@ public sealed class PackageMetadataTests
     [Test]
     [Arguments("ADOBE-CORE14-NOTICE.txt")]
     [Arguments("sRGB2014-LICENSE.txt")]
+    [Arguments("HYPHENATION-NOTICE.txt")]
     public async Task TemplatingPackage_PacksTheBundledNotices(string notice)
     {
         await Assert.That(Project.Descendants("None")).Contains(item =>

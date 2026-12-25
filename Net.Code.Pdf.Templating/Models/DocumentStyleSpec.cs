@@ -31,6 +31,9 @@ internal sealed class DocumentStyleSpec
     /// <summary>The line height as a multiple of the font size (1 to 3); null for the font's own line spacing.</summary>
     public double? LineHeight { get; init; }
 
+    /// <summary>Automatic hyphenation: <c>true</c> (the culture's language), <c>false</c> or a language; null for the theme's.</summary>
+    public string? Hyphenate { get; init; }
+
     /// <summary>The indent of a paragraph's first line after another paragraph (cm).</summary>
     public double? FirstLineIndentCm { get; init; }
 
@@ -56,6 +59,7 @@ internal sealed class DocumentStyleSpec
         SpaceAfterCm = SpaceAfterCm ?? below.SpaceAfterCm,
         Background = Background ?? below.Background,
         LineHeight = LineHeight ?? below.LineHeight,
+        Hyphenate = Hyphenate ?? below.Hyphenate,
         FirstLineIndentCm = FirstLineIndentCm ?? below.FirstLineIndentCm,
         Border = Border ?? below.Border,
         BorderColor = BorderColor ?? below.BorderColor,
@@ -76,6 +80,7 @@ internal sealed class DocumentStyleSpec
             ("spaceAfter", SpaceAfterCm),
             ("background", Background),
             ("lineHeight", LineHeight),
+            ("hyphenate", Hyphenate),
             ("firstLineIndent", FirstLineIndentCm),
             ("border", Border),
             ("borderColor", BorderColor),
@@ -88,7 +93,7 @@ internal sealed class DocumentStyleSpec
 /// <summary>The elements of the <c>styles</c> section and the properties each one takes.</summary>
 internal static class DocumentStyles
 {
-    private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight"];
+    private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate"];
 
     /// <summary>The elements in the order the docs list them, with their properties.</summary>
     public static IReadOnlyList<(string Element, string[] Properties)> Elements { get; } =

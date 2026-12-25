@@ -5,6 +5,7 @@ using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Services;
 
@@ -395,9 +396,12 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "markdown.blanklines" => BlankLines,
             "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
             "theme.fallbackfonts" => DeclaredFontFamilies(template),
+            "theme.hyphenate" => [.. Booleans, .. HyphenationLanguages.Names],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".fontname", StringComparison.Ordinal) =>
                 [.. DeclaredFontFamilies(template), .. StandardFonts],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".alignment", StringComparison.Ordinal) => Alignments,
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".hyphenate", StringComparison.Ordinal) =>
+                [.. Booleans, .. HyphenationLanguages.Names],
             "styles.quote.border" => MarkdownTemplateParser.QuoteBorders,
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && (key.EndsWith(".bold", StringComparison.Ordinal) || key.EndsWith(".italic", StringComparison.Ordinal)) => Booleans,
             _ => [],

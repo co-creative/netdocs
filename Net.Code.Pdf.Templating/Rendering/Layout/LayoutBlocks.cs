@@ -146,6 +146,9 @@ internal sealed record TextBlock(
     /// <summary>The line height as a multiple of the font size; null for the fonts' own line spacing.</summary>
     public double? LineHeight { get; init; }
 
+    /// <summary>The element style's <c>hyphenate</c> (<c>true</c>, <c>false</c> or a language); null for the theme's.</summary>
+    public string? Hyphenate { get; init; }
+
     /// <summary>The indent of the first line (points): set on a paragraph that follows another paragraph.</summary>
     public double FirstLineIndent { get; init; }
 }
@@ -511,6 +514,7 @@ internal static class LayoutBlockMapper
             Color = ParseColor(element.Color),
             SpaceBefore = Points(element.SpaceBeforeCm),
             LineHeight = element.LineHeight ?? lineHeight,
+            Hyphenate = element.Hyphenate,
         };
     }
 

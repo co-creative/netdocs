@@ -226,6 +226,8 @@ Supported keys:
   default the font's own line spacing. It applies to headings, paragraphs, list items, quotes, captions, the table
   of contents and notes; a [style](#styles) can set its own `lineHeight`. Tables, code blocks and the header and
   footer keep the font's spacing.
+- `theme.hyphenate`: hyphenates body text: `true` in the language of `culture`, or a language (`nl`, `fr`, `de`,
+  `en-US`, `en-GB`); default `false`; see [hyphenation](#hyphenation)
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
   `"{page} / {pages}"`, for example `"Pagina {page} van {pages}"` or `"Page {page} of {pages}"`. An empty text
   (`""`) hides the page number. The text may wrap or contain line breaks; the footer band reserves all its lines.
@@ -288,6 +290,8 @@ The text properties:
   [Line breaks and blank lines](#line-breaks-and-blank-lines)). In a tight list the items keep no space between them.
 - `lineHeight`: the line height as a multiple of the font size, from 1 to 3; default `theme.lineHeight`, else the
   font's own line spacing. The extra space goes half above and half below the text.
+- `hyphenate`: `true`, `false` or a language, as `theme.hyphenate`, which is the default except for headings; see
+  [hyphenation](#hyphenation).
 - `background` (`table.header`): the header row's fill; default `theme.accentColor`.
 
 Book paragraphs (`paragraph` only):
@@ -1061,6 +1065,35 @@ CO₂ emissions → down.
   come from the fallback. A character that no font has fails rendering, with the template line and the field.
 - A brand file can set the list; a template's own list replaces it.
 
+### Hyphenation
+
+Justified text in a narrow column gets wide gaps when long words can't break. `theme.hyphenate` breaks them, with a
+hyphen, where the language allows it:
+
+```md
+---
+culture: nl-BE
+theme:
+  hyphenate: true
+styles:
+  paragraph: { alignment: justify }
+  quote: { hyphenate: false }
+---
+De verantwoordelijkheid van de onderneming voor milieuvriendelijke verpakkingen.
+```
+
+- `true` takes the language of `culture` (the template's, or the one given when rendering). A language sets it apart from
+  the culture: `nl`, `fr`, `de`, `en-US` or `en-GB`; regions such as `nl-BE` work too. `en` is American English, and an
+  English region other than `US` is British. Any other language, or `true` without a culture, is an error.
+- It holds for paragraphs, list items, quotes, captions and notes. A [style](#styles) can set its own `hyphenate`;
+  headings are only hyphenated when their style says so. Tables, code, the table of contents, the header and footer
+  keep whole words.
+- At least two letters stay before the hyphen and three after it, and at most three lines in a row end in one.
+- Web and mail addresses, words with digits, abbreviations such as `BTW` and names such as `JavaScript` stay whole.
+- Values from the data are hyphenated too, names included.
+- To choose the break points of a word yourself, write soft hyphens (`&shy;`) in it: it then breaks only there. The
+  patterns are good, not perfect, and a soft hyphen also corrects a wrong break.
+
 ### Asset paths
 
 Font and image paths are relative to the template file. With the CLI, a path written in the template may leave the
@@ -1080,7 +1113,8 @@ usage](library-usage.md#assets)).
 - A soft hyphen (U+00AD, `&shy;` in HTML) marks where a word may be hyphenated: it is invisible inside a line, and
   when the line breaks there it prints as `-`. A word that doesn't fit breaks at its last soft hyphen that fits
   with the hyphen, before it would move to the next line or break at a character. The font needs a glyph for `-`,
-  not for the soft hyphen; without a `-` glyph soft hyphens stay invisible and never break.
+  not for the soft hyphen; without a `-` glyph soft hyphens stay invisible and never break. With [`hyphenate`](#hyphenation) words also break
+  where the language allows it.
 - Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
   page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
   rendering error naming the block.

@@ -31,6 +31,7 @@
     <None Include="..\Net.Code.Pdf.Templating\Rendering\Fonts\Standard14\ADOBE-CORE14-NOTICE.txt" Pack="true" PackagePath="\" Visible="false" />
     <None Include="..\Net.Code.Pdf.Templating\Rendering\Archiving\sRGB2014-LICENSE.txt" Pack="true" PackagePath="\" Visible="false" />
     <None Include="..\Net.Code.Pdf.Templating\Markdown\ENTITIES-NOTICE.txt" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\Net.Code.Pdf.Templating\Rendering\Hyphenation\HYPHENATION-NOTICE.txt" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

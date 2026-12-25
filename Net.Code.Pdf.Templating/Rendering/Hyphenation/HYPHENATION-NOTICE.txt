@@ -1,0 +1,257 @@
+The hyphenation patterns in Net.Code.Pdf.Templating (Rendering/Hyphenation/Patterns) come from the hyph-utf8
+project, https://github.com/hyphenation/tex-hyphen, commit 5684c0f51c0b81133db2efbe60a408b4155a3ff5.
+The pattern and exception lists are unchanged; only the TeX code and comments around them are removed. The header
+of each source file, with its copyright and licence, follows. The MIT licence that the Dutch file names has the
+same text as the one in the French file's header.
+
+---- hyph-de-1996.tex ----
+
+title: German Hyphenation Patterns (Reformed Orthography, 2006)
+
+notice: TeX-Trennmuster für die reformierte (2006) deutsche Rechtschreibung
+
+version: 2024-02-28
+
+authors:
+  -
+    name:    Deutschsprachige Trennmustermannschaft
+    contact: trennmuster@dante.de
+
+copyright: Copyright (c) 2013-2024
+           Stephan Hennig, Werner Lemberg, Günter Milde,
+           Sander van Geloven, Georg Pfeiffer, Gisbert W. Selke,
+           Tobias Wendorf, Keno Wehr
+
+licence:
+    name: MIT
+    url:  https://opensource.org/licenses/mit-license.php
+    text: >
+          Permission is hereby granted, free of charge, to any person
+          obtaining a copy of this software and associated documentation
+          files (the “Software”), to deal in the Software without
+          restriction, including without limitation the rights to use,
+          copy, modify, merge, publish, distribute, sublicense, and/or
+          sell copies of the Software, and to permit persons to whom the
+          Software is furnished to do so, subject to the following
+          conditions:
+
+          The above copyright notice and this permission notice shall be
+          included in all copies or substantial portions of the Software.
+
+          THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND,
+          EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+          OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+          NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+          HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+          WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+          FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+          OTHER DEALINGS IN THE SOFTWARE.
+
+source: https://repo.or.cz/w/wortliste.git?a=commit;h=304aaa2188a75e57afe36bad0443d90a9c715b8e
+
+language:
+    name: German, reformed spelling
+    tag:  de-1996
+
+hyphenmins:
+    generation:
+        left:  2
+        right: 2
+    typesetting:
+        left:  2
+        right: 2
+
+texlive:
+    encoding: ec
+    babelname: ngerman
+    use_old_patterns_comment: Kept for the sake of backward compatibility, but newer and better patterns by WL are available.
+    legacy_patterns: dehyphn.tex
+    message: German hyphenation patterns (reformed orthography)
+    package: german
+
+---- hyph-en-gb.tex ----
+
+title: Hyphenation patterns for British English
+copyright: Copyright (C) 1992, 1996, 2005, 2016 Dominik Wujastyk, Graham Toal
+notice: This file is part of the hyph-utf8 package.
+    See http://www.hyphenation.org/tex for more information.
+language:
+    name: English, British spelling
+    tag: en-gb
+authors:
+  -
+    name: Dominik Wujastyk
+    contact: wujastyk (at) gmail.com
+  -
+    name: Graham Toal
+licence:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+    text: >
+          Permission is hereby granted, free of charge, to any person
+          obtaining a copy of this software and associated documentation
+          files (the “Software”), to deal in the Software without
+          restriction, including without limitation the rights to use,
+          copy, modify, merge, publish, distribute, sublicense, and/or
+          sell copies of the Software, and to permit persons to whom the
+          Software is furnished to do so, subject to the following
+          conditions:
+
+          The above copyright notice and this permission notice shall be
+          included in all copies or substantial portions of the Software.
+
+          THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND,
+          EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+          OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+          NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+          HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+          WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+          FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+          OTHER DEALINGS IN THE SOFTWARE.
+hyphenmins:
+    typesetting:
+        left: 2
+        right: 3
+changes:
+    - Version 1.0  Released 17 April 1992.
+    - Revision 2.0  1996/09/10 15:04:04  ucgadkw
+      o  added list of hyphenation exceptions at the end of this file.
+    - Version 1.0a.  Released 18th October 2005/PT.
+texlive:
+    synonyms:
+        - british
+        - UKenglish
+    encoding: ascii
+    babelname: ukenglish
+    legacy_patterns: ukhyphen.tex
+    message: Hyphenation patterns for British English
+    package: english
+
+---- hyph-en-us.tex ----
+
+title: Hyphenation patterns for American English
+copyright: Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken
+notice: This file is part of the hyph-utf8 package.
+    See http://www.hyphenation.org/tex for more information.
+language:
+    name: English, American spelling
+    tag: en-us
+version: 2005-05-30
+authors:
+  -
+    name: Gerard D.C. Kuiken
+licence:
+    text: >
+        Copying and distribution of this file, with or without modification,
+        are permitted in any medium without royalty provided the copyright
+        notice and this notice are preserved.
+hyphenmins:
+    typesetting:
+        left: 2
+        right: 3
+changes:
+    March 1, 1990 Initial release
+    May 30, 2005 Added copyright notice, no patterns change.
+texlive:
+    encoding: ascii
+    babelname: usenglishmax
+    legacy_patterns: ushyphmax.tex
+    message: Hyphenation patterns for American English
+    package: english
+known_bugs:
+    de-mo-c-rat: 'instead of dem-o-crat (see GitHub issue #15)'
+
+---- hyph-fr.tex ----
+
+title: Hyphenation patterns for French
+copyright: Copyright (C) 1994-2002 Daniel Flipo, Bernard Gaulle, 2016 Arthur Reutenauer
+notice: This file is part of the hyph-utf8 package.
+    See http://www.hyphenation.org/tex for more information.
+language:
+    name: French
+    tag: fr
+version: V2.13 2016/05/12
+authors:
+    -
+        name: Daniel Flipo
+    -
+        name: Bernard Gaulle
+        note: deceased
+    -
+        name: Arthur Reutenauer
+        contact: arthur (at) reutenauer.eu
+    -
+        email: cesure-l (at) gutenberg (dot} eu (dot) org
+licence:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+    text: >
+        Permission is hereby granted, free of charge, to any person obtaining
+        a copy of this software and associated documentation files (the
+        "Software"), to deal in the Software without restriction, including
+        without limitation the rights to use, copy, modify, merge, publish,
+        distribute, sublicense, and/or sell copies of the Software, and to
+        permit persons to whom the Software is furnished to do so, subject to
+        the following conditions:
+
+        The above copyright notice and this permission notice shall be
+        included in all copies or substantial portions of the Software.
+
+        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+        EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+        MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+        NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+        BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+        ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+        CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+        SOFTWARE.
+hyphenmins:
+    typesetting:
+        left: 2
+        right: 2
+texlive:
+    synonyms:
+        - patois
+        - francais
+    encoding: ec
+    babelname: french
+    legacy_patterns: frhyph.tex
+    message: French hyphenation patterns
+    description: Hyphenation patterns for French in T1/EC and UTF-8 encodings.
+
+---- hyph-nl.tex ----
+
+title: Hyphenation patterns for Dutch
+copyright: Copyright (C) 1996 Piet Tutelaers
+notice: This file is part of the hyph-utf8 package.
+    See http://www.hyphenation.org/tex for more information.
+language:
+    name: Dutch
+    tag: nl
+version: 1.1 (November 1996)
+licence:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+authors:
+    -
+        name: Piet Tutelaers
+        contact: P.T.H.Tutelaers (at) tue.nl
+hyphenmins:
+    typesetting:
+        left: 2
+        right: 2
+changes:
+    - Version 1.1 November 1996
+    - Copyright changed March 2000
+texlive:
+    encoding: ec
+    babelname: dutch
+    legacy_patterns: nehyph96.tex
+    message: Dutch hyphenation patterns
+    description: |-
+        Hyphenation patterns for Dutch in T1/EC and UTF-8 encodings.
+        These patterns don't handle cases like 'menuutje' > 'menu-tje',
+        and don't hyphenate words that have different hyphenations according
+        to their meaning.
+known_bugs:
+    xi-ii: 'when we’d expect xiii for a roman number (see GitHub issue #29)'

@@ -77,7 +77,7 @@ if echo "$nuspec" | grep -q '<dependency ' || ! echo "$nuspec" | grep -q '<licen
   exit 1
 fi
 contents=$(unzip -Z1 "${tool[0]}")
-for notice in THIRD-PARTY-NOTICES.txt ADOBE-CORE14-NOTICE.txt sRGB2014-LICENSE.txt ENTITIES-NOTICE.txt; do
+for notice in THIRD-PARTY-NOTICES.txt ADOBE-CORE14-NOTICE.txt sRGB2014-LICENSE.txt ENTITIES-NOTICE.txt HYPHENATION-NOTICE.txt; do
   if ! grep -qx "$notice" <<< "$contents"; then
     echo "::error::Net.Code.Pdf.Cli doesn't contain $notice."
     exit 1

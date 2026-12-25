@@ -135,6 +135,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         var spec = new DocumentTemplateSpec
         {
             DocumentTitle = documentTitle,
+            Culture = culture,
             // Page, theme and font specs are immutable (init-only), so every record can share them.
             Page = _definition.Page,
             Theme = _definition.Theme,

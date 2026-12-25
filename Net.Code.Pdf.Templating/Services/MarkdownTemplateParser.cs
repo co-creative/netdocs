@@ -3,6 +3,7 @@ using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
+using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 
 namespace Net.Code.Pdf.Templating.Services;
 
@@ -22,7 +23,7 @@ internal static partial class MarkdownTemplateParser
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
         ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm", "facingPages"],
-        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts"],
+        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "code", "table"],
         ["styles.table"] = ["header", "body"],
@@ -971,6 +972,11 @@ internal static partial class MarkdownTemplateParser
                 theme.FallbackFonts = ParseYamlNameList(rawValue, lineNumber, templateName, "theme.fallbackFonts");
                 return;
 
+            case "theme.hyphenate":
+                theme ??= new ThemeDraft();
+                theme.Hyphenate = ParseHyphenate(rawValue, lineNumber, templateName, "theme.hyphenate");
+                return;
+
             case "theme.textcolor":
                 theme ??= new ThemeDraft();
                 theme.TextColor = ParseYamlScalar(rawValue);
@@ -1195,6 +1201,7 @@ internal static partial class MarkdownTemplateParser
             "spaceBefore" => new DocumentStyleSpec { SpaceBeforeCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
             "spaceAfter" => new DocumentStyleSpec { SpaceAfterCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
             "lineHeight" => new DocumentStyleSpec { LineHeight = ParseLineHeight(rawValue, lineNumber, templateName, key) },
+            "hyphenate" => new DocumentStyleSpec { Hyphenate = ParseHyphenate(rawValue, lineNumber, templateName, key) },
             "firstLineIndent" => new DocumentStyleSpec { FirstLineIndentCm = ParseLength(rawValue, lineNumber, templateName, key) },
             "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
             "border" => new DocumentStyleSpec { Border = ParseQuoteBorder(rawValue, lineNumber, templateName, key) },
@@ -1264,6 +1271,22 @@ internal static partial class MarkdownTemplateParser
             ? value
             : throw CreateParseException(templateName, lineNumber,
                 $"{keyName} takes a multiple of the font size from 1 to 3 (such as 1.4), not '{ParseYamlScalar(rawValue)}'.");
+    }
+
+    // 'true', 'false' or a language with hyphenation patterns, in lower case except for a region ('en-GB').
+    private static string ParseHyphenate(string rawValue, int lineNumber, string? templateName, string keyName)
+    {
+        var value = ParseYamlScalar(rawValue);
+        if (value.ToLowerInvariant() is HyphenationLanguages.On or HyphenationLanguages.Off)
+        {
+            return value.ToLowerInvariant();
+        }
+
+        return HyphenationLanguages.PatternsOf(value) is not null
+            ? value
+            : throw CreateParseException(templateName, lineNumber,
+                $"{keyName} takes 'true' (the language of 'culture'), 'false' or a language with hyphenation patterns " +
+                $"({string.Join(", ", HyphenationLanguages.Names)}), not '{value}'.");
     }
 
     // A length in cm that is zero or more.
@@ -1451,6 +1474,8 @@ internal static partial class MarkdownTemplateParser
 
         public IReadOnlyList<string>? FallbackFonts { get; set; }
 
+        public string? Hyphenate { get; set; }
+
         public DocumentThemeSpec ToSpec()
         {
             return new DocumentThemeSpec
@@ -1467,6 +1492,7 @@ internal static partial class MarkdownTemplateParser
                 PageNumberText = PageNumberText,
                 LineHeight = LineHeight,
                 FallbackFonts = FallbackFonts,
+                Hyphenate = Hyphenate,
             };
         }
     }

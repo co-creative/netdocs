@@ -119,7 +119,7 @@ Runs are never split for segments: `Dear {{ customer.name }},` is one run `Dear 
 Data paths use the record's own JSON names, `.` between members and `[n]` for array indexes, resolved for the record:
 the third row of `:::table rowsFrom=lines` gives `lines[2].description`. A placeholder in a row that reads the
 record (`{{ record.title }}`, or a field the row's item doesn't have) gives the record's path (`title`). A value
-broken over lines gives each line its part; the hyphen added where a word breaks at a soft hyphen is outside the
+broken over lines gives each line its part; the hyphen added where a word breaks is outside the
 segment. Two placeholders with the same path right next to each other give one segment.
 
 ### Events

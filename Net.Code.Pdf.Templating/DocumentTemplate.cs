@@ -12,6 +12,7 @@ using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 using Net.Code.Pdf.Templating.Services;
@@ -487,6 +488,7 @@ public sealed partial class DocumentTemplate
         var errors = DocumentTemplateSpecValidator
             .ValidateTemplate(definition.Theme, definition.Page, definition.Fonts, definition.Styles)
             .Union(fontErrors, StringComparer.Ordinal)
+            .Union(definition.Culture is { } culture ? HyphenationLanguages.Validate(definition.Theme?.Hyphenate, definition.Styles, culture) : [], StringComparer.Ordinal)
             .Union(AccessibilityValidator.ValidateTitle(accessibility, definition.DocumentTitleTemplate), StringComparer.Ordinal)
             .ToList();
 

@@ -363,6 +363,7 @@ internal static partial class MarkdownTemplateParser
             PageNumberText = template.PageNumberText ?? brand.PageNumberText,
             LineHeight = template.LineHeight ?? brand.LineHeight,
             FallbackFonts = template.FallbackFonts ?? brand.FallbackFonts,
+            Hyphenate = template.Hyphenate ?? brand.Hyphenate,
         };
 
     // The brand's families first, in its order, each style from the template when it sets one; then the template's own.
@@ -428,6 +429,7 @@ internal static partial class MarkdownTemplateParser
         Add("theme.pageNumberText", theme?.PageNumberText);
         Add("theme.lineHeight", Format(theme?.LineHeight));
         Add("theme.fallbackFonts", theme?.FallbackFonts is { } fallbacks ? "[" + string.Join(", ", fallbacks) + "]" : null);
+        Add("theme.hyphenate", theme?.Hyphenate);
         foreach (var (element, _) in DocumentStyles.Elements)
         {
             foreach (var (property, value) in frontMatter.Styles.GetValueOrDefault(element)?.SetProperties() ?? [])

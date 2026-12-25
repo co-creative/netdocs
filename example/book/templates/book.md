@@ -27,6 +27,8 @@ theme:
   headerText: "{h1}"
   # Book leading: lines 1.35 times the font size apart.
   lineHeight: 1.35
+  # Long words break at the end of a line, in the language of the culture; justified lines get smaller gaps.
+  hyphenate: true
 # Book paragraphs: justified, no space between them, the first line indented after a paragraph. Side notes are block
 # quotes in a box; image titles are captions.
 styles:

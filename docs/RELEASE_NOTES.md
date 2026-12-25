@@ -1,5 +1,12 @@
 # Release Notes
 
+## Unreleased
+
+- Automatic hyphenation: `theme.hyphenate: true` breaks long words with a hyphen in the language of `culture`, for
+  Dutch, French, German and English; `theme.hyphenate: nl` names the language. It holds for paragraphs, list items,
+  quotes, captions and notes, and `hyphenate` in a style turns it on or off for that element. A word with a soft hyphen
+  breaks only there. Without the key nothing changes.
+
 ## 0.1.0-preview.10
 
 Released 2026-12-23.
