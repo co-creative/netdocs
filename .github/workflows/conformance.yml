@@ -71,16 +71,18 @@ jobs:
           --output "$RUNNER_TEMP/samples/book.pdfua-1.pdfa-2b.pdf"
           --conformance pdfa-2b
           --accessibility pdfua-1
-      # An OpenType font with CFF outlines, embedded whole (FontFile3 /OpenType): the CFF test font of the unit tests.
-      - name: Render a CFF font sample
+      # OpenType fonts with CFF outlines, embedded as subsets (FontFile3 /OpenType): the CFF test fonts of the unit tests,
+      # one plain and one with hints and subroutines.
+      - name: Render the CFF font samples
         shell: bash
         run: |
-          printf -- '---\nfonts:\n  Cff:\n    regular: TestCff-Regular.otf\ntheme:\n  fontName: Cff\n---\n# Café\n\nFactuur € 1.234,50, garçon.\n' \
-            > Net.Code.Pdf.UnitTests/Fonts/cff-sample.md
-          echo '[{}]' > "$RUNNER_TEMP/empty.json"
-          dotnet run --project Net.Code.Pdf -c Release -- template render \
-            --template Net.Code.Pdf.UnitTests/Fonts/cff-sample.md --data "$RUNNER_TEMP/empty.json" \
-            --output "$RUNNER_TEMP/samples/cff.pdfa-2b.pdf" --conformance pdfa-2b
+          for font in TestCff TestCffSubrs; do
+            printf -- '---\nfonts:\n  Cff:\n    regular: %s-Regular.otf\ntheme:\n  fontName: Cff\n---\n# Café\n\nFactuur € 1.234,50, garçon.\n' \
+              "$font" > "Net.Code.Pdf.UnitTests/Fonts/$font-sample.md"
+            dotnet run --project Net.Code.Pdf -c Release -- template render \
+              --template "Net.Code.Pdf.UnitTests/Fonts/$font-sample.md" \
+              --output "$RUNNER_TEMP/samples/$font.pdfa-2b.pdf" --conformance pdfa-2b
+          done
       # The image is pinned by digest. The step doesn't rely on veraPDF's exit code alone: the text report must have
       # one "PASS <file> <flavour>" line per sample and no "FAIL" line.
       - name: Validate the PDF/A samples with veraPDF
@@ -90,7 +92,8 @@ jobs:
             /data/invoice.pdfa-2b.pdf /data/invoice.pdfa-3b.pdf /data/invoice.fullfont.pdfa-2b.pdf
             /data/typography-lato.pdfa-3b.pdf /data/letter.pdfa-2b.pdf /data/release-note.pdfa-2b.pdf
             /data/notice.pdfua-1.pdfa-2b.pdf /data/release-notes.pdfua-1.pdfa-2b.pdf
-            /data/book.pdfua-1.pdfa-2b.pdf /data/cff.pdfa-2b.pdf
+            /data/book.pdfua-1.pdfa-2b.pdf /data/TestCff.pdfa-2b.pdf
+            /data/TestCffSubrs.pdfa-2b.pdf
           )
           docker run --rm -v "$RUNNER_TEMP/samples:/data" \
             verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb \

@@ -88,7 +88,7 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
   (`WebFontDecoder`; WOFF2 uses Brotli, unsupported in the browser, so it is guarded there). Undeclared names fall
   back to the PDF standard fonts (Helvetica/Arial, Times, Courier), written with WinAnsiEncoding; validation rejects
   characters outside WinAnsi. TrueType faces are embedded once as Type 0 / Identity-H subsets (no character limit,
-  non-BMP characters included); CFF faces whole, as a CIDFontType0 with `FontFile3 /OpenType`. The test fonts in
+  non-BMP characters included); CFF faces as a subset (`CffSubsetter`; whole when in doubt), as a CIDFontType0 with `FontFile3 /OpenType`. The test fonts in
   `Net.Code.Pdf.UnitTests/Fonts/` are made by `tools/make-test-fonts.py`.
 - The library runs in the browser (Blazor WebAssembly): its project declares `SupportedPlatform browser`, so an API
   the browser lacks (such as `System.Security.Cryptography.MD5`; use the own `Md5`) fails the build.

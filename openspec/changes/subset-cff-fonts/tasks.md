@@ -1,0 +1,4 @@
+- [x] 1. Subsetter, PDF and SVG embedding
+- [x] 2. Tests with a hinted font that has subroutines; every glyph of two real fonts drawn from its subset and compared
+- [x] 3. Docs, release notes
+- [ ] 4. veraPDF (conformance workflow)

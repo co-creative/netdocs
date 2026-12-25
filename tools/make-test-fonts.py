@@ -9,14 +9,19 @@ Both source fonts reserve their names under the SIL Open Font License, so the mo
 - TestWeb-Regular.woff2: the same as WOFF2 with the glyf/loca and hmtx transforms.
 - TestCff-Regular.otf: Source Sans 3 with its outlines converted to CFF (name-keyed), an OpenType 'OTTO' font,
   named "Test Cff".
+- TestCffSubrs-Regular.otf: a few letters of Adobe's Source Sans 3 .otf with its own hinted CFF outlines and
+  subroutines (downloaded from the tag SOURCE_SANS), named "Test Cff Subrs".
 """
+import io
 import os
+import urllib.request
 from fontTools import subset
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.woff2 import compress
 
+SOURCE_SANS = "https://github.com/adobe-fonts/source-sans/raw/3.052R/OTF/SourceSans3-Regular.otf"
 OUT = os.path.join("Net.Code.Pdf.UnitTests", "Fonts")
 UNICODES = list(range(0x20, 0x7F)) + list(range(0xA0, 0x100)) + [0x20AC, 0x2013, 0x2022]
 
@@ -79,5 +84,23 @@ def cff_font():
     builder.save(os.path.join(OUT, "TestCff-Regular.otf"))
 
 
+def cff_subrs_font():
+    with urllib.request.urlopen(SOURCE_SANS) as response:
+        font = TTFont(io.BytesIO(response.read()))
+    options = subset.Options()
+    options.layout_features = []
+    options.name_IDs = ["*"]
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=UNICODES)
+    subsetter.subset(font)
+    rename(font, "Test Cff Subrs")
+    cff = font["CFF "].cff
+    cff.fontNames = ["TestCffSubrs-Regular"]
+    cff.topDictIndex[0].FullName = "Test Cff Subrs"
+    cff.topDictIndex[0].FamilyName = "Test Cff Subrs"
+    font.save(os.path.join(OUT, "TestCffSubrs-Regular.otf"))
+
+
 web_fonts()
 cff_font()
+cff_subrs_font()

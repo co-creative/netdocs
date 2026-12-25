@@ -93,7 +93,7 @@ internal sealed class PdfType0Font
         string baseFont;
         if (Font.IsCff)
         {
-            // CFF outlines: the whole OpenType file, under a CIDFontType0 whose CIDs are the glyph ids.
+            // CFF outlines: an OpenType font under a CIDFontType0 whose CIDs are the glyph ids.
             WriteCff(writer, used);
             return;
         }
@@ -140,12 +140,16 @@ internal sealed class PdfType0Font
         });
     }
 
-    // An OpenType font with (name-keyed) CFF outlines: embedded whole as FontFile3 /OpenType (PDF 1.6), a CIDFontType0
+    // An OpenType font with (name-keyed) CFF outlines: a subset as FontFile3 /OpenType (PDF 1.6), or the whole font when it
+    // forbids subsetting or can't be subset (CffSubsetter); a CIDFontType0
     // descendant with Identity-H, so a CID is a glyph id; widths and ToUnicode as for TrueType.
     private void WriteCff(PdfWriter writer, ushort[] used)
     {
-        var baseFont = PostScriptName(MaxNameLength);
-        var fontFile = writer.Add(new PdfStream(new PdfDictionary { ["Subtype"] = PdfName.Of("OpenType") }, Font.Data));
+        var subset = Font.AllowsSubsetting ? CffSubsetter.Subset(Font, used) : null;
+        var baseFont = subset is null
+            ? PostScriptName(MaxNameLength)
+            : $"{TrueTypeSubsetter.SubsetTag(subset)}+{PostScriptName(MaxNameLength - SubsetTagLength)}";
+        var fontFile = writer.Add(new PdfStream(new PdfDictionary { ["Subtype"] = PdfName.Of("OpenType") }, subset ?? Font.Data));
         var descriptor = Descriptor(baseFont, fontFile);
         descriptor.Remove("FontFile2");
         descriptor["FontFile3"] = fontFile;

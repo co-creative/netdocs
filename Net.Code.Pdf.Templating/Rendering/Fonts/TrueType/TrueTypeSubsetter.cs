@@ -15,6 +15,8 @@ namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 /// </summary>
 internal static class TrueTypeSubsetter
 {
+    private const uint TrueTypeVersion = 0x00010000;
+
     private static readonly string[] CopiedTables = ["cvt ", "fpgm", "hhea", "maxp", "prep"];
 
     /// <summary>The glyphs to keep: glyph 0, <paramref name="glyphIds"/> and their composite components, sorted.</summary>
@@ -106,7 +108,6 @@ internal static class TrueTypeSubsetter
 
         font.TryGetTable("head", out var originalHead);
         var head = originalHead.ToArray();
-        BinaryPrimitives.WriteUInt32BigEndian(head.AsSpan(8), 0);
         BinaryPrimitives.WriteInt16BigEndian(head.AsSpan(50), (short)(shortLoca ? 0 : 1));
 
         var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
@@ -124,7 +125,14 @@ internal static class TrueTypeSubsetter
             }
         }
 
-        var output = WriteFont(tables);
+        return Finish(tables);
+    }
+
+    /// <summary>Writes the font and sets the checksum in its <c>head</c> table.</summary>
+    internal static byte[] Finish(SortedDictionary<string, byte[]> tables, uint version = TrueTypeVersion)
+    {
+        BinaryPrimitives.WriteUInt32BigEndian(tables["head"].AsSpan(8), 0);
+        var output = WriteFont(tables, version);
         var headOffset = TableOffset(output, "head");
         BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(headOffset + 8), unchecked(0xB1B0AFBA - Checksum(output)));
         return output;
@@ -134,7 +142,7 @@ internal static class TrueTypeSubsetter
     /// The <c>hmtx</c> table with the metrics of every glyph that isn't kept set to zero, so the table compresses to
     /// almost nothing. The last long metric stays: its advance width also applies to the glyphs after it.
     /// </summary>
-    private static byte[] HorizontalMetrics(TrueTypeFile font, SortedSet<ushort> kept)
+    internal static byte[] HorizontalMetrics(TrueTypeFile font, SortedSet<ushort> kept)
     {
         font.TryGetTable("hmtx", out var original);
         var hmtx = original.ToArray();
@@ -179,7 +187,7 @@ internal static class TrueTypeSubsetter
         return sum;
     }
 
-    internal static byte[] WriteFont(SortedDictionary<string, byte[]> tables)
+    private static byte[] WriteFont(SortedDictionary<string, byte[]> tables, uint version)
     {
         var count = tables.Count;
         var header = 12 + (16 * count);
@@ -188,7 +196,7 @@ internal static class TrueTypeSubsetter
 
         var entrySelector = (int)Math.Floor(Math.Log2(count));
         var searchRange = (1 << entrySelector) * 16;
-        BinaryPrimitives.WriteUInt32BigEndian(output, 0x00010000);
+        BinaryPrimitives.WriteUInt32BigEndian(output, version);
         BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(4), (ushort)count);
         BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(6), (ushort)searchRange);
         BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(8), (ushort)entrySelector);
@@ -210,7 +218,7 @@ internal static class TrueTypeSubsetter
         return output;
     }
 
-    internal static int TableOffset(byte[] font, string tag)
+    private static int TableOffset(byte[] font, string tag)
     {
         var count = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
         for (var i = 0; i < count; i++)

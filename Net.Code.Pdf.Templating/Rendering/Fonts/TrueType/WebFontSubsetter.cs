@@ -4,13 +4,13 @@ using System.Text;
 namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
 /// <summary>
-/// Subsets a TrueType font for a browser (<c>@font-face</c> in an SVG page), unlike <see cref="TrueTypeSubsetter"/>,
+/// Subsets a font for a browser (<c>@font-face</c> in an SVG page), unlike <see cref="TrueTypeSubsetter"/>,
 /// which keeps glyph ids for the PDF. Only the glyphs of the given code points (plus glyph 0 and composite components)
 /// are kept and renumbered in their original order; hinting is dropped (the instructions in the glyphs and the
 /// <c>cvt </c>, <c>fpgm</c> and <c>prep</c> tables) because a review page doesn't need it and it is most of a small
 /// subset. A browser needs what the PDF doesn't: a <c>cmap</c> (format 4, plus format 12 for characters outside the
 /// BMP), a <c>name</c> table with the given family name, a format 3 <c>post</c> and the original <c>OS/2</c>.
-/// The output depends only on the font, the set of code points and the family name.
+/// A font with CFF outlines keeps its glyph ids. The output depends only on the font, the set of code points and the family name.
 /// </summary>
 internal static class WebFontSubsetter
 {
@@ -35,6 +35,11 @@ internal static class WebFontSubsetter
             {
                 glyphByCodePoint[codePoint] = glyph;
             }
+        }
+
+        if (font.IsCff)
+        {
+            return SubsetCff(font, glyphByCodePoint, familyName);
         }
 
         var kept = TrueTypeSubsetter.Closure(font, glyphByCodePoint.Values);
@@ -75,7 +80,6 @@ internal static class WebFontSubsetter
 
         font.TryGetTable("head", out var originalHead);
         var head = originalHead.ToArray();
-        BinaryPrimitives.WriteUInt32BigEndian(head.AsSpan(8), 0);
         BinaryPrimitives.WriteInt16BigEndian(head.AsSpan(50), (short)(shortLoca ? 0 : 1));
 
         font.TryGetTable("hhea", out var originalHhea);
@@ -109,10 +113,27 @@ internal static class WebFontSubsetter
             tables["OS/2"] = os2.ToArray();
         }
 
-        var output = TrueTypeSubsetter.WriteFont(tables);
-        var headOffset = TrueTypeSubsetter.TableOffset(output, "head");
-        BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(headOffset + 8), unchecked(0xB1B0AFBA - TrueTypeSubsetter.Checksum(output)));
-        return output;
+        return TrueTypeSubsetter.Finish(tables);
+    }
+
+    // CFF outlines keep their glyph ids, as in the PDF (CffSubsetter); the whole font when it can't be subset.
+    private static byte[] SubsetCff(TrueTypeFile font, SortedDictionary<int, ushort> glyphByCodePoint, string familyName)
+    {
+        var kept = new SortedSet<ushort>(glyphByCodePoint.Values) { 0 };
+        if (CffSubsetter.Tables(font, kept) is not { } tables)
+        {
+            return font.Data.ToArray();
+        }
+
+        tables["cmap"] = CharacterMap(glyphByCodePoint, kept.ToDictionary(glyph => glyph));
+        tables["name"] = Names(familyName);
+        tables["post"] = PostScript(font);
+        if (font.TryGetTable("OS/2", out var os2))
+        {
+            tables["OS/2"] = os2.ToArray();
+        }
+
+        return TrueTypeSubsetter.Finish(tables, TrueTypeFile.CffVersion);
     }
 
     // A simple glyph without its instructions; a composite with renumbered components and no instructions.

@@ -374,8 +374,7 @@ internal static class SvgPainter
             try
             {
                 // A font whose licence forbids subsetting is embedded whole, as in the PDF.
-                // CFF outlines are embedded whole too, as in the PDF.
-                program = metrics.Font.AllowsSubsetting && !metrics.Font.IsCff
+                program = metrics.Font.AllowsSubsetting
                     ? WebFontSubsetter.Subset(metrics.Font, codePoints, family)
                     : metrics.Font.Data.ToArray();
             }

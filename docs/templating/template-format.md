@@ -1035,17 +1035,17 @@ theme:
   fonts come from Google Fonts or Fontsource. The file needs one of these extensions; its content decides how it is
   read (a `.ttf` holding CFF outlines works). A WOFF or WOFF2 file is
   unpacked when it is read, so it renders exactly as the font it was made from. Font collections (`.ttc`) and
-  CID-keyed OpenType fonts (some CJK `.otf` fonts) fail validation: use the `.ttf` version. Check that the font's
-  licence allows embedding.
+  CID-keyed OpenType fonts (some CJK `.otf` fonts) fail validation: use the `.ttf` version. A
+  variable TrueType font prints in its default style only: declare the static files for bold and italic. Check that the
+  font's licence allows embedding.
 - WOFF2 needs a Brotli decoder, which .NET doesn't have in the browser: in the [playground](playground.md) a WOFF2
   font fails validation, with a message to convert it to `.ttf`, `.otf` or `.woff`. The library and `netpdf` read it
   everywhere else. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
   "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
   a font marked "no subsetting" is embedded whole.
 - There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
-  example `𝐀`, U+1D400) work when the font has them. Each TrueType face is embedded once, as a subset holding only
-  the glyphs the document uses (or whole, when the font forbids subsetting). A face with CFF outlines (`.otf`) is
-  embedded whole, which makes the file larger by the size of the font (Inter's regular face is about 300 KB).
+  example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only
+  the glyphs the document uses (or whole, when the font forbids subsetting).
 - Symbol fonts with only a Windows Symbol `cmap` (such as Wingdings) work: their characters are U+F020-U+F0FF,
   and as in other applications the plain codes U+0020-U+00FF select the same glyphs (`A` gives the font's
   U+F041 glyph).

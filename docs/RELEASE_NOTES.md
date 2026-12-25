@@ -12,6 +12,8 @@
   (`LayoutBlockKind.Footnote`).
 - `styles.footnote` sets the look of notes, at the bottom of the page or as endnotes.
 - Editors and the playground complete `styles.caption`.
+- A font with CFF outlines (`.otf`) is embedded as a subset, as TrueType fonts are, instead of whole: a PDF with one gets
+  smaller by most of the size of the font. The pages look the same.
 - A footnote reference in a table cell prints its number and its note prints with the others; before, the cell showed
   the label and the note was missing. A reference in a heading no longer adds its number to the heading's id, table of
   contents entry, bookmark and running header.

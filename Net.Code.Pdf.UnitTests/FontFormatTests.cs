@@ -16,11 +16,13 @@ public sealed class FontFormatTests
 
     private static byte[] Font(string name) => File.ReadAllBytes(FontPath(name));
 
-    private static byte[] Render(string file, string text, string? conformance = null)
+    private static byte[] Render(string file, string text, string? conformance = null) => Render(Font(file), text, conformance, file);
+
+    private static byte[] Render(byte[] font, string text, string? conformance = null, string file = "font.otf")
     {
         var template = $"---\nfonts:\n  Test:\n    regular: {file}\ntheme:\n  fontName: Test\n" +
             (conformance is null ? string.Empty : $"conformance: {conformance}\n") + $"---\n{text}\n";
-        var options = new TemplateOptions { Assets = new DirectoryAssetProvider(Path.GetDirectoryName(FontPath(file))!) };
+        var options = new TemplateOptions { Assets = new InMemoryAssetProvider(new Dictionary<string, byte[]> { [file] = font }) };
         return DocumentTemplate.Parse(template, options).Render(new { });
     }
 
@@ -102,9 +104,11 @@ public sealed class FontFormatTests
     }
 
     [Test]
-    public async Task CffFont_IsEmbeddedWholeAsCidFontType0()
+    [Arguments("TestCff-Regular.otf", "+TestCff-Regular")]
+    [Arguments("TestCffSubrs-Regular.otf", "+TestCffSubrs-Regular")]
+    public async Task CffFont_IsEmbeddedAsASubsetUnderACidFontType0(string file, string name)
     {
-        var bytes = Render("TestCff-Regular.otf", "Factuur € 1.234,50 café garçon");
+        var bytes = Render(file, "Factuur € 1.234,50 café garçon");
         using var document = PdfDocument.Open(bytes);
         var pdf = Encoding.Latin1.GetString(bytes);
 
@@ -113,7 +117,91 @@ public sealed class FontFormatTests
         await Assert.That(pdf).Contains("/FontFile3", StringComparison.Ordinal);
         await Assert.That(pdf).Contains("/Subtype /OpenType", StringComparison.Ordinal);
         await Assert.That(pdf).DoesNotContain("/CIDToGIDMap", StringComparison.Ordinal);
-        await Assert.That(document.GetPage(1).Letters[0].FontName).Contains("TestCff-Regular", StringComparison.Ordinal);
+        await Assert.That(document.GetPage(1).Letters[0].FontName).EndsWith(name, StringComparison.Ordinal);
+        await Assert.That(bytes.Length).IsLessThan(Font(file).Length);
+    }
+
+    [Test]
+    [Arguments("TestCff-Regular.otf")]
+    [Arguments("TestCffSubrs-Regular.otf")]
+    public async Task CffSubset_LooksLikeTheWholeFont(string file)
+    {
+        const string Text = "Factuur € 1.234,50 café garçon";
+        var whole = Font(file);
+        ForbidSubsetting(whole);
+        using var subset = PdfDocument.Open(Render(file, Text));
+        using var reference = PdfDocument.Open(Render(whole, Text));
+
+        // PdfPig draws the outlines, so the bounding boxes follow every subroutine.
+        await Assert.That(reference.GetPage(1).Letters[0].FontName).DoesNotContain("+");
+        await Assert.That(subset.GetPage(1).Letters.Select(letter => (letter.Value, letter.BoundingBox.ToString())))
+            .IsEquivalentTo(reference.GetPage(1).Letters.Select(letter => (letter.Value, letter.BoundingBox.ToString())), CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task CffSubset_KeepsOnlyWhatTheGlyphsUse_AndCanBeSubsetAgain()
+    {
+        var font = TrueTypeFile.Parse(Font("TestCffSubrs-Regular.otf"));
+        var a = font.GetGlyphId('a');
+
+        var one = CffSubsetter.Subset(font, [a])!;
+        var all = CffSubsetter.Subset(font, Enumerable.Range(0, font.NumGlyphs).Select(glyph => (ushort)glyph))!;
+        var parsed = TrueTypeFile.Parse(one, requireCharacterMap: false);
+
+        await Assert.That(one.Length).IsLessThan(all.Length / 2);
+        await Assert.That(parsed.IsCff).IsTrue();
+        await Assert.That(parsed.NumGlyphs).IsEqualTo(font.NumGlyphs);
+        await Assert.That(parsed.GetAdvanceWidth(a)).IsEqualTo(font.GetAdvanceWidth(a));
+        await Assert.That(CffSubsetter.Subset(parsed, [a])!.AsSpan().SequenceEqual(one)).IsTrue();
+        await Assert.That(TrueTypeSubsetter.Checksum(one)).IsEqualTo(0xB1B0AFBAu);
+    }
+
+    [Test]
+    public async Task DamagedCff_GivesNoSubset_AndNeverAnotherException()
+    {
+        var font = TrueTypeFile.Parse(Font("TestCffSubrs-Regular.otf"));
+        font.TryGetTable("CFF ", out var table);
+        var kept = new SortedSet<ushort>([0, font.GetGlyphId('a'), font.GetGlyphId('g')]);
+
+        // A cut-off table never gives a subset; a changed byte gives one or none.
+        for (var length = 0; length < table.Length; length += 97)
+        {
+            await Assert.That(CffSubsetter.SubsetTable(table.Span[..length], font.NumGlyphs, kept)).IsNull();
+        }
+
+        for (var at = 0; at < table.Length; at += 3)
+        {
+            var damaged = table.ToArray();
+            damaged[at] ^= 0xFF;
+            _ = CffSubsetter.SubsetTable(damaged, font.NumGlyphs, kept);
+        }
+    }
+
+    [Test]
+    public async Task CffFont_InAReviewPage_IsASubset()
+    {
+        var font = TrueTypeFile.Parse(Font("TestCffSubrs-Regular.otf"));
+
+        var web = TrueTypeFile.Parse(WebFontSubsetter.Subset(font, "abc".Select(character => (int)character), "np-test"));
+
+        await Assert.That(web.IsCff).IsTrue();
+        await Assert.That(web.PostScriptName).IsEqualTo("np-test");
+        await Assert.That(web.GetGlyphId('b')).IsEqualTo(font.GetGlyphId('b'));
+        await Assert.That(web.GetGlyphId('d')).IsEqualTo((ushort)0);
+        await Assert.That(web.Data.Length).IsLessThan(font.Data.Length / 2);
+    }
+
+    // Sets the bit "no subsetting" of OS/2 fsType.
+    private static void ForbidSubsetting(byte[] font)
+    {
+        for (var record = 12; ; record += 16)
+        {
+            if (font.AsSpan(record, 4).SequenceEqual("OS/2"u8))
+            {
+                font[(int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(record + 8)) + 8] |= 0x01;
+                return;
+            }
+        }
     }
 
     [Test]
