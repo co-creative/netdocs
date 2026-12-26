@@ -253,6 +253,18 @@ internal static partial class MarkdownBodyCompiler
                     var id = TakeHeadingId(spans);
                     return new MarkdownHeadingNode(context.Line(line), block.Level, spans) { Id = id };
                 }
+            case MdKind.Directive when block.DirectiveName == "heading":
+                {
+                    var (level, look) = MarkdownTemplateParser.ParseHeading(DirectiveAttributes(block, context), context.Line(line), context.TemplateName);
+                    var spans = block.FirstChild is { } text ? CompileInlines(text, context) : [];
+                    if (spans.Count == 0)
+                    {
+                        throw context.Error(line, "Directive 'heading' needs the heading's text as its body.");
+                    }
+
+                    var id = TakeHeadingId(spans);
+                    return new MarkdownHeadingNode(context.Line(line), level, spans) { Id = id, Look = look };
+                }
             case MdKind.Directive:
                 return CompileDirective(block, context);
             case MdKind.DirectiveBlock:
@@ -263,6 +275,12 @@ internal static partial class MarkdownBodyCompiler
                     {
                         var from = MarkdownTemplateParser.ParseEachFrom(attributes, context.Line(line), context.TemplateName);
                         return new MarkdownEachNode(context.Line(line), from, CompileBlocks(block, context, depth + 1));
+                    }
+
+                    if (block.DirectiveName == "group")
+                    {
+                        var group = MarkdownTemplateParser.ParseGroup(attributes, context.Line(line), context.TemplateName);
+                        return new MarkdownGroupNode(context.Line(line), group, CompileBlocks(block, context, depth + 1));
                     }
 
                     var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);

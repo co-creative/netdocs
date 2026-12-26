@@ -83,12 +83,13 @@ internal sealed partial class MdBlockParser
         return parser._document;
     }
 
-    // A :::paragraph body, or a :::image caption, is inline Markdown: one paragraph of its lines (whatever they look like), parsed with the
+    // A :::paragraph or :::heading body, or a :::image caption, is inline Markdown: one paragraph of its lines (whatever they look like), parsed with the
     // other paragraphs, so link references apply. Leading blank lines and indentation don't count, as in a paragraph.
     private static void AddDirectiveParagraph(MdNode directive)
     {
         if (!string.Equals(directive.DirectiveName, "paragraph", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(directive.DirectiveName, "image", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(directive.DirectiveName, "image", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(directive.DirectiveName, "heading", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -582,7 +583,7 @@ internal sealed partial class MdBlockParser
         }
 
         // Fail at the first block too deep, before opening thousands of them (each line walks the open blocks).
-        if (name is "if" or "each")
+        if (name is "if" or "each" or "group")
         {
             var depth = 0;
             for (var open = host; open.Kind == MdKind.DirectiveBlock; open = open.Parent!)
@@ -595,7 +596,7 @@ internal sealed partial class MdBlockParser
         }
 
         CloseUnmatchedBlocks();
-        var directive = AddChild(name is "if" or "each" ? MdKind.DirectiveBlock : MdKind.Directive);
+        var directive = AddChild(name is "if" or "each" or "group" ? MdKind.DirectiveBlock : MdKind.Directive);
         directive.DirectiveName = name;
         directive.Info = separator < 0 ? string.Empty : payload[(separator + 1)..].Trim(' ', '\t');
         AdvanceOffset(_line.Length - _offset, columns: false);

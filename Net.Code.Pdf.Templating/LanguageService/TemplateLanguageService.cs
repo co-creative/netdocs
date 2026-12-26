@@ -54,6 +54,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         ["pageBreak"] = "a new page (side=right: a right-hand page)",
         ["page"] = "the page without its header, footer or page number",
         ["table"] = "a pipe table, with rows from the data",
+        ["group"] = "blocks kept together on one page",
+        ["heading"] = "a heading with its own look or page",
         ["if"] = "blocks shown only when a field is true",
         ["each"] = "blocks repeated for every item of an array",
         ["toc"] = "a table of contents of the headings after it",
@@ -391,7 +393,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "outline" => [.. Booleans, "1", "2", "3", "4", "5"],
             "page.size" => PageSizes,
             "markdown.breaks" => Booleans,
-            "page.facingpages" or "page.footnotes" => Booleans,
+            "page.facingpages" => Booleans,
+            "page.footnotes" => MarkdownTemplateParser.FootnotePlaces,
             "markdown.blanklines" => BlankLines,
             "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
             "theme.fallbackfonts" => DeclaredFontFamilies(template),
@@ -402,7 +405,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".hyphenate", StringComparison.Ordinal) =>
                 [.. Booleans, .. HyphenationLanguages.Names],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".pagebreakbefore", StringComparison.Ordinal) => MarkdownTemplateParser.PageBreakBeforeValues,
-            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".keeptogether", StringComparison.Ordinal) => Booleans,
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key[(key.LastIndexOf('.') + 1)..] is "keeptogether" or "keepwithnext" or "header" or "footer" or "pagenumber" => Booleans,
             "styles.quote.border" => MarkdownTemplateParser.QuoteBorders,
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && (key.EndsWith(".bold", StringComparison.Ordinal) || key.EndsWith(".italic", StringComparison.Ordinal)) => Booleans,
             _ => [],
@@ -444,11 +447,13 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
     private IEnumerable<string> AttributeValues(string directive, string attribute) => attribute switch
     {
         "borders" when directive == "table" => MarkdownTemplateParser.TableBorderValues,
-        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" => Booleans,
+        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" or "keepTogether" or "keepWithNext" or "float" => Booleans,
+        "pageBreakBefore" => MarkdownTemplateParser.PageBreakBeforeValues,
+        "level" => ["1", "2", "3", "4", "5", "6"],
         "side" when directive == "pageBreak" => MarkdownTemplateParser.PageSides,
         "alignment" => Alignments,
         "pages" => MarkdownTemplateParser.PagesValues,
-        "path" or "imagePath" => _assetNames.Where(name =>
+        "path" => _assetNames.Where(name =>
             name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
             name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)),
         _ => [],

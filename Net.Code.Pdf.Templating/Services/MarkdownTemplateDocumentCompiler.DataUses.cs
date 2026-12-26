@@ -86,6 +86,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         CollectNodeUses(eachNode.Children, conditional, each, uses);
                         break;
                     }
+                case MarkdownGroupNode groupNode:
+                    CollectNodeUses(groupNode.Children, conditional, scope, uses);
+                    break;
                 case MarkdownImageNode imageNode:
                     CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: scope, uses, imagePath: true);
                     CollectPlaceholderUses(imageNode.Alt, imageNode.LineNumber, conditional, rows: scope, uses);

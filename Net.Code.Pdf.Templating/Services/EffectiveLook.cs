@@ -22,7 +22,7 @@ internal static class EffectiveLook
         ("page.marginLeft", Number(LayoutEngine.DefaultMarginCm)),
         ("page.marginRight", Number(LayoutEngine.DefaultMarginCm)),
         ("page.facingPages", "false"),
-        ("page.footnotes", "false"),
+        ("page.footnotes", "end"),
         ("theme.fontName", FontRegistry.DefaultFontName),
         ("theme.codeFontName", FontRegistry.DefaultCodeFontName),
         ("theme.fontSize", Number(LayoutEngine.DefaultFontSize)),
@@ -52,7 +52,13 @@ internal static class EffectiveLook
             .ToList();
         values.AddRange(definition.Look.Where(value => value.Key.StartsWith("styles.", StringComparison.Ordinal)));
         values.AddRange(definition.Look.Where(value => value.Key.StartsWith("fonts.", StringComparison.Ordinal)));
-        return values;
+        // With facing pages the margins at the sides are the inner and the outer one.
+        return definition.Page?.FacingPages != true ? values : [.. values.Select(value => value.Key switch
+        {
+            "page.marginLeft" => value with { Key = "page.marginInner" },
+            "page.marginRight" => value with { Key = "page.marginOuter" },
+            _ => value,
+        })];
     }
 
     /// <summary>A value's source as <c>template explain --effective</c> prints it: <c>template</c>, <c>brand path</c> or <c>default</c>.</summary>

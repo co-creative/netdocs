@@ -174,10 +174,10 @@ public sealed class SettledNamesTests
     [Test]
     public async Task TheBodyOfAnImage_IsItsCaption()
     {
-        var report = await Layout($"---\npage:\n  footnotes: true\n---\n:::image path=\"{Rule}\"\n*Figure 1.* Growth of {{{{ x | default:\"all\" }}}}[^1]\n:::\n\n[^1]: Source\n".Replace("{{ x | default:\"all\" }}", "all", StringComparison.Ordinal));
+        var report = await Layout($"---\npage:\n  footnotes: page\n---\n:::image path=\"{Rule}\"\n*Figure 1.* Growth of {{{{ x | default:\"all\" }}}}[^1]\n:::\n\n[^1]: Source\n".Replace("{{ x | default:\"all\" }}", "all", StringComparison.Ordinal));
 
         var blocks = report.Pages[0].Blocks;
-        await Assert.That(blocks.Take(3).Select(block => block.Kind)).IsEquivalentTo([LayoutBlockKind.Image, LayoutBlockKind.Paragraph, LayoutBlockKind.Footnote], CollectionOrdering.Matching);
+        await Assert.That(blocks.Take(3).Select(block => block.Kind)).IsEquivalentTo([LayoutBlockKind.Image, LayoutBlockKind.Caption, LayoutBlockKind.Footnote], CollectionOrdering.Matching);
         await Assert.That(blocks[1].Text).IsEqualTo("Figure 1. Growth of all1");
         await Assert.That(blocks[1].Runs[0].Italic).IsTrue();
         await Assert.That(blocks[1].Runs[0].FontSize).IsLessThan(10);

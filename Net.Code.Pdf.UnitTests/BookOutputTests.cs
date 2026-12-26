@@ -307,7 +307,7 @@ public sealed class BookOutputTests
             $"![Dot]({Pixel} \"Figure 1. A **bold** \\*dot\\*, from {{{{ source }}}}[^s]; see [the site](https://example.com) and `code`\")\n\n[^s]: The source.\n");
         var report = await template.LayoutAsync(new { source = "*NBB*" }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
-        var caption = report.Pages[0].Blocks.First(block => block.Kind == LayoutBlockKind.Paragraph);
+        var caption = report.Pages[0].Blocks.First(block => block.Kind == LayoutBlockKind.Caption);
         await Assert.That(caption.Text).IsEqualTo("Figure 1. A bold *dot*, from *NBB*1; see the site and code");
         await Assert.That(caption.Runs.Single(run => run.Text.Contains("bold", StringComparison.Ordinal)).Bold).IsTrue();
         await Assert.That(report.Pages[0].Blocks.Select(block => block.Text)).Contains("1. The source.");
@@ -319,7 +319,7 @@ public sealed class BookOutputTests
         var report = await DocumentTemplate.Parse($"![Dot][dot]\n\n[dot]: {Pixel} '1. An *italic* dot'\n")
             .LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
-        await Assert.That(report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.Paragraph).Text).IsEqualTo("1. An italic dot");
+        await Assert.That(report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.Caption).Text).IsEqualTo("1. An italic dot");
     }
 
     [Test]

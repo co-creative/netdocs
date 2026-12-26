@@ -72,8 +72,11 @@ internal abstract record LayoutBlock(int Index)
     /// <summary>Whether the block stays on one page when it fits on one (<c>keepTogether</c>).</summary>
     public bool KeepWhole { get; init; }
 
-    /// <summary>Whether a paragraph or image stays with the start of the block after it.</summary>
+    /// <summary>Whether the block stays with the start of the block after it.</summary>
     public bool KeepWithNext { get; init; }
+
+    /// <summary>The <c>:::group</c>s around the block that keep their blocks on one page, outermost first.</summary>
+    public IReadOnlyList<DocumentGroupSpec> Groups { get; init; } = [];
 }
 
 /// <summary>
@@ -141,6 +144,15 @@ internal sealed record TextBlock(
 
     /// <summary>The page a heading starts: <c>true</c> (the next), <c>right</c> or <c>left</c>; null for none.</summary>
     public string? PageBreakBefore { get; init; }
+
+    /// <summary>For a heading: the bands its page keeps (false leaves one out); null for all.</summary>
+    public PageBandsBlock? Bands { get; init; }
+
+    /// <summary>Whether the paragraph is the caption of the image before it.</summary>
+    public bool Caption { get; init; }
+
+    /// <summary>The first-line indent when the floating image before the paragraph has moved to a later page.</summary>
+    public double IndentAfterFloat { get; init; }
 
     /// <summary>The style's space before (points), which a heading with <see cref="PageBreakBefore"/> keeps at the top of its page.</summary>
     public double PageTopSpace { get; init; }
@@ -222,6 +234,12 @@ internal sealed record ImageBlock(
 
     /// <summary>The alternative text; empty or <see langword="null"/> for a decorative image.</summary>
     public string? Alt { get; init; }
+
+    /// <summary>
+    /// Whether the image, with its caption, goes to the top of the next page when it doesn't fit on this one, and the
+    /// blocks after it fill this page. Not in a list, a quote or a group kept together.
+    /// </summary>
+    public bool Floats { get; init; }
 }
 
 internal sealed record DividerBlock(int Index) : LayoutBlock(Index);
@@ -310,6 +328,15 @@ internal static class LayoutBlockMapper
                 block = block with { SpaceBefore = block.SpaceBefore + (blocks[index].ExtraLinesBefore * markerFont.LineHeight(baseFontSize)) };
             }
 
+            // The innermost :::group decides over the styles.
+            var groups = blocks[index].Groups;
+            var lifted = groups.Count > 0 && !groups[^1].KeepTogether;
+            if (lifted && blocks[index].KeepTogether != true)
+            {
+                block = block with { KeepWhole = false };
+            }
+
+            block = block with { Groups = groups.Any(group => group.KeepTogether) ? [.. groups.Where(group => group.KeepTogether)] : [] };
             if (blocks[index].Containers is { Count: > 0 } path)
             {
                 block = block with
@@ -321,7 +348,7 @@ internal static class LayoutBlockMapper
                         container.List?.Notes is { } place ? ElementStyles.FootnoteMarker(place, baseFontSize, styles) : marker,
                         measureMarker,
                         quote,
-                        container.Kind == DocumentContainerKind.Quote ? keepQuote : keepItem)).ToArray()
+                        !lifted && (container.Kind == DocumentContainerKind.Quote ? keepQuote : keepItem))).ToArray()
                 };
             }
 
@@ -330,10 +357,15 @@ internal static class LayoutBlockMapper
                 block = image with { KeepWithCaption = true };
             }
 
-            if (block is TextBlock text && FollowsParagraph(blocks, index))
+            if (block is ImageBlock { Floats: true } floating && (block.Containers.Count > 0 || block.Groups.Count > 0))
+            {
+                block = floating with { Floats = false };
+            }
+
+            if (block is TextBlock text && Following(blocks, index) is { } follows)
             {
                 var indent = Points(ElementStyles.Paragraph(blocks[index].Containers, baseFontSize, styles).FirstLineIndentCm);
-                block = text with { FirstLineIndent = indent };
+                block = follows == index - 1 ? text with { FirstLineIndent = indent } : text with { IndentAfterFloat = indent };
             }
 
             result.Add(block);
@@ -341,7 +373,32 @@ internal static class LayoutBlockMapper
 
         ApplyListSpacing(blocks, result);
         ApplyQuotePadding(blocks, result);
+        ApplyKeepWithNext(blocks, result, styles.GetValueOrDefault("quote")?.KeepWithNext == true, styles.GetValueOrDefault("list")?.KeepWithNext == true);
         return result;
+    }
+
+    // keepWithNext of a quote, a list item or a :::group holds for its last block; an image's caption stays with the
+    // image, so the image takes it.
+    private static void ApplyKeepWithNext(IReadOnlyList<DocumentBlockSpec> specs, List<LayoutBlock> blocks, bool quotes, bool items)
+    {
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            var after = index + 1 < specs.Count ? specs[index + 1] : null;
+            var keep = (specs[index].Containers ?? [])
+                .Where(container => after?.Containers?.Contains(container) != true)
+                .Any(container => container.Kind == DocumentContainerKind.Quote ? quotes : items);
+            var group = specs[index].Groups
+                .Where(group => group.KeepWithNext is not null && after?.Groups.Contains(group) != true)
+                .Select(group => group.KeepWithNext)
+                .FirstOrDefault();
+            if (!keep && group is null)
+            {
+                continue;
+            }
+
+            var target = specs[index].Caption && index > 0 && blocks[index - 1] is ImageBlock ? index - 1 : index;
+            blocks[target] = blocks[target] with { KeepWithNext = group ?? true };
+        }
     }
 
     // A quote style that sets any of background, border, borderColor or padding draws a box; otherwise the rule.
@@ -399,19 +456,43 @@ internal static class LayoutBlockMapper
 
     // A flow paragraph directly after another flow paragraph in the same containers: a book indents its first line.
     // After a heading, list, quote, image, table, code block, divider, directive or the start, it isn't.
-    private static bool FollowsParagraph(IReadOnlyList<DocumentBlockSpec> blocks, int index)
+    private static bool FollowsParagraph(IReadOnlyList<DocumentBlockSpec> blocks, int index) => FollowsParagraph(blocks, index, index - 1);
+
+    // The paragraph the one at index continues: the block before it, or the one before a floating image; else null.
+    private static int? Following(IReadOnlyList<DocumentBlockSpec> blocks, int index)
+    {
+        if (index == 0 || FollowsParagraph(blocks, index))
+        {
+            return index == 0 ? null : index - 1;
+        }
+
+        var before = index - 1;
+        while (before > 0 && Is(blocks[before], DocumentBlockTypes.Spacer))
+        {
+            before--;
+        }
+
+        while (before >= 0 && (blocks[before].Float || (blocks[before].Caption && before > 0 && blocks[before - 1].Float)))
+        {
+            before--;
+        }
+
+        return before >= 0 && before < index - 1 && blocks[before + 1].Float && FollowsParagraph(blocks, index, before) ? before : null;
+    }
+
+    private static bool FollowsParagraph(IReadOnlyList<DocumentBlockSpec> blocks, int index, int before)
     {
         static bool IsFlowParagraph(DocumentBlockSpec block) =>
             block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase) && !block.Caption &&
             block.LeftCm is null && block.TopCm is null && block.Border != true && block.PaddingCm is null;
 
-        if (index == 0 || !IsFlowParagraph(blocks[index]) || !IsFlowParagraph(blocks[index - 1]))
+        if (before < 0 || !IsFlowParagraph(blocks[index]) || !IsFlowParagraph(blocks[before]))
         {
             return false;
         }
 
         var path = blocks[index].Containers ?? [];
-        var previous = blocks[index - 1].Containers ?? [];
+        var previous = blocks[before].Containers ?? [];
         return path.Count == previous.Count && path.Zip(previous).All(pair => ReferenceEquals(pair.First, pair.Second));
     }
 
@@ -546,9 +627,13 @@ internal static class LayoutBlockMapper
             LineHeight = element.LineHeight ?? lineHeight,
             Hyphenate = element.Hyphenate,
             KeepWhole = !heading && (block.KeepTogether ?? element.KeepTogether) == true,
-            KeepWithNext = !heading && (block.KeepWithNext ?? (block.Text ?? string.Empty).TrimEnd().EndsWith(':')),
+            KeepWithNext = !heading && (block.KeepWithNext ?? element.KeepWithNext ?? (block.Text ?? string.Empty).TrimEnd().EndsWith(':')),
             PageBreakBefore = heading && element.PageBreakBefore is { } side and not "false" ? side : null,
             PageTopSpace = Points(element.SpaceBeforeCm),
+            Caption = block.Caption,
+            Bands = heading && (element.ShowHeader ?? element.ShowFooter ?? element.ShowPageNumber) is not null
+                ? new PageBandsBlock(index, element.ShowHeader ?? true, element.ShowFooter ?? true, element.ShowPageNumber ?? true)
+                : null,
         };
     }
 
@@ -609,6 +694,7 @@ internal static class LayoutBlockMapper
                 HeaderBackground = ParseColor(headerStyle.Background),
                 BodyColor = ParseColor(bodyStyle.Color),
                 KeepWhole = block.KeepTogether == true,
+                KeepWithNext = block.KeepWithNext == true,
             };
         }
 
@@ -625,7 +711,8 @@ internal static class LayoutBlockMapper
             {
                 DataPaths = block.DataPaths,
                 Alt = block.AltText,
-                KeepWithNext = block.KeepWithNext == true
+                KeepWithNext = block.KeepWithNext == true,
+                Floats = block.Float
             };
         }
 
@@ -661,6 +748,7 @@ internal static class LayoutBlockMapper
                 Color = ParseColor(code.Color),
                 SpaceBefore = Points(code.SpaceBeforeCm),
                 KeepWhole = code.KeepTogether == true,
+                KeepWithNext = code.KeepWithNext == true,
             };
         }
 

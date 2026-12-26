@@ -28,6 +28,10 @@ internal static partial class TemplateSnippets
             ":::each from=${1:items}\n" +
             "- {{ ${2:name} }}\n" +
             ":::\n"),
+        new("group", "Group", "Blocks kept together on one page", SnippetPlacement.Body,
+            ":::group\n" +
+            "${1:These blocks stay on one page.}\n" +
+            ":::\n"),
         new("image", "Image", "An image with a width in cm", SnippetPlacement.Body,
             ":::image path=\"${1:logo.png}\" width=${2:3}\n" +
             ":::\n"),

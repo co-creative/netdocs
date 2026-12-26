@@ -73,6 +73,8 @@ internal static partial class TemplateErrorDiagnostics
             var range = Expand(source, found);
             var fixes = suggested.Name.Equals(KnownNames.OldMargins, StringComparison.OrdinalIgnoreCase)
                 ? MarginsFix(source, found)
+                : ReferenceEquals(suggested.Candidates, KnownNames.SideMargins)
+                ? SideMarginsFix(source, found)
                 : suggested.Candidates.Select(candidate => new TemplateFix(
                     $"Replace '{suggested.Name}' with '{candidate}'",
                     [found.Replace(candidate)],
@@ -119,6 +121,32 @@ internal static partial class TemplateErrorDiagnostics
                 safe: true),
         ];
     }
+
+    // 'margins: [top, right, bottom, left]' with facing pages as its four keys: on lines of their own, or in a '{ }'.
+    private static TemplateFix[] SideMarginsFix(SourceText source, SourceRange name)
+    {
+        var line = source.Line(name.Line);
+        var match = MarginList().Match(line, name.Column - 1);
+        if (!match.Success)
+        {
+            return [];
+        }
+
+        var indent = line[..(name.Column - 1)];
+        var separator = string.IsNullOrWhiteSpace(indent) ? "\n" + indent : ", ";
+        var range = SourceRange.OnLine(name.Line, name.Column, match.Length);
+        var values = match.Groups["value"].Captures;
+        return
+        [
+            new TemplateFix(
+                "Replace 'margins' with the margins of facing pages: top, outer, bottom and inner",
+                [range.Replace(string.Join(separator, KnownNames.SideMargins.Select((key, index) => $"{key}: {values[index].Value}")))],
+                safe: true),
+        ];
+    }
+
+    [GeneratedRegex(@"\Gmargins\s*:\s*\[\s*(?<value>[0-9.]+)\s*(?:,\s*(?<value>[0-9.]+)\s*){3}\]", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    private static partial Regex MarginList();
 
     [GeneratedRegex(@"\GmarginsCm\s*:(?<space>\s*)\[\s*(?<value>[0-9.]+)\s*(?:,\s*(?<value>[0-9.]+)\s*){3}\]", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex OldMargins();

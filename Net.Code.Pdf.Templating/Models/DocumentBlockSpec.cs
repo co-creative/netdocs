@@ -103,6 +103,12 @@ internal sealed class DocumentBlockSpec
     /// <summary>The block quotes and list items around the block, outermost first; <see langword="null"/> for none.</summary>
     public IReadOnlyList<DocumentContainerSpec>? Containers { get; init; }
 
+    /// <summary>The <c>:::group</c>s around the block, outermost first; empty for none.</summary>
+    public IReadOnlyList<DocumentGroupSpec> Groups { get; set; } = [];
+
+    /// <summary>Whether an image that doesn't fit its page goes to the top of the next, the text after it before it.</summary>
+    public bool Float { get; init; }
+
     /// <summary>Body lines of extra space before the block, from blank lines in the template (0 for none).</summary>
     public int ExtraLinesBefore { get; set; }
 
@@ -117,6 +123,18 @@ internal sealed class DocumentBlockSpec
 
     /// <summary>The ranges of a code block's <see cref="Text"/> bound from placeholders.</summary>
     public IReadOnlyList<SourceSegment> TextSegments { get; init; } = [];
+}
+
+/// <summary>
+/// A <c>:::group</c> (compared by reference): its blocks stay on one page, or (<paramref name="KeepTogether"/> false) the
+/// quotes, items, code blocks and paragraphs inside may split whatever their style says.
+/// </summary>
+internal sealed class DocumentGroupSpec(bool keepTogether, bool? keepWithNext)
+{
+    public bool KeepTogether { get; } = keepTogether;
+
+    /// <summary>Whether the last block stays with the start of the block after the group; null for that block's own.</summary>
+    public bool? KeepWithNext { get; } = keepWithNext;
 }
 
 /// <summary>An entry of a table of contents: a heading's level, text and id.</summary>

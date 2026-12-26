@@ -15,7 +15,7 @@ public sealed class PageFootnoteTests
     // A page 10 cm wide with a body of the given height in cm.
     private static string FrontMatter(double bodyCm = 10, string more = "") => string.Create(
         CultureInfo.InvariantCulture,
-        $"---\npage:\n  width: 10\n  height: {bodyCm + 4}\n  margins: [2, 1, 2, 1]\n  footnotes: true\ntheme:\n  fontSize: 10\n{more}---\n");
+        $"---\npage:\n  width: 10\n  height: {bodyCm + 4}\n  margins: [2, 1, 2, 1]\n  footnotes: page\ntheme:\n  fontSize: 10\n{more}---\n");
 
     private static Task<LayoutReport> Layout(string template) =>
         DocumentTemplate.Parse(template).LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
@@ -147,7 +147,7 @@ public sealed class PageFootnoteTests
     [Test]
     public async Task References_LinkToTheirNote_AndTaggedNotesAreAList()
     {
-        const string Template = "---\npage:\n  footnotes: true\ntagged: true\n---\nText[^a].\n\n:::pageBreak\n:::\n\nAgain[^a].\n\n[^a]: note\n";
+        const string Template = "---\npage:\n  footnotes: page\ntagged: true\n---\nText[^a].\n\n:::pageBreak\n:::\n\nAgain[^a].\n\n[^a]: note\n";
         using var document = PdfDocument.Open(DocumentTemplate.Parse(Template).Render(new { }));
 
         await Assert.That(document.GetPage(1).Text).Contains("note");
@@ -205,7 +205,7 @@ public sealed class PageFootnoteTests
     [Test]
     public async Task FootnotesDirective_WithPageFootnotes_Fails()
     {
-        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\npage:\n  footnotes: true\n---\nText[^a].\n\n:::footnotes\n:::\n\n[^a]: note\n"));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\npage:\n  footnotes: page\n---\nText[^a].\n\n:::footnotes\n:::\n\n[^a]: note\n"));
 
         await Assert.That(error.Message).Contains("page.footnotes");
         await Assert.That(error.Line).IsEqualTo(7);
@@ -214,7 +214,7 @@ public sealed class PageFootnoteTests
     [Test]
     public async Task ANote_WithACharacterOutsideWinAnsi_FailsAtItsLine()
     {
-        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\npage:\n  footnotes: true\n---\nText[^a].\n\n[^a]: CO₂\n").Render(new { }));
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\npage:\n  footnotes: page\n---\nText[^a].\n\n[^a]: CO₂\n").Render(new { }));
 
         await Assert.That(error.Line).IsEqualTo(7);
     }

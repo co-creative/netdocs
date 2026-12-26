@@ -192,6 +192,7 @@ internal static class LayoutReportJson
         LayoutBlockKind.Table => "table",
         LayoutBlockKind.TableRow => "tableRow",
         LayoutBlockKind.Image => "image",
+        LayoutBlockKind.Caption => "caption",
         LayoutBlockKind.Divider => "divider",
         LayoutBlockKind.Header => "header",
         LayoutBlockKind.Footer => "footer",

@@ -26,4 +26,10 @@ internal sealed class DocumentPageSpec
 
     /// <summary>Whether notes print at the bottom of the page that refers to them, instead of as endnotes.</summary>
     public bool? Footnotes { get; init; }
+
+    /// <summary>The last key that set a left or right margin by its side (<c>marginLeft</c>, or <c>margins</c> as a list).</summary>
+    public string? SidesKey { get; init; }
+
+    /// <summary>The last key that set an inner or outer margin (<c>marginInner</c>, <c>marginOuter</c>), for facing pages.</summary>
+    public string? MirroredKey { get; init; }
 }

@@ -14,13 +14,13 @@ internal static partial class MarkdownTemplateParser
     internal const int MaxHeadingLevel = 6;
 
     /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
-    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "if", "each", "toc", "footnotes"];
+    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "heading", "if", "each", "toc", "footnotes"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
-        ["page"] = ["size", "width", "height", "margins", "marginTop", "marginRight", "marginBottom", "marginLeft", "facingPages", "footnotes"],
+        ["page"] = ["size", "width", "height", "margins", "marginTop", "marginRight", "marginBottom", "marginLeft", "marginInner", "marginOuter", "facingPages", "footnotes"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "caption", "footnote", "code", "table"],
@@ -60,13 +60,15 @@ internal static partial class MarkdownTemplateParser
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["paragraph"] = ["left", "top", "width", "height", "border", "padding", .. DocumentStyles.TextProperties, "pages", "keepTogether", "keepWithNext"],
-        ["image"] = ["path", "left", "top", "width", "height", "keepAspectRatio", "alignment", "alt", "pages", "keepWithNext"],
+        ["image"] = ["path", "left", "top", "width", "height", "keepAspectRatio", "alignment", "alt", "pages", "keepWithNext", "float"],
         ["spacer"] = ["height"],
         ["pagebreak"] = ["side"],
         ["page"] = ["header", "footer", "pageNumber"],
         ["toc"] = ["levels"],
         ["footnotes"] = [],
-        ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths", "keepTogether"],
+        ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths", "keepTogether", "keepWithNext"],
+        ["group"] = ["keepTogether", "keepWithNext"],
+        ["heading"] = ["level", .. DocumentStyles.PropertiesOf("heading")!],
         ["if"] = ["condition"],
         ["each"] = ["from"],
     };
@@ -641,6 +643,38 @@ internal static partial class MarkdownTemplateParser
         return condition.Trim();
     }
 
+    /// <summary>The attributes of a <c>:::group</c>: whether its blocks stay together (they do), and with the block after it.</summary>
+    internal static DocumentGroupSpec ParseGroup(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
+    {
+        EnsureOnlyAllowedDirectiveAttributes("group", attributes, DirectiveAttributes["group"], lineNumber, templateName);
+        bool? Boolean(string name) => attributes.TryGetValue(name, out var value)
+            ? ParseBoolean(value, lineNumber, templateName, $"Directive 'group' attribute '{name}'")
+            : null;
+        return new DocumentGroupSpec(Boolean("keepTogether") ?? true, Boolean("keepWithNext"));
+    }
+
+    /// <summary>The level of a <c>:::heading</c> and what it sets over its style.</summary>
+    internal static (int Level, DocumentStyleSpec? Look) ParseHeading(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
+    {
+        EnsureOnlyAllowedDirectiveAttributes("heading", attributes, DirectiveAttributes["heading"], lineNumber, templateName);
+        if (!attributes.TryGetValue("level", out var text) ||
+            !int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var level) || level is < 1 or > MaxHeadingLevel)
+        {
+            throw CreateParseException(templateName, lineNumber, $"Directive 'heading' needs a level from 1 to {MaxHeadingLevel} ('level=1').");
+        }
+
+        DocumentStyleSpec? look = null;
+        foreach (var name in DocumentStyles.PropertiesOf("heading")!)
+        {
+            if (attributes.TryGetValue(name, out var value))
+            {
+                look = ParseStyleValue(name, value, lineNumber, templateName, $"Directive 'heading' attribute '{name}'").Over(look);
+            }
+        }
+
+        return (level, look);
+    }
+
     /// <summary>The array path of a <c>:::each</c>, which is its only attribute.</summary>
     internal static string ParseEachFrom(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
     {
@@ -943,6 +977,7 @@ internal static partial class MarkdownTemplateParser
                     page.MarginRightCm = values[1];
                     page.MarginBottomCm = values[2];
                     page.MarginLeftCm = values[3];
+                    page.SidesKey = rawValue.Trim().StartsWith('[') ? "margins" : page.SidesKey;
                     return;
                 }
 
@@ -959,11 +994,25 @@ internal static partial class MarkdownTemplateParser
             case "page.marginleft":
                 page ??= new PageDraft();
                 page.MarginLeftCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
+                page.SidesKey = "marginLeft";
+                return;
+
+            case "page.margininner":
+                page ??= new PageDraft();
+                page.MarginLeftCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
+                page.MirroredKey = "marginInner";
+                return;
+
+            case "page.marginouter":
+                page ??= new PageDraft();
+                page.MarginRightCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
+                page.MirroredKey = "marginOuter";
                 return;
 
             case "page.marginright":
                 page ??= new PageDraft();
                 page.MarginRightCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
+                page.SidesKey = "marginRight";
                 return;
 
             case "page.facingpages":
@@ -973,7 +1022,7 @@ internal static partial class MarkdownTemplateParser
 
             case "page.footnotes":
                 page ??= new PageDraft();
-                page.Footnotes = ParseBoolean(rawValue, lineNumber, templateName, "page.footnotes");
+                page.Footnotes = ParseFootnotePlace(rawValue, lineNumber, templateName);
                 return;
 
             case "theme.fontname":
@@ -1225,10 +1274,34 @@ internal static partial class MarkdownTemplateParser
         "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
         "border" => new DocumentStyleSpec { Border = ParseQuoteBorder(rawValue, lineNumber, templateName, key) },
         "keepTogether" => new DocumentStyleSpec { KeepTogether = ParseBoolean(rawValue, lineNumber, templateName, key) },
+        "keepWithNext" => new DocumentStyleSpec { KeepWithNext = ParseBoolean(rawValue, lineNumber, templateName, key) },
+        "header" => new DocumentStyleSpec { ShowHeader = ParseBoolean(rawValue, lineNumber, templateName, key) },
+        "footer" => new DocumentStyleSpec { ShowFooter = ParseBoolean(rawValue, lineNumber, templateName, key) },
+        "pageNumber" => new DocumentStyleSpec { ShowPageNumber = ParseBoolean(rawValue, lineNumber, templateName, key) },
         "pageBreakBefore" => new DocumentStyleSpec { PageBreakBefore = ParsePageBreakBefore(rawValue, lineNumber, templateName, key) },
         "borderColor" => new DocumentStyleSpec { BorderColor = ParseYamlScalar(rawValue) },
         _ => new DocumentStyleSpec { Background = ParseYamlScalar(rawValue) },
     };
+
+    /// <summary>The values of <c>page.footnotes</c>.</summary>
+    internal static readonly string[] FootnotePlaces = ["page", "end"];
+
+    // Whether notes go at the bottom of their page. 'true' and 'false' are the values from before.
+    private static bool ParseFootnotePlace(string rawValue, int lineNumber, string? templateName)
+    {
+        var value = ParseYamlScalar(rawValue);
+        var place = FootnotePlaces.FirstOrDefault(known => known.Equals(value, StringComparison.OrdinalIgnoreCase));
+        if (place is not null)
+        {
+            return place == FootnotePlaces[0];
+        }
+
+        throw CreateParseException(
+            templateName,
+            lineNumber,
+            KnownNames.OldFootnotesMessage(value) ??
+            $"page.footnotes takes {string.Join(" or ", FootnotePlaces)} (at the bottom of the page, or at the end), not '{value}'.");
+    }
 
     /// <summary>The values of <c>pageBreakBefore</c> in a heading style.</summary>
     internal static readonly string[] PageBreakBeforeValues = ["true", "right", "left", "false"];
@@ -1446,6 +1519,10 @@ internal static partial class MarkdownTemplateParser
 
         public bool? Footnotes { get; set; }
 
+        public string? SidesKey { get; set; }
+
+        public string? MirroredKey { get; set; }
+
         public DocumentPageSpec ToSpec()
         {
             return new DocumentPageSpec
@@ -1458,7 +1535,9 @@ internal static partial class MarkdownTemplateParser
                 MarginLeftCm = MarginLeftCm,
                 MarginRightCm = MarginRightCm,
                 FacingPages = FacingPages,
-                Footnotes = Footnotes
+                Footnotes = Footnotes,
+                SidesKey = SidesKey,
+                MirroredKey = MirroredKey
             };
         }
     }

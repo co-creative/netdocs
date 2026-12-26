@@ -49,6 +49,18 @@ internal sealed class DocumentStyleSpec
     /// <summary>Whether the paragraph, code block, quote or list item stays on one page when it fits on one.</summary>
     public bool? KeepTogether { get; init; }
 
+    /// <summary>Whether the paragraph, code block, quote or list item stays with the start of the block after it.</summary>
+    public bool? KeepWithNext { get; init; }
+
+    /// <summary>False leaves the header text out on a heading's page.</summary>
+    public bool? ShowHeader { get; init; }
+
+    /// <summary>False leaves the footer text and the page number out on a heading's page.</summary>
+    public bool? ShowFooter { get; init; }
+
+    /// <summary>False leaves the page number out on a heading's page.</summary>
+    public bool? ShowPageNumber { get; init; }
+
     /// <summary>Whether a heading starts a page: <c>true</c>, <c>right</c>, <c>left</c> or <c>false</c>.</summary>
     public string? PageBreakBefore { get; init; }
 
@@ -71,6 +83,10 @@ internal sealed class DocumentStyleSpec
         BorderColor = BorderColor ?? below.BorderColor,
         PaddingCm = PaddingCm ?? below.PaddingCm,
         KeepTogether = KeepTogether ?? below.KeepTogether,
+        KeepWithNext = KeepWithNext ?? below.KeepWithNext,
+        ShowHeader = ShowHeader ?? below.ShowHeader,
+        ShowFooter = ShowFooter ?? below.ShowFooter,
+        ShowPageNumber = ShowPageNumber ?? below.ShowPageNumber,
         PageBreakBefore = PageBreakBefore ?? below.PageBreakBefore,
     };
 
@@ -94,7 +110,11 @@ internal sealed class DocumentStyleSpec
             ("borderColor", BorderColor),
             ("padding", PaddingCm),
             ("keepTogether", KeepTogether),
+            ("keepWithNext", KeepWithNext),
             ("pageBreakBefore", PageBreakBefore),
+            ("header", ShowHeader),
+            ("footer", ShowFooter),
+            ("pageNumber", ShowPageNumber),
         }
         .Where(entry => entry.Value is not null)
         .Select(entry => (entry.Property, entry.Value!));
@@ -108,7 +128,7 @@ internal static class DocumentStyles
     /// <summary>The properties of text, which a <c>:::paragraph</c> takes as attributes as well.</summary>
     public static IReadOnlyList<string> TextProperties => Text;
 
-    private static readonly string[] Heading = [.. Text, "pageBreakBefore"];
+    private static readonly string[] Heading = [.. Text, "pageBreakBefore", "header", "footer", "pageNumber"];
 
     /// <summary>The elements in the order the docs list them, with their properties.</summary>
     public static IReadOnlyList<(string Element, string[] Properties)> Elements { get; } =
@@ -120,12 +140,12 @@ internal static class DocumentStyles
         ("h4", Heading),
         ("h5", Heading),
         ("h6", Heading),
-        ("paragraph", [.. Text, "firstLineIndent", "keepTogether"]),
-        ("list", [.. Text, "keepTogether"]),
-        ("quote", [.. Text, "background", "border", "borderColor", "padding", "keepTogether"]),
+        ("paragraph", [.. Text, "firstLineIndent", "keepTogether", "keepWithNext"]),
+        ("list", [.. Text, "keepTogether", "keepWithNext"]),
+        ("quote", [.. Text, "background", "border", "borderColor", "padding", "keepTogether", "keepWithNext"]),
         ("caption", Text),
         ("footnote", Text),
-        ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter", "keepTogether"]),
+        ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter", "keepTogether", "keepWithNext"]),
         ("table.header", ["fontName", "fontSize", "bold", "italic", "color", "background"]),
         ("table.body", ["fontName", "fontSize", "bold", "italic", "color"]),
     ];

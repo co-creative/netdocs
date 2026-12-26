@@ -144,7 +144,7 @@ public sealed class BookPageFurnitureTests
 
     // --- Facing pages --------------------------------------------------------------------------------------------
 
-    private const string Facing = "page:\n  facingPages: true\n  marginLeft: 2.5\n  marginRight: 1.5";
+    private const string Facing = "page:\n  facingPages: true\n  marginInner: 2.5\n  marginOuter: 1.5";
 
     [Test]
     public async Task FacingPages_MirrorTheMarginsOnEvenPages()

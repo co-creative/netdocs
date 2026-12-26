@@ -243,10 +243,10 @@ and a longer title SHALL be shortened to fit them, ending in an ellipsis, so the
 
 ### Requirement: Mirrored margins
 With facing pages, the flow content and the bands of every even page SHALL be shifted right by the difference
-between the right and the left margin; positioned blocks SHALL keep their page coordinates.
+between the outer and the inner margin; positioned blocks SHALL keep their page coordinates.
 
 #### Scenario: Inner margin
-- **WHEN** `page.facingPages` is true, `marginLeftCm` is 2.5 and `marginRightCm` is 1.5
+- **WHEN** `page.facingPages` is true, `marginInner` is 2.5 and `marginOuter` is 1.5
 - **THEN** body text starts 2.5 cm from the left edge on page 1 and 1.5 cm from it on page 2
 
 ### Requirement: Per-character font fallback
@@ -352,3 +352,25 @@ page break in the template it SHALL.
 #### Scenario: Spacer after a full page
 - **WHEN** a page is full and a spacer and a paragraph follow
 - **THEN** the paragraph starts at the top margin of the next page
+
+### Requirement: Floating figures
+An image with `float=true` that doesn't fit on the page SHALL go to the top of the next page with its caption, and the blocks
+after it SHALL fill the current page. Floating images SHALL keep their order and SHALL be placed before a page break in
+the template and before the end. In a list, a quote or a group kept together the attribute SHALL have no effect. In a
+tagged PDF the figure SHALL be read where the template has it.
+
+#### Scenario: Figure at the bottom of a page
+- **WHEN** a floating image doesn't fit below five lines of text and a paragraph follows
+- **THEN** the paragraph continues below the five lines, and the image is at the top of the next page
+
+#### Scenario: Before a chapter
+- **WHEN** an image is waiting and a heading with `pageBreakBefore` follows
+- **THEN** the image is on a page before the chapter
+
+### Requirement: Any block kept with the next
+`keepWithNext` SHALL hold for paragraphs, quotes, list items, code blocks, tables and groups: the block, or the last lines or
+the last row of a longer one, SHALL be on the page where the next block starts, with the space between them.
+
+#### Scenario: Table before its source line
+- **WHEN** a table with `keepWithNext=true` ends at the bottom of a page and a paragraph follows
+- **THEN** its last row is on the next page with the paragraph, below the repeated header row

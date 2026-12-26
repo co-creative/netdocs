@@ -1,0 +1,5 @@
+- [x] Margins, footnotes and the caption kind, with fixes
+- [x] `:::group`, `keepWithNext` in styles and on tables
+- [x] `:::heading` and the bands in heading styles
+- [x] Floating figures
+- [x] Tests, docs, release notes, examples

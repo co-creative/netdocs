@@ -215,7 +215,7 @@ public sealed class TemplateLanguageServiceTests
         // On request (Ctrl+Space), the directive names, inserted after the ':::'.
         await Assert.That(CompletionContextFinder.Find(text, offset, requested: true).Kind).IsEqualTo(CompletionContextKind.DirectiveName);
         var completions = service.Complete(text, offset, null, requested: true);
-        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
         foreach (var completion in completions)
         {
             await Assert.That((completion.From, completion.To)).IsEqualTo((offset, offset));
@@ -251,7 +251,7 @@ public sealed class TemplateLanguageServiceTests
     {
         var labels = Labels("# Hi\n\n:::|^|");
 
-        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -380,7 +380,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "caption", "footnote", "code", "table"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
-        await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate", "pageBreakBefore"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate", "pageBreakBefore", "header", "footer", "pageNumber"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    header:\n      |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "background"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  heading:\n    alignment: |^|")).IsEquivalentTo(["left", "center", "right", "justify"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  quote:\n    italic: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
@@ -389,7 +389,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(Labels("---\nfonts:\n  Lato:\n    regular: a.ttf\ntheme:\n  fallbackFonts: |^|")).IsEquivalentTo(["Lato"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\ntheme:\n  hyphenate: |^|")).IsEquivalentTo(["true", "false", "nl", "fr", "de", "en-US", "en-GB"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  quote:\n    hyphenate: |^|")).Contains("nl");
-        await Assert.That(Labels("---\npage:\n  footnotes: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\npage:\n  footnotes: |^|")).IsEquivalentTo(["page", "end"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  footnote:\n    |^|")).Contains("fontSize");
         await Assert.That(Labels("---\nconformance: |^|")).IsEquivalentTo(["none", "pdfa-2b", "pdfa-3b"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\naccessibility: |^|")).IsEquivalentTo(["none", "pdfua-1"], CollectionOrdering.Matching);
@@ -471,7 +471,7 @@ public sealed class TemplateLanguageServiceTests
     public async Task Complete_DirectiveAttributes_LeaveOutTheOnesOnTheLine_AndOfferKnownValues()
     {
         var attributes = Complete(":::table zebra=true |^|");
-        await Assert.That(attributes.Select(completion => completion.Label)).IsEquivalentTo(["rowsFrom", "header", "borders", "widths", "keepTogether"], CollectionOrdering.Matching);
+        await Assert.That(attributes.Select(completion => completion.Label)).IsEquivalentTo(["rowsFrom", "header", "borders", "widths", "keepTogether", "keepWithNext"], CollectionOrdering.Matching);
         await Assert.That(attributes[0].Insert).IsEqualTo("rowsFrom=");
 
         await Assert.That(Labels(":::if |^|")).IsEquivalentTo(["condition"], CollectionOrdering.Matching);
@@ -553,7 +553,7 @@ public sealed class TemplateLanguageServiceTests
     [Test]
     public async Task Snippets_CoverTheCatalogue_WithUniqueNames()
     {
-        await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Label)).IsEquivalentTo(["Table from data", "Static table", "If block", "Each block", "Image", "Positioned paragraph", "Spacer", "Page break", "Table of contents", "Footnote", "Notes here", "List", "Code block", "Link", "Data declaration", "Checks"], CollectionOrdering.Matching);
+        await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Label)).IsEquivalentTo(["Table from data", "Static table", "If block", "Each block", "Group", "Image", "Positioned paragraph", "Spacer", "Page break", "Table of contents", "Footnote", "Notes here", "List", "Code block", "Link", "Data declaration", "Checks"], CollectionOrdering.Matching);
         await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Name).Distinct().Count()).IsEqualTo(TemplateLanguageService.Snippets.Count);
     }
 

@@ -2,13 +2,16 @@
 documentTitle: "{{ title }}"
 culture: en-GB
 # A book: A5 pages, a table of contents, footnotes, links to headings and bookmarks (the PDF outline).
-# Facing pages: the left margin is the inner one, at the binding, and the even pages mirror it.
+# Facing pages: the inner margin is at the binding, and the even pages mirror it.
 page:
   size: A5
-  margins: [2.0, 1.5, 2.2, 2.1]
+  marginTop: 2.0
+  marginOuter: 1.5
+  marginBottom: 2.2
+  marginInner: 2.1
   facingPages: true
   # Notes at the bottom of the page that refers to them.
-  footnotes: true
+  footnotes: page
 fonts:
   Fraunces:
     regular: ../../fonts/Fraunces/Fraunces9pt-Regular.ttf

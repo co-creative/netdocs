@@ -165,7 +165,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             {
                 case MarkdownHeadingNode headingNode:
                     blocks.Add(new TemplateBlock(
-                        new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Level = headingNode.Level },
+                        new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Level = headingNode.Level, Look = headingNode.Look },
                         "heading",
                         headingNode.LineNumber,
                         []));
@@ -182,6 +182,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 case MarkdownEachNode eachNode:
                     CollectTemplateBlocks(eachNode.Children, blocks);
+                    break;
+                case MarkdownGroupNode groupNode:
+                    CollectTemplateBlocks(groupNode.Children, blocks);
                     break;
                 case MarkdownImageNode imageNode:
                     blocks.Add(new TemplateBlock(new DocumentBlockSpec { Type = DocumentBlockTypes.Image }, "image", imageNode.LineNumber, []));
@@ -318,6 +321,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         MarkdownDirectiveNode { Table: { } table } => HasCode([table]),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
         MarkdownEachNode eachNode => HasCode(eachNode.Children),
+        MarkdownGroupNode groupNode => HasCode(groupNode.Children),
         MarkdownCodeNode => true,
         MarkdownTableNode table => table.Columns.Any(column => column.Header.Any(IsCode)) ||
             table.Rows.Any(row => row.Cells.Any(cell => cell.Any(IsCode))),
@@ -348,6 +352,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     break;
                 case MarkdownEachNode eachNode:
                     ValidateStaticNodes(eachNode.Children);
+                    break;
+                case MarkdownGroupNode groupNode:
+                    ValidateStaticNodes(groupNode.Children);
                     break;
                 case MarkdownCodeNode codeNode:
                     ValidateSpanPlaceholders(codeNode.Spans);
@@ -598,7 +605,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
             if (_definition.Page?.Footnotes == true)
             {
-                throw CreateBindingException(node.LineNumber, "Directive 'footnotes' has no notes to print: page.footnotes prints them at the bottom of the pages. Remove the directive, or page.footnotes for endnotes.");
+                throw CreateBindingException(node.LineNumber, "Directive 'footnotes' has no notes to print: page.footnotes: page prints them at the bottom of the pages. Remove the directive, or set page.footnotes: end.");
             }
 
             return;
@@ -679,6 +686,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         Spans = spans,
                         Level = headingNode.Level,
                         Id = headingNode.Id,
+                        Look = headingNode.Look,
+                        Alignment = headingNode.Look?.Alignment,
                         Containers = containers
                     });
                     blockLines.Add(headingNode.LineNumber);
@@ -721,6 +730,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     foreach (var scope in scopes)
                     {
                         BindNodes(eachNode.Children, scope, blocks, blockLines, containers);
+                    }
+
+                    break;
+                }
+            case MarkdownGroupNode groupNode:
+                {
+                    var first = blocks.Count;
+                    BindNodes(groupNode.Children, context, blocks, blockLines, containers);
+
+                    // One group per time the node is bound (in a :::each), so its blocks only stay with each other.
+                    var group = new DocumentGroupSpec(groupNode.Group.KeepTogether, groupNode.Group.KeepWithNext);
+                    foreach (var block in blocks.Skip(first))
+                    {
+                        block.Groups = [group, .. block.Groups];
                     }
 
                     break;
@@ -828,6 +851,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             HeaderRow = options?.HeaderRow,
             Borders = options?.Borders,
             KeepTogether = options?.KeepTogether,
+            KeepWithNext = options?.KeepWithNext,
             Containers = containers
         };
     }
@@ -1144,7 +1168,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 KeepAspectRatio = options.KeepAspectRatio,
                 Alignment = options.Alignment,
                 Pages = options.Pages,
-                KeepWithNext = options.KeepWithNext
+                KeepWithNext = options.KeepWithNext,
+                Float = options.Float == true
             };
         }
 
@@ -1288,6 +1313,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 "Directive 'image' takes a caption (its body) only in the flow: put the text of an image at a fixed position in a ':::paragraph' with its own left and top.");
         }
 
+        var keepWithNext = ParseFlowAttribute(node, "keepWithNext", positioned: left is not null && top is not null);
+        var floating = ParseFlowAttribute(node, "float", positioned: left is not null && top is not null);
+        if (floating == true && keepWithNext == true)
+        {
+            throw CreateBindingException(node.LineNumber, "Directive 'image' takes float or keepWithNext, not both: a floating image moves away from the block after it.");
+        }
+
         return new ImageDirectiveOptions(
             path,
             left,
@@ -1298,7 +1330,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableStringAttribute(node, "alignment"),
             ParseNullableStringAttribute(node, "alt"),
             ParsePagesAttribute(node, positioned: left is not null && top is not null),
-            ParseFlowAttribute(node, "keepWithNext", positioned: left is not null && top is not null));
+            keepWithNext,
+            floating);
     }
 
     private SpacerDirectiveOptions ParseSpacerDirectiveOptions(MarkdownDirectiveNode node)
@@ -1346,7 +1379,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             headerRow,
             ParseTableBorders(node),
             ParseTableWidths(node, table.Columns.Count),
-            ParseNullableBooleanAttribute(node, "keepTogether"));
+            ParseNullableBooleanAttribute(node, "keepTogether"),
+            ParseNullableBooleanAttribute(node, "keepWithNext"));
     }
 
     private string? ParseTableBorders(MarkdownDirectiveNode node)
@@ -2007,7 +2041,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         string? Alignment,
         string? Alt,
         string? Pages,
-        bool? KeepWithNext);
+        bool? KeepWithNext,
+        bool? Float);
 
     private readonly record struct SpacerDirectiveOptions(double SpacingCm);
 
@@ -2017,7 +2052,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         bool? HeaderRow,
         string? Borders,
         IReadOnlyList<double?>? Widths,
-        bool? KeepTogether);
+        bool? KeepTogether,
+        bool? KeepWithNext);
 }
 
 /// <summary>A record in error messages: its 1-based position, or the caller's identifier when there is one.</summary>

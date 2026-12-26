@@ -101,6 +101,7 @@ internal static class AccessibilityValidator
             {
                 MarkdownHeadingNode heading => [heading],
                 MarkdownIfNode condition => Headings(condition.Children),
+                MarkdownGroupNode group => Headings(group.Children),
                 MarkdownEachNode each => Headings(each.Children),
                 MarkdownQuoteNode quote => Headings(quote.Children),
                 MarkdownListNode list => list.Items.SelectMany(item => Headings(item.Children)),

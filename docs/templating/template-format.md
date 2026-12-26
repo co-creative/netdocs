@@ -200,9 +200,9 @@ Supported keys:
   both or neither, each from 5 to 200 cm; they win over `page.size`
 - `page.margins`: `[top, right, bottom, left]`, the order of CSS, or one number for all four; default 1.8
 - `page.marginTop`, `page.marginBottom`, `page.marginLeft`, `page.marginRight`
-- `page.facingPages`: `true` sets the pages as a book's spreads: page 1 is a right-hand page, the even pages are
-  left-hand pages, `page.marginLeft` is the inner margin (at the binding) and `page.marginRight` the outer one,
-  mirrored on the even pages. The text, its images and the header and footer move with the margins; blocks
+- `page.facingPages`: `true` sets the pages as a book's spreads: page 1 is a right-hand page and the even pages are
+  left-hand pages. `page.marginInner` (at the binding) and `page.marginOuter` then take the place of `marginLeft` and
+  `marginRight`, mirrored on the even pages; `page.margins` takes one number. The text, its images and the header and footer move with the margins; blocks
   positioned with `left` and `top` keep their place on the page. Default `false`. See also
   [`:::pageBreak side=right`](#page-break).
 - `fonts.<family>.regular`, `.bold`, `.italic`, `.boldItalic` (see [Fonts](#fonts))
@@ -227,7 +227,7 @@ Supported keys:
   default the font's own line spacing. It applies to headings, paragraphs, list items, quotes, captions, the table
   of contents and notes; a [style](#styles) can set its own `lineHeight`. Tables, code blocks and the header and
   footer keep the font's spacing.
-- `page.footnotes`: `true` prints [footnotes](#footnotes) at the bottom of the page that refers to them; default `false`,
+- `page.footnotes`: `page` prints [footnotes](#footnotes) at the bottom of the page that refers to them; default `end`,
   as endnotes
 - `theme.hyphenate`: hyphenates body text: `true` in the language of `culture`, or a language (`nl`, `fr`, `de`,
   `en-US`, `en-GB`); default `false`; see [hyphenation](#hyphenation)
@@ -269,14 +269,14 @@ styles:
 
 | Element | What it styles | Properties |
 |---|---|---|
-| `heading` | every heading, `#` to `######` | all text properties, `pageBreakBefore` |
-| `h1` ... `h6` | headings of that level, over `heading` | all text properties, `pageBreakBefore` |
-| `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent`, `keepTogether` |
-| `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `keepTogether` |
-| `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties, `keepTogether` |
+| `heading` | every heading, `#` to `######` | all text properties, `pageBreakBefore`, `header`, `footer`, `pageNumber` |
+| `h1` ... `h6` | headings of that level, over `heading` | all text properties, `pageBreakBefore`, `header`, `footer`, `pageNumber` |
+| `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent`, `keepTogether`, `keepWithNext` |
+| `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `keepTogether`, `keepWithNext` |
+| `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties, `keepTogether`, `keepWithNext` |
 | `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` except its size and its space before and after | all text properties |
 | `footnote` | [footnotes](#footnotes) and their numbers, over `list` and `paragraph` | all text properties |
-| `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter`, `keepTogether` |
+| `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter`, `keepTogether`, `keepWithNext` |
 | `table.header` | the header row | `fontName`, `fontSize`, `bold`, `italic`, `color`, `background` |
 | `table.body` | the body rows | `fontName`, `fontSize`, `bold`, `italic`, `color` |
 
@@ -297,7 +297,9 @@ The text properties:
   font's own line spacing. The extra space goes half above and half below the text.
 - `hyphenate`: `true`, `false` or a language, as `theme.hyphenate`, which is the default except for headings; see
   [hyphenation](#hyphenation).
-- `keepTogether`, `pageBreakBefore`: see [page breaks](#page-breaks).
+- `keepTogether`, `keepWithNext`, `pageBreakBefore`: see [page breaks](#page-breaks).
+- `header`, `footer`, `pageNumber`: `false` leaves that band out on every page such a heading is on, as
+  [`:::page`](#page) does for one page: `h1: { pageBreakBefore: right, header: false }` for chapter openings.
 - `background` (`table.header`): the header row's fill; default `theme.accentColor`.
 
 Book paragraphs (`paragraph` only):
@@ -567,12 +569,12 @@ Money is a promise to pay[^promise]. Banks create most of it[^banks].
 - A note without a reference is left out. `[^label]` without a definition prints as written.
 - `styles.footnote` sets the look of the notes and their numbers, such as a smaller size (see [Styles](#styles)).
 
-With `page.footnotes: true` the notes print at the bottom of the page instead:
+With `page.footnotes: page` the notes print at the bottom of the page instead:
 
 ```md
 ---
 page:
-  footnotes: true
+  footnotes: page
 styles:
   footnote: { fontSize: 7.5 }
 ---
@@ -650,6 +652,8 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 | Directive | For |
 |---|---|
 | [`:::paragraph`](#paragraph) | A paragraph with its own font, size, colour or alignment, or at a fixed position on the page |
+| [`:::group`](#group) | Blocks that stay together on one page |
+| [`:::heading`](#heading) | One heading with its own look or page |
 | [`:::image`](#image) | An image with a size, an alignment, a caption or a fixed position |
 | [`:::table`](#table) | A pipe table with rows from the data, zebra rows, borders, column widths or no header row |
 | [`:::if`](#conditional) | Blocks shown only when a condition is true |
@@ -724,6 +728,10 @@ Supported attributes:
 - `left`, `top`, `width`, `height`
 - `keepAspectRatio` (default `true`), `alignment`
 - `keepWithNext`: see [page breaks](#page-breaks); not with a fixed position
+- `float=true`: an image that doesn't fit on the page goes to the top of the next one with its caption, and the text after
+  it fills this page (a `:::spacer` right after it goes too); otherwise the page ends with a gap. Figures keep their order and come before a page break in the
+  template (`pageBreakBefore`, `:::pageBreak`). Give every figure `float=true` or none, so none passes another, and refer
+  to them by number. Not with `keepWithNext` or a fixed position; in a `:::group` kept together the image stays put.
 - `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
 Sizing: with only a width or a height the other follows the image's aspect ratio; with both and
@@ -810,6 +818,38 @@ references and references to other files fail. SVG images are allowed in PDF/A f
 
 Left out at the top of a page the text runs on to (see [page breaks](#page-breaks)).
 
+### Group
+
+```md
+:::group
+> The quote and the line that says who said it stay together.
+
+*Anna Peeters, 2024*
+:::
+```
+
+The blocks inside, of any kind, stay on one page when they fit on one. Directives work inside a group.
+
+- `keepTogether=false`: the quotes, list items, code blocks and paragraphs inside may split over pages although their
+  [style](#styles) says `keepTogether: true`
+- `keepWithNext=true`: the last block stays with the start of the block after the group; `false` turns the colon rule off
+  for it (see [page breaks](#page-breaks))
+
+### Heading
+
+```md
+:::heading level=1 pageBreakBefore=false spaceBefore=1
+Afterword {#afterword}
+:::
+```
+
+One heading that differs from the others of its level. The body is its text, with an [id](#heading-ids-and-links-inside-the-document)
+if you like; it counts in the table of contents, the running header and the bookmarks as `#` headings do.
+
+- `level`: 1 to 6
+- every property of a [heading style](#styles), over that style: `fontSize`, `color`, `spaceBefore`, `pageBreakBefore`,
+  `header`, ...
+
 ### Page Break
 
 ```md
@@ -862,7 +902,7 @@ title, a title page) are not listed. Headings from `:::if` and `:::each` are lis
 ```
 
 Prints the [footnotes](#footnotes) referenced since the previous `:::footnotes` (or since the start). The notes
-not printed by one print at the end of the document. With `page.footnotes: true` the notes are at the bottom of the
+not printed by one print at the end of the document. With `page.footnotes: page` the notes are at the bottom of the
 pages, and the directive fails.
 
 ### Conditional
@@ -1171,8 +1211,10 @@ To keep more together:
 
 | Setting | Where | What it does |
 |---|---|---|
-| `keepTogether: true` | `styles.paragraph`, `styles.quote`, `styles.list`, `styles.code`; `:::paragraph`, `:::table` | The paragraph, whole quote, list item, code block or table stays on one page when it fits on one |
-| `keepWithNext=true` | `:::paragraph`, `:::image` | It stays with the start of the block after it; `keepWithNext=false` on a `:::paragraph` turns the colon rule off |
+| `keepTogether: true` | `styles.paragraph`, `styles.quote`, `styles.list`, `styles.code`; `:::paragraph`, `:::table`, `:::group` | The paragraph, whole quote, list item, code block or table stays on one page when it fits on one |
+| `keepWithNext: true` | The same, and `:::image` | It stays with the start of the block after it: the last lines or the last row of a long one. `false` turns the colon rule off |
+| `:::group` | Around any blocks | Together they stay on one page, or one quote gets its own setting: see [group](#group) |
+| `float=true` | `:::image` | An image that doesn't fit goes to the next page and the text fills this one: see [image](#image) |
 | `pageBreakBefore` | `styles.heading`, `styles.h1` ... | Each such heading starts a page: `true` the next one, `right` a right-hand (odd) page, `left` a left-hand one |
 
 ```yaml
@@ -1185,9 +1227,9 @@ A heading with `pageBreakBefore` keeps its `spaceBefore` at the top of its page,
 the page yet (the first chapter, or after a `:::pageBreak`); a `:::spacer` there doesn't count, and its height stays above the
 heading. When the next page is on the other side, a blank page without
 header and footer comes in between. To leave the header out on the chapter's own page, put a
-[`:::page header=false`](#page) after the heading: before it, the directive sets the previous page. The setting holds for
-every heading of the style; a heading in the text takes no attributes, and `## Title {pageBreakBefore=false}` prints the
-braces.
+[`:::page header=false`](#page) after the heading: before it, the directive sets the previous page. `header: false` in the style
+does it for every chapter. For one heading that differs, write [`:::heading`](#heading): a `#` heading takes no attributes, and
+`## Title {pageBreakBefore=false}` prints the braces.
 
 ## Rendering
 

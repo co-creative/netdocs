@@ -6,6 +6,9 @@ namespace Net.Code.Pdf.Templating.Services;
 /// </summary>
 internal static class KnownNames
 {
+    /// <summary>What the four values of <c>page.margins</c> are called with facing pages, in its order.</summary>
+    public static readonly string[] SideMargins = ["marginTop", "marginOuter", "marginBottom", "marginInner"];
+
     /// <summary>The old name of <c>page.margins</c>, whose values had another order (top, left, bottom, right).</summary>
     public const string OldMargins = "marginsCm";
 
@@ -70,6 +73,34 @@ internal static class KnownNames
             : path.StartsWith(':')
                 ? $"{path[..path.IndexOf(' ', StringComparison.Ordinal)]} attribute '{name}' is now '{current}'."
                 : $"{path} is now {path[..^name.Length]}{current}.";
+    }
+
+    /// <summary>What to write instead of <c>page.footnotes: true</c> or <c>false</c>, or null for another value.</summary>
+    public static string? OldFootnotesMessage(string value)
+    {
+        var place = value.ToLowerInvariant() switch { "true" => "page", "false" => "end", _ => null };
+        if (place is null)
+        {
+            return null;
+        }
+
+        NameSuggestion.Recorder.Current?.Add(new SuggestedName(value, [place]));
+        return $"page.footnotes: {value} is now page.footnotes: {place}.";
+    }
+
+    /// <summary>What to write instead of a left or right margin with facing pages.</summary>
+    public static string SideMarginMessage(string key)
+    {
+        if (key == "margins")
+        {
+            NameSuggestion.Recorder.Current?.Add(new SuggestedName(key, SideMargins));
+            return "page.margins takes one number with page.facingPages, where the margins at the sides are inner (at the binding) and outer: " +
+                "write marginTop, marginOuter, marginBottom and marginInner for its four values.";
+        }
+
+        var current = key == "marginLeft" ? "marginInner" : "marginOuter";
+        NameSuggestion.Recorder.Current?.Add(new SuggestedName(key, [current]));
+        return $"page.{key} is page.{current} with page.facingPages: the even pages mirror the margins.";
     }
 
     /// <summary><c> Did you mean 'x'?</c>: the known guess, else the closest of <paramref name="candidates"/>, else empty.</summary>

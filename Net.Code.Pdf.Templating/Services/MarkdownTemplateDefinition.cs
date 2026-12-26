@@ -113,6 +113,12 @@ internal sealed record MarkdownIfNode(
     string Condition,
     IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownTemplateNode(LineNumber);
 
+/// <summary><c>:::group</c>: its children stay together, as <see cref="Group"/> says.</summary>
+internal sealed record MarkdownGroupNode(
+    int LineNumber,
+    DocumentGroupSpec Group,
+    IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownTemplateNode(LineNumber);
+
 /// <summary>A paragraph of inline Markdown, before binding.</summary>
 internal sealed record MarkdownParagraphNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)
     : MarkdownTemplateNode(LineNumber);
@@ -123,6 +129,9 @@ internal sealed record MarkdownHeadingNode(int LineNumber, int Level, IReadOnlyL
 {
     /// <summary>The id written as <c>{#id}</c> at the end of the heading, or null for one derived from its text.</summary>
     public string? Id { get; init; }
+
+    /// <summary>What a <c>:::heading</c> sets over the style of its level; null for a Markdown heading.</summary>
+    public DocumentStyleSpec? Look { get; init; }
 }
 
 /// <summary>A fenced or indented code block: literal text and placeholders, without its final line break.</summary>

@@ -283,6 +283,12 @@ internal static class LayoutEngine
         // Where the spacers at the top of the current page end, while nothing else is on it.
         private double _spacersEnd;
 
+        // Floating images that didn't fit on their page, for the top of the next, in order; and the index of the last block
+        // that moved away with one.
+        private readonly Queue<FloatingImage> _floats = [];
+        private int _floated = -1;
+        private bool _placingFloats;
+
         // The flow block being added: its left edge and width inside its lists and quotes.
         private double _frameLeft;
         private double _frameWidth;
@@ -622,6 +628,16 @@ internal static class LayoutEngine
 
         private void AddBlock(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
         {
+            if (index <= _floated || (block is ImageBlock { Floats: true, Position: null } image && FloatsAway(image, blocks, index)))
+            {
+                return;
+            }
+
+            if (block is TextBlock { IndentAfterFloat: > 0 } continued && _floated == index - 1)
+            {
+                block = continued with { FirstLineIndent = continued.IndentAfterFloat };
+            }
+
             Begin(new Origin(KindOf(block), block.Line > 0 ? block.Line : null, block is ImageBlock imageBlock ? imageBlock.DataPaths : [], null));
             _node = StructureOf(block);
             _openLink = null;
@@ -651,23 +667,28 @@ internal static class LayoutEngine
                     break;
                 case TextBlock { KeepTogether: true } heading:
                     AddFlowText(heading, RoomToStart(blocks, index));
-                    break;
-                case TextBlock text:
-                    AddFlowText(text, text.KeepWithNext ? RoomToStart(blocks, index + 1) : null);
-                    break;
-                case TableBlock table:
-                    AddTable(table);
-                    break;
-                case ImageBlock { Position: { } position } image:
-                    if (position.Pages != PageRepeat.Following)
+                    if (heading.Bands is { } own)
                     {
-                        AddPositionedImage(image, position);
+                        LeaveOutBands(own);
                     }
 
-                    RepeatOnLaterPages(image, position);
                     break;
-                case ImageBlock image:
-                    AddFlowImage(image, image.KeepWithCaption && blocks[index + 1] is TextBlock caption ? CaptionHeight(caption) : null, image.KeepWithNext ? RoomToStart(blocks, index) : null);
+                case TextBlock text:
+                    AddFlowText(text, RoomAfter(blocks, index));
+                    break;
+                case TableBlock table:
+                    AddTable(table, RoomAfter(blocks, index));
+                    break;
+                case ImageBlock { Position: { } position } positioned:
+                    if (position.Pages != PageRepeat.Following)
+                    {
+                        AddPositionedImage(positioned, position);
+                    }
+
+                    RepeatOnLaterPages(positioned, position);
+                    break;
+                case ImageBlock flow:
+                    AddFlowImage(flow, flow.KeepWithCaption && blocks[index + 1] is TextBlock caption ? CaptionHeight(caption) : null, flow.KeepWithNext ? RoomToStart(blocks, index) : null);
                     break;
                 case DividerBlock divider:
                     AddDivider(divider, RoomToStart(blocks, index));
@@ -680,22 +701,18 @@ internal static class LayoutEngine
                     _spacersEnd = onlySpacers ? _cursor : _spacersEnd;
                     break;
                 case PageBreakBlock pageBreak:
+                    FinishFloats();
                     NewPage(PageBreakCause.Explicit);
                     TurnTo(pageBreak.Side);
                     break;
                 case PageBandsBlock bands:
-                    _pageBands[^1] = _pageBands[^1] with
-                    {
-                        Header = _pageBands[^1].Header && bands.Header,
-                        Footer = _pageBands[^1].Footer && bands.Footer,
-                        PageNumber = _pageBands[^1].PageNumber && bands.PageNumber,
-                    };
+                    LeaveOutBands(bands);
                     break;
                 case EmptyItemBlock empty:
                     AddEmptyItem(empty);
                     break;
                 case CodeBlock code:
-                    AddCode(code);
+                    AddCode(code, RoomAfter(blocks, index));
                     break;
                 case TocBlock toc:
                     AddToc(toc);
@@ -715,6 +732,7 @@ internal static class LayoutEngine
         // that page are the heading's: their height stays above it.
         private void StartPage(string side)
         {
+            FinishFloats();
             var spacers = 0.0;
             if (HasOnlySpacers)
             {
@@ -727,6 +745,113 @@ internal static class LayoutEngine
 
             TurnTo(side);
             _cursor = _contentTop + spacers;
+        }
+
+        // The bands a :::page directive or a heading leaves out on the current page.
+        private void LeaveOutBands(PageBandsBlock bands) => _pageBands[^1] = _pageBands[^1] with
+        {
+            Header = _pageBands[^1].Header && bands.Header,
+            Footer = _pageBands[^1].Footer && bands.Footer,
+            PageNumber = _pageBands[^1].PageNumber && bands.PageNumber,
+        };
+
+        /// <summary>A floating image and its caption, on their way to the top of a page, with their structure elements.</summary>
+        private sealed record FloatingImage(ImageBlock Image, StructureNode? ImageNode, TextBlock? Caption, StructureNode? CaptionNode);
+
+        // Whether a floating image doesn't fit below the cursor (or follows one that didn't): it goes to the top of the
+        // next page, and the blocks after it go on here. One that fits, or starts a page, stays where it is.
+        private bool FloatsAway(ImageBlock image, IReadOnlyList<LayoutBlock> blocks, int index)
+        {
+            var caption = image.KeepWithCaption ? blocks[index + 1] as TextBlock : null;
+            CloseQuoteRules(image);
+            _boxPadding = 0;
+            _frameLeft = _left;
+            _frameWidth = _width;
+            var (height, lines) = FloatHeight(image, caption);
+            var notes = NotesHeight(lines);
+            if (!FitsOnAPage(height, notes) || (_floats.Count == 0 && (PageIsEmpty || Fits(SpaceBeforeOf(image) + height, notes))))
+            {
+                return false;
+            }
+
+            // Their elements now, so a tagged PDF reads them where the template has them.
+            _floats.Enqueue(new FloatingImage(image, StructureOf(image), caption, caption is null ? null : StructureOf(caption)));
+            _floated = caption is null ? index : index + 1;
+
+            // The space below the figure isn't needed between the blocks that are now next to each other.
+            while (_floated + 1 < blocks.Count && blocks[_floated + 1] is SpacerBlock)
+            {
+                _floated++;
+            }
+
+            return true;
+        }
+
+        private (double Height, IReadOnlyList<TextLine> Lines) FloatHeight(ImageBlock image, TextBlock? caption)
+        {
+            var height = ResolveFlowImageSize(image, _width).Height;
+            return caption is null ? (height, []) : CaptionHeight(caption) is var below ? (height + below.Height, below.Lines) : default;
+        }
+
+        // The waiting floating images that fit at the top of the page that just started. The block being added goes on
+        // below them, so what it had set comes back afterwards.
+        private void PlaceFloats()
+        {
+            if (_floats.Count == 0 || _placingFloats)
+            {
+                return;
+            }
+
+            _placingFloats = true;
+            var (origin, node, frameLeft, frameWidth, boxPadding, line) = (_origin, _node, _frameLeft, _frameWidth, _boxPadding, _measuredLine);
+            (_frameLeft, _frameWidth, _boxPadding) = (_left, _width, 0);
+            var top = _cursor;
+            _contentTop = _top;
+            _cursor = _top;
+            var placed = false;
+            while (_floats.TryPeek(out var next))
+            {
+                var (height, lines) = FloatHeight(next.Image, next.Caption);
+                if (!PageIsEmpty && !Fits(height, NotesHeight(lines)))
+                {
+                    break;
+                }
+
+                _floats.Dequeue();
+                placed = true;
+                BeginBlock(next.Image, next.ImageNode);
+                AddFlowImage(next.Image, null, null);
+                if (next.Caption is { } caption)
+                {
+                    BeginBlock(caption, next.CaptionNode);
+                    _cursor += caption.SpaceBefore;
+                    AddFlowText(caption, null);
+                }
+            }
+
+            Begin(origin);
+            (_node, _frameLeft, _frameWidth, _boxPadding, _measuredLine) = (node, frameLeft, frameWidth, boxPadding, line);
+            _openLink = null;
+            _contentTop = _top + (placed ? 0 : boxPadding);
+            _cursor = placed ? _cursor + boxPadding : top;
+            _placingFloats = false;
+        }
+
+        // Before a page break in the template, and at the end: the waiting floating images on pages of their own.
+        private void FinishFloats()
+        {
+            while (_floats.Count != 0)
+            {
+                NewPage(PageBreakCause.Content);
+            }
+        }
+
+        private void BeginBlock(LayoutBlock block, StructureNode? node)
+        {
+            Begin(new Origin(KindOf(block), block.Line > 0 ? block.Line : null, block is ImageBlock image ? image.DataPaths : [], null));
+            _node = node;
+            _openLink = null;
+            _measuredLine = block.Line;
         }
 
         // From an empty page to one on the given side (right: odd): the page in between stays blank, without bands.
@@ -787,6 +912,8 @@ internal static class LayoutEngine
 
         public LaidOutDocument Finish()
         {
+            _boxPadding = 0;
+            FinishFloats();
             while (_carriedNotes.Count != 0)
             {
                 NewPage(PageBreakCause.Content);
@@ -916,6 +1043,10 @@ internal static class LayoutEngine
             {
                 Cause = cause
             });
+            if (cause != PageBreakCause.Explicit)
+            {
+                PlaceFloats();
+            }
         }
 
         // The page items go to: the current page, or the page whose bands are placed.
@@ -1078,6 +1209,7 @@ internal static class LayoutEngine
         {
             TextBlock { KeepTogether: true } => LayoutBlockKind.Heading,
             TextBlock { PageNote: true } => LayoutBlockKind.Footnote,
+            TextBlock { Caption: true } => LayoutBlockKind.Caption,
             TextBlock { Containers: [.., { Kind: DocumentContainerKind.ListItem }] } => LayoutBlockKind.ListItem,
             TextBlock { Containers: [.., { Kind: DocumentContainerKind.Quote }] } => LayoutBlockKind.Quote,
             TextBlock => LayoutBlockKind.Paragraph,
@@ -1250,7 +1382,7 @@ internal static class LayoutEngine
         /// A code block: its source lines (tabs expanded) broken at the character that no longer fits, never justified.
         /// Each page's part gets the background, drawn before its text, and splits between lines.
         /// </summary>
-        private void AddCode(CodeBlock block)
+        private void AddCode(CodeBlock block, Room? following)
         {
             var face = CodeFace(block);
             var font = _resources.GetFont(face);
@@ -1270,6 +1402,25 @@ internal static class LayoutEngine
                 EnsureRoom((2 * CodePadding) + lineHeight);
 
                 var count = Math.Clamp((int)Math.Floor((BlockBottom - _cursor - (2 * CodePadding) + Tolerance) / lineHeight), 1, lines.Count - next);
+                if (next + count == lines.Count && following is { } room && !Fits((2 * CodePadding) + (count * lineHeight) + block.SpaceAfter + room.Height, NotesHeight(room.Lines)))
+                {
+                    // The next block doesn't start on this page: the last lines go along, if that helps.
+                    var moved = lines.Count <= WholeLines ? lines.Count : Math.Min(count, LinesPerPage);
+                    if (count >= moved && FitsOnAPage((2 * CodePadding) + (moved * lineHeight) + block.SpaceAfter + room.Height, NotesHeight(room.Lines)))
+                    {
+                        if (count > moved)
+                        {
+                            count -= moved;
+                        }
+                        else if (!PageIsEmpty)
+                        {
+                            NewPage(PageBreakCause.KeepWithNext);
+                            following = null;
+                            continue;
+                        }
+                    }
+                }
+
                 var height = (2 * CodePadding) + (count * lineHeight);
                 Extend(_frameLeft, _cursor, _frameWidth, height);
                 Placed(block, _cursor, _cursor + height, _cursor + CodePadding + ascent);
@@ -1401,6 +1552,25 @@ internal static class LayoutEngine
             {
                 var block = blocks[i];
                 _measuredLine = block.Line;
+
+                // More than a page: no page has room for all of it.
+                if (total > ContentHeight)
+                {
+                    return new(total, kept);
+                }
+
+                // A floating image makes room for the block after it.
+                if (block is ImageBlock { Floats: true } floating)
+                {
+                    i += floating.KeepWithCaption ? 1 : 0;
+                    while (i + 1 < blocks.Count && blocks[i + 1] is SpacerBlock)
+                    {
+                        i++;
+                    }
+
+                    continue;
+                }
+
                 if (block is TextBlock { Position: not null } or ImageBlock { Position: not null } or PageBandsBlock)
                 {
                     continue;
@@ -1414,7 +1584,15 @@ internal static class LayoutEngine
                 total += i > index ? SpaceBeforeOf(block) : 0;
                 if (GroupEnd(blocks, i) is var end && end > i && GroupHeight(blocks, i, end, kept) is var group && total + group <= ContentHeight + Tolerance)
                 {
-                    return Kept(blocks[end - 1], group);
+                    if (!StaysWithNext(blocks, end - 1))
+                    {
+                        return Kept(blocks[end - 1], group);
+                    }
+
+                    after = SpaceAfterOf(blocks[end - 1]);
+                    total += group + after;
+                    i = end - 1;
+                    continue;
                 }
 
                 var width = FrameOf(block).Width;
@@ -1444,6 +1622,10 @@ internal static class LayoutEngine
                             total += height + after;
                             continue;
                         }
+                    case TableBlock { KeepWithNext: true, Rows.Count: <= 1 } or CodeBlock { KeepWithNext: true } when WholeBlock(block, width, kept) is { } whole:
+                        after = SpaceAfterOf(block);
+                        total += whole + after;
+                        continue;
                     case TableBlock table:
                         return Kept(block, MeasureTableStart(table, width, kept));
                     case ImageBlock image:
@@ -1485,6 +1667,29 @@ internal static class LayoutEngine
             return End();
         }
 
+        // The height of a table or code block too short to split; null for a longer one.
+        private double? WholeBlock(LayoutBlock block, double width, List<TextLine> kept) =>
+            block is CodeBlock code && CodeLines(code, width).Count > WholeLines ? null : HeightOf(block, width, kept);
+
+        /// <summary>
+        /// The room the block after <paramref name="index"/> needs to start, with the space before it, when the block at
+        /// <paramref name="index"/> stays with it; else null.
+        /// </summary>
+        private Room? RoomAfter(IReadOnlyList<LayoutBlock> blocks, int index)
+        {
+            if (!blocks[index].KeepWithNext || index + 1 >= blocks.Count || RoomToStart(blocks, index + 1) is not { } room)
+            {
+                return null;
+            }
+
+            _measuredLine = blocks[index].Line;
+            return room with { Height = SpaceBeforeOf(blocks[index + 1]) + room.Height };
+        }
+
+        // A caption stays with the next block when its image does.
+        private static bool StaysWithNext(IReadOnlyList<LayoutBlock> blocks, int index) =>
+            blocks[index].KeepWithNext || (index > 0 && blocks[index - 1] is ImageBlock { KeepWithCaption: true, KeepWithNext: true });
+
         /// <summary>Room blocks need below the cursor: a height, and the lines in it, whose notes need room too.</summary>
         private readonly record struct Room(double Height, IReadOnlyList<TextLine> Lines);
 
@@ -1498,11 +1703,23 @@ internal static class LayoutEngine
         // item with keepTogether that starts there, or the block itself; index when there are none.
         private static int GroupEnd(IReadOnlyList<LayoutBlock> blocks, int index)
         {
+            // A :::group and a quote or item may start together: the one that reaches furthest.
+            var whole = index;
+            var before = index > 0 ? blocks[index - 1].Groups : [];
+            if (blocks[index].Groups.FirstOrDefault(group => !before.Contains(group)) is { } directive)
+            {
+                whole = index + 1;
+                while (whole < blocks.Count && blocks[whole].Groups.Contains(directive))
+                {
+                    whole++;
+                }
+            }
+
             var path = blocks[index].Containers;
             var previous = index > 0 ? blocks[index - 1].Containers : [];
             if (path.FirstOrDefault(container => container.KeepWhole && !previous.Contains(container)) is not { } group)
             {
-                return blocks[index].KeepWhole ? index + 1 : index;
+                return Math.Max(whole, blocks[index].KeepWhole ? index + 1 : index);
             }
 
             var end = index + 1;
@@ -1511,7 +1728,7 @@ internal static class LayoutEngine
                 end++;
             }
 
-            return end;
+            return Math.Max(whole, end);
         }
 
         // The height of blocks index to end, without the space before the first and after the last. Adds their lines to kept.
@@ -1538,6 +1755,17 @@ internal static class LayoutEngine
 
             var lines = new List<TextLine>();
             var height = GroupHeight(blocks, index, end, lines);
+            if (StaysWithNext(blocks, end - 1) && end < blocks.Count && RoomToStart(blocks, end) is { } next)
+            {
+                // With the start of the block after the group, when a page has room for both.
+                var together = height + SpaceAfterOf(blocks[end - 1]) + SpaceBeforeOf(blocks[end]) + next.Height;
+                if (FitsOnAPage(together, NotesHeight(lines.Concat(next.Lines))))
+                {
+                    height = together;
+                    lines.AddRange(next.Lines);
+                }
+            }
+
             _measuredLine = blocks[index].Line;
             if (FitsOnAPage(height, NotesHeight(lines)) && !Fits(SpaceBeforeOf(blocks[index]) + height, NotesHeight(lines)))
             {
@@ -2109,7 +2337,7 @@ internal static class LayoutEngine
             _cursor += DividerThickness + DividerSpaceAfter;
         }
 
-        private void AddTable(TableBlock table)
+        private void AddTable(TableBlock table, Room? next)
         {
             var widths = ResolveColumnWidths(table.Columns, _frameWidth);
 
@@ -2149,7 +2377,15 @@ internal static class LayoutEngine
 
             // The header row starts every page part of the table and must be followed by at least one row.
             var firstRowHeight = rows.Count != 0 ? rows[0].Height : 0;
-            EnsureRoom(headerHeight + firstRowHeight, NotesHeight((header?.Lines ?? []).Concat(rows.Take(1).SelectMany(row => row.Lines))));
+            var startLines = (header?.Lines ?? []).Concat(rows.Take(1).SelectMany(row => row.Lines)).ToArray();
+            var startHeight = headerHeight + firstRowHeight;
+            if (rows.Count <= 1 && next is { } start && FitsOnAPage(startHeight + TableSpaceAfter + start.Height, NotesHeight(startLines.Concat(start.Lines))))
+            {
+                startHeight += TableSpaceAfter + start.Height;
+                startLines = [.. startLines, .. start.Lines];
+            }
+
+            EnsureRoom(startHeight, NotesHeight(startLines));
             var partOnEmptyPage = PageIsEmpty;
 
             // The report lists the table's part on each page, then its rows. In the structure the header row is the
@@ -2173,7 +2409,13 @@ internal static class LayoutEngine
             {
                 // A row moves with the notes it refers to; alone on its page it stays, and its notes may be split.
                 var notes = NotesHeight(rows[rowIndex].Lines);
-                if (!(partOnEmptyPage && rowsOnPage == 0) && !Fits(rows[rowIndex].Height, notes))
+
+                // The last row moves along with the start of the block after a table that stays with it.
+                var movesAlong = rowIndex > 0 && rowIndex == rows.Count - 1 && next is { } following &&
+                    NotesHeight(rows[rowIndex].Lines.Concat(following.Lines)) is var allNotes &&
+                    rows[rowIndex].Height + TableSpaceAfter + following.Height is var together &&
+                    !Fits(together, allNotes) && FitsOnAPage(headerHeight + together, allNotes);
+                if (!(partOnEmptyPage && rowsOnPage == 0) && (movesAlong || !Fits(rows[rowIndex].Height, notes)))
                 {
                     Begin(tableOrigin);
                     NewPage(PageBreakCause.Content);

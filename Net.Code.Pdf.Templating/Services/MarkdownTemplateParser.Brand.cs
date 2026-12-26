@@ -43,8 +43,10 @@ internal static partial class MarkdownTemplateParser
         IAssetProvider? assets)
     {
         var templateValues = LookEntries(template);
+        CheckSideMargins(template.Page, template.Lines, templateName);
         if (template.Brand is not { } brandPath)
         {
+            CheckMirroredMargins(template.Page, template.Lines, templateName);
             return new BrandedLook(
                 template,
                 null,
@@ -102,6 +104,8 @@ internal static partial class MarkdownTemplateParser
             Lines = lines,
         };
 
+        CheckSideMargins(merged.Page, merged.Lines, templateName);
+        CheckMirroredMargins(merged.Page, merged.Lines, templateName);
         return new BrandedLook(merged, new TemplateBrand(brandPath, brandLine, brand.Locked, brandKeyLines), values, warnings);
     }
 
@@ -319,6 +323,26 @@ internal static partial class MarkdownTemplateParser
         return string.Join('/', segments);
     }
 
+    // With facing pages the margins at the sides are inner and outer: left and right would be wrong on every other page.
+    private static void CheckSideMargins(DocumentPageSpec? page, IReadOnlyDictionary<string, int> lines, string? templateName)
+    {
+        if (page is { FacingPages: true, SidesKey: { } key })
+        {
+            throw CreateParseException(templateName, lines.GetValueOrDefault($"page.{key}", 1), KnownNames.SideMarginMessage(key));
+        }
+    }
+
+    private static void CheckMirroredMargins(DocumentPageSpec? page, IReadOnlyDictionary<string, int> lines, string? templateName)
+    {
+        if (page is { FacingPages: not true, MirroredKey: { } key })
+        {
+            throw CreateParseException(
+                templateName,
+                lines.GetValueOrDefault($"page.{key}", 1),
+                $"page.{key} is for facing pages: set page.facingPages: true, or write page.{(key == "marginInner" ? "marginLeft" : "marginRight")}.");
+        }
+    }
+
     private static DocumentPageSpec? MergePage(DocumentPageSpec? brand, DocumentPageSpec? template) =>
         brand is null ? template : template is null ? brand : new DocumentPageSpec
         {
@@ -331,6 +355,8 @@ internal static partial class MarkdownTemplateParser
             MarginRightCm = template.MarginRightCm ?? brand.MarginRightCm,
             FacingPages = template.FacingPages ?? brand.FacingPages,
             Footnotes = template.Footnotes ?? brand.Footnotes,
+            SidesKey = template.SidesKey ?? brand.SidesKey,
+            MirroredKey = template.MirroredKey ?? brand.MirroredKey,
         };
 
     // Element by element, property by property: the template's over the brand's.
@@ -412,10 +438,10 @@ internal static partial class MarkdownTemplateParser
         Add("page.height", Format(page?.HeightCm));
         Add("page.marginTop", Format(page?.MarginTopCm), "page.margins");
         Add("page.marginBottom", Format(page?.MarginBottomCm), "page.margins");
-        Add("page.marginLeft", Format(page?.MarginLeftCm), "page.margins");
-        Add("page.marginRight", Format(page?.MarginRightCm), "page.margins");
+        Add("page.marginLeft", Format(page?.MarginLeftCm), "page.margins", "page.marginInner");
+        Add("page.marginRight", Format(page?.MarginRightCm), "page.margins", "page.marginOuter");
         Add("page.facingPages", page?.FacingPages is { } facing ? (facing ? "true" : "false") : null);
-        Add("page.footnotes", page?.Footnotes is { } footnotes ? (footnotes ? "true" : "false") : null);
+        Add("page.footnotes", page?.Footnotes is { } footnotes ? (footnotes ? "page" : "end") : null);
         var theme = frontMatter.Theme;
         Add("theme.fontName", theme?.FontName);
         Add("theme.codeFontName", theme?.CodeFontName);

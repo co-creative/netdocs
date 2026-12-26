@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Two more names change, the last before 1.0.** `netpdf template fix` rewrites both; change a brand file by hand.
+
+- With `page.facingPages` the margins at the sides are `page.marginInner` and `page.marginOuter`. `marginLeft`, `marginRight` and
+  a list in `page.margins` fail there: they meant inner and outer, which was easy to get wrong.
+- `page.footnotes` is `page` or `end`, where the notes print, instead of `true` or `false`.
+- A caption is a `caption` in the layout report, no longer a `paragraph`.
+
+New:
+
+- `:::group` keeps any blocks together on one page, or lets one quote split when its style says `keepTogether`.
+- `keepTogether` and `keepWithNext` both work on `:::paragraph`, `:::table` and `:::group` and in the styles of paragraphs, quotes,
+  lists and code.
+- `:::image float=true`: a figure that doesn't fit goes to the next page and the text fills this one.
+- `:::heading` for one heading that differs from its style, such as a chapter that starts no page.
+- `header: false`, `footer: false` and `pageNumber: false` in a heading's style leave the bands out on its pages.
+- A block that stays with the next counts the space before that block, such as a boxed quote's padding.
+
+Fixed:
+
 - A heading with `pageBreakBefore` starts no second page after a `:::pageBreak` and a `:::spacer`: it left an empty page. The
   spacer's height stays above the heading.
 

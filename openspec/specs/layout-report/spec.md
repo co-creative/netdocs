@@ -90,3 +90,10 @@ default, `--record` counting from 1) to stdout and write no file. Both return ex
 #### Scenario: Record outside the data
 - **WHEN** `--record 0`, or a number above the number of records, is given
 - **THEN** it returns 1 and names the number of records, counted from 1
+
+### Requirement: Caption kind
+An image's caption SHALL be a block of kind `caption` in the layout report.
+
+#### Scenario: Captioned image
+- **WHEN** a template has a `:::image` with a body
+- **THEN** the report lists an `image` and a `caption`

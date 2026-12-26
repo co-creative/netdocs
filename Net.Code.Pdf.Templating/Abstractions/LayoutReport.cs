@@ -249,7 +249,10 @@ public enum LayoutBlockKind
     TableOfContents,
 
     /// <summary>A note at the bottom of a page (<c>page.footnotes</c>), or its part on that page; its number is one of its runs.</summary>
-    Footnote
+    Footnote,
+
+    /// <summary>An image's caption.</summary>
+    Caption
 }
 
 /// <summary>Something layout did that a reader may want to check.</summary>
