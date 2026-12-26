@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.15
+
+Released 2026-12-26.
 
 **Two more names change, the last before 1.0.** `netpdf template fix` rewrites both; change a brand file by hand.
 
