@@ -320,7 +320,8 @@ Boxed quotes (`quote` only): without these, a quote is indented with a rule alon
 A quote split over pages gets its box, with its padding, on each page. A quote inside a quote gets its own box, over the outer one.
 
 Images (`image` only): `spaceBefore` (default 0) and `spaceAfter` (default 0.2) are the space around the figure in cm. A figure
-with a caption has its `spaceAfter` below the caption, over the caption's own.
+with a caption has its `spaceAfter` below the caption, over the caption's own. The style also applies to images in
+[columns](#columns): give a small picture there `spaceBefore=0 spaceAfter=0` when it needs no space.
 
 Dividers (`divider` only):
 
