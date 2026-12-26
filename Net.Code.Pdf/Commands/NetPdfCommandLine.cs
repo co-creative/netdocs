@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Net.Code.Pdf.Commands;
 
@@ -47,6 +48,7 @@ internal static class NetPdfCommandLine
     public static async Task<int> RunProcessAsync(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
+        UseUtf8WhenRedirected();
 
         using var cancellation = new CancellationTokenSource();
         var requests = 0;
@@ -67,6 +69,29 @@ internal static class NetPdfCommandLine
             new InvocationConfiguration { ProcessTerminationTimeout = null },
             input: null,
             cancellation.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads and writes UTF-8 where a stream is a file or a pipe: .NET would use the console's code page there, which
+    /// on Windows loses every character it doesn't have. A stream that is the console itself stays as it is.
+    /// </summary>
+    private static void UseUtf8WhenRedirected()
+    {
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        if (Console.IsOutputRedirected)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
+        }
+
+        if (Console.IsErrorRedirected)
+        {
+            Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
+        }
+
+        if (Console.IsInputRedirected)
+        {
+            Console.SetIn(new StreamReader(Console.OpenStandardInput(), utf8));
+        }
     }
 
     /// <summary>

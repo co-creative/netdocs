@@ -263,6 +263,48 @@ public sealed class BookTypesettingTests
         await Assert.That(boxes[1].X).IsGreaterThan(boxes[0].X);
     }
 
+    [Test]
+    [Arguments("> Boxed.")]
+    [Arguments("Before.\n\n:::pageBreak\n:::\n\n> Boxed.")]
+    public async Task BoxedQuoteAtTheTopOfAPage_KeepsItsPadding(string body)
+    {
+        var document = Layout(body, "styles:\n  quote: { background: \"#EEEEEE\", border: none, padding: 0.3 }\npage:\n  marginsCm: [2, 2, 2, 2]");
+
+        var page = document.Pages[^1];
+        var box = await Assert.That(page.Items.OfType<RectangleItem>()).HasSingleItem();
+        var text = page.Items.OfType<TextRun>().Single(run => run.Text == "Boxed.");
+        await Assert.That(Math.Round(box.Top, 4)).IsEqualTo(Math.Round(2 * Cm, 4));
+        await Assert.That(Math.Round(text.LineTop - box.Top, 4)).IsEqualTo(Math.Round(0.3 * Cm, 4));
+        await Assert.That(Math.Round(box.Top + box.Height - text.LineTop - text.LineHeight, 4)).IsEqualTo(Math.Round(0.3 * Cm, 4));
+    }
+
+    [Test]
+    public async Task BoxedQuoteOverTwoPages_HasItsPaddingInEveryPart()
+    {
+        var quote = string.Join("\n>\n", Enumerable.Repeat("> " + LongText, 20));
+        var document = Layout(quote, "theme:\n  fontSize: 10\nstyles:\n  quote: { background: \"#EEEEEE\", padding: 0.4 }\npage:\n  marginsCm: [2, 12, 2, 2]");
+
+        await Assert.That(document.Pages.Count).IsGreaterThan(1);
+        foreach (var page in document.Pages)
+        {
+            var box = page.Items.OfType<RectangleItem>().Single();
+            var runs = Runs(page, 10);
+            await Assert.That(runs.Min(run => run.LineTop) - box.Top).IsEqualTo(0.4 * Cm).Within(1e-6);
+            await Assert.That(box.Top + box.Height - runs.Max(run => run.LineTop + run.LineHeight)).IsEqualTo(0.4 * Cm).Within(1e-6);
+            await Assert.That(box.Top + box.Height).IsLessThanOrEqualTo(document.PageHeight - (2 * Cm) + 1e-6);
+        }
+    }
+
+    [Test]
+    public async Task NestedBoxedQuotes_AtTheSamePlace_KeepThePaddingOfBoth()
+    {
+        var document = Layout("> > Inner.", "styles:\n  quote: { background: \"#EEEEEE\", border: none, padding: 0.2 }");
+
+        var boxes = document.Pages[0].Items.OfType<RectangleItem>().OrderBy(box => box.X).ToArray();
+        await Assert.That(boxes[1].Top - boxes[0].Top).IsEqualTo(0.2 * Cm).Within(1e-6);
+        await Assert.That(boxes[0].Height - boxes[1].Height).IsEqualTo(0.4 * Cm).Within(1e-6);
+    }
+
     private sealed class FixedResources : ILayoutResources
     {
         public IFontMetrics GetFont(FontStyle style) => new FixedFont();

@@ -241,8 +241,10 @@ internal static partial class MarkdownBodyCompiler
                         AddDecorativeImage(line, "![", path, $"Write a description in the brackets ('![a description]({path})')", context);
                     }
 
-                    var caption = context.Placeholders.Restore(image.Title)?.Trim() ?? string.Empty;
-                    return new MarkdownImageNode(context.Line(line), path, alt, caption);
+                    return new MarkdownImageNode(context.Line(line), path, alt)
+                    {
+                        Caption = image.Caption is { } caption ? CompileInlines(caption, context) : []
+                    };
                 }
 
                 return new MarkdownParagraphNode(context.Line(line), CompileInlines(block, context));

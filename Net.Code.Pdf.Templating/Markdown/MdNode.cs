@@ -119,6 +119,9 @@ internal sealed class MdNode(MdKind kind, int startLine)
 
     public string? Title { get; set; }
 
+    /// <summary>An image's title as inline Markdown (a paragraph), or null without one: templates print it as a caption.</summary>
+    public MdNode? Caption { get; set; }
+
     /// <summary>A table's column alignments; a cell's alignment.</summary>
     public MdAlignment[]? Alignments { get; set; }
 

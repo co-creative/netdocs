@@ -18,7 +18,7 @@ internal sealed partial class MdBlockParser
         "A ':::table' holds one pipe table: a header row, a delimiter row such as '|---|---|', then the rows.";
 
     private readonly MdNode _document = new(MdKind.Document, 1);
-    private readonly Dictionary<string, (string Destination, string Title)> _references;
+    private readonly Dictionary<string, (string Destination, string Title, string RawTitle)> _references;
     private MdNode _tip;
     private MdNode _oldTip;
     private MdNode _lastMatchedContainer;
@@ -34,7 +34,7 @@ internal sealed partial class MdBlockParser
     private bool _partiallyConsumedTab;
     private bool _allClosed;
 
-    private MdBlockParser(Dictionary<string, (string Destination, string Title)>? references = null)
+    private MdBlockParser(Dictionary<string, (string Destination, string Title, string RawTitle)>? references = null)
     {
         _references = references ?? new(StringComparer.Ordinal);
         _tip = _document;

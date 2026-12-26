@@ -316,6 +316,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     private static bool HasCode(IReadOnlyList<MarkdownTemplateNode> nodes) => nodes.Any(node => node switch
     {
         MarkdownParagraphNode paragraph => paragraph.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
+        MarkdownImageNode image => image.Caption.Any(IsCode),
         MarkdownHeadingNode heading => heading.Spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownDirectiveNode { Spans: { } spans } => spans.Any(span => span.Style.HasFlag(TemplateSpanStyle.Code)),
         MarkdownDirectiveNode { Table: { } table } => HasCode([table]),
@@ -358,7 +359,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownImageNode imageNode:
                     ValidatePlaceholders(imageNode.Path, imageNode.LineNumber);
                     ValidatePlaceholders(imageNode.Alt, imageNode.LineNumber);
-                    ValidatePlaceholders(imageNode.Caption, imageNode.LineNumber);
+                    ValidateSpanPlaceholders(imageNode.Caption);
                     break;
                 case MarkdownThematicBreakNode:
                     break;
@@ -748,14 +749,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     blockLines.Add(imageNode.LineNumber);
 
                     // The title prints as the image's caption, a paragraph in the caption style kept with the image.
-                    if (imageNode.Caption.Length != 0)
+                    var caption = BindSpans(imageNode.Caption, context);
+                    if (!string.IsNullOrWhiteSpace(PlainText(caption)))
                     {
-                        var caption = Interpolate(imageNode.Caption, context, imageNode.LineNumber);
                         blocks.Add(new DocumentBlockSpec
                         {
                             Type = DocumentBlockTypes.Paragraph,
-                            Text = caption,
-                            Spans = [new DocumentSpanSpec { Text = caption }],
+                            Text = PlainText(caption),
+                            Spans = caption,
                             Caption = true,
                             Containers = containers
                         });

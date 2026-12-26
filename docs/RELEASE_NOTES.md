@@ -1,5 +1,15 @@
 # Release Notes
 
+## Unreleased
+
+- `netpdf` reads and writes UTF-8 when its input or output is a file or a pipe. On Windows
+  `netpdf template layout ... > report.json` lost characters such as `€` and `•`, and `--data -` could misread them.
+- A quote with a background, border or padding keeps its padding at the top of a page and in every part when it breaks
+  over pages.
+- Two footnote references in a row print as `1,2` instead of `12`.
+- An image's title is inline Markdown, so its caption can have emphasis, links, code and footnote references. Before,
+  they printed as written and the note was missing. To print a `*` or `_` as such, escape it.
+
 ## 0.1.0-preview.11
 
 Released 2026-12-25.

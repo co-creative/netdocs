@@ -151,8 +151,12 @@ internal sealed record MarkdownThematicBreakNode(int LineNumber) : MarkdownTempl
 /// destination with its placeholders, bound like a <c>:::image</c> path; <c>Alt</c> the alternative text with its
 /// placeholders (empty: a decorative image).
 /// </summary>
-/// <summary>An image alone in its paragraph; <paramref name="Caption"/> is its title (<c>![alt](path "title")</c>), or empty.</summary>
-internal sealed record MarkdownImageNode(int LineNumber, string Path, string Alt = "", string Caption = "") : MarkdownTemplateNode(LineNumber);
+/// <summary>An image alone in its paragraph.</summary>
+internal sealed record MarkdownImageNode(int LineNumber, string Path, string Alt = "") : MarkdownTemplateNode(LineNumber)
+{
+    /// <summary>The image's title (<c>![alt](path "title")</c>) as inline Markdown, or empty.</summary>
+    public IReadOnlyList<TemplateSpan> Caption { get; init; } = [];
+}
 
 /// <summary>A block quote and the blocks inside it.</summary>
 internal sealed record MarkdownQuoteNode(int LineNumber, IReadOnlyList<MarkdownTemplateNode> Children)

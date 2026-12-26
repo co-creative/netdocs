@@ -267,6 +267,11 @@ internal static class LayoutEngine
         private readonly string _pageNumberText;
         private double _cursor;
 
+        // The padding of the boxed quotes around the block being added, kept free at the top and the bottom of every
+        // page part, and where the current page's content starts (below that padding).
+        private double _boxPadding;
+        private double _contentTop;
+
         // The flow block being added: its left edge and width inside its lists and quotes.
         private double _frameLeft;
         private double _frameWidth;
@@ -392,19 +397,22 @@ internal static class LayoutEngine
 
         private List<LaidOutItem> Items => _pages[^1];
 
-        private double ContentHeight => _bottom - _top;
+        private double ContentHeight => _bottom - _top - (2 * _boxPadding);
 
-        private bool AtPageTop => _cursor <= _top + Tolerance;
+        private bool AtPageTop => _cursor <= _contentTop + Tolerance;
 
         // The bottom of the flow content on the current page: above its notes.
         private double Bottom => _bottom - _notesHeights[^1];
+
+        // The bottom of the block being added: above the padding of its boxed quotes as well.
+        private double BlockBottom => Bottom - _boxPadding;
 
         // Nothing on the page yet, not even the rest of a note: moving to the next page gives no more room.
         private bool PageIsEmpty => AtPageTop && _pageNotes[^1].Count == 0;
 
         /// <summary>Whether content fits below the cursor with its new notes (<see cref="NotesHeight"/>).</summary>
         private bool Fits(double height, double notes = 0) =>
-            _cursor + height + notes + (notes > 0 && _pageNotes[^1].Count == 0 ? NotesOverhead : 0) <= Bottom + Tolerance;
+            _cursor + height + notes + (notes > 0 && _pageNotes[^1].Count == 0 ? NotesOverhead : 0) <= BlockBottom + Tolerance;
 
         // Starts a new page (or more, past pages the rest of a long note fills) when content doesn't fit on this one.
         private void EnsureRoom(double height, double notes = 0)
@@ -473,7 +481,7 @@ internal static class LayoutEngine
             foreach (var note in NewNotes(lines).ToArray())
             {
                 _placedNotes.Add(note.Block.Anchor!);
-                AddNotePart(new NotePart(note, 0, note.Lines.Count), contentBottom);
+                AddNotePart(new NotePart(note, 0, note.Lines.Count), contentBottom + _boxPadding);
             }
         }
 
@@ -489,7 +497,7 @@ internal static class LayoutEngine
             var empty = _pageNotes[^1].Count == 0;
             var overhead = empty ? NotesOverhead : 0;
             var room = (int)Math.Floor((Bottom - contentBottom - overhead + Tolerance) / lineHeight);
-            if (empty && contentBottom <= _top + Tolerance && room < 1)
+            if (empty && contentBottom <= _top + _boxPadding + Tolerance && room < 1)
             {
                 throw new InvalidOperationException(
                     $"blocks[{part.Note.Block.Index}] footnote has lines {lineHeight / Cm:0.##} cm tall; a line does not fit on a " +
@@ -587,6 +595,7 @@ internal static class LayoutEngine
             _openLink = null;
             (_frameLeft, _frameWidth) = FrameOf(block);
             CloseQuoteRules(block);
+            _boxPadding = block.Containers.Sum(container => container.Box?.Padding ?? 0);
             AddSpaceBefore(block);
             switch (block)
             {
@@ -663,16 +672,24 @@ internal static class LayoutEngine
             }
         }
 
-        // Blank-line space: none at the top of a page; when it doesn't fit, the page ends and the block starts the next.
+        // Space before a block: none at the top of a page, where only the padding of its boxed quotes stays; when it
+        // doesn't fit, the page ends and the block starts the next.
         private void AddSpaceBefore(LayoutBlock block)
         {
+            if (AtPageTop)
+            {
+                _contentTop = _top + _boxPadding;
+                _cursor = _contentTop;
+                return;
+            }
+
             var space = SpaceBeforeOf(block);
-            if (space <= 0 || AtPageTop)
+            if (space <= 0)
             {
                 return;
             }
 
-            if (_cursor + space >= Bottom - Tolerance)
+            if (_cursor + space >= BlockBottom - Tolerance)
             {
                 NewPage(PageBreakCause.Content);
                 return;
@@ -701,6 +718,7 @@ internal static class LayoutEngine
                 NewPage(PageBreakCause.Content);
             }
 
+            _boxPadding = 0;
             PlaceTocNumbers();
 
             while (_quoteRules.Count > 0)
@@ -788,7 +806,8 @@ internal static class LayoutEngine
             _pageBands.Add(PageBands.All);
             _pageNotes.Add([]);
             _notesHeights.Add(0);
-            _cursor = _top;
+            _contentTop = _top + _boxPadding;
+            _cursor = _contentTop;
 
             // The rest of the notes that didn't fit on the previous page.
             NotePart[] carried = [.. _carriedNotes];
@@ -1027,6 +1046,9 @@ internal static class LayoutEngine
 
             var left = _left;
             var right = _left + _width;
+
+            // An outer box reaches around the padding of the boxes inside it.
+            var inner = block.Containers.Sum(container => container.Box?.Padding ?? 0);
             for (var level = 0; level < block.Containers.Count; level++)
             {
                 var container = block.Containers[level];
@@ -1048,15 +1070,16 @@ internal static class LayoutEngine
                 }
                 else if (container.Kind == DocumentContainerKind.Quote)
                 {
+                    inner -= container.Box?.Padding ?? 0;
                     var page = _pages.Count - 1;
                     var index = _quoteRules.FindIndex(rule => ReferenceEquals(rule.Container, container));
                     if (index >= 0 && _quoteRules[index].Page == page)
                     {
-                        _quoteRules[index] = _quoteRules[index] with { Bottom = Math.Max(_quoteRules[index].Bottom, bottom) };
+                        _quoteRules[index] = _quoteRules[index] with { Bottom = Math.Max(_quoteRules[index].Bottom, bottom + inner) };
                     }
                     else
                     {
-                        var rule = new QuoteRule(container, page, left + (QuoteRuleWidth / 2), top, bottom)
+                        var rule = new QuoteRule(container, page, left + (QuoteRuleWidth / 2), top - inner, bottom + inner)
                         {
                             Left = left,
                             Right = right,
@@ -1168,7 +1191,7 @@ internal static class LayoutEngine
             {
                 EnsureRoom((2 * CodePadding) + lineHeight);
 
-                var count = Math.Clamp((int)Math.Floor((Bottom - _cursor - (2 * CodePadding) + Tolerance) / lineHeight), 1, lines.Count - next);
+                var count = Math.Clamp((int)Math.Floor((BlockBottom - _cursor - (2 * CodePadding) + Tolerance) / lineHeight), 1, lines.Count - next);
                 var height = (2 * CodePadding) + (count * lineHeight);
                 Extend(_frameLeft, _cursor, _frameWidth, height);
                 Placed(block, _cursor, _cursor + height, _cursor + CodePadding + ascent);

@@ -23,7 +23,7 @@ internal sealed partial class MdInlineParser
     private const string Declaration = "<![A-Za-z]+[^>]*>";
     private const string Cdata = "<!\\[CDATA\\[[\\s\\S]*?\\]\\]>";
 
-    private readonly Dictionary<string, (string Destination, string Title)> _references;
+    private readonly Dictionary<string, (string Destination, string Title, string RawTitle)> _references;
     private readonly List<MdUnresolvedReference>? _unresolved;
 
     // The labels of the defined footnotes (case-insensitive); a [^label] with another label stays text.
@@ -38,7 +38,7 @@ internal sealed partial class MdInlineParser
     private Bracket? _brackets;
 
     private MdInlineParser(
-        Dictionary<string, (string Destination, string Title)> references,
+        Dictionary<string, (string Destination, string Title, string RawTitle)> references,
         List<MdUnresolvedReference>? unresolved = null)
     {
         _references = references;
@@ -52,7 +52,7 @@ internal sealed partial class MdInlineParser
     /// </summary>
     public static void ParseAll(
         MdNode document,
-        Dictionary<string, (string Destination, string Title)> references,
+        Dictionary<string, (string Destination, string Title, string RawTitle)> references,
         List<MdUnresolvedReference>? unresolved = null,
         IReadOnlySet<string>? footnotes = null)
     {
@@ -67,7 +67,7 @@ internal sealed partial class MdInlineParser
     /// Parses a link reference definition at the start of <paramref name="text"/> into <paramref name="references"/>
     /// (the first definition of a label wins); returns the number of characters it used, or 0.
     /// </summary>
-    public static int ParseReference(string text, Dictionary<string, (string Destination, string Title)> references)
+    public static int ParseReference(string text, Dictionary<string, (string Destination, string Title, string RawTitle)> references)
     {
         var parser = new MdInlineParser(references) { _subject = text };
         return parser.ParseReference();
@@ -579,6 +579,7 @@ internal sealed partial class MdInlineParser
 
         string? destination = null;
         string? title = null;
+        string? rawTitle = null;
         var matched = false;
         var saved = _position;
 
@@ -593,7 +594,7 @@ internal sealed partial class MdInlineParser
                 SkipSpacesAndNewline();
                 if (_position > 0 && WhitespaceChar().IsMatch(_subject[_position - 1].ToString()))
                 {
-                    title = ParseLinkTitle();
+                    title = ParseLinkTitle(out rawTitle);
                 }
 
                 SkipSpacesAndNewline();
@@ -609,6 +610,7 @@ internal sealed partial class MdInlineParser
                 _position = saved;
                 destination = null;
                 title = null;
+                rawTitle = null;
             }
         }
 
@@ -636,6 +638,7 @@ internal sealed partial class MdInlineParser
             {
                 destination = reference.Destination;
                 title = reference.Title;
+                rawTitle = reference.RawTitle;
                 matched = true;
             }
             else if (label is not null)
@@ -663,6 +666,14 @@ internal sealed partial class MdInlineParser
             var next = node.Next;
             link.AppendChild(node);
             node = next;
+        }
+
+        // The title of an image prints as its caption, so it is inline Markdown itself.
+        if (opener.Image && !string.IsNullOrWhiteSpace(rawTitle))
+        {
+            link.Caption = new MdNode(MdKind.Paragraph, opener.Node.StartLine);
+            link.Caption.Content.Append(rawTitle);
+            new MdInlineParser(_references, _unresolved) { _footnotes = _footnotes }.Parse(link.Caption);
         }
 
         Append(block, link);
@@ -705,10 +716,11 @@ internal sealed partial class MdInlineParser
 
     private void SkipSpacesAndNewline() => Match(SpacesAndNewline());
 
-    private string? ParseLinkTitle()
+    // The title without its quotes; <paramref name="raw"/> is it as written, its escapes still in.
+    private string? ParseLinkTitle(out string? raw)
     {
-        var title = Match(LinkTitle());
-        return title is null ? null : MdText.Unescape(title[1..^1]);
+        raw = Match(LinkTitle())?[1..^1];
+        return raw is null ? null : MdText.Unescape(raw);
     }
 
     private string? ParseLinkDestination()
@@ -800,9 +812,10 @@ internal sealed partial class MdInlineParser
         var beforeTitle = _position;
         SkipSpacesAndNewline();
         string? title = null;
+        string? rawTitle = null;
         if (_position != beforeTitle)
         {
-            title = ParseLinkTitle();
+            title = ParseLinkTitle(out rawTitle);
         }
 
         if (title is null)
@@ -832,7 +845,7 @@ internal sealed partial class MdInlineParser
             return 0;
         }
 
-        _references.TryAdd(label, (destination, title ?? string.Empty));
+        _references.TryAdd(label, (destination, title ?? string.Empty, title is null ? string.Empty : rawTitle!));
         return _position - start;
     }
 

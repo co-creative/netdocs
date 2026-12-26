@@ -311,7 +311,7 @@ Boxed quotes (`quote` only): without these, a quote is indented with a rule alon
 - `borderColor`: the colour of the rule or frame (`#RRGGBB`); default `theme.accentColor`.
 - `padding`: the space between the box and the text, in cm, on every side; the text keeps it from the right edge too.
 
-A quote split over pages gets its box on each page. A quote inside a quote gets its own box, over the outer one.
+A quote split over pages gets its box, with its padding, on each page. A quote inside a quote gets its own box, over the outer one.
 
 Precedence, property by property: the built-in look, then `heading`, then the level (`h2`); for a paragraph,
 `paragraph`, then `quote` or `list` for each container it is in, the innermost last. The attributes of a
@@ -553,7 +553,8 @@ Money is a promise to pay[^promise]. Banks create most of it[^banks].
 
 - `[^label]` refers to the note `[^label]: text`. The label is any text without spaces or `]` and is not printed;
   case doesn't matter. A reference prints as a superscript number that links to its note. Notes are numbered in the
-  order of their first reference, and a note referenced again keeps its number.
+  order of their first reference, and a note referenced again keeps its number. References in a row print with
+  a comma between them (`1,2`).
 - A definition starts at the left margin; the lines after it that are indented belong to it. A note is one
   paragraph of inline Markdown (emphasis, code, links, placeholders); it can't refer to another note. Definitions
   can stand anywhere in the body and print nothing where they stand.
@@ -605,7 +606,8 @@ sized, aligned or positioned image.
 The image's title is its caption: `![Growth since 1990](growth.png "Figure 1. Growth since 1990")` prints "Figure 1.
 Growth since 1990" under the image in the `caption` [style](#styles) (by default 0.85 times the paragraph size), and
 the image moves to the next page with its caption when the caption's first line doesn't fit under it. The caption
-may hold placeholders; in a tagged PDF it is a paragraph after the figure.
+is inline Markdown: emphasis, code, links, placeholders and [footnote references](#footnotes); escape a `*` or `_` to
+print it. In a tagged PDF it is a paragraph after the figure.
 
 ### Pipe tables
 

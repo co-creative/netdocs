@@ -290,6 +290,40 @@ public sealed class BookOutputTests
     }
 
     [Test]
+    public async Task FootnoteReferencesInARow_AreSeparatedByAComma()
+    {
+        var report = await DocumentTemplate.Parse("# Title[^a][^b]\n\nText[^a][^b][^c]. More[^c] [^b].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n")
+            .LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+        await Assert.That(report.Pages[0].Blocks[0].Text).IsEqualTo("Title1,2");
+        await Assert.That(report.Pages[0].Blocks[1].Text).IsEqualTo("Text1,2,3. More3 2.");
+    }
+
+    private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+    [Test]
+    public async Task ImageTitle_IsInlineMarkdown_InTheCaption()
+    {
+        var template = DocumentTemplate.Parse(
+            $"![Dot]({Pixel} \"Figure 1. A **bold** \\*dot\\*, from {{{{ source }}}}[^s]; see [the site](https://example.com) and `code`\")\n\n[^s]: The source.\n");
+        var report = await template.LayoutAsync(new { source = "*NBB*" }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+        var caption = report.Pages[0].Blocks.First(block => block.Kind == LayoutBlockKind.Paragraph);
+        await Assert.That(caption.Text).IsEqualTo("Figure 1. A bold *dot*, from *NBB*1; see the site and code");
+        await Assert.That(caption.Runs.Single(run => run.Text.Contains("bold", StringComparison.Ordinal)).Bold).IsTrue();
+        await Assert.That(report.Pages[0].Blocks.Select(block => block.Text)).Contains("1. The source.");
+    }
+
+    [Test]
+    public async Task ImageTitle_OfAReference_IsInlineMarkdownToo()
+    {
+        var report = await DocumentTemplate.Parse($"![Dot][dot]\n\n[dot]: {Pixel} '1. An *italic* dot'\n")
+            .LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+        await Assert.That(report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.Paragraph).Text).IsEqualTo("1. An italic dot");
+    }
+
+    [Test]
     public async Task LayoutReport_NamesTheTableOfContents()
     {
         var template = DocumentTemplate.Parse("# One\n\n:::toc\n:::\n\n## Two\n\nText[^a]\n\n[^a]: A note.\n");

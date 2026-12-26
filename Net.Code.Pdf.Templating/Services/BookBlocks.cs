@@ -72,6 +72,20 @@ internal static class BookBlocks
                         FootnoteLabel = label,
                         Link = "#" + NoteId(number),
                     };
+
+                    // Two references in a row read as one number without a comma between them.
+                    if (index > 0 && spans[index - 1].FootnoteLabel is not null)
+                    {
+                        spans.Insert(index, new DocumentSpanSpec
+                        {
+                            Text = ",",
+                            Bold = spans[index].Bold,
+                            Italic = spans[index].Italic,
+                            Superscript = true,
+                            FootnoteLabel = string.Empty,
+                        });
+                        index++;
+                    }
                 }
 
                 // A heading's text names it in the table of contents, the running header and its id: without the number.

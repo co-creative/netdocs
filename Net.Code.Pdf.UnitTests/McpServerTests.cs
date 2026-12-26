@@ -544,6 +544,41 @@ public sealed class McpServerTests
     // ---- the process ----
 
     [Test]
+    public async Task Process_ReadsAndWritesUtf8_WhenItsStreamsAreRedirected()
+    {
+        var dll = Path.Combine(RepositoryRoot(), "Net.Code.Pdf", "bin", Configuration(), "net11.0", "netpdf.dll");
+        using var scope = new TempDirectory();
+        var template = Path.Combine(scope.Path, "euro.md");
+        await File.WriteAllTextAsync(template, "- {{ price }} \u2013 caf\u00e9\n", TestContext.Current!.Execution.CancellationToken);
+        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            StandardInputEncoding = new UTF8Encoding(false),
+            StandardOutputEncoding = new UTF8Encoding(false, throwOnInvalidBytes: true),
+            StandardErrorEncoding = new UTF8Encoding(false, throwOnInvalidBytes: true),
+        };
+        foreach (var argument in new[] { dll, "template", "layout", "--template", template, "--data", "-" })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start)!;
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current!.Execution.CancellationToken);
+        await process.StandardInput.WriteAsync("[{\"price\":\"\u20ac 5\"}]");
+        process.StandardInput.Close();
+        var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current!.Execution.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current!.Execution.CancellationToken);
+
+        await Assert.That(await stderr).IsEmpty();
+        using var report = JsonDocument.Parse(output);
+        await Assert.That(output).Contains("\u20ac 5 \u2013 caf\u00e9", StringComparison.Ordinal);
+        await Assert.That(output).Contains("\u2022", StringComparison.Ordinal);
+    }
+
+    [Test]
     public async Task Process_NetpdfMcp_AnswersEveryLineOnStdout_AndLogsOnStderr()
     {
         var dll = Path.Combine(RepositoryRoot(), "Net.Code.Pdf", "bin", Configuration(), "net11.0", "netpdf.dll");
