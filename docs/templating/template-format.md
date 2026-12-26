@@ -274,7 +274,7 @@ styles:
 | `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent`, `keepTogether` |
 | `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `keepTogether` |
 | `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties, `keepTogether` |
-| `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` | all text properties |
+| `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` except its size and its space before and after | all text properties |
 | `footnote` | [footnotes](#footnotes) and their numbers, over `list` and `paragraph` | all text properties |
 | `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter`, `keepTogether` |
 | `table.header` | the header row | `fontName`, `fontSize`, `bold`, `italic`, `color`, `background` |
@@ -290,8 +290,8 @@ The text properties:
 - `color`: `#RRGGBB`; default `theme.textColor` (white in the table header).
 - `alignment`: `left` (the default), `center`, `right` or `justify`. Table cells take their column's alignment
   (`:--:`, `--:`).
-- `spaceBefore`, `spaceAfter`: the space before and after the block in cm; defaults 0 before, 0.25 after a heading and
-  0.15 after a paragraph or code block. Space before is left out at the top of a page; blank lines add to it (see
+- `spaceBefore`, `spaceAfter`: the space before and after the block in cm; defaults 0 before, 0.25 after a heading or
+  a caption (whatever `paragraph` sets) and 0.15 after a paragraph or code block. Space before is left out at the top of a page; blank lines add to it (see
   [Line breaks and blank lines](#line-breaks-and-blank-lines)). In a tight list the items keep no space between them.
 - `lineHeight`: the line height as a multiple of the font size, from 1 to 3; default `theme.lineHeight`, else the
   font's own line spacing. The extra space goes half above and half below the text.
@@ -837,7 +837,8 @@ number or repeated blocks (`pages=all`). Use it for chapters, with or without
 Sets the page it is on, the page the layout has reached at the directive: `header=false` leaves out the header text,
 `footer=false` the footer text and the page number, `pageNumber=false` the page number only. Use it for a title
 page, a part title or a chapter opening. The page keeps its number (the next page is still 2), and the body keeps
-its size. After a `:::pageBreak` it sets the new page.
+its size. After a `:::pageBreak` it sets the new page. For a heading that starts its page with
+[`pageBreakBefore`](#page-breaks), put the directive after the heading; before it, it sets the previous page.
 
 ### Table of contents
 
@@ -1181,9 +1182,12 @@ styles:
 ```
 
 A heading with `pageBreakBefore` keeps its `spaceBefore` at the top of its page, and starts no second page when nothing is on
-the page yet (the first chapter, or after a `:::pageBreak`). When the next page is on the other side, a blank page without
+the page yet (the first chapter, or after a `:::pageBreak`); a `:::spacer` there doesn't count, and its height stays above the
+heading. When the next page is on the other side, a blank page without
 header and footer comes in between. To leave the header out on the chapter's own page, put a
-[`:::page header=false`](#page) after the heading.
+[`:::page header=false`](#page) after the heading: before it, the directive sets the previous page. The setting holds for
+every heading of the style; a heading in the text takes no attributes, and `## Title {pageBreakBefore=false}` prints the
+braces.
 
 ## Rendering
 

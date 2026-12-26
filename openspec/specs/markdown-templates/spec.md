@@ -455,7 +455,8 @@ The styles `paragraph`, `list`, `quote` and `code` and the directives `:::paragr
 (`true` or `false`), and `:::paragraph` and `:::image` SHALL accept `keepWithNext`; neither directive attribute SHALL be accepted with a fixed
 position. The styles `heading` and `h1` to `h6` SHALL accept `pageBreakBefore`: `true` starts a new page, `right` a right-hand (odd)
 page and `left` a left-hand (even) one, with a blank page without bands in between where needed, and `false`, the default,
-nothing. A heading at the top of an empty page on the right side SHALL NOT start another one, and `spaceBefore` SHALL
+nothing. A heading at the top of an empty page on the right side SHALL NOT start another one; a page with only spacers is empty,
+and their height SHALL stay above the heading, and `spaceBefore` SHALL
 count at the top of the page such a heading starts.
 
 #### Scenario: Chapters

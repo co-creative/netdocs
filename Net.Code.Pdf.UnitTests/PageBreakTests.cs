@@ -196,6 +196,26 @@ public sealed class PageBreakTests
     }
 
     [Test]
+    [Arguments(":::pageBreak side=right\n:::\n\n", 2)]
+    [Arguments(":::pageBreak\n:::\n\n", 2)]
+    [Arguments("", 0)]
+    public async Task PageBreakBefore_StartsNoSecondPage_AfterASpacer(string before, int page)
+    {
+        var report = await Layout(Page(12, "  h1: { fontSize: 10, pageBreakBefore: right, spaceBefore: 1 }\n") +
+            (before.Length > 0 ? "a1\n\n" : "") + before + ":::spacer height=0.5\n:::\n\n:::spacer height=0.5\n:::\n\n# One\n\nb1\n");
+
+        await Assert.That(report.Pages.Count).IsEqualTo(page + 1);
+        await Assert.That(report.Pages[page].Blocks[0].Text).IsEqualTo("One");
+        await Assert.That(report.Pages[page].Blocks[0].Box.Y).IsEqualTo(4 * Cm).Within(0.01).Because("the spacers' 1 cm stays above the heading's own");
+    }
+
+    [Test]
+    public async Task PageBreakBefore_AfterTextAndASpacer_StartsAPage()
+    {
+        await Assert.That(await Pages(Page(12, "  h1: { fontSize: 10, pageBreakBefore: true }\n") + "a1\n\n" + ":::spacer height=0.5\n:::\n\n# One\n")).IsEqualTo("a1|One");
+    }
+
+    [Test]
     public async Task PageBreakBefore_TakesItsValuesOnly()
     {
         var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("---\nstyles:\n  h1: { pageBreakBefore: odd }\n---\n# One\n"));

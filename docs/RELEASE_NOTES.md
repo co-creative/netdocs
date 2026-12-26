@@ -1,5 +1,10 @@
 # Release Notes
 
+## Unreleased
+
+- A heading with `pageBreakBefore` starts no second page after a `:::pageBreak` and a `:::spacer`: it left an empty page. The
+  spacer's height stays above the heading.
+
 ## 0.1.0-preview.12
 
 Released 2026-12-26.

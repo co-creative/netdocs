@@ -280,6 +280,9 @@ internal static class LayoutEngine
         // Whether the layout started the current page itself, not the template: a spacer at its top is left out.
         private bool _startedByLayout;
 
+        // Where the spacers at the top of the current page end, while nothing else is on it.
+        private double _spacersEnd;
+
         // The flow block being added: its left edge and width inside its lists and quotes.
         private double _frameLeft;
         private double _frameWidth;
@@ -419,6 +422,9 @@ internal static class LayoutEngine
 
         // Nothing on the page yet, not even the rest of a note: moving to the next page gives no more room.
         private bool PageIsEmpty => AtPageTop && _pageNotes[^1].Count == 0;
+
+        // Nothing on the page but spacers, or nothing at all.
+        private bool HasOnlySpacers => _cursor <= Math.Max(_contentTop, _spacersEnd) + Tolerance && _pageNotes[^1].Count == 0;
 
         /// <summary>Whether content fits below the cursor with its new notes (<see cref="NotesHeight"/>).</summary>
         private bool Fits(double height, double notes = 0) =>
@@ -669,7 +675,9 @@ internal static class LayoutEngine
                 case SpacerBlock when AtPageTop && _startedByLayout:
                     break;
                 case SpacerBlock spacer:
+                    var onlySpacers = HasOnlySpacers;
                     _cursor = Math.Min(Bottom, _cursor + spacer.Height);
+                    _spacersEnd = onlySpacers ? _cursor : _spacersEnd;
                     break;
                 case PageBreakBlock pageBreak:
                     NewPage(PageBreakCause.Explicit);
@@ -703,15 +711,22 @@ internal static class LayoutEngine
             }
         }
 
-        // The next page for a heading that starts one, unless nothing is on the current page yet.
+        // The next page for a heading that starts one, unless nothing is on the current page yet. Spacers at the top of
+        // that page are the heading's: their height stays above it.
         private void StartPage(string side)
         {
-            if (!PageIsEmpty)
+            var spacers = 0.0;
+            if (HasOnlySpacers)
+            {
+                spacers = _cursor - _contentTop;
+            }
+            else
             {
                 NewPage(PageBreakCause.Explicit);
             }
 
             TurnTo(side);
+            _cursor = _contentTop + spacers;
         }
 
         // From an empty page to one on the given side (right: odd): the page in between stays blank, without bands.
@@ -883,6 +898,7 @@ internal static class LayoutEngine
         {
             NewPage();
             _startedByLayout = cause != PageBreakCause.Explicit;
+            _spacersEnd = 0;
             var page = _pages.Count;
             var reason = cause switch
             {
