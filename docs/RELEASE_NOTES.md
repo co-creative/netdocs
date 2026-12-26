@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.12
+
+Released 2026-12-26.
 
 **Template names and .NET names change once, before 1.0.** Run `netpdf template fix --template <file>` on each template: it
 writes the new names and puts the margins in their new order. A template with an old name fails, naming the new one.
