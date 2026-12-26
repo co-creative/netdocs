@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.17
+
+Released 2026-12-26.
 
 - **Fixed:** a heading with `pageBreakBefore` printed over a page that held only blocks at a fixed position, such as a title page.
 - `:::image float=section` keeps a floating figure in its section: the next heading of that level waits for it.
