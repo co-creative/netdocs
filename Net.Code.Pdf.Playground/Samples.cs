@@ -21,6 +21,7 @@ internal static class Samples
         ("helix", "Helix Labs: release notes, PDF/A and PDF/UA"),
         ("aurora", "Aurora Studio: a proposal with a cover"),
         ("maison", "Maison Verte: a menu in fr-BE"),
+        ("booklet", "Slow Bread: a booklet with figures, columns and footnotes"),
         ("vandam", "Van Dam Advocaten: a letter, Times, nl-BE"),
     ];
 

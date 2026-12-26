@@ -128,6 +128,17 @@ book without data renders without `--data`.
 - Source: [template](https://github.com/co-creative/netdocs/blob/master/example/book/templates/book.md),
   [data](https://github.com/co-creative/netdocs/blob/master/example/book/data/book.json)
 
+## Booklet
+
+*Slow Bread*: eight A5 pages to fold and staple, with a drawn cover, a table of contents and short chapters. It shows what a
+printed page asks for: figures that move to the next page but stay in their section, a picture next to its text in
+columns, space around every figure, footnotes at the bottom of the page, and dividers with a look of their own.
+
+- PDF: [booklet.pdf](https://co-creative.github.io/netdocs/examples/booklet/booklet.pdf)
+- Source: [template](https://github.com/co-creative/netdocs/blob/master/example/booklet/templates/booklet.md),
+  [data](https://github.com/co-creative/netdocs/blob/master/example/booklet/data/booklet.json)
+- Try it: [open the booklet in the playground](https://co-creative.github.io/netdocs/playground/?sample=booklet)
+
 ## Typography
 
 The same lorem ipsum text in four fonts: justified paragraphs, headings at three levels, italic text, a thematic

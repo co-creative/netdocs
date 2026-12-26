@@ -60,6 +60,10 @@
     <EmbeddedResource Include="..\example\maison-verte\maison-verte.yml" LogicalName="assets/maison-verte.yml" Link="Assets\maison-verte.yml" />
     <EmbeddedResource Include="..\example\maison-verte\assets\maison-verte-*.svg" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
     <Content Include="..\example\fonts\Fraunces\OFL.txt" Link="wwwroot\fonts\Fraunces-OFL.txt" />
+    <!-- Slow Bread (example/booklet): the booklet, with its cover and figures (Fraunces, above). -->
+    <EmbeddedResource Include="..\example\booklet\templates\booklet.md" LogicalName="samples/booklet/template.md" Link="Samples\booklet.md" />
+    <EmbeddedResource Include="..\example\booklet\data\booklet.json" LogicalName="samples/booklet/data.json" Link="Samples\booklet.json" />
+    <EmbeddedResource Include="..\example\booklet\assets\booklet-*.svg" LogicalName="assets/%(Filename)%(Extension)" Link="Assets\%(Filename)%(Extension)" />
     <!-- Van Dam Advocaten (example/van-dam-advocaten): the letter, with the locked brand and the monogram (Times, no font files). -->
     <EmbeddedResource Include="..\example\van-dam-advocaten\templates\letter.md" LogicalName="samples/vandam/template.md" Link="Samples\vandam.md" />
     <EmbeddedResource Include="..\example\van-dam-advocaten\data\letter.json" LogicalName="samples/vandam/data.json" Link="Samples\vandam.json" />

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- One fold: a side of the dough is lifted and laid over the middle. -->
+  <rect x="14" y="30" width="92" height="76" rx="22" fill="#EED2A6" stroke="#8A4B1F" stroke-width="2"/>
+  <path d="M34 31 H86 Q94 58 60 72 Q26 58 34 31 Z" fill="#FBF3E6" stroke="#8A4B1F" stroke-width="2"/>
+  <path d="M60 22 C78 6 98 24 82 56" fill="none" stroke="#B3462B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M76 50 L81 60 L90 53 Z" fill="#B3462B"/>
+</svg>

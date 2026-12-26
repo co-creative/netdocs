@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -25,7 +26,7 @@ public sealed partial class PlaygroundTests
         }
 
         // PDF/A needs embedded fonts: the samples that declare Lato (and JetBrains Mono for code).
-        foreach (var name in new[] { "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison" })
+        foreach (var name in new[] { "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison", "booklet" })
         {
             data.Add((name, PdfConformance.PdfA2B));
             data.Add((name, PdfConformance.PdfA3B));
@@ -54,7 +55,7 @@ public sealed partial class PlaygroundTests
     [Test]
     public async Task Samples_IncludeTheQuoteInvoiceAndTypography_WithTheirAssets()
     {
-        await Assert.That(Samples.All.Select(sample => sample.Name)).IsEquivalentTo(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison", "vandam"], CollectionOrdering.Matching);
+        await Assert.That(Samples.All.Select(sample => sample.Name)).IsEquivalentTo(["quote", "invoice", "typography", "letterhead", "markdown", "helix", "aurora", "maison", "booklet", "vandam"], CollectionOrdering.Matching);
         await Assert.That(Samples.FontNames).Contains("Lato-Regular.ttf");
         await Assert.That(Samples.FontNames).Contains("JetBrainsMono-Regular.ttf");
         await Assert.That(Samples.Assets.Keys).DoesNotContain(name => name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase));
@@ -245,6 +246,7 @@ public sealed partial class PlaygroundTests
         var sample = Samples.Find(name)!;
         var records = JsonDocument.Parse(sample.Data).RootElement.GetArrayLength();
         var cache = new SvgFontFaceCache();
+        const string SvgImage = "data:image/svg+xml;base64,";
 
         for (var record = 0; record < records; record++)
         {
@@ -262,7 +264,7 @@ public sealed partial class PlaygroundTests
             {
                 var page = XDocument.Parse(svg.Pages[i], LoadOptions.PreserveWhitespace);
                 var texts = page.Descendants(Svg + "text").ToArray();
-                await Assert.That(WithoutWhitespace(string.Concat(texts.Select(text => text.Value)))).IsEqualTo(WithoutWhitespace(document.GetPage(i + 1).Text));
+                await Assert.That(WithoutWhitespace(TextOf(page))).IsEqualTo(WithoutWhitespace(document.GetPage(i + 1).Text));
                 await Assert.That(svg.Pages[i]).DoesNotContain("@font-face", StringComparison.Ordinal);
 
                 // Every face a page names is in the shared faces, or is a standard font's generic family.
@@ -274,6 +276,13 @@ public sealed partial class PlaygroundTests
 
             await Assert.That(svg.UsesStandardFonts).IsEqualTo(Families(svg).Any(family => family is "serif" or "sans-serif" or "monospace"));
         }
+
+        // The text in drawing order, with the labels of the SVG images (documents of their own, as data URIs).
+        static string TextOf(XContainer page) => string.Concat(page.Descendants().Select(element =>
+            element.Name == Svg + "text" ? element.Value
+            : element.Name == Svg + "image" && element.Attribute("href")!.Value is var href && href.StartsWith(SvgImage, StringComparison.Ordinal)
+                ? TextOf(XDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(href[SvgImage.Length..])), LoadOptions.PreserveWhitespace))
+                : string.Empty));
 
         static IEnumerable<string> Families(SvgDocument svg) =>
             svg.Pages.SelectMany(page => XDocument.Parse(page).Descendants(Svg + "text")).Select(text => text.Attribute("font-family")!.Value);

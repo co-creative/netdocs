@@ -1,0 +1,54 @@
+# Known limits of booklet.md, found by 'netpdf template check --cases' (tools/check-example-cases.sh runs it in CI with
+# data/booklet.json as the base). Each line is '<case> | <check>' or '<case> | invalid'. A case that starts to fail must be
+# fixed in the template or recorded here with why; a line that no longer fails must be removed.
+
+# A 120-character word fits no line or column of an A5 page: it is broken (an OVERFLOW event), and in every row of a table it
+# takes the booklet past eight pages.
+unbroken author | no layout problems
+unbroken edition | no layout problems
+unbroken ingredients[].name | no layout problems
+unbroken ingredients[].name | two sheets, eight pages
+unbroken schedule[].step | no layout problems
+unbroken schedule[].time | no layout problems
+unbroken schedule[].time | two sheets, eight pages
+unbroken subtitle | no layout problems
+unbroken title | no layout problems
+
+# The cover's texts have fixed places: 250 characters in the title's or the author's size run off the page.
+long author | no layout problems
+long title | no layout problems
+
+# The cover and the schedule page show these fields: an empty one is not shown, which 'cover complete' reports.
+empty author | cover complete
+empty edition | cover complete
+empty subtitle | cover complete
+empty title | cover complete
+
+# Eight pages are full with the booklet's own recipe: hundreds of ingredients, or 250 characters in every row, need more.
+# A time of 250 characters doesn't fit on a page in its narrow column.
+long ingredients[].name | two sheets, eight pages
+long schedule[].step | two sheets, eight pages
+long schedule[].time | invalid
+many ingredients | two sheets, eight pages
+
+# Amounts from a billion up don't fit the narrow number columns.
+large ingredients[].grams | no layout problems
+large ingredients[].grams | two sheets, eight pages
+large ingredients[].share | no layout problems
+large ingredients[].share | two sheets, eight pages
+
+# Fraunces has Latin glyphs only: the cases' Greek, Cyrillic, Chinese and Japanese can't be written.
+CJK author | invalid
+CJK edition | invalid
+CJK ingredients[].name | invalid
+CJK schedule[].step | invalid
+CJK schedule[].time | invalid
+CJK subtitle | invalid
+CJK title | invalid
+non-ASCII author | invalid
+non-ASCII edition | invalid
+non-ASCII ingredients[].name | invalid
+non-ASCII schedule[].step | invalid
+non-ASCII schedule[].time | invalid
+non-ASCII subtitle | invalid
+non-ASCII title | invalid

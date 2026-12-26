@@ -1,0 +1,21 @@
+[
+  {
+    "title": "Slow Bread",
+    "subtitle": "One sourdough loaf, from jar to table",
+    "author": "Noor Verhelst",
+    "edition": "First edition, spring 2027",
+    "ingredients": [
+      { "name": "Strong white flour", "grams": 500, "share": 1.0 },
+      { "name": "Water", "grams": 350, "share": 0.7 },
+      { "name": "Ripe starter", "grams": 100, "share": 0.2 },
+      { "name": "Salt", "grams": 10, "share": 0.02 }
+    ],
+    "schedule": [
+      { "time": "08:00", "step": "Feed the starter" },
+      { "time": "12:00", "step": "Mix the dough" },
+      { "time": "12:30", "step": "Fold, four times in two hours" },
+      { "time": "17:00", "step": "Shape, then into the fridge" },
+      { "time": "08:00", "step": "Bake, the next morning" }
+    ]
+  }
+]

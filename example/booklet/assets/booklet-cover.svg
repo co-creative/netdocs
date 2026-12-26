@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 210" width="148mm" height="210mm">
+  <!-- The cover, to the edges of an A5 page: a scored loaf on a board under a warm light. The title is text in the template. -->
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBF3E6"/>
+      <stop offset="1" stop-color="#F0D9B8"/>
+    </linearGradient>
+    <linearGradient id="crust" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D08A45"/>
+      <stop offset="1" stop-color="#8A4B1F"/>
+    </linearGradient>
+  </defs>
+  <rect width="148" height="210" fill="url(#wall)"/>
+  <rect y="166" width="148" height="44" fill="#5B3418"/>
+  <rect x="14" y="160" width="120" height="9" rx="4" fill="#A8703C"/>
+  <path d="M24 160 C18 122 46 104 74 104 C102 104 130 122 124 160 Z" fill="url(#crust)"/>
+  <g fill="none" stroke="#FBE9CC" stroke-linecap="round">
+    <path d="M42 146 C52 124 82 114 108 122" stroke-width="4"/>
+    <g stroke-width="1.6">
+      <path d="M52 152 L60 141"/><path d="M64 152 L72 139"/><path d="M76 152 L84 137"/><path d="M88 152 L96 137"/><path d="M100 152 L107 139"/>
+    </g>
+  </g>
+</svg>

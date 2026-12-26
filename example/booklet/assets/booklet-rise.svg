@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150" width="300" height="150" font-family="Fraunces, serif">
+  <!-- Three jars of starter: just fed, at its peak, fallen back. Each label is one text with two tspans. -->
+  <g fill="#E3B77F">
+    <rect x="22" y="84" width="56" height="26"/>
+    <path d="M122 48 Q150 34 178 48 V110 H122 Z"/>
+    <path d="M222 66 Q250 78 278 66 V110 H222 Z"/>
+  </g>
+  <g fill="#FBF3E6">
+    <circle cx="38" cy="98" r="2"/><circle cx="60" cy="94" r="2"/>
+    <circle cx="136" cy="62" r="4"/><circle cx="156" cy="54" r="5"/><circle cx="166" cy="76" r="4"/><circle cx="144" cy="84" r="5"/><circle cx="160" cy="98" r="3"/>
+    <circle cx="236" cy="90" r="3"/><circle cx="258" cy="96" r="3"/><circle cx="266" cy="84" r="2"/>
+  </g>
+  <g fill="none" stroke="#5B3418" stroke-width="2" stroke-linejoin="round">
+    <path d="M22 18 V110 H78 V18"/><path d="M122 18 V110 H178 V18"/><path d="M222 18 V110 H278 V18"/>
+  </g>
+  <g stroke="#B3462B" stroke-width="2">
+    <line x1="16" y1="84" x2="84" y2="84"/><line x1="116" y1="84" x2="184" y2="84"/><line x1="216" y1="84" x2="284" y2="84"/>
+  </g>
+  <g font-size="11" fill="#3B2A1E" text-anchor="middle">
+    <text x="50" y="126"><tspan font-weight="bold">Just fed</tspan><tspan x="50" dy="14" font-size="9.5" fill="#8A4B1F">level with the band</tspan></text>
+    <text x="150" y="126"><tspan font-weight="bold">Ready</tspan><tspan x="150" dy="14" font-size="9.5" fill="#8A4B1F">doubled and domed</tspan></text>
+    <text x="250" y="126"><tspan font-weight="bold">Too late</tspan><tspan x="250" dy="14" font-size="9.5" fill="#8A4B1F">sunk in the middle</tspan></text>
+  </g>
+</svg>

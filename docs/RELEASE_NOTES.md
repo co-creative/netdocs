@@ -1,5 +1,9 @@
 # Release Notes
 
+## Unreleased
+
+- A new example, a booklet with a cover, floating figures, columns and dividers; it is also a playground sample.
+
 ## 0.1.0-preview.17
 
 Released 2026-12-26.

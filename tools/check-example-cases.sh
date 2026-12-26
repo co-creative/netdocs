@@ -20,6 +20,7 @@ examples=(
   "example/van-dam-advocaten/templates/letter.md example/van-dam-advocaten/data/letter.json"
   "example/van-dam-advocaten/templates/fee-note.md example/van-dam-advocaten/data/fee-note.json"
   "example/book/templates/book.md example/book/data/book.json"
+  "example/booklet/templates/booklet.md example/booklet/data/booklet.json"
 )
 
 status=0

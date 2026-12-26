@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 118" width="300" height="118" font-family="Fraunces, serif">
+  <!-- Three ways to score a loaf before it goes into the oven. -->
+  <g fill="#D08A45" stroke="#8A4B1F" stroke-width="2">
+    <circle cx="50" cy="50" r="38"/><circle cx="150" cy="50" r="38"/><circle cx="250" cy="50" r="38"/>
+  </g>
+  <g fill="none" stroke="#FBF3E6" stroke-width="4" stroke-linecap="round">
+    <path d="M34 74 C28 50 42 30 62 26"/>
+    <path d="M150 24 V76 M124 50 H176"/>
+    <path d="M236 28 V72 M250 24 V76 M264 28 V72"/>
+  </g>
+  <g font-size="11" fill="#3B2A1E" text-anchor="middle">
+    <text x="50" y="108">one curve</text><text x="150" y="108">a cross</text><text x="250" y="108">three lines</text>
+  </g>
+</svg>

@@ -30,6 +30,7 @@ examples=(
   "example/van-dam-advocaten/templates/letter.md|example/van-dam-advocaten/data/letter.json|example/van-dam-advocaten/snapshots/letter|"
   "example/van-dam-advocaten/templates/fee-note.md|example/van-dam-advocaten/data/fee-note.json|example/van-dam-advocaten/snapshots/fee-note|"
   "example/book/templates/book.md|example/book/data/book.json|example/book/snapshots|"
+  "example/booklet/templates/booklet.md|example/booklet/data/booklet.json|example/booklet/snapshots|"
 )
 
 status=0
