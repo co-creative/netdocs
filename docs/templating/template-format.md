@@ -274,6 +274,7 @@ styles:
 | `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent`, `keepTogether`, `keepWithNext` |
 | `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `keepTogether`, `keepWithNext` |
 | `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties, `keepTogether`, `keepWithNext` |
+| `image` | images in the flow | `alignment`, `spaceBefore`, `spaceAfter` |
 | `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` except its size and its space before and after | all text properties |
 | `footnote` | [footnotes](#footnotes) and their numbers, over `list` and `paragraph` | all text properties |
 | `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter`, `keepTogether`, `keepWithNext` |
@@ -317,6 +318,9 @@ Boxed quotes (`quote` only): without these, a quote is indented with a rule alon
 - `padding`: the space between the box and the text, in cm, on every side; the text keeps it from the right edge too.
 
 A quote split over pages gets its box, with its padding, on each page. A quote inside a quote gets its own box, over the outer one.
+
+Images (`image` only): `spaceBefore` (default 0) and `spaceAfter` (default 0.2) are the space around the figure in cm. A figure
+with a caption has its `spaceAfter` below the caption, over the caption's own.
 
 Dividers (`divider` only):
 
@@ -670,6 +674,7 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 | [`:::group`](#group) | Blocks that stay together on one page |
 | [`:::columns`](#columns) | Blocks next to each other, such as an image beside text |
 | [`:::heading`](#heading) | One heading with its own look or page |
+| [`:::divider`](#divider) | One divider with its own look |
 | [`:::image`](#image) | An image with a size, an alignment, a caption or a fixed position |
 | [`:::table`](#table) | A pipe table with rows from the data, zebra rows, borders, column widths or no header row |
 | [`:::if`](#conditional) | Blocks shown only when a condition is true |
@@ -681,8 +686,8 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 | [`:::footnotes`](#footnotes-here) | The [footnotes](#footnotes) referenced so far |
 
 Directives are allowed at the top level of the body and inside `:::if`, `:::each`, `:::group` and `:::column`; a `:::` line inside a list item or a block
-quote fails parsing. A directive line interrupts a paragraph. Write a divider as a thematic break (`---`):
-`:::divider` doesn't exist.
+quote fails parsing. A directive line interrupts a paragraph. A divider is a thematic break (`---`), or
+[`:::divider`](#divider) when it needs its own look.
 
 ### Paragraph
 
@@ -702,7 +707,7 @@ Supported attributes:
   them the paragraph stays in the flow, at the full width, with the padding on every side and the border around it
   (a paragraph split across pages is framed on each page).
 - The text properties of the [styles](#styles), for this paragraph only: `fontName`, `fontSize`, `bold`, `italic`, `color`,
-  `alignment`, `lineHeight`, `hyphenate`, `spaceBefore` and `spaceAfter` (the last two not with a fixed position)
+  `alignment`, `lineHeight`, `hyphenate`, `firstLineIndent`, `spaceBefore` and `spaceAfter` (the last three not with a fixed position)
 - `keepTogether`, `keepWithNext`: see [page breaks](#page-breaks); not with a fixed position
 - `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
@@ -743,11 +748,14 @@ Supported attributes:
   image is decorative (see [Accessibility](#accessibility)).
 - `left`, `top`, `width`, `height`
 - `keepAspectRatio` (default `true`), `alignment`
+- `spaceBefore`, `spaceAfter`: the space around it, as in the `image` [style](#styles); not with a fixed position
 - `keepWithNext`: see [page breaks](#page-breaks); not with a fixed position
 - `float=true`: an image that doesn't fit on the page goes to the top of the next one with its caption, and the text after
   it fills this page (a `:::spacer` right after it goes too); otherwise the page ends with a gap. Figures keep their order and come before a page break in the
   template (`pageBreakBefore`, `:::pageBreak`). Give every figure `float=true` or none, so none passes another, and refer
-  to them by number. Not with `keepWithNext` or a fixed position; in a `:::group` kept together the image stays put.
+  to them by number. Not with `keepWithNext` or a fixed position; in a `:::group` kept together or a `:::column` the image stays put, with a warning.
+- `float=section`: the same, but the figure stays in its section. The next heading of the section's level, or a higher one, waits
+  until the figure is placed; a subheading doesn't.
 - `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
 Sizing: with only a width or a height the other follows the image's aspect ratio; with both and
@@ -894,6 +902,16 @@ if you like; it counts in the table of contents, the running header and the book
 - `level`: 1 to 6
 - every property of a [heading style](#styles), over that style: `fontSize`, `color`, `spaceBefore`, `pageBreakBefore`,
   `header`, ...
+
+### Divider
+
+```md
+:::divider width=3 color="#B3264A" spaceAfter=0.5
+:::
+```
+
+One divider that differs from the others: it takes every property of the `divider` [style](#styles), over that style. A `---` has
+the style's own look.
 
 ### Page Break
 
@@ -1269,7 +1287,8 @@ styles:
 ```
 
 A heading with `pageBreakBefore` keeps its `spaceBefore` at the top of its page, and starts no second page when nothing is on
-the page yet (the first chapter, or after a `:::pageBreak`); a `:::spacer` there doesn't count, and its height stays above the
+the page yet (the first chapter, or after a `:::pageBreak`). A block at a fixed position counts, such as a title page, unless it repeats
+on every page; a `:::spacer` there doesn't count, and its height stays above the
 heading. When the next page is on the other side, a blank page without
 header and footer comes in between. To leave the header out on the chapter's own page, put a
 [`:::page header=false`](#page) after the heading: before it, the directive sets the previous page. `header: false` in the style
@@ -1504,6 +1523,7 @@ parses and renders as written, and `template validate` reports the warning with 
 | `UNDEFINED_REFERENCE` | `[text]`, `[text][label]` or `[text][]` with no definition `[label]: url`: it reads as a link reference and prints as text. Not reported when a placeholder is inside (`[{{ n }}]`). | Escape each opening bracket (`\[note]`, `\[text]\[label]`), or add the definition. |
 | `COLLAPSED_BLANK_LINES` | With `markdown.blankLines: collapse`, more than one blank line between blocks: the extra lines have no effect. | Remove the extra lines, or use `blankLines: space`. |
 | `HEADING_ATTRIBUTES` | A `#` heading that ends in `{key=value}`: it prints as text, because such a heading takes only an id (`{#id}`). | [`:::heading`](#heading) with the attributes, or a heading [style](#styles). |
+| `FLOAT_IGNORED` | `float` on an image in a `:::group` that is kept together or in a `:::column`: the image stays with the blocks around it. | Remove `float`, or put the image outside. |
 | `BRAND_OVERRIDE` | A front matter value overrides the value of the template's brand file (see [Brand files](#brand-files)); one warning per template line, naming each key with both values. | Remove the key to use the brand's look, or keep it when this template must differ. |
 | `DECORATIVE_IMAGE` | With `accessibility: pdfua-1` (or `--accessibility pdfua-1`), an image without alternative text: PDF/UA writes it as an artifact that assistive technology skips. | A description: `![Company logo](logo.png)`, or `alt="..."` on `:::image`; nothing when the image is decorative. |
 
@@ -1533,6 +1553,7 @@ warning fix, because a warning means the author probably meant something else:
 | `UNDEFINED_REFERENCE` | Escape the opening brackets (`\[note]`). |
 | `COLLAPSED_BLANK_LINES` | Remove the extra blank lines. |
 | `HEADING_ATTRIBUTES` | None. |
+| `FLOAT_IGNORED` | None. |
 | `BRAND_OVERRIDE` | Remove the overriding line, and the sections it leaves empty, so the brand's value applies. |
 | `DECORATIVE_IMAGE` | None: only the author knows what the image shows. |
 

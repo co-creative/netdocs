@@ -355,6 +355,26 @@ internal static partial class MarkdownBodyCompiler
         }
     }
 
+    // The :::group or :::column around a block that keeps it with other blocks; null for none.
+    private static string? KeptIn(MdNode block, Context context)
+    {
+        for (var parent = block.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is { Kind: MdKind.DirectiveBlock, DirectiveName: "column" })
+            {
+                return "column";
+            }
+
+            if (parent is { Kind: MdKind.DirectiveBlock, DirectiveName: "group" } &&
+                MarkdownTemplateParser.ParseGroup(DirectiveAttributes(parent, context), context.Line(parent.StartLine), context.TemplateName).KeepTogether)
+            {
+                return "group";
+            }
+        }
+
+        return null;
+    }
+
     private static readonly string[] NotInAColumn = ["pagebreak", "page", "toc", "footnotes", "columns"];
 
     // A :::columns holds :::column blocks only (in an :::if or :::each too), which hold what fits in part of a page.
@@ -656,6 +676,15 @@ internal static partial class MarkdownBodyCompiler
         {
             var path = attributes.GetValueOrDefault("path") ?? string.Empty;
             AddDecorativeImage(block.StartLine, ":::", path, "Add a description with alt=\"...\"", context);
+        }
+
+        if (directive.Name == "image" && attributes.GetValueOrDefault("float")?.ToLowerInvariant() is "true" or "section" && KeptIn(block, context) is { } around)
+        {
+            context.Diagnostics.Warn(
+                null,
+                TemplateWarningCodes.FloatIgnored,
+                context.Line(block.StartLine),
+                $"The image doesn't float: it stays with the other blocks of the ':::{around}' around it. Remove float, or put the image outside.");
         }
 
         // The body of a :::paragraph, and of a :::image (its caption), is inline Markdown (the block parser made it a

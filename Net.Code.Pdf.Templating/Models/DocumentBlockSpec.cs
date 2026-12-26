@@ -109,6 +109,9 @@ internal sealed class DocumentBlockSpec
     /// <summary>Whether an image that doesn't fit its page goes to the top of the next, the text after it before it.</summary>
     public bool Float { get; init; }
 
+    /// <summary>Whether a floating image comes before the next heading of its section's level (<c>float=section</c>).</summary>
+    public bool FloatInSection { get; init; }
+
     /// <summary>Body lines of extra space before the block, from blank lines in the template (0 for none).</summary>
     public int ExtraLinesBefore { get; set; }
 

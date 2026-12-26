@@ -771,8 +771,6 @@ public sealed class BlockRenderingTests
     [Test]
     [Arguments("Intro\n\n:::table rowsFrom=lines\ncolumns:\n  - header: Item\ncells:\n  - \"{{ name }}\"\n:::\n", 4, "is a pipe table, not 'columns:' and 'cells:'")]
     [Arguments("Intro\n\n:::table\n\ncells:\n  - a\n:::\n", 5, "is a pipe table")]
-    [Arguments("Intro\n\n:::divider\n:::\n", 3, "write a thematic break ('---', after a blank line)")]
-    [Arguments("- item\n\n:::if condition=x\n:::divider\n:::\n:::\n", 4, "thematic break")]
     public async Task RemovedSyntax_FailsNamingWhatToWriteInstead(string body, int line, string message)
     {
         var exception = ParseFails(body);

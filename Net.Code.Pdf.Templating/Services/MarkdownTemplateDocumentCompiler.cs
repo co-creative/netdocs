@@ -243,8 +243,14 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 TopCm = options.TopCm,
                 WidthCm = options.WidthCm,
                 HeightCm = options.HeightCm,
-                Alignment = options.Alignment
+                Look = options.Look,
+                Alignment = options.Look?.Alignment
             };
+        }
+
+        if (node.Name.Equals("divider", StringComparison.OrdinalIgnoreCase))
+        {
+            return DividerBlock(node);
         }
 
         if (node.Name.Equals("spacer", StringComparison.OrdinalIgnoreCase))
@@ -551,6 +557,17 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
             ParseImageDirectiveOptions(node);
+            return;
+        }
+
+        if (node.Name.Equals("divider", StringComparison.OrdinalIgnoreCase))
+        {
+            DividerBlock(node);
+            if (!string.IsNullOrWhiteSpace(node.Body))
+            {
+                throw CreateBindingException(node.LineNumber, "Directive 'divider' does not accept body content: put a text to print instead of the line in its text attribute.");
+            }
+
             return;
         }
 
@@ -1201,10 +1218,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 WidthCm = options.WidthCm,
                 HeightCm = options.HeightCm,
                 KeepAspectRatio = options.KeepAspectRatio,
-                Alignment = options.Alignment,
+                Look = options.Look,
+                Alignment = options.Look?.Alignment,
                 Pages = options.Pages,
                 KeepWithNext = options.KeepWithNext,
-                Float = options.Float == true
+                Float = options.Float is "true" or "section",
+                FloatInSection = options.Float == "section"
             };
         }
 
@@ -1242,6 +1261,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             return new DocumentBlockSpec { Type = DocumentBlockTypes.Footnotes };
         }
 
+        if (node.Name.Equals("divider", StringComparison.OrdinalIgnoreCase))
+        {
+            return DividerBlock(node);
+        }
+
         if (node.Name.Equals("table", StringComparison.OrdinalIgnoreCase))
         {
             return BindTable(node.Table!, context, null, ParseTableDirectiveOptions(node), node.LineNumber);
@@ -1263,17 +1287,27 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableDoubleAttribute(node, "height"),
             ParseNullableBooleanAttribute(node, "border"),
             ParseNullableDoubleAttribute(node, "padding"),
-            ParseLook(node, positioned: left is not null && top is not null),
+            ParseLook(node, MarkdownTemplateParser.ParagraphProperties, positioned: left is not null && top is not null),
             ParsePagesAttribute(node, positioned: left is not null && top is not null),
             ParseFlowAttribute(node, "keepTogether", positioned: left is not null && top is not null),
             ParseFlowAttribute(node, "keepWithNext", positioned: left is not null && top is not null));
     }
 
-    // The text properties of a :::paragraph, with the values the styles take.
-    private DocumentStyleSpec? ParseLook(MarkdownDirectiveNode node, bool positioned)
+    private DocumentBlockSpec DividerBlock(MarkdownDirectiveNode node)
+    {
+        EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["divider"]);
+        return new DocumentBlockSpec
+        {
+            Type = DocumentBlockTypes.Divider,
+            Look = ParseLook(node, MarkdownTemplateParser.DirectiveAttributes["divider"], positioned: false)
+        };
+    }
+
+    // The style properties a directive sets itself, with the values the styles take.
+    private DocumentStyleSpec? ParseLook(MarkdownDirectiveNode node, IEnumerable<string> properties, bool positioned)
     {
         DocumentStyleSpec? look = null;
-        foreach (var name in DocumentStyles.TextProperties)
+        foreach (var name in properties)
         {
             if (!TryGetAttribute(node.Attributes, out var value, name))
             {
@@ -1285,6 +1319,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 throw CreateBindingException(
                     node.LineNumber,
                     $"Directive '{node.Name}' attribute '{name}' is for the flow: a block at a fixed position (left and top) has no space around it.");
+            }
+
+            if (positioned && name == "firstLineIndent")
+            {
+                throw CreateBindingException(
+                    node.LineNumber,
+                    $"Directive '{node.Name}' attribute '{name}' is for the flow: a block at a fixed position (left and top) follows no other paragraph.");
             }
 
             look = MarkdownTemplateParser.ParseStyleValue(name, value, node.LineNumber, _templateName, $"Directive '{node.Name}' attribute '{name}'").Over(look);
@@ -1302,6 +1343,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             : throw CreateBindingException(
                 node.LineNumber,
                 $"Directive '{node.Name}' attribute '{name}' is for the flow: a block at a fixed position (left and top) never breaks over pages.");
+    }
+
+    private string? ParseFloat(MarkdownDirectiveNode node, bool positioned)
+    {
+        if (ParseNullableStringAttribute(node, "float") is not { } value)
+        {
+            return null;
+        }
+
+        var known = MarkdownTemplateParser.FloatValues.FirstOrDefault(known => known.Equals(value, StringComparison.OrdinalIgnoreCase))
+            ?? throw CreateBindingException(node.LineNumber, $"Directive 'image' attribute 'float' takes {string.Join(", ", MarkdownTemplateParser.FloatValues)}, not '{value}'.");
+        return !positioned
+            ? known
+            : throw CreateBindingException(node.LineNumber, "Directive 'image' attribute 'float' is for the flow: a block at a fixed position (left and top) never breaks over pages.");
     }
 
     // pages=this|all|following: only a block at a fixed position can repeat on later pages.
@@ -1349,8 +1404,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
 
         var keepWithNext = ParseFlowAttribute(node, "keepWithNext", positioned: left is not null && top is not null);
-        var floating = ParseFlowAttribute(node, "float", positioned: left is not null && top is not null);
-        if (floating == true && keepWithNext == true)
+        var floating = ParseFloat(node, positioned: left is not null && top is not null);
+        if (floating is "true" or "section" && keepWithNext == true)
         {
             throw CreateBindingException(node.LineNumber, "Directive 'image' takes float or keepWithNext, not both: a floating image moves away from the block after it.");
         }
@@ -1362,7 +1417,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableDoubleAttribute(node, "width"),
             ParseNullableDoubleAttribute(node, "height"),
             ParseNullableBooleanAttribute(node, "keepAspectRatio"),
-            ParseNullableStringAttribute(node, "alignment"),
+            ParseLook(node, DocumentStyles.PropertiesOf("image")!, positioned: left is not null && top is not null),
             ParseNullableStringAttribute(node, "alt"),
             ParsePagesAttribute(node, positioned: left is not null && top is not null),
             keepWithNext,
@@ -2073,11 +2128,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         double? WidthCm,
         double? HeightCm,
         bool? KeepAspectRatio,
-        string? Alignment,
+        DocumentStyleSpec? Look,
         string? Alt,
         string? Pages,
         bool? KeepWithNext,
-        bool? Float);
+        string? Float);
 
     private readonly record struct SpacerDirectiveOptions(double SpacingCm);
 

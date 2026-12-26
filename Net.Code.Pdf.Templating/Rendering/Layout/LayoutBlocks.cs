@@ -244,6 +244,12 @@ internal sealed record ImageBlock(
     /// blocks after it fill this page. Not in a list, a quote or a group kept together.
     /// </summary>
     public bool Floats { get; init; }
+
+    /// <summary>Whether a floating image is placed before the next heading of its section's level or a higher one.</summary>
+    public bool FloatsInSection { get; init; }
+
+    /// <summary>The space below the image; one with a caption has the usual gap there, and the caption takes this.</summary>
+    public double SpaceAfter { get; init; } = LayoutEngine.ImageSpaceAfter;
 }
 
 /// <summary>A divider: a line, or the lines of <see cref="Ornament"/>.</summary>
@@ -382,6 +388,12 @@ internal static class LayoutBlockMapper
                 block = (TextBlock)block with { PageBreakBefore = null };
             }
 
+            // The space a figure sets below it is below its caption.
+            if (block is TextBlock { Caption: true } caption && index > 0 && ImageLook(blocks[index - 1], styles).SpaceAfterCm is { } below)
+            {
+                block = caption with { SpaceAfter = Points(below) };
+            }
+
             if (block is ImageBlock { Position: null } image && index + 1 < blocks.Count && blocks[index + 1].Caption)
             {
                 block = image with { KeepWithCaption = true };
@@ -394,7 +406,7 @@ internal static class LayoutBlockMapper
 
             if (block is TextBlock text && Following(blocks, index) is { } follows)
             {
-                var indent = Points(ElementStyles.Paragraph(blocks[index].Containers, baseFontSize, styles).FirstLineIndentCm);
+                var indent = Points(blocks[index].Look?.FirstLineIndentCm ?? ElementStyles.Paragraph(blocks[index].Containers, baseFontSize, styles).FirstLineIndentCm);
                 block = follows == index - 1 ? text with { FirstLineIndent = indent } : text with { IndentAfterFloat = indent };
             }
 
@@ -635,6 +647,13 @@ internal static class LayoutBlockMapper
 
     private static double Points(double? cm) => (cm ?? 0) * PointsPerCentimeter;
 
+    private static DocumentStyleSpec ImageLook(DocumentBlockSpec block, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        (block.Look ?? DocumentStyleSpec.Empty).Over(styles.GetValueOrDefault("image"));
+
+    // The divider above endnotes sets an empty look: it keeps the built-in one.
+    private static DocumentStyleSpec DividerLook(DocumentBlockSpec block, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        ReferenceEquals(block.Look, DocumentStyleSpec.Empty) ? DocumentStyleSpec.Empty : (block.Look ?? DocumentStyleSpec.Empty).Over(styles.GetValueOrDefault("divider"));
+
     private static DividerBlock MapDivider(int index, DocumentStyleSpec style, double baseFontSize)
     {
         var alignment = style.Alignment is { } own ? ParseAlignment(own) : TextAlignment.Center;
@@ -759,9 +778,12 @@ internal static class LayoutBlockMapper
                 block.WidthCm is > 0 ? block.WidthCm.Value * PointsPerCentimeter : null,
                 block.HeightCm is > 0 ? block.HeightCm.Value * PointsPerCentimeter : null,
                 block.KeepAspectRatio ?? true,
-                ParseAlignment(block.Alignment),
+                ParseAlignment(block.Alignment ?? styles.GetValueOrDefault("image")?.Alignment),
                 MapPosition(block))
             {
+                SpaceBefore = Points(ImageLook(block, styles).SpaceBeforeCm),
+                SpaceAfter = ImageLook(block, styles).SpaceAfterCm is { } after ? Points(after) : LayoutEngine.ImageSpaceAfter,
+                FloatsInSection = block.FloatInSection,
                 DataPaths = block.DataPaths,
                 Alt = block.AltText,
                 KeepWithNext = block.KeepWithNext == true,
@@ -771,7 +793,7 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.Divider))
         {
-            return MapDivider(index, block.Look ?? styles.GetValueOrDefault("divider") ?? DocumentStyleSpec.Empty, baseFontSize);
+            return MapDivider(index, DividerLook(block, styles), baseFontSize);
         }
 
         if (Is(block, DocumentBlockTypes.Spacer))

@@ -1,5 +1,15 @@
 # Release Notes
 
+## Unreleased
+
+- **Fixed:** a heading with `pageBreakBefore` printed over a page that held only blocks at a fixed position, such as a title page.
+- `:::image float=section` keeps a floating figure in its section: the next heading of that level waits for it.
+- `styles.image` with `alignment`, `spaceBefore` and `spaceAfter`, and the two spaces on `:::image`. A figure with a caption has the
+  space after it below the caption.
+- `:::divider` for one divider with its own look, with the properties of `styles.divider`.
+- `:::paragraph` takes `firstLineIndent`; `0` turns the style's indent off.
+- `float` on an image that can't float (in a `:::group` or `:::column`) gives a `FLOAT_IGNORED` warning.
+
 ## 0.1.0-preview.16
 
 Released 2026-12-26.

@@ -215,7 +215,7 @@ public sealed class TemplateLanguageServiceTests
         // On request (Ctrl+Space), the directive names, inserted after the ':::'.
         await Assert.That(CompletionContextFinder.Find(text, offset, requested: true).Kind).IsEqualTo(CompletionContextKind.DirectiveName);
         var completions = service.Complete(text, offset, null, requested: true);
-        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "divider", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
         foreach (var completion in completions)
         {
             await Assert.That((completion.From, completion.To)).IsEqualTo((offset, offset));
@@ -251,7 +251,7 @@ public sealed class TemplateLanguageServiceTests
     {
         var labels = Labels("# Hi\n\n:::|^|");
 
-        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "divider", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -378,7 +378,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(top).Contains(completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
         await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"], CollectionOrdering.Matching);
-        await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "caption", "footnote", "code", "table"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "image", "caption", "footnote", "code", "divider", "table"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate", "pageBreakBefore", "header", "footer", "pageNumber"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    header:\n      |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "background"], CollectionOrdering.Matching);

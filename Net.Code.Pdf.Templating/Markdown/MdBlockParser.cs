@@ -577,11 +577,6 @@ internal sealed partial class MdBlockParser
 
         var separator = payload.AsSpan().IndexOfAny(' ', '\t');
         var name = (separator < 0 ? payload : payload[..separator]).ToLowerInvariant();
-        if (name == "divider")
-        {
-            throw new MdSyntaxException(_lineNumber, "Directive ':::divider' doesn't exist: write a thematic break ('---', after a blank line) instead.");
-        }
-
         // Fail at the first block too deep, before opening thousands of them (each line walks the open blocks).
         if (MarkdownTemplateParser.HoldsBlocks(name))
         {

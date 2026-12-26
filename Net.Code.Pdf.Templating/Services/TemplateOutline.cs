@@ -81,5 +81,6 @@ internal static class TemplateWarningCodes
     public const string CollapsedBlankLines = "COLLAPSED_BLANK_LINES";
     public const string BrandOverride = "BRAND_OVERRIDE";
     public const string HeadingAttributes = "HEADING_ATTRIBUTES";
+    public const string FloatIgnored = "FLOAT_IGNORED";
     public const string DecorativeImage = "DECORATIVE_IMAGE";
 }

@@ -292,6 +292,12 @@ internal static class LayoutEngine
         // Floating images that didn't fit on their page, for the top of the next, in order; and the index of the last block
         // that moved away with one.
         private readonly Queue<FloatingImage> _floats = [];
+
+        // The level of the last heading: the section a float=section belongs to; 0 before the first heading.
+        private int _section;
+
+        // Whether a block with a fixed position is on the current page, one that isn't on the later pages too.
+        private bool _hasPositioned;
         private int _floated = -1;
         private bool _placingFloats;
 
@@ -639,6 +645,17 @@ internal static class LayoutEngine
                 EndColumns(done);
             }
 
+            // The figures of a section come before the next one.
+            if (index > _floated && block is TextBlock { KeepTogether: true, Position: null, HeadingLevel: var level } && _columns is null)
+            {
+                while (_floats.Any(figure => figure.Section >= level))
+                {
+                    NewPage(PageBreakCause.Content);
+                }
+
+                _section = level;
+            }
+
             if (index <= _floated || (block is ImageBlock { Floats: true, Position: null } image && FloatsAway(image, blocks, index)))
             {
                 return;
@@ -682,6 +699,7 @@ internal static class LayoutEngine
                         AddPositionedText(text, position);
                     }
 
+                    _hasPositioned |= position.Pages == PageRepeat.This;
                     RepeatOnLaterPages(text, position);
                     break;
                 case TextBlock { KeepTogether: true } heading:
@@ -704,6 +722,7 @@ internal static class LayoutEngine
                         AddPositionedImage(positioned, position);
                     }
 
+                    _hasPositioned |= position.Pages == PageRepeat.This;
                     RepeatOnLaterPages(positioned, position);
                     break;
                 case ImageBlock flow:
@@ -747,13 +766,14 @@ internal static class LayoutEngine
             }
         }
 
-        // The next page for a heading that starts one, unless nothing is on the current page yet. Spacers at the top of
+        // The next page for a heading that starts one, unless nothing is on the current page yet (what repeats on every
+        // page doesn't count). Spacers at the top of
         // that page are the heading's: their height stays above it.
         private void StartPage(string side)
         {
             FinishFloats();
             var spacers = 0.0;
-            if (HasOnlySpacers)
+            if (HasOnlySpacers && !_hasPositioned)
             {
                 spacers = _cursor - _contentTop;
             }
@@ -775,7 +795,11 @@ internal static class LayoutEngine
         };
 
         /// <summary>A floating image and its caption, on their way to the top of a page, with their structure elements.</summary>
-        private sealed record FloatingImage(ImageBlock Image, StructureNode? ImageNode, TextBlock? Caption, StructureNode? CaptionNode);
+        private sealed record FloatingImage(ImageBlock Image, StructureNode? ImageNode, TextBlock? Caption, StructureNode? CaptionNode)
+        {
+            /// <summary>The level of the section it stays in: headings of that level and above wait for it; 0 for none.</summary>
+            public int Section { get; init; }
+        }
 
         // Whether a floating image doesn't fit below the cursor (or follows one that didn't): it goes to the top of the
         // next page, and the blocks after it go on here. One that fits, or starts a page, stays where it is.
@@ -794,7 +818,10 @@ internal static class LayoutEngine
             }
 
             // Their elements now, so a tagged PDF reads them where the template has them.
-            _floats.Enqueue(new FloatingImage(image, StructureOf(image), caption, caption is null ? null : StructureOf(caption)));
+            _floats.Enqueue(new FloatingImage(image, StructureOf(image), caption, caption is null ? null : StructureOf(caption))
+            {
+                Section = !image.FloatsInSection ? 0 : _section == 0 ? ElementStyles.MaxHeadingLevel : _section
+            });
             _floated = caption is null ? index : index + 1;
 
             // The space below the figure isn't needed between the blocks that are now next to each other.
@@ -831,7 +858,8 @@ internal static class LayoutEngine
             while (_floats.TryPeek(out var next))
             {
                 var (height, lines) = FloatHeight(next.Image, next.Caption);
-                if (!PageIsEmpty && !Fits(height, NotesHeight(lines)))
+                var before = AtPageTop ? 0 : SpaceBeforeOf(next.Image);
+                if (!PageIsEmpty && !Fits(before + height, NotesHeight(lines)))
                 {
                     break;
                 }
@@ -839,6 +867,7 @@ internal static class LayoutEngine
                 _floats.Dequeue();
                 placed = true;
                 BeginBlock(next.Image, next.ImageNode);
+                _cursor += before;
                 AddFlowImage(next.Image, null, null);
                 if (next.Caption is { } caption)
                 {
@@ -1045,6 +1074,7 @@ internal static class LayoutEngine
             NewPage();
             _startedByLayout = cause != PageBreakCause.Explicit;
             _spacersEnd = 0;
+            _hasPositioned = false;
             var page = _pages.Count;
             var reason = cause switch
             {
@@ -2092,7 +2122,7 @@ internal static class LayoutEngine
             CodeBlock code => code.SpaceAfter,
             EmptyItemBlock empty => empty.SpaceAfter,
             TableBlock => TableSpaceAfter,
-            ImageBlock => ImageSpaceAfter,
+            ImageBlock image => image.KeepWithCaption ? ImageSpaceAfter : image.SpaceAfter,
             DividerBlock divider => divider.SpaceAfter,
             _ => 0
         };
@@ -2567,7 +2597,7 @@ internal static class LayoutEngine
             Extend(x, _cursor, width, height);
             Placed(block, _cursor, _cursor + height, MarkerBaseline(_cursor));
             Emit(new ImageItem(block.ImagePath, x, _cursor, width, height));
-            _cursor += height + ImageSpaceAfter;
+            _cursor += height + (block.KeepWithCaption ? ImageSpaceAfter : block.SpaceAfter);
         }
 
         private void AddPositionedImageAt(ImageBlock block, FramePosition position)

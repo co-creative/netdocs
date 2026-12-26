@@ -265,6 +265,15 @@ internal static partial class DocumentTemplateSpecValidator
                 Check(text, cellLabel, codeSpans, spans);
             }
 
+            if (Is(block, DocumentBlockTypes.Divider))
+            {
+                var family = block.Look?.FontName is { } ownFont
+                    ? (FontRegistry.TryResolve(ownFont, spec.Fonts, out var look) && look.IsStandard ? look : null, "its fontName")
+                    : FontOf(["divider"]);
+                Check(block.Look?.Text, $"{label}.text", family);
+                continue;
+            }
+
             if (Is(block, DocumentBlockTypes.Code))
             {
                 Check(block.Text, $"{label}.text", FontOf(["code"], code: true));

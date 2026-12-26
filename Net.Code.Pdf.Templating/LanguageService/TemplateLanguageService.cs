@@ -58,6 +58,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         ["columns"] = "blocks next to each other",
         ["column"] = "one of the columns of a :::columns",
         ["heading"] = "a heading with its own look or page",
+        ["divider"] = "a divider with its own look",
         ["if"] = "blocks shown only when a field is true",
         ["each"] = "blocks repeated for every item of an array",
         ["toc"] = "a table of contents of the headings after it",
@@ -449,7 +450,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
     private IEnumerable<string> AttributeValues(string directive, string attribute) => attribute switch
     {
         "borders" when directive == "table" => MarkdownTemplateParser.TableBorderValues,
-        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" or "keepTogether" or "keepWithNext" or "float" => Booleans,
+        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" or "keepTogether" or "keepWithNext" or "atPageTop" => Booleans,
+        "float" => MarkdownTemplateParser.FloatValues,
         "pageBreakBefore" => MarkdownTemplateParser.PageBreakBeforeValues,
         "level" => ["1", "2", "3", "4", "5", "6"],
         "side" when directive == "pageBreak" => MarkdownTemplateParser.PageSides,

@@ -14,7 +14,7 @@ internal static partial class MarkdownTemplateParser
     internal const int MaxHeadingLevel = 6;
 
     /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
-    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "if", "each", "toc", "footnotes"];
+    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "divider", "if", "each", "toc", "footnotes"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -23,7 +23,7 @@ internal static partial class MarkdownTemplateParser
         ["page"] = ["size", "width", "height", "margins", "marginTop", "marginRight", "marginBottom", "marginLeft", "marginInner", "marginOuter", "facingPages", "footnotes"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"],
         ["markdown"] = ["breaks", "blankLines"],
-        ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "caption", "footnote", "code", "table"],
+        ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "image", "caption", "footnote", "code", "divider", "table"],
         ["styles.table"] = ["header", "body"],
         ["styles.heading"] = DocumentStyles.PropertiesOf("heading")!,
         ["styles.h1"] = DocumentStyles.PropertiesOf("h1")!,
@@ -35,6 +35,7 @@ internal static partial class MarkdownTemplateParser
         ["styles.paragraph"] = DocumentStyles.PropertiesOf("paragraph")!,
         ["styles.list"] = DocumentStyles.PropertiesOf("list")!,
         ["styles.quote"] = DocumentStyles.PropertiesOf("quote")!,
+        ["styles.image"] = DocumentStyles.PropertiesOf("image")!,
         ["styles.caption"] = DocumentStyles.PropertiesOf("caption")!,
         ["styles.footnote"] = DocumentStyles.PropertiesOf("footnote")!,
         ["styles.code"] = DocumentStyles.PropertiesOf("code")!,
@@ -57,11 +58,17 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The values of <c>pages=</c> on a positioned <c>:::paragraph</c> or <c>:::image</c>.</summary>
     internal static readonly string[] PagesValues = ["this", "all", "following"];
 
+    /// <summary>The style properties a <c>:::paragraph</c> takes.</summary>
+    internal static readonly string[] ParagraphProperties = [.. DocumentStyles.TextProperties, "firstLineIndent"];
+
+    /// <summary>The values of the <c>:::image</c> attribute <c>float</c>.</summary>
+    internal static readonly string[] FloatValues = ["true", "section", "false"];
+
     /// <summary>The attributes of each directive (lowercased name), as the docs write them; names are case-sensitive.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["paragraph"] = ["left", "top", "width", "height", "border", "padding", .. DocumentStyles.TextProperties, "pages", "keepTogether", "keepWithNext"],
-        ["image"] = ["path", "left", "top", "width", "height", "keepAspectRatio", "alignment", "alt", "pages", "keepWithNext", "float"],
+        ["paragraph"] = ["left", "top", "width", "height", "border", "padding", .. ParagraphProperties, "pages", "keepTogether", "keepWithNext"],
+        ["image"] = ["path", "left", "top", "width", "height", "keepAspectRatio", "alignment", "spaceBefore", "spaceAfter", "alt", "pages", "keepWithNext", "float"],
         ["spacer"] = ["height"],
         ["pagebreak"] = ["side"],
         ["page"] = ["header", "footer", "pageNumber"],
@@ -72,6 +79,7 @@ internal static partial class MarkdownTemplateParser
         ["columns"] = ["gap", "alignment"],
         ["column"] = ["width"],
         ["heading"] = ["level", .. DocumentStyles.PropertiesOf("heading")!],
+        ["divider"] = DocumentStyles.PropertiesOf("divider")!,
         ["if"] = ["condition"],
         ["each"] = ["from"],
     };
@@ -858,14 +866,7 @@ internal static partial class MarkdownTemplateParser
 
     private static void EnsureSupportedDirectiveName(string name, int lineNumber, string? templateName)
     {
-        if (name.Equals("paragraph", StringComparison.Ordinal) ||
-            name.Equals("image", StringComparison.Ordinal) ||
-            name.Equals("spacer", StringComparison.Ordinal) ||
-            name.Equals("pagebreak", StringComparison.Ordinal) ||
-            name.Equals("page", StringComparison.Ordinal) ||
-            name.Equals("toc", StringComparison.Ordinal) ||
-            name.Equals("footnotes", StringComparison.Ordinal) ||
-            name.Equals("table", StringComparison.Ordinal))
+        if (DirectiveAttributes.ContainsKey(name))
         {
             return;
         }

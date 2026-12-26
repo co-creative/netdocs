@@ -163,6 +163,7 @@ internal static class DocumentStyles
         ("paragraph", [.. Text, "firstLineIndent", "keepTogether", "keepWithNext"]),
         ("list", [.. Text, "keepTogether", "keepWithNext"]),
         ("quote", [.. Text, "background", "border", "borderColor", "padding", "keepTogether", "keepWithNext"]),
+        ("image", ["alignment", "spaceBefore", "spaceAfter"]),
         ("caption", Text),
         ("footnote", Text),
         ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter", "keepTogether", "keepWithNext"]),

@@ -183,6 +183,90 @@ public sealed class ColumnsAndDividersTests
     }
 
     [Test]
+    [Arguments(":::paragraph left=2 top=5 width=8\nTitle page\n:::", 2)]
+    [Arguments(":::image path=a.png left=2 top=5 width=3\n:::", 2)]
+    [Arguments(":::spacer height=1\n:::\n\n:::paragraph left=2 top=5 width=8\nTitle page\n:::", 2)]
+    [Arguments(":::paragraph left=2 top=5 width=8 pages=all\nLetterhead\n:::", 1)]
+    public async Task HeadingThatStartsAPage_LeavesAPageWithAPositionedBlockAlone(string positioned, int page)
+    {
+        var report = await Layout(positioned + "\n\n# Contents\n\nText.\n", Page + "styles:\n  h1: { pageBreakBefore: true }\n");
+
+        await Assert.That(PageOf(report, "Contents")).IsEqualTo(page);
+        await Assert.That(report.Pages.Count).IsEqualTo(page);
+    }
+
+    [Test]
+    public async Task FloatInASection_ComesBeforeTheNextSection_NotBeforeASubsection()
+    {
+        const string figure = ":::image path=a.png width=5 height=5 keepAspectRatio=false float=";
+        var body = "## One\n\n" + Paragraphs(9) + figure + "{0}\n:::\n\nAfter the figure.\n\n### Detail\n\nText.\n\n## Two\n\nLast.\n";
+        var free = await Layout(body.Replace("{0}", "true", StringComparison.Ordinal));
+        var bound = await Layout(body.Replace("{0}", "section", StringComparison.Ordinal));
+
+        await Assert.That(PageOf(free, "Two")).IsEqualTo(1);
+        await Assert.That(PageOf(bound, "Detail")).IsEqualTo(1);
+        await Assert.That(PageOf(bound, "Two")).IsEqualTo(2);
+        var second = bound.Pages[1].Blocks;
+        await Assert.That(second.First(block => block.Kind == LayoutBlockKind.Image).Box.Y).IsLessThan(Block(bound, "Two").Box.Y);
+    }
+
+    [Test]
+    public async Task ImageSpace_IsBelowTheFigure_WithOrWithoutACaption()
+    {
+        async Task<double> Gap(string image, string style)
+        {
+            var report = await Layout("Above.\n\n" + image + "\n\nBelow.\n", Page + style);
+            var above = report.Pages[0].Blocks.Last(block => block.Kind is LayoutBlockKind.Image or LayoutBlockKind.Caption).Box;
+            return (Block(report, "Below.").Box.Y - above.Y - above.Height) / Cm;
+        }
+
+        const string style = "styles:\n  image: { spaceAfter: 0.9 }\n";
+        await Assert.That(await Gap("![A](a.png)", string.Empty)).IsEqualTo(0.2).Within(0.001);
+        await Assert.That(await Gap("![A](a.png)", style)).IsEqualTo(0.9).Within(0.001);
+        await Assert.That(await Gap("![A](a.png \"Caption\")", style)).IsEqualTo(0.9).Within(0.001);
+        await Assert.That(await Gap(":::image path=a.png spaceAfter=0\n:::", style)).IsEqualTo(0).Within(0.001);
+    }
+
+    [Test]
+    public async Task ImageStyle_AlignsEveryImage()
+    {
+        var report = await Layout("![A](a.png)\n", Page + "styles:\n  image: { alignment: right }\n");
+
+        var image = report.Pages[0].Blocks.Single(block => block.Kind == LayoutBlockKind.Image).Box;
+        await Assert.That(image.X + image.Width).IsEqualTo(11 * Cm).Within(0.01);
+    }
+
+    [Test]
+    public async Task FirstLineIndent_CanBeTurnedOffForOneParagraph()
+    {
+        var report = await Layout("One.\n\n:::paragraph firstLineIndent=0\nTwo.\n:::\n\nThree.\n", Page + "styles:\n  paragraph: { firstLineIndent: 1 }\n");
+
+        await Assert.That(Block(report, "Two.").Runs[0].Box.X).IsEqualTo(Cm).Within(0.01);
+        await Assert.That(Block(report, "Three.").Runs[0].Box.X).IsEqualTo(2 * Cm).Within(0.01);
+    }
+
+    [Test]
+    public async Task DividerDirective_GoesOverTheStyle()
+    {
+        var report = await Layout("A\n\n:::divider width=2 alignment=left\n:::\n\nB\n\n---\n\nC\n", Page + "styles:\n  divider:\n    width: 4\n    thickness: 3\n  image:\n    spaceAfter: 1\n");
+
+        var lines = report.Pages[0].Blocks.Where(block => block.Kind == LayoutBlockKind.Divider).Select(block => block.Box).ToArray();
+        await Assert.That(lines[0].Width).IsEqualTo(2 * Cm).Within(0.01);
+        await Assert.That(lines[0].X).IsEqualTo(Cm).Within(0.01);
+        await Assert.That(lines[0].Height).IsEqualTo(3).Within(0.01);
+        await Assert.That(lines[1].Width).IsEqualTo(4 * Cm).Within(0.01);
+    }
+
+    [Test]
+    [Arguments(":::group\n:::image path=a.png alt=A float=true\n:::\n:::\n", 1)]
+    [Arguments(":::columns\n:::column\n:::image path=a.png alt=A float=section\n:::\n:::\n:::\n", 1)]
+    [Arguments(":::group keepTogether=false\n:::image path=a.png alt=A float=true\n:::\n:::\n", 0)]
+    public async Task FloatThatCantFloat_IsAWarning(string body, int count)
+    {
+        await Assert.That(Template(body).Warnings.Count(warning => warning.Code == "FLOAT_IGNORED")).IsEqualTo(count);
+    }
+
+    [Test]
     public async Task Comments_ArentPrinted()
     {
         var pdf = Template("One <!-- note --> two.\n\n<!-- a block\n\n{{ missing }}\n:::pageBreak\n-->\n\nThree. <!-- end -->\n").Render(new { });
