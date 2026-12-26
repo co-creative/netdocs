@@ -94,7 +94,7 @@ a warning, are unsafe. `diagnosticsVersion` rises with every breaking change to 
 | `--dry-run` | Print a unified diff of the fixes and write nothing. |
 
 It parses the template, applies the fixes of every diagnostic (edits that overlap wait for the next round), parses
-again, and repeats until no fix applies or after 10 rounds; a template that fails on its first error shows the next
+again, and repeats until no fix applies or after 1,000 rounds; a template that fails on its first error shows the next
 one once that is fixed. It prints each change with its line (`line 4: TEMPLATE Replace 'currncy' with 'currency'`),
 then writes the file, keeping its byte order mark and line breaks, then lists the warnings that remain. It returns 0
 when the result has no errors, and 1 with the remaining errors on stderr otherwise. `template fix` is the one
@@ -147,7 +147,7 @@ sets, then the declared fonts (see [Brand files](templating/template-format.md#b
 Brand: ../brand/acme.yml
 culture = invariant (default)
 page.size = A4 (brand ../brand/acme.yml)
-page.marginTopCm = 2 (brand ../brand/acme.yml)
+page.marginTop = 2 (brand ../brand/acme.yml)
 ...
 theme.fontName = Lato (brand ../brand/acme.yml)
 theme.fontSize = 11 (template)

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Net.Code.Pdf.Templating.Abstractions;
 
 namespace Net.Code.Pdf.Templating.Rendering.Reporting;
 
@@ -9,7 +8,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Reporting;
 /// Writes a <see cref="LayoutReport"/> as JSON by hand over <see cref="Utf8JsonWriter"/>: a fixed order of properties
 /// and items, camelCase names, numbers rounded to two decimals, indented with <c>\n</c> line ends whatever the OS. No
 /// reflection, so it trims and runs in WebAssembly. The shape is documented in <c>docs/templating/layout-report.md</c>;
-/// <see cref="LayoutReport.Version"/> rises with every breaking change.
+/// <see cref="LayoutReport.JsonVersion"/> rises with every breaking change.
 /// </summary>
 internal static class LayoutReportJson
 {
@@ -40,7 +39,7 @@ internal static class LayoutReportJson
     private static void WriteReport(Utf8JsonWriter writer, LayoutReport report)
     {
         writer.WriteStartObject();
-        writer.WriteNumber("reportVersion", LayoutReport.Version);
+        writer.WriteNumber("reportVersion", LayoutReport.JsonVersion);
         writer.WriteString("template", report.Template);
         writer.WriteString("record", report.Record);
         writer.WriteStartObject("pageSize");

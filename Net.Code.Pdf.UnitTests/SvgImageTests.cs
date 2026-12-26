@@ -2,8 +2,6 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Images.Svg;
 using UglyToad.PdfPig;

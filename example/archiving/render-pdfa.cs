@@ -12,8 +12,6 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 
 var archiving = Path.GetDirectoryName(Path.GetFullPath(AppContext.GetData("EntryPointFilePath") as string ?? "example/archiving/render-pdfa.cs"))!;
 var invoices = Path.GetFullPath(Path.Combine(archiving, "..", "invoices"));

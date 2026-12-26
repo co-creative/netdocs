@@ -265,7 +265,7 @@ public sealed class LayoutEngineTests
     public async Task Heading_ThatCannotFitWithItsNextLineEvenOnAnEmptyPage_IsPlacedNormally()
     {
         // 724 pt + 0.25 cm + 10 pt is taller than the page body, so moving wouldn't help: the heading stays.
-        var huge = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "H", Level = 1, FontSize = 724 };
+        var huge = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "H", Level = 1, Look = new DocumentStyleSpec { FontSize = 724 } };
 
         var document = Layout(Paragraph("Intro"), huge, Paragraph("Body"));
 
@@ -676,7 +676,7 @@ public sealed class LayoutEngineTests
             Blocks =
             [
                 Paragraph("intro"),
-                new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = "huge", FontSize = 2000 }
+                new DocumentBlockSpec { Type = DocumentBlockTypes.Paragraph, Text = "huge", Look = new DocumentStyleSpec { FontSize = 2000 } }
             ]
         };
 

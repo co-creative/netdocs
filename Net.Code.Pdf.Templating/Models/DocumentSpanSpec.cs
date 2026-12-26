@@ -1,5 +1,3 @@
-using Net.Code.Pdf.Templating.Abstractions;
-
 namespace Net.Code.Pdf.Templating.Models;
 
 /// <summary>A bound piece of inline Markdown: literal text in one style, linked or not.</summary>

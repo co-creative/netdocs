@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Net.Code.Pdf.Templating.Abstractions;
 
 namespace Net.Code.Pdf.Templating.Diagnostics;
 
@@ -74,14 +73,14 @@ internal static partial class WarningFixes
         var asHeading = new TemplateFix(
             $"Write it as a level-{level} heading ('{new string('#', level)} ...')",
             [new SourceRange(body.TemplateLine(startLine), contentStart + 1, body.TemplateLine(underlineLine), underline.Length + 1).Replace(heading)],
-            Safe: false);
+            safe: false);
         var blank = underline[..quote].TrimEnd();
         var asText = new TemplateFix(
             level == 1
                 ? $"Put a blank line before '{mark}' (the text stays a paragraph)"
                 : $"Put a blank line before '{mark}' (a divider after the paragraph)",
             [new SourceRange(body.TemplateLine(underlineLine), 1, body.TemplateLine(underlineLine), 1).Replace(blank + "\n")],
-            Safe: false);
+            safe: false);
         return new WarningLocation(range, [asHeading, asText]);
     }
 
@@ -121,8 +120,8 @@ internal static partial class WarningFixes
         return new WarningLocation(
             range,
             [
-                new TemplateFix("Remove the indentation (a paragraph)", [whole.Replace(paragraph)], Safe: false),
-                new TemplateFix("Fence it with ``` lines (a code block)", [whole.Replace(fenced)], Safe: false),
+                new TemplateFix("Remove the indentation (a paragraph)", [whole.Replace(paragraph)], safe: false),
+                new TemplateFix("Fence it with ``` lines (a code block)", [whole.Replace(fenced)], safe: false),
             ]);
     }
 
@@ -142,7 +141,7 @@ internal static partial class WarningFixes
         var delimiterAt = match.Groups["delimiter"].Index;
         var range = SourceRange.OnLine(body.TemplateLine(line), number0 + 1, delimiterAt - number0 + 1);
         var escape = SourceRange.OnLine(body.TemplateLine(line), delimiterAt + 1, 0).Replace("\\");
-        return new WarningLocation(range, [new TemplateFix($"Escape the number ('{start}\\{delimiter}')", [escape], Safe: false)]);
+        return new WarningLocation(range, [new TemplateFix($"Escape the number ('{start}\\{delimiter}')", [escape], safe: false)]);
     }
 
     /// <summary>
@@ -165,7 +164,7 @@ internal static partial class WarningFixes
             {
                 var range = SourceRange.OnLine(body.TemplateLine(line), index + 1, firstPart.Length);
                 var escaped = firstPart.Replace("[", "\\[", StringComparison.Ordinal);
-                return new WarningLocation(range, [new TemplateFix($"Escape the brackets ('{escaped}')", [range.Replace(escaped)], Safe: false)]);
+                return new WarningLocation(range, [new TemplateFix($"Escape the brackets ('{escaped}')", [range.Replace(escaped)], safe: false)]);
             }
         }
 
@@ -180,7 +179,7 @@ internal static partial class WarningFixes
     {
         var range = body.Lines(first + 1, first + count - 1);
         var remove = new SourceRange(body.TemplateLine(first + 1), 1, body.TemplateLine(first + count), 1).Replace(string.Empty);
-        return new WarningLocation(range, [new TemplateFix("Remove the extra blank lines", [remove], Safe: false)]);
+        return new WarningLocation(range, [new TemplateFix("Remove the extra blank lines", [remove], safe: false)]);
     }
 
     // Removes four columns of indentation before the text (after any quote markers): a tab, else up to four spaces.

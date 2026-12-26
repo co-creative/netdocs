@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>Per-render settings of <see cref="DocumentTemplate.Render"/> and <see cref="DocumentTemplate.RenderAsync"/>.</summary>
 public sealed record RenderSettings

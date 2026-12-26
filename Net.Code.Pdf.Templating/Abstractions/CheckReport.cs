@@ -1,23 +1,35 @@
 using Net.Code.Pdf.Templating.Checks;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// The results of a template's checks (its <c>checks:</c> front matter) on one record, evaluated on the record's
 /// layout without writing a PDF. One result per declared check, in template order.
 /// </summary>
-/// <param name="Template">The template's name.</param>
-/// <param name="Record">The record's identifier (<see cref="RenderSettings.RecordId"/>), or <see langword="null"/>.</param>
-/// <param name="PageCount">The number of pages the record lays out on.</param>
-/// <param name="Results">One result per check, in the order the template declares them.</param>
-public sealed record CheckReport(
-    string Template,
-    string? Record,
-    int PageCount,
-    IReadOnlyList<CheckResult> Results)
+public sealed record CheckReport
 {
+    internal CheckReport(string template, string? record, int pageCount, IReadOnlyList<CheckResult> results)
+    {
+        Template = template;
+        Record = record;
+        PageCount = pageCount;
+        Results = results;
+    }
+
+    /// <summary>The template's name.</summary>
+    public string Template { get; init; }
+
+    /// <summary>The record's identifier (<see cref="RenderSettings.RecordId"/>), or <see langword="null"/>.</summary>
+    public string? Record { get; init; }
+
+    /// <summary>The number of pages the record lays out on.</summary>
+    public int PageCount { get; init; }
+
+    /// <summary>One result per check, in the order the template declares them.</summary>
+    public IReadOnlyList<CheckResult> Results { get; init; }
+
     /// <summary>The version of the JSON form (<c>checkVersion</c>); it rises with every breaking change of the JSON.</summary>
-    public const int Version = 2;
+    public static int JsonVersion => 2;
 
     /// <summary>
     /// Why the record couldn't be laid out and checked (it doesn't match the data declaration, a standard font can't
@@ -41,32 +53,70 @@ public sealed record CheckReport(
 }
 
 /// <summary>The result of one check on one record.</summary>
-/// <param name="Name">The check's <c>name:</c>, or its kind as the front matter writes it (<c>pages</c>, <c>onPage</c>, ...).</param>
-/// <param name="Kind">What the check verifies.</param>
-/// <param name="Line">The template line of the check (its <c>- </c> line in the front matter).</param>
-/// <param name="Outcome">Passed, failed or skipped.</param>
-/// <param name="Message">
-/// For a failed check, what failed: the first failure with its page, line and data path, and how many more there are;
-/// for a skipped check, why (its <c>when:</c>); <see langword="null"/> for a passed check.
-/// </param>
-/// <param name="Failures">Every failure of a failed check, in order; empty otherwise.</param>
-public sealed record CheckResult(
-    string Name,
-    CheckKind Kind,
-    int Line,
-    CheckOutcome Outcome,
-    string? Message,
-    IReadOnlyList<CheckFailure> Failures);
+public sealed record CheckResult
+{
+    internal CheckResult(string name, CheckKind kind, int line, CheckOutcome outcome, string? message, IReadOnlyList<CheckFailure> failures)
+    {
+        Name = name;
+        Kind = kind;
+        Line = line;
+        Outcome = outcome;
+        Message = message;
+        Failures = failures;
+    }
+
+    /// <summary>
+    /// The check's <c>name:</c>, or its kind as the front matter writes it (<c>pages</c>, <c>onPage</c>, ...).
+    /// </summary>
+    public string Name { get; init; }
+
+    /// <summary>What the check verifies.</summary>
+    public CheckKind Kind { get; init; }
+
+    /// <summary>The template line of the check (its <c>- </c> line in the front matter).</summary>
+    public int Line { get; init; }
+
+    /// <summary>Passed, failed or skipped.</summary>
+    public CheckOutcome Outcome { get; init; }
+
+    /// <summary>
+    /// For a failed check, what failed: the first failure with its page, line and data path, and how many more there are;
+    /// for a skipped check, why (its <c>when:</c>); <see langword="null"/> for a passed check.
+    /// </summary>
+    public string? Message { get; init; }
+
+    /// <summary>Every failure of a failed check, in order; empty otherwise.</summary>
+    public IReadOnlyList<CheckFailure> Failures { get; init; }
+}
 
 /// <summary>One reason a check failed.</summary>
-/// <param name="Page">The 1-based page concerned, if any (none for a field that isn't shown at all).</param>
-/// <param name="Line">The template line concerned, if any (the block's line; a field's declaration for <c>allFieldsShown</c>).</param>
-/// <param name="DataPath">
-/// The data path concerned, if any: the record's JSON names with array indexes (<c>lines[2].amount</c>); for
-/// <c>allFieldsShown</c> the declared field, with <c>[]</c> for an array's items (<c>lines[].amount</c>).
-/// </param>
-/// <param name="Message">What is wrong, for people.</param>
-public sealed record CheckFailure(int? Page, int? Line, string? DataPath, string Message);
+public sealed record CheckFailure
+{
+    internal CheckFailure(int? page, int? line, string? dataPath, string message)
+    {
+        Page = page;
+        Line = line;
+        DataPath = dataPath;
+        Message = message;
+    }
+
+    /// <summary>The 1-based page concerned, if any (none for a field that isn't shown at all).</summary>
+    public int? Page { get; init; }
+
+    /// <summary>
+    /// The template line concerned, if any (the block's line; a field's declaration for <c>allFieldsShown</c>).
+    /// </summary>
+    public int? Line { get; init; }
+
+    /// <summary>
+    /// The data path concerned, if any: the record's JSON names with array indexes (<c>lines[2].amount</c>); for
+    /// <c>allFieldsShown</c> the declared field, with <c>[]</c> for an array's items (<c>lines[].amount</c>).
+    /// </summary>
+    public string? DataPath { get; init; }
+
+    /// <summary>What is wrong, for people.</summary>
+    public string Message { get; init; }
+}
 
 /// <summary>The kinds of check, as the front matter writes them: <c>pages</c>, <c>onPage</c>, <c>shown</c>, <c>noEvents</c>, <c>allFieldsShown</c>.</summary>
 public enum CheckKind

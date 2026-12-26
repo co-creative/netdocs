@@ -4,8 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Models;
@@ -411,7 +409,7 @@ public sealed partial class DocumentTemplate
 
         if (sampleRecords is null)
         {
-            return errors.Count == 0 ? ValidationResult.Success() : new ValidationResult(false, errors);
+            return Validated(errors);
         }
 
         var index = 0;
@@ -437,7 +435,13 @@ public sealed partial class DocumentTemplate
             index++;
         }
 
-        return errors.Count == 0 ? ValidationResult.Success() : new ValidationResult(false, errors);
+        return Validated(errors);
+    }
+
+    private static ValidationResult Validated(List<string> errors)
+    {
+        var distinct = errors.Distinct(StringComparer.Ordinal).ToArray();
+        return new ValidationResult(distinct, TemplateErrorDiagnostics.FromErrors(null, distinct, TemplateDiagnostic.ErrorCode, keepLocation: true));
     }
 
     /// <summary>
@@ -462,6 +466,40 @@ public sealed partial class DocumentTemplate
                 .Select(diagnostic => diagnostic.Message.Contains(BrandSourceMarker, StringComparison.Ordinal) ? diagnostic with { Fixes = [] } : diagnostic)
                 .ToArray();
             throw;
+        }
+    }
+
+    // The fonts and hyphenation the :::paragraph directives set themselves, as those of the styles are checked.
+    private static IEnumerable<(string Message, int Line)> ValidateLooks(
+        MarkdownTemplateDocumentCompiler compiler,
+        PdfConformance conformance,
+        PdfAccessibility accessibility,
+        CultureInfo? culture)
+    {
+        var definition = compiler.Definition;
+        foreach (var block in compiler.TemplateBlocks())
+        {
+            if (block.Block.Look is not { } look)
+            {
+                continue;
+            }
+
+            var key = $"{block.Label}.fontName";
+            if (look.FontName is { } name && !FontRegistry.TryResolve(name, definition.Fonts, out _))
+            {
+                yield return (FontRegistry.UnknownFontMessage(name, key), block.Line);
+            }
+
+            if (ArchivingValidator.ValidateFont(conformance, accessibility, key, look.FontName, definition.Fonts) is { } embedding)
+            {
+                yield return (embedding, block.Line);
+            }
+
+            if (culture is not null &&
+                HyphenationLanguages.Validate($"{block.Label}.hyphenate", look.Hyphenate, definition.Theme?.Hyphenate, culture) is { } language)
+            {
+                yield return (language, block.Line);
+            }
         }
     }
 
@@ -498,6 +536,7 @@ public sealed partial class DocumentTemplate
             .SelectMany(block => DocumentTemplateSpecValidator.ValidateBlockAttributes(block.Block, block.Label)
                 .Select(error => (Message: error, Line: block.LineOf(error))))
             .Concat(AccessibilityValidator.ValidateHeadings(accessibility, definition.Nodes))
+            .Concat(ValidateLooks(compiler, definition.Conformance ?? PdfConformance.None, accessibility, definition.Culture))
             .ToList();
         var fonts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         if (fontErrors.Count == 0)
@@ -633,6 +672,7 @@ public sealed partial class DocumentTemplate
             errors.AddRange(ArchivingValidator.ValidateXmpMetadata(conformance, xmpMetadata));
             errors.AddRange(AccessibilityValidator.ValidateTitle(accessibility, definition.DocumentTitleTemplate));
             headingErrors.AddRange(AccessibilityValidator.ValidateHeadings(accessibility, definition.Nodes));
+            headingErrors.AddRange(ValidateLooks(_compiler, conformance, accessibility, culture: null));
         }
 
         if (errors.Count != 0 || headingErrors.Count != 0)

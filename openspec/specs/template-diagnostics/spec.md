@@ -113,7 +113,7 @@ message and fixes. The exit code SHALL follow the same rules as the text output.
 
 ### Requirement: Fix command
 `template fix --template <t>` SHALL apply the safe fixes of every diagnostic, parse again, and repeat until no fix
-applies or after 10 rounds, then write the template in place and print each change with its line. With `--unsafe` it
+applies or after 1,000 rounds, then write the template in place and print each change with its line. With `--unsafe` it
 SHALL also apply the first fix of each diagnostic that has only unsafe fixes. With `--dry-run` it SHALL print a unified
 diff and write nothing. It SHALL return 0 when the result has no errors and 1 otherwise. Edits of one round SHALL NOT
 overlap; overlapping edits SHALL be left to the next round.

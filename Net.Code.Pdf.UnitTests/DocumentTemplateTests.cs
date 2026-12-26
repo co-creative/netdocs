@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using UglyToad.PdfPig;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -189,7 +187,7 @@ public sealed class DocumentTemplateTests
 
         await Assert.That(exception.Message).Contains("'doc.md' at line 3");
         await Assert.That(exception.Message).Contains("record 1");
-        await Assert.That(exception.Message).Contains("imagePath is required");
+        await Assert.That(exception.Message).Contains("path is required");
     }
 
     [Test]

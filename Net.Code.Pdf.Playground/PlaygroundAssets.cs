@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Net.Code.Pdf.Templating.Assets;
+using Net.Code.Pdf.Templating;
 
 namespace Net.Code.Pdf.Playground;
 

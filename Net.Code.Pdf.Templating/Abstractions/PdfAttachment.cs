@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// How an attachment relates to the document (the PDF <c>/AFRelationship</c>), as PDF/A-3 requires it to be stated.

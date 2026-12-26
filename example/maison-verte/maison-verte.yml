@@ -9,7 +9,7 @@ fonts:
     bold: ../fonts/Fraunces/Fraunces9pt-SemiBold.ttf
 page:
   size: A4
-  marginsCm: [2.4, 3.2, 2.8, 3.2]
+  margins: [2.4, 3.2, 2.8, 3.2]
 theme:
   fontName: Fraunces
   fontSize: 11

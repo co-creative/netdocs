@@ -1,6 +1,6 @@
 using System.IO.Compression;
 using System.Text;
-using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating;
 
 namespace Net.Code.Pdf.Playground;
 

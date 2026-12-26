@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// The input of <c>template check</c>: a template and the data payload whose records are checked. With

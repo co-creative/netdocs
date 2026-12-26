@@ -1,5 +1,3 @@
-using Net.Code.Pdf.Templating.Abstractions;
-
 namespace Net.Code.Pdf.Templating.Models;
 
 internal sealed class DocumentBlockSpec
@@ -27,11 +25,8 @@ internal sealed class DocumentBlockSpec
 
     public string? Alignment { get; init; }
 
-    public double? FontSize { get; init; }
-
-    public bool? Bold { get; init; }
-
-    public bool? Italic { get; init; }
+    /// <summary>The text properties a <c>:::paragraph</c> sets itself, over the style of its element; null for none.</summary>
+    public DocumentStyleSpec? Look { get; init; }
 
     public double? SpacingCm { get; init; }
 

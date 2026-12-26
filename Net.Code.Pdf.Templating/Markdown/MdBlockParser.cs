@@ -83,11 +83,12 @@ internal sealed partial class MdBlockParser
         return parser._document;
     }
 
-    // A :::paragraph body is inline Markdown: one paragraph of its lines (whatever they look like), parsed with the
+    // A :::paragraph body, or a :::image caption, is inline Markdown: one paragraph of its lines (whatever they look like), parsed with the
     // other paragraphs, so link references apply. Leading blank lines and indentation don't count, as in a paragraph.
     private static void AddDirectiveParagraph(MdNode directive)
     {
-        if (!string.Equals(directive.DirectiveName, "paragraph", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(directive.DirectiveName, "paragraph", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(directive.DirectiveName, "image", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

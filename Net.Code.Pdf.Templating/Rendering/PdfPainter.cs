@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;

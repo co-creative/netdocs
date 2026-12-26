@@ -36,7 +36,7 @@ internal static partial class TemplateSnippets
             "${4:Text at a fixed position.}\n" +
             ":::\n"),
         new("spacer", "Spacer", "Vertical space (cm)", SnippetPlacement.Body,
-            ":::spacer spacingCm=${1:0.5}\n" +
+            ":::spacer height=${1:0.5}\n" +
             ":::\n"),
         new("page-break", "Page break", "Start a new page", SnippetPlacement.Body,
             ":::pageBreak\n" +

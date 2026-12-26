@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.IO;
 
 namespace Net.Code.Pdf.Templating.Services;

@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.JSInterop;
-using Net.Code.Pdf.Templating.Abstractions;
+using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.LanguageService;
 
 namespace Net.Code.Pdf.Playground;

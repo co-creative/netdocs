@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 using Net.Code.Pdf.Templating.Services;
 

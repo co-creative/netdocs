@@ -1,7 +1,6 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
-using Net.Code.Pdf.Templating.Abstractions;
 
 namespace Net.Code.Pdf.Templating.Rendering.Archiving;
 

@@ -3,8 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig.Tokens;

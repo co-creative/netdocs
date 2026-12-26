@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// An asset provider that reads files below a root directory and can tell whether a path stays inside it. Image paths

@@ -1,5 +1,4 @@
 using System.Globalization;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;

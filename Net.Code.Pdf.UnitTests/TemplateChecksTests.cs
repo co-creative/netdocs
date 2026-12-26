@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 
 namespace Net.Code.Pdf.UnitTests;
 
@@ -26,7 +25,7 @@ public sealed class TemplateChecksTests
         ---
         # Invoice {{ invoiceNo }}
 
-        :::spacer spacingCm=19
+        :::spacer height=19
         :::
 
         :::table rowsFrom=lines

@@ -34,7 +34,6 @@ Datum: {{ date | date:d MMMM yyyy }}
 
 ```csharp
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 
 var template = DocumentTemplate.Load("templates/quote.md");   // parse once; thread-safe
 

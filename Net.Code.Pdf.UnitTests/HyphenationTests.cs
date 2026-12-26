@@ -1,7 +1,5 @@
 using System.Globalization;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Layout;
@@ -41,7 +39,7 @@ public sealed class HyphenationTests
 
     private static Task<LayoutReport> Report(string body, string frontMatter, object? data = null, RenderSettings? settings = null) =>
         DocumentTemplate
-            .Parse($"---\n{frontMatter}\npage:\n  marginsCm: [2, 2, 2, 14]\n---\n{body}", new TemplateOptions { Name = "t.md" })
+            .Parse($"---\n{frontMatter}\npage:\n  margins: [2, 14, 2, 2]\n---\n{body}", new TemplateOptions { Name = "t.md" })
             .LayoutAsync(data ?? new { }, settings, TestContext.Current!.Execution.CancellationToken);
 
     // --- Break points --------------------------------------------------------------------------------------------

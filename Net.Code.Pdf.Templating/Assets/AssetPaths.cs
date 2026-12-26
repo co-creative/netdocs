@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>Full-path containment checks for the asset providers that read files.</summary>
 internal static class AssetPaths

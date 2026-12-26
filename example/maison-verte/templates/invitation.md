@@ -36,7 +36,7 @@ checks:
 :::image path="../assets/maison-verte-frame.svg" left=1 top=1 width=19
 :::
 
-:::spacer spacingCm=2.6
+:::spacer height=2.6
 :::
 
 :::image path="../assets/maison-verte-mark.svg" width=3.4 alignment=center
@@ -65,7 +65,7 @@ le {{ starts | date:dddd d MMMM yyyy }} à {{ starts | date:H'h'mm }}
 
 en présence de **{{ winemaker.name }}**, {{ winemaker.domain }} ({{ winemaker.region }})
 
-:::spacer spacingCm=0.6
+:::spacer height=0.6
 :::
 
 :::table rowsFrom=courses header=false borders=none widths="3.2 * *"
@@ -74,7 +74,7 @@ en présence de **{{ winemaker.name }}**, {{ winemaker.domain }} ({{ winemaker.r
 | *{{ course }}* | **{{ dish }}** | {{ wine }} |
 :::
 
-:::spacer spacingCm=0.6
+:::spacer height=0.6
 :::
 
 :::image path="../assets/maison-verte-rule.svg" width=6 alignment=center

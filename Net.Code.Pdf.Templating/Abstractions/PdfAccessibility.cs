@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>The accessibility standard a rendered PDF follows.</summary>
 public enum PdfAccessibility

@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Markdown;
 
@@ -554,12 +553,13 @@ internal static partial class MarkdownBodyCompiler
             context.TemplateName);
         if (directive.Name == "image" && (!attributes.TryGetValue("alt", out var alt) || string.IsNullOrWhiteSpace(alt)))
         {
-            var path = attributes.GetValueOrDefault("path") ?? attributes.GetValueOrDefault("imagePath") ?? string.Empty;
+            var path = attributes.GetValueOrDefault("path") ?? string.Empty;
             AddDecorativeImage(block.StartLine, ":::", path, "Add a description with alt=\"...\"", context);
         }
 
-        // A :::paragraph body is inline Markdown (the block parser made it a paragraph child).
-        return directive.Name == "paragraph"
+        // The body of a :::paragraph, and of a :::image (its caption), is inline Markdown (the block parser made it a
+        // paragraph child).
+        return directive.Name is "paragraph" or "image"
             ? directive with { Spans = block.FirstChild is { } paragraph ? CompileInlines(paragraph, context) : [] }
             : directive;
     }

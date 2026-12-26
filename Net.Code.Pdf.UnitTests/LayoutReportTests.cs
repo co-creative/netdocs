@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 using UglyToad.PdfPig;
 
@@ -373,7 +371,7 @@ public sealed class LayoutReportTests
         var spacer = (bottom - top - 30) / Cm;
         var template = DocumentTemplate.Parse(
             $"""
-            :::spacer spacingCm={spacer.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}
+            :::spacer height={spacer.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}
             :::
 
             # Heading
@@ -430,7 +428,7 @@ public sealed class LayoutReportTests
     [Test]
     public async Task Events_OnAPageWithRoomForOneLine_AreAnOrphanAndAWidow()
     {
-        var template = DocumentTemplate.Parse("---\npage:\n  widthCm: 10\n  heightCm: 5\n  marginsCm: [2.2, 1, 2.2, 1]\ntheme:\n  pageNumberText: \"\"\n---\nfixed\n{{ text }}\nlast");
+        var template = DocumentTemplate.Parse("---\npage:\n  width: 10\n  height: 5\n  margins: [2.2, 1, 2.2, 1]\ntheme:\n  pageNumberText: \"\"\n---\nfixed\n{{ text }}\nlast");
 
         var report = await template.LayoutAsync(new { text = "value" }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
@@ -466,7 +464,7 @@ public sealed class LayoutReportTests
         var spacer = (lines - linesThatFit) * lineHeight / Cm;
         var template = DocumentTemplate.Parse(
             $"""
-            :::spacer spacingCm={spacer.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)}
+            :::spacer height={spacer.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)}
             :::
 
             {"{{ text }}"}

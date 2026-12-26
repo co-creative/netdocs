@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Net.Code.Pdf.Templating.Assets;
 
 namespace Net.Code.Pdf.Templating.IO;
 

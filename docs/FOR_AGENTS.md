@@ -22,7 +22,7 @@ This page is for coding agents, and for people who review their work. The tests 
 | Images and fonts from memory or resources | `TemplateOptions.Assets` = `InMemoryAssetProvider`, `EmbeddedResourceAssetProvider` or `DirectoryAssetProvider`. See [Assets](templating/library-usage.md#assets). |
 | Render from the command line | `netpdf template render --template quote.md --data quote.json --output quote.pdf`. See [CLI reference](CLI.md). |
 
-The types are in `Net.Code.Pdf.Templating` (`DocumentTemplate`, `DocumentTemplateException`), `Net.Code.Pdf.Templating.Abstractions` (options, settings, reports) and `Net.Code.Pdf.Templating.Assets` (asset providers). A parsed template is immutable and thread-safe.
+Every type is in the namespace `Net.Code.Pdf.Templating`. A parsed template is immutable and thread-safe.
 
 A template is Markdown with YAML front matter, `{{ placeholders }}` and `:::` directives:
 

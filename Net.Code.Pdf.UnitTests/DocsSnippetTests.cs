@@ -1,7 +1,5 @@
 using System.Text.RegularExpressions;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 
 namespace Net.Code.Pdf.UnitTests;
 

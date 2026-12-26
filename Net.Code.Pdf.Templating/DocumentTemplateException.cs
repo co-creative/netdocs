@@ -1,5 +1,3 @@
-using Net.Code.Pdf.Templating.Abstractions;
-
 namespace Net.Code.Pdf.Templating;
 
 /// <summary>
@@ -40,7 +38,7 @@ public sealed class DocumentTemplateException : Exception
         Errors = errors ?? [message];
     }
 
-    /// <summary>The template's name (<see cref="Abstractions.TemplateOptions.Name"/> or its file or resource name).</summary>
+    /// <summary>The template's name (<see cref="TemplateOptions.Name"/> or its file or resource name).</summary>
     public string? TemplateName { get; }
 
     /// <summary>The template line the error applies to, when there is one.</summary>
@@ -48,7 +46,7 @@ public sealed class DocumentTemplateException : Exception
 
     /// <summary>
     /// The record the error applies to: its 1-based index (<c>"2"</c>) or the caller's identifier
-    /// (<see cref="Abstractions.RenderSettings.RecordId"/>); <see langword="null"/> for template errors.
+    /// (<see cref="RenderSettings.RecordId"/>); <see langword="null"/> for template errors.
     /// </summary>
     public string? Record { get; }
 

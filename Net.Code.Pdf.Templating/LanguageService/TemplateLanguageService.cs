@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Rendering.Fonts;

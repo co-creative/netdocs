@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using TUnit.Assertions.Enums;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Actions;
@@ -16,7 +15,7 @@ public sealed class PageFootnoteTests
     // A page 10 cm wide with a body of the given height in cm.
     private static string FrontMatter(double bodyCm = 10, string more = "") => string.Create(
         CultureInfo.InvariantCulture,
-        $"---\npage:\n  widthCm: 10\n  heightCm: {bodyCm + 4}\n  marginsCm: [2, 1, 2, 1]\n  footnotes: true\ntheme:\n  fontSize: 10\n{more}---\n");
+        $"---\npage:\n  width: 10\n  height: {bodyCm + 4}\n  margins: [2, 1, 2, 1]\n  footnotes: true\ntheme:\n  fontSize: 10\n{more}---\n");
 
     private static Task<LayoutReport> Layout(string template) =>
         DocumentTemplate.Parse(template).LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);

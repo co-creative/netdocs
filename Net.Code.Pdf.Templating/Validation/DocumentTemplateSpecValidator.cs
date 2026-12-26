@@ -41,27 +41,32 @@ internal static partial class DocumentTemplateSpecValidator
                 continue;
             }
 
-            var key = $"styles.{element}";
-            if (style.FontSize is <= 0)
-            {
-                errors.Add($"{key}.fontSize must be greater than zero.");
-            }
+            ValidateStyle(style, $"styles.{element}", errors);
+        }
+    }
 
-            foreach (var (value, property) in new[] { (style.Color, "color"), (style.Background, "background"), (style.BorderColor, "borderColor") })
-            {
-                if (value is not null && !HexColorPattern().IsMatch(value))
-                {
-                    errors.Add($"{key}.{property} must be in #RRGGBB format.");
-                }
-            }
+    // The values of a style, or of the text properties a :::paragraph sets itself.
+    private static void ValidateStyle(DocumentStyleSpec style, string key, ICollection<string> errors)
+    {
+        if (style.FontSize is <= 0)
+        {
+            errors.Add($"{key}.fontSize must be greater than zero.");
+        }
 
-            ValidateAlignment(style.Alignment, $"{key}.alignment", errors);
-            foreach (var (value, property) in new[] { (style.SpaceBeforeCm, "spaceBefore"), (style.SpaceAfterCm, "spaceAfter") })
+        foreach (var (value, property) in new[] { (style.Color, "color"), (style.Background, "background"), (style.BorderColor, "borderColor") })
+        {
+            if (value is not null && !HexColorPattern().IsMatch(value))
             {
-                if (value is < 0)
-                {
-                    errors.Add($"{key}.{property} can't be negative.");
-                }
+                errors.Add($"{key}.{property} must be in #RRGGBB format.");
+            }
+        }
+
+        ValidateAlignment(style.Alignment, $"{key}.alignment", errors);
+        foreach (var (value, property) in new[] { (style.SpaceBeforeCm, "spaceBefore"), (style.SpaceAfterCm, "spaceAfter") })
+        {
+            if (value is < 0)
+            {
+                errors.Add($"{key}.{property} can't be negative.");
             }
         }
     }
@@ -91,6 +96,15 @@ internal static partial class DocumentTemplateSpecValidator
 
         var errors = new List<string>();
         errors.AddRange(HyphenationLanguages.Validate(spec.Theme?.Hyphenate, spec.Styles, spec.Culture));
+        for (var index = 0; index < spec.Blocks.Count; index++)
+        {
+            if (spec.Blocks[index].Look?.Hyphenate is { } hyphenate &&
+                HyphenationLanguages.Validate($"blocks[{index}].hyphenate", hyphenate, spec.Theme?.Hyphenate, spec.Culture) is { } error)
+            {
+                errors.Add(error);
+            }
+        }
+
         ValidateBlocks(spec.Blocks, errors);
         ValidateStandardFontText(spec, errors);
         return errors;
@@ -270,10 +284,13 @@ internal static partial class DocumentTemplateSpecValidator
             // A heading: its level, then heading. A paragraph: its innermost container's style first, then paragraph.
             string[] elements = Is(block, DocumentBlockTypes.Heading)
                 ? [$"h{block.Level ?? 1}", "heading"]
-                : [.. (block.Containers ?? []).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list").Prepend(block.Footnote ? "footnote" : null).OfType<string>(), "paragraph"];
+                : [.. (block.Containers ?? []).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list").Prepend(block.Footnote ? "footnote" : block.Caption ? "caption" : null).OfType<string>(), "paragraph"];
             var plainSpans = block.Spans?.Where(span => !span.Code).ToList();
             var plain = plainSpans is null ? block.Text : string.Concat(plainSpans.Select(span => span.Text));
-            Check(plain, $"{label}.text", FontOf(elements), plainSpans);
+            var font = block.Look?.FontName is { } own
+                ? (FontRegistry.TryResolve(own, spec.Fonts, out var named) && named.IsStandard ? named : null, "its fontName")
+                : FontOf(elements);
+            Check(plain, $"{label}.text", font, plainSpans);
         }
     }
 
@@ -382,21 +399,21 @@ internal static partial class DocumentTemplateSpecValidator
         if (!string.IsNullOrWhiteSpace(page.Size) && LayoutEngine.NamedPageSize(page.Size) is null)
         {
             errors.Add($"page.size must be one of {string.Join(", ", LayoutEngine.PageSizeNames.Select(name => $"'{name}'"))}, " +
-                "or set page.widthCm and page.heightCm.");
+                "or set page.width and page.height.");
         }
 
         if (page.WidthCm is null != page.HeightCm is null)
         {
-            errors.Add("page.widthCm and page.heightCm must be set together.");
+            errors.Add("page.width and page.height must be set together.");
         }
 
-        ValidatePageDimension(page.WidthCm, "page.widthCm", errors);
-        ValidatePageDimension(page.HeightCm, "page.heightCm", errors);
+        ValidatePageDimension(page.WidthCm, "page.width", errors);
+        ValidatePageDimension(page.HeightCm, "page.height", errors);
 
-        ValidateMargin(page.MarginTopCm, "page.marginTopCm", errors);
-        ValidateMargin(page.MarginBottomCm, "page.marginBottomCm", errors);
-        ValidateMargin(page.MarginLeftCm, "page.marginLeftCm", errors);
-        ValidateMargin(page.MarginRightCm, "page.marginRightCm", errors);
+        ValidateMargin(page.MarginTopCm, "page.marginTop", errors);
+        ValidateMargin(page.MarginBottomCm, "page.marginBottom", errors);
+        ValidateMargin(page.MarginLeftCm, "page.marginLeft", errors);
+        ValidateMargin(page.MarginRightCm, "page.marginRight", errors);
     }
 
     private static void ValidatePageDimension(double? value, string label, ICollection<string> errors)
@@ -450,7 +467,7 @@ internal static partial class DocumentTemplateSpecValidator
             {
                 if (string.IsNullOrWhiteSpace(block.ImagePath))
                 {
-                    errors.Add($"{label}.imagePath is required for image blocks.");
+                    errors.Add($"{label}.path is required for image blocks.");
                 }
             }
             else if (!Is(block, DocumentBlockTypes.Spacer) &&
@@ -488,7 +505,10 @@ internal static partial class DocumentTemplateSpecValidator
         }
 
         ValidatePositioning(block, label, errors);
-        ValidateTextStyling(block, label, errors);
+        if (block.Look is { } look)
+        {
+            ValidateStyle(look, label, errors);
+        }
 
         if (Is(block, DocumentBlockTypes.Heading) || Is(block, DocumentBlockTypes.Paragraph))
         {
@@ -500,10 +520,8 @@ internal static partial class DocumentTemplateSpecValidator
 
             if (IsPositioned(block) && block.WidthCm is not > 0)
             {
-                errors.Add($"{label}.widthCm must be greater than zero for positioned {kind} blocks.");
+                errors.Add($"{label}.width must be greater than zero for positioned {kind} blocks.");
             }
-
-            ValidateAlignment(block.Alignment, $"{label}.alignment", errors);
         }
         else if (Is(block, DocumentBlockTypes.Table))
         {
@@ -513,12 +531,12 @@ internal static partial class DocumentTemplateSpecValidator
         {
             if (block.WidthCm is <= 0)
             {
-                errors.Add($"{label}.widthCm must be greater than zero when specified.");
+                errors.Add($"{label}.width must be greater than zero when specified.");
             }
         }
         else if (Is(block, DocumentBlockTypes.Spacer) && block.SpacingCm is <= 0)
         {
-            errors.Add($"{label}.spacingCm must be greater than zero when specified.");
+            errors.Add($"{label}.height must be greater than zero when specified.");
         }
     }
 
@@ -536,7 +554,7 @@ internal static partial class DocumentTemplateSpecValidator
 
             if (column.WidthCm is <= 0)
             {
-                errors.Add($"{columnLabel}.widthCm must be greater than zero when specified.");
+                errors.Add($"{columnLabel}.width must be greater than zero when specified.");
             }
 
             ValidateAlignment(column.Align, $"{columnLabel}.align", errors);
@@ -593,27 +611,27 @@ internal static partial class DocumentTemplateSpecValidator
 
         if (block.LeftCm is < 0)
         {
-            errors.Add($"{label}.leftCm must be zero or greater when specified.");
+            errors.Add($"{label}.left must be zero or greater when specified.");
         }
 
         if (block.TopCm is < 0)
         {
-            errors.Add($"{label}.topCm must be zero or greater when specified.");
+            errors.Add($"{label}.top must be zero or greater when specified.");
         }
 
         if (block.PaddingCm is < 0)
         {
-            errors.Add($"{label}.paddingCm must be zero or greater when specified.");
+            errors.Add($"{label}.padding must be zero or greater when specified.");
         }
 
         if (block.HeightCm is <= 0)
         {
-            errors.Add($"{label}.heightCm must be greater than zero when specified.");
+            errors.Add($"{label}.height must be greater than zero when specified.");
         }
 
         if (hasLeft != hasTop)
         {
-            errors.Add($"{label}.leftCm and {label}.topCm must be specified together.");
+            errors.Add($"{label}.left and {label}.top must be specified together.");
         }
 
         if (!isPositioned)
@@ -628,41 +646,12 @@ internal static partial class DocumentTemplateSpecValidator
             return;
         }
 
-        errors.Add($"{label}.leftCm/topCm positioning is only supported for heading, paragraph, and image blocks.");
+        errors.Add($"{label}.left and .top is only supported for paragraph and image blocks.");
     }
 
     private static bool IsPositioned(DocumentBlockSpec block)
     {
         return block.LeftCm.HasValue && block.TopCm.HasValue;
-    }
-
-    private static void ValidateTextStyling(DocumentBlockSpec block, string label, ICollection<string> errors)
-    {
-        if (block.FontSize is <= 0)
-        {
-            errors.Add($"{label}.fontSize must be greater than zero when specified.");
-        }
-
-        if (block.FontSize.HasValue &&
-            !block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
-            !block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
-        {
-            errors.Add($"{label}.fontSize is only supported for heading and paragraph blocks.");
-        }
-
-        if (block.Bold.HasValue &&
-            !block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
-            !block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
-        {
-            errors.Add($"{label}.bold is only supported for heading and paragraph blocks.");
-        }
-
-        if (block.Italic.HasValue &&
-            !block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
-            !block.Type.Equals(DocumentBlockTypes.Paragraph, StringComparison.OrdinalIgnoreCase))
-        {
-            errors.Add($"{label}.italic is only supported for heading and paragraph blocks.");
-        }
     }
 
     private static void ValidateAlignment(string? raw, string label, ICollection<string> errors)

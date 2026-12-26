@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// The CLI's validation result: the errors (none when <see cref="IsValid"/>) and, when the template parsed, its
@@ -17,7 +17,4 @@ internal sealed record TemplateValidationReport(bool IsValid, IReadOnlyList<stri
     /// <summary>Every error, then every warning, as diagnostics (<c>template validate --format json</c>).</summary>
     public IReadOnlyList<TemplateDiagnostic> Diagnostics =>
         [.. ErrorDiagnostics, .. Warnings.Select(warning => warning.ToDiagnostic())];
-
-    public static TemplateValidationReport From(ValidationResult result, IReadOnlyList<TemplateWarning>? warnings = null) =>
-        new(result.IsValid, result.Errors) { Warnings = warnings ?? [] };
 }

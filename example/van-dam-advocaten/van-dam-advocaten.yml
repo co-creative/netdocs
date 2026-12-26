@@ -5,7 +5,7 @@ locked: true
 culture: nl-BE
 page:
   size: A4
-  marginsCm: [4.4, 2.2, 2.6, 2.2]
+  margins: [4.4, 2.2, 2.6, 2.2]
 theme:
   fontName: Times
   fontSize: 11

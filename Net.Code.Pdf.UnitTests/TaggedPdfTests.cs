@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using UglyToad.PdfPig.Tokens;
 
 namespace Net.Code.Pdf.UnitTests;

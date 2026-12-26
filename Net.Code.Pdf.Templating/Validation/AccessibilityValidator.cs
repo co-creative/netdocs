@@ -1,4 +1,3 @@
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Services;
 

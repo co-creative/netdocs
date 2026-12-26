@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Assets held in memory by name, for images and fonts that don't live on disk (generated, downloaded, cached).

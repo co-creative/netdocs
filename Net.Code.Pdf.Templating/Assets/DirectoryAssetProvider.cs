@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Reads assets from a directory. Relative paths resolve against <see cref="BaseDirectory"/> (by default the root

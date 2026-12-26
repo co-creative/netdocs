@@ -1,4 +1,3 @@
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 
@@ -524,10 +523,11 @@ internal static class LayoutBlockMapper
     // A heading or paragraph: its element style, with the directive's own attributes (on the block) over it.
     private static TextBlock MapText(DocumentBlockSpec block, int index, DocumentStyleSpec element, bool heading, double? lineHeight)
     {
+        element = block.Look?.Over(element) ?? element;
         var style = new TextStyle(
-            block.FontSize ?? element.FontSize!.Value,
-            block.Bold ?? element.Bold!.Value,
-            block.Italic ?? element.Italic!.Value,
+            element.FontSize!.Value,
+            element.Bold!.Value,
+            element.Italic!.Value,
             element.FontName);
         return new TextBlock(
             index,

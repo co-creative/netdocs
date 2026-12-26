@@ -1,7 +1,5 @@
 using System.Text;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig;
@@ -13,7 +11,7 @@ public sealed class BrandFileTests
     private const string Acme = """
         page:
           size: A4
-          marginsCm: [2, 2, 2, 2]
+          margins: [2, 2, 2, 2]
         theme:
           fontSize: 10
           accentColor: "#C8102E"
@@ -125,12 +123,12 @@ public sealed class BrandFileTests
     public async Task MarginsCm_OverridingOneBrandMargin_IsOneWarningOnItsLine()
     {
         var template = DocumentTemplate.Parse(
-            "---\nbrand: b.yml\npage:\n  marginsCm: [3, 3, 3, 3]\n---\nBody",
-            Options(Assets(("b.yml", "page:\n  marginTopCm: 1\n"))));
+            "---\nbrand: b.yml\npage:\n  margins: [3, 3, 3, 3]\n---\nBody",
+            Options(Assets(("b.yml", "page:\n  marginTop: 1\n"))));
 
         var warning = await Assert.That(template.Warnings).HasSingleItem();
         await Assert.That(warning.Line).IsEqualTo(4);
-        await Assert.That(warning.Message).Contains("page.marginTopCm is 3 here and 1 in the brand", StringComparison.Ordinal);
+        await Assert.That(warning.Message).Contains("page.marginTop is 3 here and 1 in the brand", StringComparison.Ordinal);
     }
 
     [Test]

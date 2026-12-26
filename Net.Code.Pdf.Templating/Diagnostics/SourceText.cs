@@ -88,5 +88,5 @@ internal readonly record struct SourceRange(int Line, int Column, int EndLine, i
 {
     public static SourceRange OnLine(int line, int column, int length) => new(line, column, line, column + length);
 
-    public Abstractions.TextEdit Replace(string newText) => new(Line, Column, EndLine, EndColumn, newText);
+    public TextEdit Replace(string newText) => new(Line, Column, EndLine, EndColumn, newText);
 }

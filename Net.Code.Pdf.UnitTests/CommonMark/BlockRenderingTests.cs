@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using Net.Code.Pdf.Templating.Assets;
+using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
@@ -409,7 +409,7 @@ public sealed class BlockRenderingTests
         var logo = File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("invoices", "assets", "logo.png"));
         var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
             "Intro\n\n![Logo](logo.png)\n\n![]({{ other }})\n",
-            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions
+            new Net.Code.Pdf.Templating.TemplateOptions
             {
                 Name = "doc.md",
                 Assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("logo.png", logo)])
@@ -439,7 +439,7 @@ public sealed class BlockRenderingTests
 
         var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
             $"---\nfonts:\n  Plain:\n    regular: plain.ttf\ntheme:\n  fontName: Plain\n  headerText: \"\"\n  pageNumberText: \"\"\n---\n{body}",
-            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions
+            new Net.Code.Pdf.Templating.TemplateOptions
             {
                 Name = "doc.md",
                 Assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("plain.ttf", font.Build())])
@@ -462,7 +462,7 @@ public sealed class BlockRenderingTests
 
         var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
             "---\nfonts:\n  Plain:\n    regular: plain.ttf\ntheme:\n  fontName: Plain\n  pageNumberText: \"\"\n---\nDear {{ a.first }} {{ a.last }}\n",
-            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions
+            new Net.Code.Pdf.Templating.TemplateOptions
             {
                 Name = "doc.md",
                 Assets = new InMemoryAssetProvider([new KeyValuePair<string, byte[]>("plain.ttf", font.Build())])
@@ -579,7 +579,7 @@ public sealed class BlockRenderingTests
     {
         var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
             "| Left | Centre | Right |\n|:---|:---:|---:|\n| a | b | {{ amount | currency:EUR }} |\n",
-            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" });
+            new Net.Code.Pdf.Templating.TemplateOptions { Name = "doc.md" });
 
         using var pdf = PdfDocument.Open(template.Render(new { amount = 1234.5 }));
         var page = pdf.GetPage(1);
@@ -623,14 +623,14 @@ public sealed class BlockRenderingTests
     [Arguments("Intro\n\n| a | b |\n|---|---|\n", "at least one row")]
     public async Task PipeTable_WithAnEmptyHeaderCellOrNoRows_FailsAtItsLine(string body, string message)
     {
-        var exception = Assert.ThrowsExactly<Net.Code.Pdf.Templating.DocumentTemplateException>(() => Net.Code.Pdf.Templating.DocumentTemplate.Parse(body, new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" }));
+        var exception = Assert.ThrowsExactly<Net.Code.Pdf.Templating.DocumentTemplateException>(() => Net.Code.Pdf.Templating.DocumentTemplate.Parse(body, new Net.Code.Pdf.Templating.TemplateOptions { Name = "doc.md" }));
 
         await Assert.That(exception.Line).IsEqualTo(3);
         await Assert.That(exception.Message).Contains(message, StringComparison.Ordinal);
     }
 
     private static Net.Code.Pdf.Templating.DocumentTemplateException ParseFails(string body) =>
-        Assert.ThrowsExactly<Net.Code.Pdf.Templating.DocumentTemplateException>(() => Net.Code.Pdf.Templating.DocumentTemplate.Parse(body, new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" }));
+        Assert.ThrowsExactly<Net.Code.Pdf.Templating.DocumentTemplateException>(() => Net.Code.Pdf.Templating.DocumentTemplate.Parse(body, new Net.Code.Pdf.Templating.TemplateOptions { Name = "doc.md" }));
 
     [Test]
     public async Task TableDirective_WithRowsFrom_RepeatsItsBodyRowPerItem_ItemFirstThenRecord()
@@ -761,7 +761,7 @@ public sealed class BlockRenderingTests
     {
         var template = Net.Code.Pdf.Templating.DocumentTemplate.Parse(
             ":::table rowsFrom=lines zebra=true\n| Item | Qty |\n|---|---:|\n| {{ name }} | {{ qty }} |\n:::\n",
-            new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "doc.md" });
+            new Net.Code.Pdf.Templating.TemplateOptions { Name = "doc.md" });
 
         using var pdf = PdfDocument.Open(template.Render(new { lines = new[] { new { name = "Coffee", qty = 3 }, new { name = "Tea", qty = 2 } } }));
         var words = pdf.GetPage(1).GetWords().Select(word => word.Text).ToArray();

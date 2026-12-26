@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Diagnostics;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Rendering;
@@ -209,7 +208,7 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             warnings = template.WarningsFor(archive.Accessibility);
             if (options.Records is null)
             {
-                return TemplateValidationReport.From(ValidationResult.Success(), warnings) with { Brand = template.Brand?.Path };
+                return new TemplateValidationReport(true, []) { Warnings = warnings, Brand = template.Brand?.Path };
             }
 
             records = ResolveRecords(options.Records.Value, options.TemplateName!);

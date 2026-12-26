@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Models;
 
 namespace Net.Code.Pdf.Templating.Services;
@@ -224,7 +222,7 @@ internal static partial class MarkdownTemplateParser
             Column = first + 1,
             EndLine = line,
             EndColumn = last + 1,
-            Fixes = [new TemplateFix($"Remove '{written}' (use the brand's value)", [removal], Safe: false)],
+            Fixes = [new TemplateFix($"Remove '{written}' (use the brand's value)", [removal], safe: false)],
         };
     }
 
@@ -388,7 +386,7 @@ internal static partial class MarkdownTemplateParser
 
     /// <summary>
     /// The look values a front matter sets, one per property in a fixed order (<c>culture</c>, <c>page.*</c>,
-    /// <c>theme.*</c>, <c>styles.*</c>, <c>fonts.*</c>), each with its line. <c>page.marginsCm</c>
+    /// <c>theme.*</c>, <c>styles.*</c>, <c>fonts.*</c>), each with its line. <c>page.margins</c>
     /// sets the four margins.
     /// </summary>
     private static List<LookEntry> LookEntries(FrontMatter frontMatter)
@@ -402,7 +400,7 @@ internal static partial class MarkdownTemplateParser
                 return;
             }
 
-            // The last line that set it: a key written twice (or after marginsCm) wins.
+            // The last line that set it: a key written twice (or after margins) wins.
             var line = writtenAs.Prepend(key).Select(name => lines.GetValueOrDefault(name)).Max();
             entries.Add(new LookEntry(key, value, line));
         }
@@ -410,12 +408,12 @@ internal static partial class MarkdownTemplateParser
         Add("culture", frontMatter.Culture?.Name);
         var page = frontMatter.Page;
         Add("page.size", page?.Size);
-        Add("page.widthCm", Format(page?.WidthCm));
-        Add("page.heightCm", Format(page?.HeightCm));
-        Add("page.marginTopCm", Format(page?.MarginTopCm), "page.marginsCm");
-        Add("page.marginBottomCm", Format(page?.MarginBottomCm), "page.marginsCm");
-        Add("page.marginLeftCm", Format(page?.MarginLeftCm), "page.marginsCm");
-        Add("page.marginRightCm", Format(page?.MarginRightCm), "page.marginsCm");
+        Add("page.width", Format(page?.WidthCm));
+        Add("page.height", Format(page?.HeightCm));
+        Add("page.marginTop", Format(page?.MarginTopCm), "page.margins");
+        Add("page.marginBottom", Format(page?.MarginBottomCm), "page.margins");
+        Add("page.marginLeft", Format(page?.MarginLeftCm), "page.margins");
+        Add("page.marginRight", Format(page?.MarginRightCm), "page.margins");
         Add("page.facingPages", page?.FacingPages is { } facing ? (facing ? "true" : "false") : null);
         Add("page.footnotes", page?.Footnotes is { } footnotes ? (footnotes ? "true" : "false") : null);
         var theme = frontMatter.Theme;

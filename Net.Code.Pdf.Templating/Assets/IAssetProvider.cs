@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Supplies the images and fonts a template refers to, by the path written in the template (or bound from the

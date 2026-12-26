@@ -75,7 +75,7 @@ Ondernemingsrecht · Bouwrecht · Geschillen
 btw {{ client.vatNumber }}
 :::
 
-:::spacer spacingCm=3.0
+:::spacer height=3.0
 :::
 
 # Staat van kosten en ereloon {{ number }}

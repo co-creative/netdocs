@@ -2,7 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
 
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Reads assets from the embedded resources of an assembly. A template path such as <c>fonts/Lato-Regular.ttf</c>

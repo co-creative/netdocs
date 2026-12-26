@@ -40,7 +40,7 @@ public sealed class BookTypesettingTests
     [Test]
     public async Task LineHeight_FromTheTheme_SetsTheDistanceBetweenLines()
     {
-        var document = Layout(LongText, "theme:\n  fontSize: 10\n  lineHeight: 1.4\npage:\n  marginsCm: [2, 12, 2, 2]");
+        var document = Layout(LongText, "theme:\n  fontSize: 10\n  lineHeight: 1.4\npage:\n  margins: [2, 2, 2, 12]");
 
         var baselines = Baselines(document.Pages[0], 10);
         await Assert.That(baselines.Length).IsGreaterThan(2);
@@ -53,7 +53,7 @@ public sealed class BookTypesettingTests
     [Test]
     public async Task LineHeight_Unset_KeepsTheFontsOwnSpacing()
     {
-        var document = Layout(LongText, "theme:\n  fontSize: 10\npage:\n  marginsCm: [2, 12, 2, 2]");
+        var document = Layout(LongText, "theme:\n  fontSize: 10\npage:\n  margins: [2, 2, 2, 12]");
 
         var baselines = Baselines(document.Pages[0], 10);
         await Assert.That(Math.Round(baselines[1] - baselines[0], 4)).IsEqualTo(10);
@@ -64,7 +64,7 @@ public sealed class BookTypesettingTests
     {
         var document = Layout(
             LongText,
-            "theme:\n  fontSize: 10\n  lineHeight: 1.4\nstyles:\n  paragraph: { lineHeight: 2 }\npage:\n  marginsCm: [2, 12, 2, 2]");
+            "theme:\n  fontSize: 10\n  lineHeight: 1.4\nstyles:\n  paragraph: { lineHeight: 2 }\npage:\n  margins: [2, 2, 2, 12]");
 
         var baselines = Baselines(document.Pages[0], 10);
         await Assert.That(Math.Round(baselines[1] - baselines[0], 4)).IsEqualTo(20);
@@ -101,7 +101,7 @@ public sealed class BookTypesettingTests
     {
         var document = Layout(
             $"# Title\n\nFirst paragraph.\n\n{LongText}\n\n- an item\n\nAfter the list.",
-            "theme:\n  fontSize: 10\nstyles:\n  paragraph: { firstLineIndent: 0.5 }\npage:\n  marginsCm: [2, 12, 2, 2]");
+            "theme:\n  fontSize: 10\nstyles:\n  paragraph: { firstLineIndent: 0.5 }\npage:\n  margins: [2, 2, 2, 12]");
 
         var runs = Runs(document.Pages[0], 10);
         var left = runs.Min(run => run.X);
@@ -119,7 +119,7 @@ public sealed class BookTypesettingTests
     [Test]
     public async Task FirstLineIndent_Unset_KeepsEveryLineAtTheMargin()
     {
-        var document = Layout($"First paragraph.\n\n{LongText}", "theme:\n  fontSize: 10\npage:\n  marginsCm: [2, 12, 2, 2]");
+        var document = Layout($"First paragraph.\n\n{LongText}", "theme:\n  fontSize: 10\npage:\n  margins: [2, 2, 2, 12]");
 
         var left = Runs(document.Pages[0], 10).Min(run => run.X);
         await Assert.That(Runs(document.Pages[0], 10).Where(run => run.X < left + 1).Select(run => Math.Round(run.Baseline, 4)).Distinct().Count())
@@ -166,7 +166,7 @@ public sealed class BookTypesettingTests
         double? last = null;
         for (var space = 18.0; space < 28; space += 0.05)
         {
-            var alone = Layout($":::spacer spacingCm={space.ToString("0.00", CultureInfo.InvariantCulture)}\n:::\n\n![Growth](chart.png)");
+            var alone = Layout($":::spacer height={space.ToString("0.00", CultureInfo.InvariantCulture)}\n:::\n\n![Growth](chart.png)");
             if (!alone.Pages[0].Items.OfType<ImageItem>().Any())
             {
                 break;
@@ -176,7 +176,7 @@ public sealed class BookTypesettingTests
         }
 
         await Assert.That(last).IsNotNull();
-        var spacer = $":::spacer spacingCm={last!.Value.ToString("0.00", CultureInfo.InvariantCulture)}\n:::\n\n";
+        var spacer = $":::spacer height={last!.Value.ToString("0.00", CultureInfo.InvariantCulture)}\n:::\n\n";
         var withCaption = Layout(spacer + "![Growth](chart.png \"Figure 1\")");
 
         await Assert.That(withCaption.Pages[0].Items.OfType<ImageItem>()).IsEmpty();
@@ -237,7 +237,7 @@ public sealed class BookTypesettingTests
     public async Task BoxedQuoteOverTwoPages_GetsABoxOnEachPage()
     {
         var quote = string.Join("\n>\n", Enumerable.Repeat("> " + LongText, 20));
-        var document = Layout(quote, "styles:\n  quote: { background: \"#EEEEEE\", padding: 0.2 }\npage:\n  marginsCm: [2, 12, 2, 2]");
+        var document = Layout(quote, "styles:\n  quote: { background: \"#EEEEEE\", padding: 0.2 }\npage:\n  margins: [2, 2, 2, 12]");
 
         await Assert.That(document.Pages.Count).IsGreaterThan(1);
         foreach (var page in document.Pages)
@@ -268,7 +268,7 @@ public sealed class BookTypesettingTests
     [Arguments("Before.\n\n:::pageBreak\n:::\n\n> Boxed.")]
     public async Task BoxedQuoteAtTheTopOfAPage_KeepsItsPadding(string body)
     {
-        var document = Layout(body, "styles:\n  quote: { background: \"#EEEEEE\", border: none, padding: 0.3 }\npage:\n  marginsCm: [2, 2, 2, 2]");
+        var document = Layout(body, "styles:\n  quote: { background: \"#EEEEEE\", border: none, padding: 0.3 }\npage:\n  margins: [2, 2, 2, 2]");
 
         var page = document.Pages[^1];
         var box = await Assert.That(page.Items.OfType<RectangleItem>()).HasSingleItem();
@@ -282,7 +282,7 @@ public sealed class BookTypesettingTests
     public async Task BoxedQuoteOverTwoPages_HasItsPaddingInEveryPart()
     {
         var quote = string.Join("\n>\n", Enumerable.Repeat("> " + LongText, 20));
-        var document = Layout(quote, "theme:\n  fontSize: 10\nstyles:\n  quote: { background: \"#EEEEEE\", padding: 0.4 }\npage:\n  marginsCm: [2, 12, 2, 2]");
+        var document = Layout(quote, "theme:\n  fontSize: 10\nstyles:\n  quote: { background: \"#EEEEEE\", padding: 0.4 }\npage:\n  margins: [2, 2, 2, 12]");
 
         await Assert.That(document.Pages.Count).IsGreaterThan(1);
         foreach (var page in document.Pages)

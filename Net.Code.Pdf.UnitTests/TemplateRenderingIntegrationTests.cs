@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig;
 

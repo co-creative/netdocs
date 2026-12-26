@@ -1,6 +1,5 @@
 using System.Globalization;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using TUnit.Assertions.Enums;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -13,7 +12,7 @@ public sealed class PageBreakTests
     // A page 10 cm wide with room for exactly the given number of lines of 12 pt.
     private static string Page(double lines, string more = "") => string.Create(
         CultureInfo.InvariantCulture,
-        $"---\npage:\n  widthCm: 10\n  heightCm: {(lines * 12 / Cm) + 4.001:0.####}\n  marginsCm: [2, 1, 2, 1]\ntheme:\n  fontSize: 10\n  lineHeight: 1.2\nstyles:\n  paragraph: {{ spaceAfter: 0 }}\n{more}---\n");
+        $"---\npage:\n  width: 10\n  height: {(lines * 12 / Cm) + 4.001:0.####}\n  margins: [2, 1, 2, 1]\ntheme:\n  fontSize: 10\n  lineHeight: 1.2\nstyles:\n  paragraph: {{ spaceAfter: 0 }}\n{more}---\n");
 
     private static async Task<LayoutReport> Layout(string template) =>
         await DocumentTemplate.Parse(template).LayoutAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
@@ -168,7 +167,7 @@ public sealed class PageBreakTests
     [Test]
     public async Task ASpacer_IsLeftOutAtTheTopOfAPageTheLayoutStarted()
     {
-        const string Spacer = ":::spacer spacingCm=1\n:::\n\n";
+        const string Spacer = ":::spacer height=1\n:::\n\n";
         var full = await Layout(Page(6) + Paragraph("a", 6) + Spacer + "b1\n");
         var explicitBreak = await Layout(Page(6) + "a1\n\n:::pageBreak\n:::\n\n" + Spacer + "b1\n");
         var first = await Layout(Page(6) + Spacer + "b1\n");

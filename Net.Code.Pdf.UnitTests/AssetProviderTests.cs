@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using UglyToad.PdfPig;
 
 namespace Net.Code.Pdf.UnitTests;

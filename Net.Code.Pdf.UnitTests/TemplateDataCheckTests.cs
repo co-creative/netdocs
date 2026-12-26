@@ -407,7 +407,7 @@ public sealed class TemplateDataCheckTests
 
     private static DocumentTemplate Parse(string body)
     {
-        return DocumentTemplate.Parse(Declaration + body, new Net.Code.Pdf.Templating.Abstractions.TemplateOptions { Name = "t.md" });
+        return DocumentTemplate.Parse(Declaration + body, new Net.Code.Pdf.Templating.TemplateOptions { Name = "t.md" });
     }
 
     private static DocumentTemplateException ParseFails(string body)

@@ -72,4 +72,4 @@ internal sealed class SvgFontFaceCache
 /// <param name="Svg">The pages, and the shared font faces when they were asked for.</param>
 /// <param name="Report">The layout report of the same layout (pages, blocks, events).</param>
 /// <param name="Checks">The results of the template's checks on that layout; <see langword="null"/> without checks.</param>
-internal sealed record SvgPreview(SvgDocument Svg, Abstractions.LayoutReport Report, Abstractions.CheckReport? Checks);
+internal sealed record SvgPreview(SvgDocument Svg, LayoutReport Report, CheckReport? Checks);

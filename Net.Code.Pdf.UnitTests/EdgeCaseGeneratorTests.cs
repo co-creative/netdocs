@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.UnitTests;

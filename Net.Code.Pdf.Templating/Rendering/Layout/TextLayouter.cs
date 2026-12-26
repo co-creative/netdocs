@@ -1,5 +1,4 @@
 using System.Text;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Reporting;

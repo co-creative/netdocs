@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
@@ -227,10 +225,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 WidthCm = options.WidthCm,
                 HeightCm = options.HeightCm,
                 PaddingCm = options.PaddingCm,
-                FontSize = options.FontSize,
-                Bold = options.Bold,
-                Italic = options.Italic,
-                Alignment = options.Alignment
+                Look = options.Look,
+                Alignment = options.Look?.Alignment
             };
         }
 
@@ -450,7 +446,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             ValidateSpanPlaceholders(spans);
         }
-        else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
+
+        if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
             var image = ParseImageDirectiveOptions(node);
             ValidatePlaceholders(image.Path, node.LineNumber);
@@ -698,6 +695,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
                     blocks.Add(block);
                     blockLines.Add(directiveNode.LineNumber);
+                    if (block.Type == DocumentBlockTypes.Image)
+                    {
+                        AddCaption(directiveNode.Spans ?? [], directiveNode.LineNumber, context, blocks, blockLines, containers);
+                    }
+
                     break;
                 }
             case MarkdownEachNode eachNode:
@@ -748,21 +750,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     });
                     blockLines.Add(imageNode.LineNumber);
 
-                    // The title prints as the image's caption, a paragraph in the caption style kept with the image.
-                    var caption = BindSpans(imageNode.Caption, context);
-                    if (!string.IsNullOrWhiteSpace(PlainText(caption)))
-                    {
-                        blocks.Add(new DocumentBlockSpec
-                        {
-                            Type = DocumentBlockTypes.Paragraph,
-                            Text = PlainText(caption),
-                            Spans = caption,
-                            Caption = true,
-                            Containers = containers
-                        });
-                        blockLines.Add(imageNode.LineNumber);
-                    }
-
+                    AddCaption(imageNode.Caption, imageNode.LineNumber, context, blocks, blockLines, containers);
                     break;
                 }
             case MarkdownCodeNode codeNode:
@@ -1086,6 +1074,32 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return destination;
     }
 
+    // An image's caption (its title, or the body of a :::image): a paragraph in the caption style, kept with the image.
+    private void AddCaption(
+        IReadOnlyList<TemplateSpan> spans,
+        int lineNumber,
+        BindingContext context,
+        List<DocumentBlockSpec> blocks,
+        List<int> blockLines,
+        IReadOnlyList<DocumentContainerSpec>? containers)
+    {
+        var caption = BindSpans(spans, context);
+        if (string.IsNullOrWhiteSpace(PlainText(caption)))
+        {
+            return;
+        }
+
+        blocks.Add(new DocumentBlockSpec
+        {
+            Type = DocumentBlockTypes.Paragraph,
+            Text = PlainText(caption),
+            Spans = caption,
+            Caption = true,
+            Containers = containers
+        });
+        blockLines.Add(lineNumber);
+    }
+
     private DocumentBlockSpec BindDirective(MarkdownDirectiveNode node, BindingContext context)
     {
         if (node.Name.Equals("paragraph", StringComparison.OrdinalIgnoreCase))
@@ -1104,10 +1118,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 HeightCm = options.HeightCm,
                 Border = options.Border,
                 PaddingCm = options.PaddingCm,
-                FontSize = options.FontSize,
-                Bold = options.Bold,
-                Italic = options.Italic,
-                Alignment = options.Alignment,
+                Look = options.Look,
+                Alignment = options.Look?.Alignment,
                 Pages = options.Pages,
                 KeepTogether = options.KeepTogether,
                 KeepWithNext = options.KeepWithNext
@@ -1182,22 +1194,43 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["paragraph"]);
 
-        var left = ParseNullableDoubleAttribute(node, "left", "leftCm");
-        var top = ParseNullableDoubleAttribute(node, "top", "topCm");
+        var left = ParseNullableDoubleAttribute(node, "left");
+        var top = ParseNullableDoubleAttribute(node, "top");
         return new ParagraphDirectiveOptions(
             left,
             top,
-            ParseNullableDoubleAttribute(node, "width", "widthCm"),
-            ParseNullableDoubleAttribute(node, "height", "heightCm"),
+            ParseNullableDoubleAttribute(node, "width"),
+            ParseNullableDoubleAttribute(node, "height"),
             ParseNullableBooleanAttribute(node, "border"),
-            ParseNullableDoubleAttribute(node, "padding", "paddingCm"),
-            ParseNullableDoubleAttribute(node, "fontSize"),
-            ParseNullableBooleanAttribute(node, "bold"),
-            ParseNullableBooleanAttribute(node, "italic"),
-            ParseNullableStringAttribute(node, "alignment"),
+            ParseNullableDoubleAttribute(node, "padding"),
+            ParseLook(node, positioned: left is not null && top is not null),
             ParsePagesAttribute(node, positioned: left is not null && top is not null),
             ParseFlowAttribute(node, "keepTogether", positioned: left is not null && top is not null),
             ParseFlowAttribute(node, "keepWithNext", positioned: left is not null && top is not null));
+    }
+
+    // The text properties of a :::paragraph, with the values the styles take.
+    private DocumentStyleSpec? ParseLook(MarkdownDirectiveNode node, bool positioned)
+    {
+        DocumentStyleSpec? look = null;
+        foreach (var name in DocumentStyles.TextProperties)
+        {
+            if (!TryGetAttribute(node.Attributes, out var value, name))
+            {
+                continue;
+            }
+
+            if (positioned && name is "spaceBefore" or "spaceAfter")
+            {
+                throw CreateBindingException(
+                    node.LineNumber,
+                    $"Directive '{node.Name}' attribute '{name}' is for the flow: a block at a fixed position (left and top) has no space around it.");
+            }
+
+            look = MarkdownTemplateParser.ParseStyleValue(name, value, node.LineNumber, _templateName, $"Directive '{node.Name}' attribute '{name}'").Over(look);
+        }
+
+        return look;
     }
 
     // An attribute about page breaks: a block at a fixed position has none.
@@ -1241,24 +1274,26 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["image"]);
 
-        if (!TryGetAttribute(node.Attributes, out var path, "path", "imagePath") || string.IsNullOrWhiteSpace(path))
+        if (!TryGetAttribute(node.Attributes, out var path, "path") || string.IsNullOrWhiteSpace(path))
         {
             throw CreateBindingException(node.LineNumber, "Directive 'image' requires a non-empty path attribute.");
         }
 
-        if (!string.IsNullOrWhiteSpace(node.Body))
+        var left = ParseNullableDoubleAttribute(node, "left");
+        var top = ParseNullableDoubleAttribute(node, "top");
+        if (left is not null && top is not null && !string.IsNullOrWhiteSpace(node.Body))
         {
-            throw CreateBindingException(node.LineNumber, "Directive 'image' does not accept body content.");
+            throw CreateBindingException(
+                node.LineNumber,
+                "Directive 'image' takes a caption (its body) only in the flow: put the text of an image at a fixed position in a ':::paragraph' with its own left and top.");
         }
 
-        var left = ParseNullableDoubleAttribute(node, "left", "leftCm");
-        var top = ParseNullableDoubleAttribute(node, "top", "topCm");
         return new ImageDirectiveOptions(
             path,
             left,
             top,
-            ParseNullableDoubleAttribute(node, "width", "widthCm"),
-            ParseNullableDoubleAttribute(node, "height", "heightCm"),
+            ParseNullableDoubleAttribute(node, "width"),
+            ParseNullableDoubleAttribute(node, "height"),
             ParseNullableBooleanAttribute(node, "keepAspectRatio"),
             ParseNullableStringAttribute(node, "alignment"),
             ParseNullableStringAttribute(node, "alt"),
@@ -1270,10 +1305,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["spacer"]);
 
-        var spacing = ParseNullableDoubleAttribute(node, "spacingCm", "spacing");
+        var spacing = ParseNullableDoubleAttribute(node, "height");
         if (spacing is null)
         {
-            throw CreateBindingException(node.LineNumber, "Directive 'spacer' requires spacingCm or spacing.");
+            throw CreateBindingException(node.LineNumber, "Directive 'spacer' needs a height (in cm).");
         }
 
         if (!string.IsNullOrWhiteSpace(node.Body))
@@ -1836,7 +1871,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    // The levels of a :::toc: 1 to 5, by default 3.
+    // The levels of a :::toc: 1 to 6, by default 3.
     private int ParseTocLevels(MarkdownDirectiveNode node)
     {
         EnsureOnlyAllowedAttributes(node, MarkdownTemplateParser.DirectiveAttributes["toc"]);
@@ -1865,8 +1900,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
         if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
         {
-            var label = string.Join("/", names);
-            throw CreateBindingException(node.LineNumber, $"Directive '{node.Name}' attribute '{label}' must be numeric.");
+            throw CreateBindingException(node.LineNumber, $"Directive '{node.Name}' attribute '{names[0]}' takes a number, not '{value}'.");
         }
 
         return number;
@@ -1913,7 +1947,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private DocumentTemplateException CreateBindingException(int lineNumber, string message)
     {
-        return CreateBindingException(lineNumber, null, message);
+        return MarkdownTemplateParser.CreateParseException(_templateName, lineNumber, message);
     }
 
     private DocumentTemplateException CreateBindingException(int lineNumber, RecordReference? record, string message)
@@ -1958,10 +1992,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         double? HeightCm,
         bool? Border,
         double? PaddingCm,
-        double? FontSize,
-        bool? Bold,
-        bool? Italic,
-        string? Alignment,
+        DocumentStyleSpec? Look,
         string? Pages,
         bool? KeepTogether,
         bool? KeepWithNext);

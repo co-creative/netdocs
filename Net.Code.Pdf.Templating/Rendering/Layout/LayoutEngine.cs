@@ -1,5 +1,4 @@
 using System.Globalization;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Hyphenation;
@@ -137,7 +136,7 @@ internal static class LayoutEngine
     private const double Mm = Cm / 10;
     private const double Inch = 72;
 
-    /// <summary>The smallest and largest page side (cm) that <c>page.widthCm</c> and <c>page.heightCm</c> take.</summary>
+    /// <summary>The smallest and largest page side (cm) that <c>page.width</c> and <c>page.height</c> take.</summary>
     public const double MinimumPageCm = 5;
 
     public const double MaximumPageCm = 200;
@@ -166,7 +165,7 @@ internal static class LayoutEngine
     public static (double Width, double Height) ResolvePageSize(string? size) =>
         (size is null ? null : NamedPageSize(size)) ?? (21.0 * Cm, 29.7 * Cm);
 
-    /// <summary>The page size in points: <c>page.widthCm</c> and <c>page.heightCm</c>, else <c>page.size</c>.</summary>
+    /// <summary>The page size in points: <c>page.width</c> and <c>page.height</c>, else <c>page.size</c>.</summary>
     public static (double Width, double Height) ResolvePageSize(DocumentPageSpec? page) =>
         page is { WidthCm: { } width, HeightCm: { } height }
             ? (width * Cm, height * Cm)
@@ -894,9 +893,9 @@ internal static class LayoutEngine
             AddEvent(new LayoutEvent(
                 LayoutEventType.PageBreak,
                 page,
-                Box: null,
+                box: null,
                 _origin.Line,
-                DataPath: null,
+                dataPath: null,
                 string.Create(CultureInfo.InvariantCulture, $"Page {page} starts after {reason}."))
             {
                 Cause = cause
@@ -2174,7 +2173,7 @@ internal static class LayoutEngine
                             CurrentPage + 1,
                             new LayoutBox(_frameLeft, _cursor, widths.Sum(), header.Height),
                             tableOrigin.Line,
-                            DataPath: null,
+                            dataPath: null,
                             "The table's header row is repeated at the top of the page."));
                         PlaceRow(table, header, widths, HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
                         partStart = false;

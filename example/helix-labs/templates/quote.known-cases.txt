@@ -48,8 +48,7 @@ empty items[].name | priced
 # These fields are what the document is for: an empty one is bad data, and the checks say so.
 empty number | priced
 
-# A few totals lines (subtotal, VAT) are what the quote is for: 200 of them run over several pages. With 200 items or
-# totals a bullet of the terms can start at the bottom of a page (an ORPHAN event).
+# A few totals lines (subtotal, VAT) are what the quote is for: 200 of them run over several pages.
 many totals | fits one page
 
 # IBM Plex Mono, used for the quote number, has no Greek glyphs.

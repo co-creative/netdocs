@@ -1,6 +1,6 @@
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// The laid-out pages of one record, without the PDF: per page the blocks in reading order with their kind, box,
@@ -8,22 +8,44 @@ namespace Net.Code.Pdf.Templating.Abstractions;
 /// orphans). Built from the same layout that is painted, so its pages and boxes match the PDF. Coordinates are in
 /// points from the top-left corner of the page (y grows downwards).
 /// </summary>
-/// <param name="Template">The template's name.</param>
-/// <param name="Record">The record's identifier (<see cref="RenderSettings.RecordId"/>), or <see langword="null"/>.</param>
-/// <param name="PageWidth">The page width in points.</param>
-/// <param name="PageHeight">The page height in points.</param>
-/// <param name="Pages">The pages, in order.</param>
-/// <param name="Events">The layout events, in the order layout met them.</param>
-public sealed record LayoutReport(
-    string Template,
-    string? Record,
-    double PageWidth,
-    double PageHeight,
-    IReadOnlyList<LayoutReportPage> Pages,
-    IReadOnlyList<LayoutEvent> Events)
+public sealed record LayoutReport
 {
+    internal LayoutReport(
+        string template,
+        string? record,
+        double pageWidth,
+        double pageHeight,
+        IReadOnlyList<LayoutReportPage> pages,
+        IReadOnlyList<LayoutEvent> events)
+    {
+        Template = template;
+        Record = record;
+        PageWidth = pageWidth;
+        PageHeight = pageHeight;
+        Pages = pages;
+        Events = events;
+    }
+
+    /// <summary>The template's name.</summary>
+    public string Template { get; init; }
+
+    /// <summary>The record's identifier (<see cref="RenderSettings.RecordId"/>), or <see langword="null"/>.</summary>
+    public string? Record { get; init; }
+
+    /// <summary>The page width in points.</summary>
+    public double PageWidth { get; init; }
+
+    /// <summary>The page height in points.</summary>
+    public double PageHeight { get; init; }
+
+    /// <summary>The pages, in order.</summary>
+    public IReadOnlyList<LayoutReportPage> Pages { get; init; }
+
+    /// <summary>The layout events, in the order layout met them.</summary>
+    public IReadOnlyList<LayoutEvent> Events { get; init; }
+
     /// <summary>The version of the JSON form (<c>reportVersion</c>); it rises with every breaking change of the JSON.</summary>
-    public const int Version = 1;
+    public static int JsonVersion => 1;
 
     /// <summary>
     /// The report as JSON: camelCase names, a fixed order of properties and items, numbers in points rounded to two
@@ -36,30 +58,65 @@ public sealed record LayoutReport(
 }
 
 /// <summary>A page of a <see cref="LayoutReport"/>.</summary>
-/// <param name="Number">The 1-based page number.</param>
-/// <param name="Blocks">The blocks on the page in reading order: the body first, then the header and the footer.</param>
-public sealed record LayoutReportPage(int Number, IReadOnlyList<LayoutReportBlock> Blocks);
+public sealed record LayoutReportPage
+{
+    internal LayoutReportPage(int number, IReadOnlyList<LayoutReportBlock> blocks)
+    {
+        Number = number;
+        Blocks = blocks;
+    }
+
+    /// <summary>The 1-based page number.</summary>
+    public int Number { get; init; }
+
+    /// <summary>The blocks on the page in reading order: the body first, then the header and the footer.</summary>
+    public IReadOnlyList<LayoutReportBlock> Blocks { get; init; }
+}
 
 /// <summary>
 /// A block, or the part of a block on one page: a block that continues on the next page appears on both pages, each
 /// part with its own box and text.
 /// </summary>
-/// <param name="Kind">What the block is.</param>
-/// <param name="Line">The 1-based template line it comes from; <see langword="null"/> for the header and footer bands.</param>
-/// <param name="Box">The box of the part on this page.</param>
-/// <param name="Text">
-/// The text of its runs: runs on one line are joined as they are, each further line starts with <c>\n</c>.
-/// </param>
-/// <param name="DataPaths">The distinct data paths its content was bound from, in order of appearance.</param>
-/// <param name="Runs">The text runs, as written in the PDF.</param>
-public sealed record LayoutReportBlock(
-    LayoutBlockKind Kind,
-    int? Line,
-    LayoutBox Box,
-    string Text,
-    IReadOnlyList<string> DataPaths,
-    IReadOnlyList<LayoutTextRun> Runs)
+public sealed record LayoutReportBlock
 {
+    internal LayoutReportBlock(
+        LayoutBlockKind kind,
+        int? line,
+        LayoutBox box,
+        string text,
+        IReadOnlyList<string> dataPaths,
+        IReadOnlyList<LayoutTextRun> runs)
+    {
+        Kind = kind;
+        Line = line;
+        Box = box;
+        Text = text;
+        DataPaths = dataPaths;
+        Runs = runs;
+    }
+
+    /// <summary>What the block is.</summary>
+    public LayoutBlockKind Kind { get; init; }
+
+    /// <summary>
+    /// The 1-based template line it comes from; <see langword="null"/> for the header and footer bands.
+    /// </summary>
+    public int? Line { get; init; }
+
+    /// <summary>The box of the part on this page.</summary>
+    public LayoutBox Box { get; init; }
+
+    /// <summary>
+    /// The text of its runs: runs on one line are joined as they are, each further line starts with <c>\n</c>.
+    /// </summary>
+    public string Text { get; init; }
+
+    /// <summary>The distinct data paths its content was bound from, in order of appearance.</summary>
+    public IReadOnlyList<string> DataPaths { get; init; }
+
+    /// <summary>The text runs, as written in the PDF.</summary>
+    public IReadOnlyList<LayoutTextRun> Runs { get; init; }
+
     /// <summary>
     /// For a <see cref="LayoutBlockKind.TableRow"/>: the 0-based body row, or <see langword="null"/> for the header row.
     /// </summary>
@@ -67,40 +124,90 @@ public sealed record LayoutReportBlock(
 }
 
 /// <summary>Text written on one baseline in one face, as in the PDF.</summary>
-/// <param name="Text">The text, spaces included.</param>
-/// <param name="Box">The run's box: its start and width, and the height of its line.</param>
-/// <param name="FontSize">The font size in points.</param>
-/// <param name="Bold">Whether the face is bold.</param>
-/// <param name="Italic">Whether the face is italic.</param>
-/// <param name="Code">Whether it is set in the code font.</param>
-/// <param name="Segments">The ranges of <paramref name="Text"/> bound from placeholders; fixed text is outside every segment.</param>
-public sealed record LayoutTextRun(
-    string Text,
-    LayoutBox Box,
-    double FontSize,
-    bool Bold,
-    bool Italic,
-    bool Code,
-    IReadOnlyList<SourceSegment> Segments);
+public sealed record LayoutTextRun
+{
+    internal LayoutTextRun(string text, LayoutBox box, double fontSize, bool bold, bool italic, bool code, IReadOnlyList<SourceSegment> segments)
+    {
+        Text = text;
+        Box = box;
+        FontSize = fontSize;
+        Bold = bold;
+        Italic = italic;
+        Code = code;
+        Segments = segments;
+    }
+
+    /// <summary>The text, spaces included.</summary>
+    public string Text { get; init; }
+
+    /// <summary>The run's box: its start and width, and the height of its line.</summary>
+    public LayoutBox Box { get; init; }
+
+    /// <summary>The font size in points.</summary>
+    public double FontSize { get; init; }
+
+    /// <summary>Whether the face is bold.</summary>
+    public bool Bold { get; init; }
+
+    /// <summary>Whether the face is italic.</summary>
+    public bool Italic { get; init; }
+
+    /// <summary>Whether it is set in the code font.</summary>
+    public bool Code { get; init; }
+
+    /// <summary>The ranges of <see cref="Text"/> bound from placeholders; fixed text is outside every segment.</summary>
+    public IReadOnlyList<SourceSegment> Segments { get; init; }
+}
 
 /// <summary>
-/// A range of text bound from a placeholder: <paramref name="Offset"/> and <paramref name="Length"/> count UTF-16
+/// A range of text bound from a placeholder: <see cref="Offset"/> and <see cref="Length"/> count UTF-16
 /// code units of the text it belongs to.
 /// </summary>
-/// <param name="Offset">The first character of the range.</param>
-/// <param name="Length">The number of characters.</param>
-/// <param name="DataPath">
-/// The data path the value was bound from, with the record's JSON names and array indexes resolved
-/// (<c>lines[2].description</c>).
-/// </param>
-public sealed record SourceSegment(int Offset, int Length, string DataPath);
+public sealed record SourceSegment
+{
+    internal SourceSegment(int offset, int length, string dataPath)
+    {
+        Offset = offset;
+        Length = length;
+        DataPath = dataPath;
+    }
+
+    /// <summary>The first character of the range.</summary>
+    public int Offset { get; init; }
+
+    /// <summary>The number of characters.</summary>
+    public int Length { get; init; }
+
+    /// <summary>
+    /// The data path the value was bound from, with the record's JSON names and array indexes resolved
+    /// (<c>lines[2].description</c>).
+    /// </summary>
+    public string DataPath { get; init; }
+}
 
 /// <summary>A box in points from the top-left corner of the page.</summary>
-/// <param name="X">The left edge.</param>
-/// <param name="Y">The top edge.</param>
-/// <param name="Width">The width.</param>
-/// <param name="Height">The height.</param>
-public sealed record LayoutBox(double X, double Y, double Width, double Height);
+public sealed record LayoutBox
+{
+    internal LayoutBox(double x, double y, double width, double height)
+    {
+        X = x;
+        Y = y;
+        Width = width;
+        Height = height;
+    }
+
+    /// <summary>The left edge.</summary>
+    public double X { get; init; }
+
+    /// <summary>The top edge.</summary>
+    public double Y { get; init; }
+
+    /// <summary>The width.</summary>
+    public double Width { get; init; }
+
+    /// <summary>The height.</summary>
+    public double Height { get; init; }
+}
 
 /// <summary>What a <see cref="LayoutReportBlock"/> is.</summary>
 public enum LayoutBlockKind
@@ -146,20 +253,36 @@ public enum LayoutBlockKind
 }
 
 /// <summary>Something layout did that a reader may want to check.</summary>
-/// <param name="Type">The kind of event.</param>
-/// <param name="Page">The 1-based page it happened on (for a page break: the page that starts).</param>
-/// <param name="Box">The box concerned (the line, the table cell, the frame, the image), if any.</param>
-/// <param name="Line">The template line of the block concerned, if any.</param>
-/// <param name="DataPath">The data path of the content concerned, if it came from a placeholder.</param>
-/// <param name="Message">What happened, for people; agents use the other fields.</param>
-public sealed record LayoutEvent(
-    LayoutEventType Type,
-    int Page,
-    LayoutBox? Box,
-    int? Line,
-    string? DataPath,
-    string Message)
+public sealed record LayoutEvent
 {
+    internal LayoutEvent(LayoutEventType type, int page, LayoutBox? box, int? line, string? dataPath, string message)
+    {
+        Type = type;
+        Page = page;
+        Box = box;
+        Line = line;
+        DataPath = dataPath;
+        Message = message;
+    }
+
+    /// <summary>The kind of event.</summary>
+    public LayoutEventType Type { get; init; }
+
+    /// <summary>The 1-based page it happened on (for a page break: the page that starts).</summary>
+    public int Page { get; init; }
+
+    /// <summary>The box concerned (the line, the table cell, the frame, the image), if any.</summary>
+    public LayoutBox? Box { get; init; }
+
+    /// <summary>The template line of the block concerned, if any.</summary>
+    public int? Line { get; init; }
+
+    /// <summary>The data path of the content concerned, if it came from a placeholder.</summary>
+    public string? DataPath { get; init; }
+
+    /// <summary>What happened, for people; agents use the other fields.</summary>
+    public string Message { get; init; }
+
     /// <summary>For a <see cref="LayoutEventType.PageBreak"/>: why the page ended.</summary>
     public PageBreakCause? Cause { get; init; }
 }
@@ -200,6 +323,17 @@ public enum PageBreakCause
 }
 
 /// <summary>A rendered record: the PDF and, when <see cref="RenderSettings.IncludeLayoutReport"/> is set, its layout report.</summary>
-/// <param name="Pdf">The PDF bytes, the same as <see cref="DocumentTemplate.Render"/> gives.</param>
-/// <param name="LayoutReport">The layout report, or <see langword="null"/> when it wasn't asked for.</param>
-public sealed record RenderedDocument(byte[] Pdf, LayoutReport? LayoutReport);
+public sealed record RenderedDocument
+{
+    internal RenderedDocument(byte[] pdf, LayoutReport? layoutReport)
+    {
+        Pdf = pdf;
+        LayoutReport = layoutReport;
+    }
+
+    /// <summary>The PDF bytes, the same as <see cref="DocumentTemplate.Render"/> gives.</summary>
+    public byte[] Pdf { get; init; }
+
+    /// <summary>The layout report, or <see langword="null"/> when it wasn't asked for.</summary>
+    public LayoutReport? LayoutReport { get; init; }
+}

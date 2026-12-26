@@ -48,14 +48,14 @@ checks:
 
 *Bistro de saison · Bruxelles*
 
-:::spacer spacingCm=0.2
+:::spacer height=0.2
 :::
 
 :::paragraph fontSize=9
 {{ title }}, à partir du {{ validFrom | date:d MMMM yyyy }}
 :::
 
-:::spacer spacingCm=0.2
+:::spacer height=0.2
 :::
 
 :::table header=false borders=grid
@@ -74,7 +74,7 @@ checks:
 :::
 :::
 
-:::spacer spacingCm=0.25
+:::spacer height=0.25
 :::
 
 :::image path="../assets/maison-verte-rule.svg" width=4.5 alignment=center
@@ -88,7 +88,7 @@ checks:
 | **{{ name }}** · *{{ description }}* | {{ price | currency:EUR }} |
 :::
 
-:::spacer spacingCm=0.25
+:::spacer height=0.25
 :::
 
 :::image path="../assets/maison-verte-rule.svg" width=4.5 alignment=center
@@ -102,7 +102,7 @@ checks:
 | **{{ name }}** · *{{ description }}* | {{ price | currency:EUR }} |
 :::
 
-:::spacer spacingCm=0.25
+:::spacer height=0.25
 :::
 
 :::image path="../assets/maison-verte-rule.svg" width=4.5 alignment=center
@@ -116,7 +116,7 @@ checks:
 | **{{ name }}** · *{{ description }}* | {{ price | currency:EUR }} |
 :::
 
-:::spacer spacingCm=0.3
+:::spacer height=0.3
 :::
 
 :::paragraph italic=true fontSize=9

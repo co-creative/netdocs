@@ -4,7 +4,7 @@ documentTitle: "Letter to {{ recipient.name }}"
 brand: ../../brands/northwind.yml
 page:
   size: A4
-  marginsCm: [4.2, 2.2, 2.5, 2.2]
+  margins: [4.2, 2.2, 2.5, 2.2]
 theme:
   footerText: "Northwind Atelier · Harbour Street 12 · 1000 Brussels"
 # What must be true of every letter: 'netpdf template check' verifies it on the layout of each record.

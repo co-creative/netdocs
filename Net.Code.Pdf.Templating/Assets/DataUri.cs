@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Decodes image paths that are <c>data:</c> URIs (<c>data:image/png;base64,…</c>, <c>data:image/jpeg;base64,…</c>, or

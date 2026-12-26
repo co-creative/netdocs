@@ -5,7 +5,7 @@ culture: en-GB
 # Facing pages: the left margin is the inner one, at the binding, and the even pages mirror it.
 page:
   size: A5
-  marginsCm: [2.0, 2.1, 2.2, 1.5]
+  margins: [2.0, 1.5, 2.2, 2.1]
   facingPages: true
   # Notes at the bottom of the page that refers to them.
   footnotes: true

@@ -1,6 +1,5 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Net.Code.Pdf.Templating.Abstractions;
 
 namespace Net.Code.Pdf.Templating.Diagnostics;
 

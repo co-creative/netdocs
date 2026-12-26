@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
@@ -26,7 +25,7 @@ public class TemplateRenderServiceTests
         documentTitle: "Invoice {{ invoiceNo }}"
         page:
           size: A4
-          marginsCm: [1.8, 1.8, 1.8, 1.8]
+          margins: [1.8, 1.8, 1.8, 1.8]
         theme:
           fontName: "Arial"
           fontSize: 10
@@ -45,7 +44,7 @@ public class TemplateRenderServiceTests
         | {{ description }} | {{ quantity }} | {{ unitPrice }} | {{ taxRate }} |
         :::
 
-        :::spacer spacingCm=0.4
+        :::spacer height=0.4
         :::
 
         {{ notes }}
@@ -132,7 +131,7 @@ public class TemplateRenderServiceTests
         documentTitle: "Invoice {{ invoiceNo }}"
         page:
           size: A4
-          marginsCm: [1.8, 1.8, 1.8, 1.8]
+          margins: [1.8, 1.8, 1.8, 1.8]
         theme:
           fontName: "Arial"
           fontSize: 10
@@ -713,7 +712,7 @@ public class TemplateRenderServiceTests
         await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("paragraph.alignment", StringComparison.Ordinal) &&
             error.Contains("at line 4", StringComparison.Ordinal));
         await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("paragraph.fontSize", StringComparison.Ordinal));
-        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("image.widthCm", StringComparison.Ordinal) &&
+        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("image.width", StringComparison.Ordinal) &&
             error.Contains("at line 9", StringComparison.Ordinal));
         foreach (var error in validation.Errors)
         {
@@ -754,7 +753,7 @@ public class TemplateRenderServiceTests
         const string template = """
             ---
             page:
-              marginLeftCm: -3
+              marginLeft: -3
             theme:
               accentColor: "not-a-color"
             ---
@@ -773,7 +772,7 @@ public class TemplateRenderServiceTests
         await Assert.That(validation.IsValid).IsFalse();
         await Assert.That(validation.Errors.Count).IsEqualTo(2);
         await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("theme.accentColor", StringComparison.Ordinal));
-        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("page.marginLeftCm", StringComparison.Ordinal));
+        await Assert.That(validation.Errors).HasSingleItem(error => error.Contains("page.marginLeft", StringComparison.Ordinal));
         foreach (var error in validation.Errors)
         {
             await Assert.That(error).DoesNotContain("record", StringComparison.OrdinalIgnoreCase);
@@ -794,7 +793,7 @@ public class TemplateRenderServiceTests
                 Records: ParseJson("[{\"id\":1}]")));
 
         await Assert.That(result.IsValid).IsFalse();
-        await Assert.That(result.Errors).Contains(error => error.Contains("widthCm", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.Errors).Contains(error => error.Contains(".width", StringComparison.OrdinalIgnoreCase));
     }
 
     [Test]
@@ -808,8 +807,8 @@ public class TemplateRenderServiceTests
                 Records: ParseJson("[{\"id\":1}]")));
 
         await Assert.That(result.IsValid).IsFalse();
-        await Assert.That(result.Errors).Contains(error => error.Contains("leftCm", StringComparison.OrdinalIgnoreCase));
-        await Assert.That(result.Errors).Contains(error => error.Contains("topCm", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.Errors).Contains(error => error.Contains(".left", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.Errors).Contains(error => error.Contains(".top", StringComparison.OrdinalIgnoreCase));
     }
 
     [Test]
@@ -924,7 +923,7 @@ public class TemplateRenderServiceTests
                 TemplateName: V("templates", "invalid-template.md")));
 
         await Assert.That(result.IsValid).IsFalse();
-        await Assert.That(result.Errors).Contains(error => error.Contains("left/leftCm", StringComparison.OrdinalIgnoreCase));
+        await Assert.That(result.Errors).Contains(error => error.Contains("left", StringComparison.OrdinalIgnoreCase));
     }
 
     [Test]

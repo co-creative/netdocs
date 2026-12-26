@@ -3,7 +3,9 @@
 ## Purpose
 Lets applications generate PDFs in-process from a template and one record at a time, with assets from disk or
 memory and output to a stream or byte array.
+
 ## Requirements
+
 ### Requirement: Parse once, render many
 The library SHALL parse and validate a template once from a string, a file path or an embedded resource, and the
 parsed template SHALL render any number of records. A parsed template SHALL be immutable and safe to render from
@@ -75,3 +77,18 @@ record, as with the data `[{}]`.
 - **WHEN** `netpdf template render --template book.md --output book.pdf` runs without `--data`
 - **THEN** it writes book.pdf from one empty record and exits with 0
 
+### Requirement: Public API shape
+Every public type SHALL be in the namespace `Net.Code.Pdf.Templating`. Types that only the library produces (reports, diagnostics,
+warnings, fixes, validation results, rendered documents) SHALL have no public constructor, so that a property can be added
+without breaking callers.
+
+#### Scenario: One using line
+- **WHEN** a program uses `DocumentTemplate`, `RenderSettings` and `DirectoryAssetProvider`
+- **THEN** `using Net.Code.Pdf.Templating;` is enough
+
+### Requirement: Validation diagnostics
+`DocumentTemplate.Validate` SHALL give each error both as text and as a diagnostic with its code, message and template line.
+
+#### Scenario: Missing field
+- **WHEN** a sample record lacks a required field used on line 12
+- **THEN** the result has a diagnostic with line 12 and the message

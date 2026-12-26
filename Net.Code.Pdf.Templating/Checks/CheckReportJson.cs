@@ -1,6 +1,5 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Net.Code.Pdf.Templating.Abstractions;
 
 namespace Net.Code.Pdf.Templating.Checks;
 
@@ -8,7 +7,7 @@ namespace Net.Code.Pdf.Templating.Checks;
 /// Writes check results as JSON by hand over <see cref="Utf8JsonWriter"/>: a fixed order of properties and items,
 /// camelCase names, indented with <c>\n</c> line ends whatever the OS. No reflection, so it trims and runs in
 /// WebAssembly. The shape is documented in <c>docs/templating/template-format.md</c> (Checks) and <c>docs/CLI.md</c>;
-/// <see cref="CheckReport.Version"/> rises with every breaking change.
+/// <see cref="CheckReport.JsonVersion"/> rises with every breaking change.
 /// </summary>
 internal static class CheckReportJson
 {
@@ -26,7 +25,7 @@ internal static class CheckReportJson
         return WriteJson(writer =>
         {
             writer.WriteStartObject();
-            writer.WriteNumber("checkVersion", CheckReport.Version);
+            writer.WriteNumber("checkVersion", CheckReport.JsonVersion);
             writer.WriteString("template", report.Template);
             writer.WriteString("record", report.Record);
             WriteResults(writer, report, failuresOnly: false);
@@ -45,7 +44,7 @@ internal static class CheckReportJson
         return WriteJson(writer =>
         {
             writer.WriteStartObject();
-            writer.WriteNumber("checkVersion", CheckReport.Version);
+            writer.WriteNumber("checkVersion", CheckReport.JsonVersion);
             writer.WriteString("template", template);
             writer.WriteStartArray("records");
             for (var i = 0; i < reports.Count; i++)

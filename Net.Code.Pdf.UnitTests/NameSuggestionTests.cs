@@ -82,7 +82,7 @@ public sealed class NameSuggestionTests
     [Test]
     [Arguments(":::paragraph fontsize=12\nText\n:::\n", "fontSize")]
     [Arguments(":::image pth=logo.png\n:::\n", "path")]
-    [Arguments(":::spacer spacingcm=1\n:::\n", "spacingCm")]
+    [Arguments(":::spacer Height=1\n:::\n", "height")]
     [Arguments(":::if conditon=a\nText\n:::\n", "condition")]
     public async Task MisspeltAttribute_OfEveryDirective_IsSuggested(string body, string expected)
     {
@@ -94,7 +94,7 @@ public sealed class NameSuggestionTests
     {
         var error = ParseError(":::spacer colour=red\n:::\n");
 
-        await Assert.That(error.Message).Contains("Allowed: spacingCm, spacing.", StringComparison.Ordinal);
+        await Assert.That(error.Message).Contains("Allowed: height.", StringComparison.Ordinal);
         await Assert.That(error.Message).DoesNotContain("Did you mean", StringComparison.Ordinal);
     }
 

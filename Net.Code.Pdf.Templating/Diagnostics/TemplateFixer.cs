@@ -1,6 +1,4 @@
 using System.Text;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 
 namespace Net.Code.Pdf.Templating.Diagnostics;
 
@@ -26,7 +24,7 @@ internal sealed record FixResult(string Text, IReadOnlyList<AppliedFix> Applied,
 /// </summary>
 internal static class TemplateFixer
 {
-    public const int MaxRounds = 10;
+    public const int MaxRounds = 1000;
 
     /// <summary>The errors and warnings of <paramref name="text"/>, parsed as <see cref="DocumentTemplate"/> would.</summary>
     public static IReadOnlyList<TemplateDiagnostic> Diagnose(string text, string name, IAssetProvider assets)

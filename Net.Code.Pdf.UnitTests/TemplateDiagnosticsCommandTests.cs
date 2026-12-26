@@ -177,7 +177,7 @@ public sealed class TemplateDiagnosticsCommandTests
             :::pageBreak
             :::
 
-            :::spacer spacingCm=1
+            :::spacer height=1
             :::
             """);
         File.WriteAllBytes(Path.Combine(scope.Path, "logo.png"), []);
@@ -206,7 +206,7 @@ public sealed class TemplateDiagnosticsCommandTests
             "31  :::if              condition=paid",
             "32    paragraph",
             "35  :::pageBreak",
-            "38  :::spacer          spacingCm=1",
+            "38  :::spacer          height=1",
             string.Empty,
             "No warnings.",
         ];

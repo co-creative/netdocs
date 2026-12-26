@@ -105,6 +105,9 @@ internal static class DocumentStyles
 {
     private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate"];
 
+    /// <summary>The properties of text, which a <c>:::paragraph</c> takes as attributes as well.</summary>
+    public static IReadOnlyList<string> TextProperties => Text;
+
     private static readonly string[] Heading = [.. Text, "pageBreakBefore"];
 
     /// <summary>The elements in the order the docs list them, with their properties.</summary>
@@ -116,6 +119,7 @@ internal static class DocumentStyles
         ("h3", Heading),
         ("h4", Heading),
         ("h5", Heading),
+        ("h6", Heading),
         ("paragraph", [.. Text, "firstLineIndent", "keepTogether"]),
         ("list", [.. Text, "keepTogether"]),
         ("quote", [.. Text, "background", "border", "borderColor", "padding", "keepTogether"]),

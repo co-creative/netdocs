@@ -56,7 +56,7 @@ Invoice
 {{ number }}
 :::
 
-:::spacer spacingCm=2.4
+:::spacer height=2.4
 :::
 
 :::table header=false borders=none widths="* 3.2 3.4"
@@ -68,7 +68,7 @@ Invoice
 | VAT {{ client.vatNumber }} |  |  |
 :::
 
-:::spacer spacingCm=0.6
+:::spacer height=0.6
 :::
 
 :::table rowsFrom=lines borders=rows widths="* 4.2 3"

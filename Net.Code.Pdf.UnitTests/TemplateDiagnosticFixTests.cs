@@ -1,6 +1,4 @@
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Diagnostics;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -76,7 +74,7 @@ public sealed class TemplateDiagnosticFixTests
     [Test]
     public async Task SeveralErrors_EachHasItsDiagnostic()
     {
-        var error = ParseFails("---\npage:\n  marginTopCm: -1\n  marginBottomCm: -2\n---\nBody\n");
+        var error = ParseFails("---\npage:\n  marginTop: -1\n  marginBottom: -2\n---\nBody\n");
 
         await Assert.That(error.Errors.Count >= 2).IsTrue().Because(string.Join(" | ", error.Errors));
         await Assert.That(error.Diagnostics.Count).IsEqualTo(error.Errors.Count);
@@ -267,8 +265,8 @@ public sealed class TemplateDiagnosticFixTests
             return text.Contains("ab", StringComparison.Ordinal)
                 ?
                 [
-                    Error(new TemplateFix("one", [new TextEdit(1, 1, 1, 3, "x")], Safe: true)),
-                    Error(new TemplateFix("two", [new TextEdit(1, 2, 1, 3, "y")], Safe: true)),
+                    Error(new TemplateFix("one", [new TextEdit(1, 1, 1, 3, "x")], safe: true)),
+                    Error(new TemplateFix("two", [new TextEdit(1, 2, 1, 3, "y")], safe: true)),
                 ]
                 : [];
         }
@@ -283,7 +281,7 @@ public sealed class TemplateDiagnosticFixTests
     [Test]
     public async Task Fixer_StopsAfterTenRounds()
     {
-        var result = TemplateFixer.Apply("a", includeUnsafe: false, _ => [Error(new TemplateFix("grow", [new TextEdit(1, 1, 1, 1, "a")], Safe: true))]);
+        var result = TemplateFixer.Apply("a", includeUnsafe: false, _ => [Error(new TemplateFix("grow", [new TextEdit(1, 1, 1, 1, "a")], safe: true))]);
 
         await Assert.That(result.Applied.Count).IsEqualTo(TemplateFixer.MaxRounds);
         await Assert.That(result.Text).IsEqualTo(new string('a', TemplateFixer.MaxRounds + 1));

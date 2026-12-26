@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.Diagnostics;
@@ -49,7 +48,7 @@ internal static partial class TemplateErrorDiagnostics
             var message = keepLocation ? error : Locate(error, line).Message;
             if (line is not { } number || source is null || number > source.LineCount)
             {
-                diagnostics.Add(new TemplateDiagnostic(TemplateDiagnosticSeverity.Error, code, 0, message) { Column = 0, EndColumn = 0 });
+                diagnostics.Add(new TemplateDiagnostic(TemplateDiagnosticSeverity.Error, code, source is null ? line ?? 0 : 0, message) { Column = 0, EndColumn = 0 });
                 continue;
             }
 
@@ -72,11 +71,12 @@ internal static partial class TemplateErrorDiagnostics
         if (suggested is not null && FindName(source, line, suggested.Name) is { } found)
         {
             var range = Expand(source, found);
-            var fixes = suggested.Candidates
-                .Select(candidate => new TemplateFix(
+            var fixes = suggested.Name.Equals(KnownNames.OldMargins, StringComparison.OrdinalIgnoreCase)
+                ? MarginsFix(source, found)
+                : suggested.Candidates.Select(candidate => new TemplateFix(
                     $"Replace '{suggested.Name}' with '{candidate}'",
                     [found.Replace(candidate)],
-                    Safe: suggested.Candidates.Count == 1))
+                    safe: suggested.Candidates.Count == 1))
                 .ToArray();
             return new TemplateDiagnostic(TemplateDiagnosticSeverity.Error, TemplateDiagnostic.ErrorCode, range.Line, message)
             {
@@ -99,6 +99,29 @@ internal static partial class TemplateErrorDiagnostics
             EndColumn = lineRange.EndColumn,
         };
     }
+
+    // 'marginsCm: [top, left, bottom, right]' as 'margins: [top, right, bottom, left]'; none when the line has no list of four.
+    private static TemplateFix[] MarginsFix(SourceText source, SourceRange name)
+    {
+        var match = OldMargins().Match(source.Line(name.Line), name.Column - 1);
+        if (!match.Success)
+        {
+            return [];
+        }
+
+        var range = SourceRange.OnLine(name.Line, name.Column, match.Length);
+        var values = match.Groups["value"].Captures;
+        return
+        [
+            new TemplateFix(
+                "Replace 'marginsCm' with 'margins', in the order top, right, bottom, left",
+                [range.Replace($"margins:{match.Groups["space"].Value}[{values[0].Value}, {values[3].Value}, {values[2].Value}, {values[1].Value}]")],
+                safe: true),
+        ];
+    }
+
+    [GeneratedRegex(@"\GmarginsCm\s*:(?<space>\s*)\[\s*(?<value>[0-9.]+)\s*(?:,\s*(?<value>[0-9.]+)\s*){3}\]", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    private static partial Regex OldMargins();
 
     // The first occurrence of the name as a whole word (not inside a longer name) on the line or the lines after it,
     // up to a blank line.
@@ -209,7 +232,7 @@ internal static partial class TemplateErrorDiagnostics
     public static int? LineOf(string error)
     {
         ArgumentNullException.ThrowIfNull(error);
-        var prefix = Prefix().Match(error);
+        var prefix = PrefixWithRecord().Match(error);
         if (prefix.Success)
         {
             return int.Parse(prefix.Groups["line"].Value, CultureInfo.InvariantCulture);
@@ -221,6 +244,10 @@ internal static partial class TemplateErrorDiagnostics
 
     [GeneratedRegex(@"^Markdown template (?:parsing|binding) failed (?:at|in) (?:'[^']*' )?(?:at )?line (?<line>\d+): ")]
     private static partial Regex Prefix();
+
+    // As Prefix, also for an error of a record: "... at line 3 for record 2: ".
+    [GeneratedRegex(@"^Markdown template (?:parsing|binding) failed (?:at|in) (?:(?:'[^']*'|template) )?(?:at )?line (?<line>\d+)(?: for record (?:'[^']*'|\d+))?: ")]
+    private static partial Regex PrefixWithRecord();
 
     [GeneratedRegex(@" \(in '[^']*' at line (?<line>\d+)[^)]*\)\.?$")]
     private static partial Regex Suffix();

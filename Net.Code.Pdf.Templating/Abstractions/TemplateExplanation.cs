@@ -1,6 +1,6 @@
 using Net.Code.Pdf.Templating.Services;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// How a template's body was read (<c>template explain</c>): one entry per block, then the warnings; with the brand it

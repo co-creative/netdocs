@@ -1,5 +1,4 @@
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
 
@@ -50,14 +49,6 @@ public sealed class ElementStyleTests
         {
             await Assert.That(letter.FontName).Contains("Bold", StringComparison.Ordinal);
         }
-    }
-
-    [Test]
-    public async Task HeadingLevelSix_FailsValidation()
-    {
-        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse("###### Six\n"));
-
-        await Assert.That(exception.Message).Contains("level must be between 1 and 5", StringComparison.Ordinal);
     }
 
     [Test]
@@ -259,7 +250,7 @@ public sealed class ElementStyleTests
     [Test]
     public async Task Brand_SetsStyles_AndTheTemplateOverridesThemPropertyByProperty()
     {
-        var assets = new Templating.Assets.InMemoryAssetProvider(new Dictionary<string, byte[]>
+        var assets = new Templating.InMemoryAssetProvider(new Dictionary<string, byte[]>
         {
             ["brand.yml"] = "styles:\n  h1: { fontSize: 24, color: \"#336699\" }\n  heading:\n    alignment: right\n"u8.ToArray(),
         });
@@ -279,7 +270,7 @@ public sealed class ElementStyleTests
     [Arguments("theme:\n  headingColor: \"#000000\"\n", "theme.headingColor moved to styles.heading.color")]
     [Arguments("theme:\n  headingFontName: Times\n", "theme.headingFontName moved to styles.heading.fontName")]
     [Arguments("defaults:\n  paragraph:\n    alignment: left\n", "styles.paragraph.alignment")]
-    [Arguments("styles:\n  h6:\n    fontSize: 9\n", "Unsupported front matter section 'styles.h6'")]
+    [Arguments("styles:\n  h7:\n    fontSize: 9\n", "Unsupported front matter section 'styles.h7'")]
     [Arguments("styles:\n  code:\n    bold: true\n", "styles.code doesn't take 'bold'")]
     [Arguments("styles:\n  table:\n    body:\n      background: \"#EEEEEE\"\n", "styles.table.body doesn't take 'background'")]
     [Arguments("styles:\n  h1: { size: 9 }\n", "styles.h1 doesn't take 'size'")]

@@ -1,4 +1,3 @@
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Diagnostics;
 
 namespace Net.Code.Pdf.Templating.LanguageService;

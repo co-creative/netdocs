@@ -3,7 +3,7 @@ documentTitle: "Factuur {{ invoiceNo }}"
 culture: nl-BE
 page:
   size: A4
-  marginsCm: [1.8, 1.8, 1.8, 1.8]
+  margins: [1.8, 1.8, 1.8, 1.8]
 fonts:
   Lato:
     regular: ../fonts/Lato-Regular.ttf
@@ -72,7 +72,7 @@ Factuurdatum: {{ issueDate | date:d MMMM yyyy }} - Vervaldag: {{ dueDate | date:
 |  | {{ label }} | {{ amount | currency:EUR }} |
 :::
 
-:::spacer spacingCm=0.3
+:::spacer height=0.3
 :::
 
 {{ notes }}

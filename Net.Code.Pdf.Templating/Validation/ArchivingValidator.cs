@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
@@ -14,6 +13,42 @@ namespace Net.Code.Pdf.Templating.Validation;
 /// </summary>
 internal static partial class ArchivingValidator
 {
+    /// <summary>
+    /// The error of a <c>:::paragraph</c> whose own <paramref name="fontName"/> is a standard font, which PDF/A and PDF/UA
+    /// don't allow; <see langword="null"/> when it is fine.
+    /// </summary>
+    public static string? ValidateFont(
+        PdfConformance conformance,
+        PdfAccessibility accessibility,
+        string key,
+        string? fontName,
+        IReadOnlyList<DocumentFontFamilySpec> fonts) =>
+        fontName is not null && Requirement(conformance, accessibility) is { } level &&
+        FontRegistry.TryResolve(fontName, fonts, out var family) && family.IsStandard
+            ? NotEmbedded(key, fontName, family, level)
+            : null;
+
+    private static string NotEmbedded(string key, string fontName, ResolvedFontFamily family, string level) =>
+        $"{key} '{fontName.Trim()}' is the standard font {family.Name}, which is not embedded; " +
+        $"{level} every font to be embedded: declare a font in the fonts section and use it as {key}.";
+
+    // "PDF/A-3b requires", "PDF/A-3b and PDF/UA-1 require"; null when neither is asked for.
+    private static string? Requirement(PdfConformance conformance, PdfAccessibility accessibility)
+    {
+        var levels = new List<string>();
+        if (conformance != PdfConformance.None)
+        {
+            levels.Add(PdfConformanceNames.ToDisplayName(conformance));
+        }
+
+        if (accessibility != PdfAccessibility.None)
+        {
+            levels.Add(PdfAccessibilityNames.ToDisplayName(accessibility));
+        }
+
+        return levels.Count == 0 ? null : levels.Count == 1 ? $"{levels[0]} requires" : $"{string.Join(" and ", levels)} require";
+    }
+
     /// <summary>
     /// A conformant PDF (PDF/A, and PDF/UA) embeds every font: the document's font family must be a declared TrueType
     /// font, and so must the code family when the template has code (<paramref name="usesCodeFont"/>). With both a
@@ -29,23 +64,11 @@ internal static partial class ArchivingValidator
     {
         ArgumentNullException.ThrowIfNull(fonts);
 
-        var levels = new List<string>();
-        if (conformance != PdfConformance.None)
-        {
-            levels.Add(PdfConformanceNames.ToDisplayName(conformance));
-        }
-
-        if (accessibility != PdfAccessibility.None)
-        {
-            levels.Add(PdfAccessibilityNames.ToDisplayName(accessibility));
-        }
-
-        if (levels.Count == 0)
+        if (Requirement(conformance, accessibility) is not { } level)
         {
             return [];
         }
 
-        var level = levels.Count == 1 ? $"{levels[0]} requires" : $"{string.Join(" and ", levels)} require";
         var errors = new List<string>();
         if (FontRegistry.TryResolve(theme?.FontName, fonts, out var family) && family.IsStandard)
         {
@@ -62,10 +85,7 @@ internal static partial class ArchivingValidator
             if (styles?.GetValueOrDefault(element)?.FontName is { } name &&
                 FontRegistry.TryResolve(name, fonts, out var styled) && styled.IsStandard)
             {
-                errors.Add(
-                    $"styles.{element}.fontName '{name.Trim()}' is the standard font {styled.Name}, which is not embedded; " +
-                    $"{level} every font to be embedded: declare a font in the fonts section and use it as " +
-                    $"styles.{element}.fontName.");
+                errors.Add(NotEmbedded($"styles.{element}.fontName", name, styled, level));
             }
         }
 

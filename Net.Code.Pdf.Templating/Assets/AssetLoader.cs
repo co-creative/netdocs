@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Assets;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Reads the fonts and images of a template through its <see cref="IAssetProvider"/>: <c>data:</c> URI images are

@@ -236,7 +236,7 @@ A positioned `:::paragraph` or `:::image` SHALL take `pages=this` (the page it i
 - **THEN** page 1 has no footer and the other pages show `Northwind`
 
 ### Requirement: Element styles
-The front matter SHALL accept a `styles` section with the entries `heading`, `h1`, `h2`, `h3`, `h4`, `h5`,
+The front matter SHALL accept a `styles` section with the entries `heading`, `h1`, `h2`, `h3`, `h4`, `h5`, `h6`,
 `paragraph`, `list`, `quote`, `code`, `table.header` and `table.body`. Each entry SHALL accept `fontName` (a declared
 family or a standard font), `fontSize` (points, greater than zero), `bold`, `italic`, `color` (`#RRGGBB`), `alignment`
 (`left`, `center`, `right`, `justify`), `spaceBefore` and `spaceAfter` (cm, zero or more), except that `code` SHALL
@@ -267,12 +267,16 @@ output SHALL be unchanged.
 - **THEN** parsing fails stating that the key moved to `styles.heading.color`
 
 ### Requirement: Heading levels
-`#` to `#####` SHALL render as headings of levels 1 to 5 (built-in 18, 14, 12, 11 and 10 pt, bold), tagged `H1` to
-`H5` in a tagged PDF. A level-6 heading SHALL fail validation with its line.
+`#` to `######` SHALL render as headings of levels 1 to 6 (built-in 18, 14, 12, 11, 10 and 10 pt, bold), tagged `H1` to
+`H6` in a tagged PDF.
 
 #### Scenario: Level 4
 - **WHEN** a template has `#### Notes`
 - **THEN** it renders as a bold 11 pt heading kept with the next block
+
+#### Scenario: Level 6
+- **WHEN** a template has `###### Detail` and `styles.h6.italic: true`
+- **THEN** it renders as a bold italic 10 pt heading
 
 ### Requirement: Heading ids and internal links
 Every heading SHALL have an id: the `{#id}` written at its end (removed from the text), or else one derived from its
@@ -308,7 +312,7 @@ document. A note referenced twice SHALL keep its number and print once.
 - **THEN** it prints `[^x]` as text
 
 ### Requirement: Table of contents directive
-`:::toc` with an optional `levels` (1 to 5, default 3) SHALL list the headings that follow it, up to that level, each
+`:::toc` with an optional `levels` (1 to 6, default 3) SHALL list the headings that follow it, up to that level, each
 with its page number right-aligned and linked to the heading.
 
 #### Scenario: Toc with page numbers
@@ -317,7 +321,7 @@ with its page number right-aligned and linked to the heading.
 
 ### Requirement: Outline setting
 The front matter key `outline` SHALL take `true` (all heading levels), `false` (the default) or a number of levels
-1 to 5; with it the PDF SHALL have bookmarks from the headings.
+1 to 6; with it the PDF SHALL have bookmarks from the headings.
 
 #### Scenario: Two-level outline
 - **WHEN** `outline: 2` and the headings are `#`, `##`, `###`
@@ -339,7 +343,7 @@ Other values SHALL fail parsing, naming the line.
 ### Requirement: Typesetting styles
 The front matter SHALL accept `theme.lineHeight`, a multiple of the font size from 1 to 3, as the line height of
 every heading, paragraph, list item, quote, caption, table of contents entry and note, and `lineHeight` on the styles
-`heading`, `h1` to `h5`, `paragraph`, `list`, `quote` and `caption`, which wins over the theme's. `styles.paragraph`
+`heading`, `h1` to `h6`, `paragraph`, `list`, `quote` and `caption`, which wins over the theme's. `styles.paragraph`
 SHALL accept `firstLineIndent` (cm, zero or more). `styles.quote` SHALL accept `background` and `borderColor`
 (`#RRGGBB`), `border` (`left`, `box` or `none`) and `padding` (cm, zero or more). A value out of range SHALL fail
 parsing with its line. Without these keys the output SHALL be unchanged.
@@ -449,7 +453,7 @@ bottom of the page SHALL be 0.85 times the paragraph size, and endnotes SHALL ke
 ### Requirement: Page break settings
 The styles `paragraph`, `list`, `quote` and `code` and the directives `:::paragraph` and `:::table` SHALL accept `keepTogether`
 (`true` or `false`), and `:::paragraph` and `:::image` SHALL accept `keepWithNext`; neither directive attribute SHALL be accepted with a fixed
-position. The styles `heading` and `h1` to `h5` SHALL accept `pageBreakBefore`: `true` starts a new page, `right` a right-hand (odd)
+position. The styles `heading` and `h1` to `h6` SHALL accept `pageBreakBefore`: `true` starts a new page, `right` a right-hand (odd)
 page and `left` a left-hand (even) one, with a blank page without bands in between where needed, and `false`, the default,
 nothing. A heading at the top of an empty page on the right side SHALL NOT start another one, and `spaceBefore` SHALL
 count at the top of the page such a heading starts.
@@ -465,3 +469,48 @@ count at the top of the page such a heading starts.
 #### Scenario: Unknown side
 - **WHEN** a template sets `styles.h1.pageBreakBefore: odd`
 - **THEN** parsing fails, naming the key and the values
+
+### Requirement: One name per setting
+Every length in a template SHALL be in centimetres, without a unit in its name, and font sizes in points. The front matter SHALL
+accept `page.width`, `page.height`, `page.marginTop`, `page.marginRight`, `page.marginBottom`, `page.marginLeft` and
+`page.margins`: one number, or four in the order top, right, bottom, left. A directive attribute SHALL have one spelling. A
+name from before (`page.marginsCm`, `leftCm`, `imagePath`, `spacingCm`) SHALL fail parsing with its line and the new name, and
+its diagnostic SHALL have a safe fix that writes the new name and, for `marginsCm`, the values in the new order.
+
+#### Scenario: Old margins
+- **WHEN** a template has `marginsCm: [1, 2, 3, 4]` (top, left, bottom, right)
+- **THEN** parsing fails naming `page.margins` and its order, and `template fix` writes `margins: [1, 4, 3, 2]`
+
+#### Scenario: One margin
+- **WHEN** a template has `margins: 2`
+- **THEN** the four margins are 2 cm
+
+#### Scenario: Old spacer
+- **WHEN** a template has `:::spacer spacingCm=1`
+- **THEN** parsing fails stating that the attribute is now `height`
+
+### Requirement: Text properties on a paragraph directive
+`:::paragraph` SHALL accept `fontName`, `fontSize`, `bold`, `italic`, `color`, `alignment`, `spaceBefore`, `spaceAfter`, `lineHeight` and
+`hyphenate`, with the values the styles take, over every style. `spaceBefore` and `spaceAfter` SHALL NOT be accepted with a fixed
+position.
+
+#### Scenario: A coloured line
+- **WHEN** a template has `:::paragraph color=#B3264A fontName="Times"`
+- **THEN** its text is red and set in Times, and the other paragraphs are unchanged
+
+### Requirement: Image directive caption
+The body of a `:::image` SHALL be its caption: inline Markdown in the `caption` style, kept with the image. With a fixed position a
+body SHALL fail parsing.
+
+#### Scenario: Caption with a note
+- **WHEN** a `:::image` has the body `*Figure 1.* Growth[^1]`
+- **THEN** the caption prints under the image with emphasis and the note's reference
+
+### Requirement: Errors that name the right key
+An unknown front matter key SHALL fail with the keys its section takes. Where a common guess has one meaning (`title`, `language`,
+`theme.font`, `theme.hyphenation`, `theme.footnotes`, `src` on an image, `depth` on a table of contents), the error SHALL name it.
+An error in a directive's attributes SHALL be a parse error.
+
+#### Scenario: Guessed title
+- **WHEN** a template has `title: Report`
+- **THEN** parsing fails and suggests `documentTitle`

@@ -62,7 +62,7 @@ t.a.v. {{ recipient.name }}
 {{ recipient.city }}
 :::
 
-:::spacer spacingCm=3.0
+:::spacer height=3.0
 :::
 
 :::table header=true borders=rows widths="* * 4.2"

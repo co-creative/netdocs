@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.Rendering.Svg;
 
 namespace Net.Code.Pdf.Playground;

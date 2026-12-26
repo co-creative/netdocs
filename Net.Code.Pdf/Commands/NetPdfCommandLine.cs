@@ -482,7 +482,7 @@ internal static class NetPdfCommandLine
         var many = new Option<int>("--many")
         {
             Description = "Number of items of the 'many' cases (at least 2).",
-            DefaultValueFactory = _ => Templating.Abstractions.EdgeCaseOptions.DefaultManyItems,
+            DefaultValueFactory = _ => Templating.EdgeCaseOptions.DefaultManyItems,
         };
         many.Validators.Add(result =>
         {

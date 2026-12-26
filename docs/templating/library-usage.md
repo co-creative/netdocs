@@ -7,7 +7,6 @@ in a web application, a worker or a container. The template format is described 
 
 ```csharp
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 
 var template = DocumentTemplate.Load("templates/quote.md");
 
@@ -324,7 +323,8 @@ if (!result.IsValid) { foreach (var error in result.Errors) Console.WriteLine(er
 ValidationResult archival = template.Validate(sampleRecords, new RenderSettings { Conformance = PdfConformance.PdfA2B });
 ```
 
-`Validate` binds sample records without writing PDFs and reports every failing record: missing fields, values that
+`Validate` binds sample records without writing PDFs and reports every failing record, as text in `Errors` and with its
+template line in `Diagnostics`: missing fields, values that
 don't match the template's [data section](template-format.md#data-declaration), values of the wrong type for a filter, invalid blocks and missing or unsupported images. With render settings it also reports what
 prevents rendering with their conformance level, attachments and XMP metadata, and binds with their culture.
 Template errors were already reported by parsing.
@@ -411,9 +411,8 @@ types (`TemplateDiagnostic`, `TemplateDiagnosticSeverity`, `TemplateFix`, `TextE
 `PdfAttachment`, `AttachmentRelationship`, `RenderedDocument` and the layout report types (`LayoutReport`,
 `LayoutReportPage`, `LayoutReportBlock`, `LayoutTextRun`, `SourceSegment`, `LayoutBox`, `LayoutBlockKind`,
 `LayoutEvent`, `LayoutEventType`, `PageBreakCause`) and the check types (`CheckReport`, `CheckResult`,
-`CheckFailure`, `CheckKind`, `CheckOutcome`) and `EdgeCaseOptions` (`Net.Code.Pdf.Templating.Abstractions`), and `IAssetProvider`,
-`DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`
-(`Net.Code.Pdf.Templating.Assets`). Everything else is internal and may change between versions.
+`CheckFailure`, `CheckKind`, `CheckOutcome`) and `EdgeCaseOptions`, and `IAssetProvider`,
+`DirectoryAssetProvider`, `InMemoryAssetProvider` and `EmbeddedResourceAssetProvider`. Everything else is internal and may change between versions.
 
 ## Culture and Containers
 

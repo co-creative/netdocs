@@ -24,7 +24,7 @@ public sealed class BrandFileCommandTests
         await Assert.That(lines).Contains("theme.fontSize = 11 (template)");
         await Assert.That(lines).Contains("theme.accentColor = #C8102E (brand ../brand/acme.yml)");
         await Assert.That(lines).Contains("theme.fontName = Helvetica (default)");
-        await Assert.That(lines).Contains("page.marginTopCm = 1.8 (default)");
+        await Assert.That(lines).Contains("page.marginTop = 1.8 (default)");
         var look = Array.IndexOf(lines, "theme.fontSize = 11 (template)");
         var outline = Array.FindIndex(lines, line => line.StartsWith("6  heading 1", StringComparison.Ordinal));
         await Assert.That(look >= 0 && outline > look).IsTrue().Because(run.Output);

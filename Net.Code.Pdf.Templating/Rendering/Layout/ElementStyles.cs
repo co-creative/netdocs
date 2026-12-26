@@ -11,9 +11,9 @@ namespace Net.Code.Pdf.Templating.Rendering.Layout;
 internal static class ElementStyles
 {
     /// <summary>The highest heading level the format renders.</summary>
-    public const int MaxHeadingLevel = 5;
+    public const int MaxHeadingLevel = 6;
 
-    private static readonly double[] HeadingSizes = [18, 14, 12, 11, 10];
+    private static readonly double[] HeadingSizes = [18, 14, 12, 11, 10, 10];
 
     // Spacing after flow blocks, as with the previous (MigraDoc) renderer.
     private const double HeadingSpaceAfterCm = 0.25;

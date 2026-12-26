@@ -157,7 +157,7 @@ documentTitle: "Invoice {{ invoiceNo }}"
 culture: nl-BE
 page:
   size: A4
-  marginsCm: [1.8, 1.8, 1.8, 1.8]
+  margins: [1.8, 1.8, 1.8, 1.8]
 theme:
   fontName: "Arial"
   fontSize: 10
@@ -194,13 +194,14 @@ Supported keys:
 - `accessibility`: `pdfua-1` renders a PDF that follows PDF/UA-1 (ISO 14289-1): tagged, with the PDF/UA rules checked
   at validation (see [Accessibility](#accessibility)); `none` (the default) adds nothing. It combines with
   `conformance`. The CLI's `--accessibility` and the library's `RenderSettings.Accessibility` override it.
+- All lengths are in centimetres and font sizes in points, here and in the directives.
 - `page.size`: `A4` (the default), `A3`, `A5`, `A6`, `B5`, `Letter`, `Legal` or `Executive`
-- `page.widthCm`, `page.heightCm`: any page size, such as a book's trim size (6 × 9 in is `15.24` by `22.86`); set
+- `page.width`, `page.height`: any page size, such as a book's trim size (6 × 9 in is `15.24` by `22.86`); set
   both or neither, each from 5 to 200 cm; they win over `page.size`
-- `page.marginsCm` (`[top, left, bottom, right]`)
-- `page.marginTopCm`, `page.marginBottomCm`, `page.marginLeftCm`, `page.marginRightCm`
+- `page.margins`: `[top, right, bottom, left]`, the order of CSS, or one number for all four; default 1.8
+- `page.marginTop`, `page.marginBottom`, `page.marginLeft`, `page.marginRight`
 - `page.facingPages`: `true` sets the pages as a book's spreads: page 1 is a right-hand page, the even pages are
-  left-hand pages, `page.marginLeftCm` is the inner margin (at the binding) and `page.marginRightCm` the outer one,
+  left-hand pages, `page.marginLeft` is the inner margin (at the binding) and `page.marginRight` the outer one,
   mirrored on the even pages. The text, its images and the header and footer move with the margins; blocks
   positioned with `left` and `top` keep their place on the page. Default `false`. See also
   [`:::pageBreak side=right`](#page-break).
@@ -268,8 +269,8 @@ styles:
 
 | Element | What it styles | Properties |
 |---|---|---|
-| `heading` | every heading, `#` to `#####` | all text properties, `pageBreakBefore` |
-| `h1` ... `h5` | headings of that level, over `heading` | all text properties, `pageBreakBefore` |
+| `heading` | every heading, `#` to `######` | all text properties, `pageBreakBefore` |
+| `h1` ... `h6` | headings of that level, over `heading` | all text properties, `pageBreakBefore` |
 | `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent`, `keepTogether` |
 | `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `keepTogether` |
 | `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties, `keepTogether` |
@@ -283,7 +284,7 @@ The text properties:
 
 - `fontName`: a family declared in `fonts` or a standard font (see [Fonts](#fonts)); default `theme.fontName` (for
   `code`, `theme.codeFontName`). Bold and italic use that family's faces. For PDF/A it must be a declared font.
-- `fontSize`: points; default `theme.fontSize`, and 18, 14, 12, 11 and 10 for `h1` to `h5`.
+- `fontSize`: points; default `theme.fontSize`, and 18, 14, 12, 11, 10 and 10 for `h1` to `h6`.
 - `bold`, `italic`: `true` or `false`; headings and the table header are bold by default. Emphasis in the text adds
   to them.
 - `color`: `#RRGGBB`; default `theme.textColor` (white in the table header).
@@ -335,7 +336,7 @@ fonts:
     bold: fonts/Lato-Bold.ttf
 page:
   size: A4
-  marginsCm: [2, 2, 2, 2]
+  margins: [2, 2, 2, 2]
 theme:
   fontName: Lato
   fontSize: 10
@@ -363,7 +364,7 @@ brand: brand/acme.yml
 - Font paths in a brand file are relative to the brand file's folder: `fonts/Lato-Regular.ttf` in `brand/acme.yml`
   is `brand/fonts/Lato-Regular.ttf`. They are read through the same asset provider, so they stay inside its root.
 - The brand's values apply first; every value the template sets overrides the brand's, key by key: a template
-  with `theme.fontSize: 11` keeps the brand's accent colour and fonts. `page.marginsCm` sets the four margins, so it
+  with `theme.fontSize: 11` keeps the brand's accent colour and fonts. `page.margins` sets the four margins, so it
   overrides each margin the brand sets. Font styles merge per family: a template can add `italic` to the brand's Lato.
   Styles merge per element and property: `styles.h1.fontSize` in the template keeps the brand's `styles.h1.color`.
 - Every override is a `BRAND_OVERRIDE` warning naming the key, the template's value and the brand's (see
@@ -396,7 +397,7 @@ inside a paragraph is a line break, and extra blank lines add space (see
 
 | Markdown | Rendering |
 |---|---|
-| `#` to `#####` and setext headings | Bold, at 18, 14, 12, 11 and 10 pt (see [Styles](#styles)); kept with the block after them |
+| `#` to `######` and setext headings | Bold, at 18, 14, 12, 11, 10 and 10 pt (see [Styles](#styles)); kept with the block after them |
 | `*em*`, `**strong**` | The italic, bold or bold-italic face of the paragraph's font family (a declared family without that face uses its regular face) |
 | `` `code` `` | `theme.codeFontName` (default Courier), at the paragraph's size |
 | Link | Accent colour, clickable: one link annotation per line the link covers. Only `http:`, `https:`, `mailto:` and `#id` (a [heading](#heading-ids-and-links-inside-the-document)) |
@@ -427,7 +428,7 @@ Thank you for your request.
 Each line of a paragraph starts a new line.
 ```
 
-`#` to `#####` make headings of levels 1 to 5; level 6 fails validation. Paragraphs are separated by blank
+`#` to `######` make headings of levels 1 to 6. Paragraphs are separated by blank
 lines. A line of `===` or `---` directly under text also makes it a heading (a setext heading, level 1 or 2), which
 is easy to do by accident when a divider is meant, so it gives a [warning](#warnings): write `##`, or put a blank line
 before `---` for a divider.
@@ -648,8 +649,8 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 
 | Directive | For |
 |---|---|
-| [`:::paragraph`](#paragraph) | A paragraph with its own size, style or alignment, or at a fixed position on the page |
-| [`:::image`](#image) | An image with a size, an alignment or a fixed position |
+| [`:::paragraph`](#paragraph) | A paragraph with its own font, size, colour or alignment, or at a fixed position on the page |
+| [`:::image`](#image) | An image with a size, an alignment, a caption or a fixed position |
 | [`:::table`](#table) | A pipe table with rows from the data, zebra rows, borders, column widths or no header row |
 | [`:::if`](#conditional) | Blocks shown only when a condition is true |
 | [`:::each`](#repeated-blocks) | Blocks repeated for every item of an array: lists, paragraphs, headings, tables |
@@ -676,11 +677,12 @@ body whose placeholders all bind to empty text draws nothing for that record, li
 template's [checks](#checks) to require the value).
 
 Supported attributes:
-- `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
-- `border`, `padding`/`paddingCm`: a frame around the text. With `left` and `top` it is the positioned frame; without
+- `left`, `top`, `width`, `height`
+- `border`, `padding`: a frame around the text. With `left` and `top` it is the positioned frame; without
   them the paragraph stays in the flow, at the full width, with the padding on every side and the border around it
   (a paragraph split across pages is framed on each page).
-- `fontSize`, `bold`, `italic`, `alignment`
+- The text properties of the [styles](#styles), for this paragraph only: `fontName`, `fontSize`, `bold`, `italic`, `color`,
+  `alignment`, `lineHeight`, `hyphenate`, `spaceBefore` and `spaceAfter` (the last two not with a fixed position)
 - `keepTogether`, `keepWithNext`: see [page breaks](#page-breaks); not with a fixed position
 - `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
@@ -691,8 +693,18 @@ Supported attributes:
 :::
 ```
 
+The body is the image's caption, in inline Markdown and the `caption` [style](#styles), as the title of a Markdown image is:
+
+```md
+:::image path="../assets/logo.png" width=8 alignment=center alt="Growth since 1990"
+*Figure 1.* Growth since 1990. Source: {{ source }}
+:::
+```
+
+An image at a fixed position takes no caption.
+
 Supported attributes:
-- `path` (or `imagePath`) required: a PNG, JPEG or SVG file, relative to the template (see [asset
+- `path`, required: a PNG, JPEG or SVG file, relative to the template (see [asset
   paths](#asset-paths)). Other formats (BMP, GIF, WebP, ...) fail validation. SVG images are drawn as vectors (see
   [SVG images](#svg-images)). All standard PNG variants are
   accepted, including 1-bit grayscale (QR codes, scanned signatures), palette and interlaced images; transparency
@@ -709,7 +721,7 @@ Supported attributes:
   and symbolic links leading outside fail validation naming the record and the path.
 - `alt`: the image's alternative text in a tagged PDF (`alt="Company logo"`, placeholders allowed); without it the
   image is decorative (see [Accessibility](#accessibility)).
-- `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
+- `left`, `top`, `width`, `height`
 - `keepAspectRatio` (default `true`), `alignment`
 - `keepWithNext`: see [page breaks](#page-breaks); not with a fixed position
 - `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
@@ -792,7 +804,7 @@ references and references to other files fail. SVG images are allowed in PDF/A f
 ### Spacer
 
 ```md
-:::spacer spacingCm=0.4
+:::spacer height=0.4
 :::
 ```
 
@@ -836,7 +848,7 @@ its size. After a `:::pageBreak` it sets the new page.
 :::
 ```
 
-Lists the headings that come after it, up to `levels` (1 to 5, default 3), each on its own line in the paragraph
+Lists the headings that come after it, up to `levels` (1 to 6, default 3), each on its own line in the paragraph
 style: the title indented 0.5 cm per level below the shallowest, the page number right-aligned, and the whole entry
 linked to its heading. A long title wraps before the page numbers' column. Headings before the directive (its own
 title, a title page) are not listed. Headings from `:::if` and `:::each` are listed as rendered.
@@ -1359,7 +1371,7 @@ block kind (`paragraph.alignment must be one of ...`). Record-level rules (block
 and table rows, images, characters the standard fonts can show) are checked for every record after binding:
 
 - The template body must contain at least one block (an empty file fails with "The template is empty.").
-- `page.size` must be one of the named sizes; `page.widthCm` and `page.heightCm` must be set together, each from 5 to
+- `page.size` must be one of the named sizes; `page.width` and `page.height` must be set together, each from 5 to
   200 cm.
 - Margins and `theme.fontSize` must be greater than zero.
 - `theme.accentColor` must be `#RRGGBB`.
@@ -1376,7 +1388,7 @@ and table rows, images, characters the standard fonts can show) are checked for 
   must be a declared font, `documentTitle` must be set, the first heading must be level 1 and no heading may skip a
   level (see [Accessibility](#accessibility)).
 - Table `borders` must be `grid`, `rows` or `none`.
-- Headings are levels 1 to 5. HTML (except `<br>`), images inside text and links other than `http:`, `https:` and `mailto:` fail
+- HTML (except `<br>`), images inside text and links other than `http:`, `https:` and `mailto:` fail
   (a link destination from the data is checked per record).
 - With a `data` section, every path the template uses must name a declared field of a type that suits its filter,
   and every record must match the declaration (see [Data declaration](#data-declaration)).

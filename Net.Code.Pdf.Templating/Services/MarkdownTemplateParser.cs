@@ -1,6 +1,4 @@
 using System.Globalization;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Checks;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Hyphenation;
@@ -12,20 +10,20 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The deepest nesting of blocks (<c>:::if</c>) a template may have; deeper would risk the stack.</summary>
     public const int MaxNestingDepth = 64;
 
-    /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
-    /// <summary>The deepest heading level (<c>#####</c>).</summary>
-    internal const int MaxHeadingLevel = 5;
+    /// <summary>The deepest heading level (<c>######</c>).</summary>
+    internal const int MaxHeadingLevel = 6;
 
+    /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
     internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "if", "each", "toc", "footnotes"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
-        ["page"] = ["size", "widthCm", "heightCm", "marginsCm", "marginTopCm", "marginBottomCm", "marginLeftCm", "marginRightCm", "facingPages", "footnotes"],
+        ["page"] = ["size", "width", "height", "margins", "marginTop", "marginRight", "marginBottom", "marginLeft", "facingPages", "footnotes"],
         ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"],
         ["markdown"] = ["breaks", "blankLines"],
-        ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "caption", "footnote", "code", "table"],
+        ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "caption", "footnote", "code", "table"],
         ["styles.table"] = ["header", "body"],
         ["styles.heading"] = DocumentStyles.PropertiesOf("heading")!,
         ["styles.h1"] = DocumentStyles.PropertiesOf("h1")!,
@@ -33,6 +31,7 @@ internal static partial class MarkdownTemplateParser
         ["styles.h3"] = DocumentStyles.PropertiesOf("h3")!,
         ["styles.h4"] = DocumentStyles.PropertiesOf("h4")!,
         ["styles.h5"] = DocumentStyles.PropertiesOf("h5")!,
+        ["styles.h6"] = DocumentStyles.PropertiesOf("h6")!,
         ["styles.paragraph"] = DocumentStyles.PropertiesOf("paragraph")!,
         ["styles.list"] = DocumentStyles.PropertiesOf("list")!,
         ["styles.quote"] = DocumentStyles.PropertiesOf("quote")!,
@@ -60,9 +59,9 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The attributes of each directive (lowercased name), as the docs write them; names are case-sensitive.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment", "pages", "keepTogether", "keepWithNext"],
-        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt", "pages", "keepWithNext"],
-        ["spacer"] = ["spacingCm", "spacing"],
+        ["paragraph"] = ["left", "top", "width", "height", "border", "padding", .. DocumentStyles.TextProperties, "pages", "keepTogether", "keepWithNext"],
+        ["image"] = ["path", "left", "top", "width", "height", "keepAspectRatio", "alignment", "alt", "pages", "keepWithNext"],
+        ["spacer"] = ["height"],
         ["pagebreak"] = ["side"],
         ["page"] = ["header", "footer", "pageNumber"],
         ["toc"] = ["levels"],
@@ -78,11 +77,15 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The values of the <c>:::table</c> attribute <c>borders</c>.</summary>
     internal static readonly string[] TableBorderValues = ["grid", "rows", "none"];
 
-    // " Did you mean 'x'?" for an unknown front matter key or section, from the known names at its level.
+    // What to write instead of an unknown front matter key or section: the names at its level, and the one it
+    // probably meant.
     private static string SuggestFrontMatterKey(IReadOnlyList<string> path)
     {
         var parent = string.Join(".", path.Take(path.Count - 1));
-        return FrontMatterKeys.TryGetValue(parent, out var keys) ? NameSuggestion.DidYouMean(path[^1], keys) : string.Empty;
+        return FrontMatterKeys.TryGetValue(parent, out var keys)
+            ? $" {(parent.Length == 0 ? "The front matter" : parent)} takes {string.Join(", ", keys)}." +
+                KnownNames.DidYouMean(string.Join(".", path), path[^1], keys)
+            : string.Empty;
     }
 
     /// <summary>
@@ -816,9 +819,15 @@ internal static partial class MarkdownTemplateParser
         {
             if (!allowedAttributes.Contains(key, StringComparer.Ordinal))
             {
+                var path = KnownNames.Attribute(directiveName, key);
+                if (KnownNames.RenamedMessage(path, key) is { } renamed)
+                {
+                    return renamed;
+                }
+
                 var allowed = allowedAttributes.Count == 0 ? "none" : string.Join(", ", allowedAttributes);
                 return $"Directive '{directiveName}' does not support attribute '{key}'. Allowed: {allowed}." +
-                    NameSuggestion.DidYouMean(key, allowedAttributes);
+                    KnownNames.DidYouMean(path, key, allowedAttributes);
             }
         }
 
@@ -891,6 +900,11 @@ internal static partial class MarkdownTemplateParser
             throw CreateParseException(templateName, lineNumber, $"{fullPath} moved to {moved}.");
         }
 
+        if (KnownNames.RenamedMessage(fullPath, fullPathSegments[^1]) is { } renamed)
+        {
+            throw CreateParseException(templateName, lineNumber, renamed);
+        }
+
         if (fullPathSegments[0].Equals("styles", StringComparison.OrdinalIgnoreCase))
         {
             ApplyStyleValue(fullPathSegments, rawValue, lineNumber, templateName, styles);
@@ -908,43 +922,46 @@ internal static partial class MarkdownTemplateParser
                 page.Size = ParseYamlScalar(rawValue);
                 return;
 
-            case "page.widthcm":
+            case "page.width":
                 page ??= new PageDraft();
                 page.WidthCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
                 return;
 
-            case "page.heightcm":
+            case "page.height":
                 page ??= new PageDraft();
                 page.HeightCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
                 return;
 
-            case "page.marginscm":
+            case "page.margins":
                 {
-                    var values = ParseYamlNumberArray(rawValue, lineNumber, templateName, expectedCount: 4);
+                    // CSS order: top, right, bottom, left; one number for all four.
+                    var values = rawValue.Trim().StartsWith('[')
+                        ? ParseYamlNumberArray(rawValue, lineNumber, templateName, fullPath, "one number or [top, right, bottom, left]", expectedCount: 4)
+                        : [.. Enumerable.Repeat(ParseYamlDouble(rawValue, lineNumber, templateName, fullPath), 4)];
                     page ??= new PageDraft();
                     page.MarginTopCm = values[0];
-                    page.MarginLeftCm = values[1];
+                    page.MarginRightCm = values[1];
                     page.MarginBottomCm = values[2];
-                    page.MarginRightCm = values[3];
+                    page.MarginLeftCm = values[3];
                     return;
                 }
 
-            case "page.margintopcm":
+            case "page.margintop":
                 page ??= new PageDraft();
                 page.MarginTopCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
                 return;
 
-            case "page.marginbottomcm":
+            case "page.marginbottom":
                 page ??= new PageDraft();
                 page.MarginBottomCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
                 return;
 
-            case "page.marginleftcm":
+            case "page.marginleft":
                 page ??= new PageDraft();
                 page.MarginLeftCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
                 return;
 
-            case "page.marginrightcm":
+            case "page.marginright":
                 page ??= new PageDraft();
                 page.MarginRightCm = ParseYamlDouble(rawValue, lineNumber, templateName, fullPath);
                 return;
@@ -1086,6 +1103,8 @@ internal static partial class MarkdownTemplateParser
         string rawValue,
         int lineNumber,
         string? templateName,
+        string key,
+        string form,
         int expectedCount)
     {
         var trimmed = rawValue.Trim();
@@ -1094,13 +1113,13 @@ internal static partial class MarkdownTemplateParser
             throw CreateParseException(
                 templateName,
                 lineNumber,
-                "Array values must use '[value1, value2, ...]' syntax.");
+                $"{key} takes {form}.");
         }
 
         var inner = trimmed[1..^1].Trim();
         if (inner.Length == 0)
         {
-            throw CreateParseException(templateName, lineNumber, "Array value cannot be empty.");
+            throw CreateParseException(templateName, lineNumber, $"{key} takes {form}.");
         }
 
         var parts = inner.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -1109,7 +1128,7 @@ internal static partial class MarkdownTemplateParser
             throw CreateParseException(
                 templateName,
                 lineNumber,
-                $"Expected {expectedCount} array values but found {parts.Length}.");
+                $"{key} takes {form}, not {parts.Length} values.");
         }
 
         var values = new double[expectedCount];
@@ -1120,7 +1139,7 @@ internal static partial class MarkdownTemplateParser
                 throw CreateParseException(
                     templateName,
                     lineNumber,
-                    $"Array value '{parts[i]}' is not a valid number.");
+                    $"{key}: '{parts[i]}' is not a number.");
             }
         }
 
@@ -1185,28 +1204,31 @@ internal static partial class MarkdownTemplateParser
                 NameSuggestion.DidYouMean(property, properties));
         }
 
-        var value = name switch
-        {
-            "fontName" => new DocumentStyleSpec { FontName = ParseYamlScalar(rawValue) },
-            "fontSize" => new DocumentStyleSpec { FontSize = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
-            "bold" => new DocumentStyleSpec { Bold = ParseBoolean(rawValue, lineNumber, templateName, key) },
-            "italic" => new DocumentStyleSpec { Italic = ParseBoolean(rawValue, lineNumber, templateName, key) },
-            "color" => new DocumentStyleSpec { Color = ParseYamlScalar(rawValue) },
-            "alignment" => new DocumentStyleSpec { Alignment = ParseYamlScalar(rawValue) },
-            "spaceBefore" => new DocumentStyleSpec { SpaceBeforeCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
-            "spaceAfter" => new DocumentStyleSpec { SpaceAfterCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
-            "lineHeight" => new DocumentStyleSpec { LineHeight = ParseLineHeight(rawValue, lineNumber, templateName, key) },
-            "hyphenate" => new DocumentStyleSpec { Hyphenate = ParseHyphenate(rawValue, lineNumber, templateName, key) },
-            "firstLineIndent" => new DocumentStyleSpec { FirstLineIndentCm = ParseLength(rawValue, lineNumber, templateName, key) },
-            "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
-            "border" => new DocumentStyleSpec { Border = ParseQuoteBorder(rawValue, lineNumber, templateName, key) },
-            "keepTogether" => new DocumentStyleSpec { KeepTogether = ParseBoolean(rawValue, lineNumber, templateName, key) },
-            "pageBreakBefore" => new DocumentStyleSpec { PageBreakBefore = ParsePageBreakBefore(rawValue, lineNumber, templateName, key) },
-            "borderColor" => new DocumentStyleSpec { BorderColor = ParseYamlScalar(rawValue) },
-            _ => new DocumentStyleSpec { Background = ParseYamlScalar(rawValue) },
-        };
-        styles[element] = value.Over(styles.GetValueOrDefault(element));
+        styles[element] = ParseStyleValue(name, rawValue, lineNumber, templateName, key).Over(styles.GetValueOrDefault(element));
     }
+
+    /// <summary>One property of a style (its name as <see cref="DocumentStyles"/> writes it) from its text.</summary>
+    internal static DocumentStyleSpec ParseStyleValue(string name, string rawValue, int lineNumber, string? templateName, string key) =>
+    name switch
+    {
+        "fontName" => new DocumentStyleSpec { FontName = ParseYamlScalar(rawValue) },
+        "fontSize" => new DocumentStyleSpec { FontSize = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
+        "bold" => new DocumentStyleSpec { Bold = ParseBoolean(rawValue, lineNumber, templateName, key) },
+        "italic" => new DocumentStyleSpec { Italic = ParseBoolean(rawValue, lineNumber, templateName, key) },
+        "color" => new DocumentStyleSpec { Color = ParseYamlScalar(rawValue) },
+        "alignment" => new DocumentStyleSpec { Alignment = ParseYamlScalar(rawValue) },
+        "spaceBefore" => new DocumentStyleSpec { SpaceBeforeCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
+        "spaceAfter" => new DocumentStyleSpec { SpaceAfterCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
+        "lineHeight" => new DocumentStyleSpec { LineHeight = ParseLineHeight(rawValue, lineNumber, templateName, key) },
+        "hyphenate" => new DocumentStyleSpec { Hyphenate = ParseHyphenate(rawValue, lineNumber, templateName, key) },
+        "firstLineIndent" => new DocumentStyleSpec { FirstLineIndentCm = ParseLength(rawValue, lineNumber, templateName, key) },
+        "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
+        "border" => new DocumentStyleSpec { Border = ParseQuoteBorder(rawValue, lineNumber, templateName, key) },
+        "keepTogether" => new DocumentStyleSpec { KeepTogether = ParseBoolean(rawValue, lineNumber, templateName, key) },
+        "pageBreakBefore" => new DocumentStyleSpec { PageBreakBefore = ParsePageBreakBefore(rawValue, lineNumber, templateName, key) },
+        "borderColor" => new DocumentStyleSpec { BorderColor = ParseYamlScalar(rawValue) },
+        _ => new DocumentStyleSpec { Background = ParseYamlScalar(rawValue) },
+    };
 
     /// <summary>The values of <c>pageBreakBefore</c> in a heading style.</summary>
     internal static readonly string[] PageBreakBeforeValues = ["true", "right", "left", "false"];
@@ -1330,7 +1352,7 @@ internal static partial class MarkdownTemplateParser
             throw CreateParseException(
                 templateName,
                 lineNumber,
-                $"Front matter key '{keyName}' expects a numeric value.");
+                $"{keyName} takes a number, not '{value}'.");
         }
 
         return number;

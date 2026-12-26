@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
-using Net.Code.Pdf.Templating.Assets;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Layout;
@@ -136,7 +134,7 @@ public sealed class BookPageFurnitureTests
         // Wherever the heading falls near the bottom of page 1, the paragraph after the :::page stays with it.
         for (var space = 22.0; space < 26; space += 0.1)
         {
-            var spacer = $":::spacer spacingCm={space.ToString("0.0", CultureInfo.InvariantCulture)}\n:::\n\n";
+            var spacer = $":::spacer height={space.ToString("0.0", CultureInfo.InvariantCulture)}\n:::\n\n";
             var document = Layout(spacer + "## Kept\n\n:::page header=false\n:::\n\nThe paragraph.");
 
             int PageOf(string text) => document.Pages.Single(page => page.Items.OfType<TextRun>().Any(run => run.Text.StartsWith(text, StringComparison.Ordinal))).Number;
@@ -146,7 +144,7 @@ public sealed class BookPageFurnitureTests
 
     // --- Facing pages --------------------------------------------------------------------------------------------
 
-    private const string Facing = "page:\n  facingPages: true\n  marginLeftCm: 2.5\n  marginRightCm: 1.5";
+    private const string Facing = "page:\n  facingPages: true\n  marginLeft: 2.5\n  marginRight: 1.5";
 
     [Test]
     public async Task FacingPages_MirrorTheMarginsOnEvenPages()
@@ -188,7 +186,7 @@ public sealed class BookPageFurnitureTests
     [Test]
     public async Task FacingPages_Off_KeepTheSameMarginsOnEveryPage()
     {
-        var document = Layout("One." + PageBreak + "Two.", "page:\n  marginLeftCm: 2.5\n  marginRightCm: 1.5");
+        var document = Layout("One." + PageBreak + "Two.", "page:\n  marginLeft: 2.5\n  marginRight: 1.5");
 
         await Assert.That(document.Pages.Select(page => Math.Round(BodyRuns(page).Min(run => run.X) / Cm, 4)).Distinct()).HasSingleItem();
     }

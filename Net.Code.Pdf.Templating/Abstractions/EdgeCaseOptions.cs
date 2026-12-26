@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>Options of <see cref="DocumentTemplate.GenerateEdgeCases"/>.</summary>
 public sealed record EdgeCaseOptions

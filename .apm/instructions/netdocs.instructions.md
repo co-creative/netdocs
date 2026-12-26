@@ -28,7 +28,8 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
     gradients as shading patterns), `Pdf/` (our own PDF writer: objects, xref, content streams, Type 0 and
     standard fonts), `PdfPainter` (writes the laid-out pages with it). No CLI or
     console concerns here. The public API is `DocumentTemplate` (parse once from a string, file or embedded
-    resource; render records to `byte[]` or a `Stream`), with `Abstractions/` (`TemplateOptions`, `RenderSettings`)
+    resource; render records to `byte[]` or a `Stream`), with `Abstractions/` (`TemplateOptions`, `RenderSettings`; every public type is in the root namespace, and types only
+    the library makes have internal constructors)
     and `Assets/` (`IAssetProvider`: directory, in-memory, embedded resources; `data:` URI images). The CLI's
     `TemplateRenderService` is a thin batch layer on top of it (JSON array, output files, `--force`).
     `LanguageService/` (internal, for editors): `TemplateLanguageService` gives diagnostics, completions and the

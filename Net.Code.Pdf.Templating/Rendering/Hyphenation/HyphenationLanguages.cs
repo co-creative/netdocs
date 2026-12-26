@@ -74,15 +74,20 @@ internal static class HyphenationLanguages
         var settings = DocumentStyles.Elements
             .Select(entry => (Key: $"styles.{entry.Element}.hyphenate", Value: styles?.GetValueOrDefault(entry.Element)?.Hyphenate))
             .Prepend((Key: "theme.hyphenate", Value: theme));
-        foreach (var (key, value) in settings)
-        {
-            if (value != On || LanguageOf(value, heading: false, theme, culture) is not { } language || PatternsOf(language) is not null)
-            {
-                continue;
-            }
+        return settings.Select(setting => Validate(setting.Key, setting.Value, theme, culture)).OfType<string>();
+    }
 
-            var reason = culture.Name.Length == 0 ? "no culture is set" : $"there are no hyphenation patterns for '{culture.Name}'";
-            yield return $"{key}: true hyphenates in the language of 'culture', but {reason}; set a culture of, or write, one of {string.Join(", ", Names)}.";
+    /// <summary>The same check for one setting: the error, or <see langword="null"/>.</summary>
+    public static string? Validate(string key, string? value, string? theme, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+
+        if (value != On || LanguageOf(value, heading: false, theme, culture) is not { } language || PatternsOf(language) is not null)
+        {
+            return null;
         }
+
+        var reason = culture.Name.Length == 0 ? "no culture is set" : $"there are no hyphenation patterns for '{culture.Name}'";
+        return $"{key}: true hyphenates in the language of 'culture', but {reason}; set a culture of, or write, one of {string.Join(", ", Names)}.";
     }
 }

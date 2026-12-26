@@ -1,6 +1,5 @@
 using Net.Code.Pdf.Playground;
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using Net.Code.Pdf.Templating.LanguageService;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -168,9 +167,9 @@ public sealed class TemplateLanguageServiceTests
     [Arguments("---\nculture: nl-BE\n---|^|\n", nameof(CompletionContextKind.None), "")]
     [Arguments("# Hi\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
     [Arguments("# Hi\n\n:::ta|^|\n", nameof(CompletionContextKind.DirectiveName), "ta")]
-    [Arguments(":::spacer spacingCm=1\n:::\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
+    [Arguments(":::spacer height=1\n:::\n\n:::|^|", nameof(CompletionContextKind.DirectiveName), "")]
     [Arguments(":::table\n| a |\n|---|\n| b |\n:::|^|", nameof(CompletionContextKind.None), "")]
-    [Arguments(":::if condition=x\n:::spacer spacingCm=1\n:::\nText\n:::|^|", nameof(CompletionContextKind.None), "")]
+    [Arguments(":::if condition=x\n:::spacer height=1\n:::\nText\n:::|^|", nameof(CompletionContextKind.None), "")]
     [Arguments(":::if condition=x\nText\n:::ta|^|", nameof(CompletionContextKind.DirectiveName), "ta")]
     [Arguments(":::table zeb|^|", nameof(CompletionContextKind.DirectiveAttribute), "zeb")]
     [Arguments(":::table zebra=true bor|^|", nameof(CompletionContextKind.DirectiveAttribute), "bor")]
@@ -379,7 +378,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(top).Contains(completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
         await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"], CollectionOrdering.Matching);
-        await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "caption", "footnote", "code", "table"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "caption", "footnote", "code", "table"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate", "pageBreakBefore"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    header:\n      |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "background"], CollectionOrdering.Matching);

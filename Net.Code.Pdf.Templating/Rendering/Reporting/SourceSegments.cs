@@ -1,5 +1,3 @@
-using Net.Code.Pdf.Templating.Abstractions;
-
 namespace Net.Code.Pdf.Templating.Rendering.Reporting;
 
 /// <summary>

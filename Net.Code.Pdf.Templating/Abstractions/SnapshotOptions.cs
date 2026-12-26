@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// The input of <c>template snapshot</c>: a template, the data payload, the folder of approved pages, the name

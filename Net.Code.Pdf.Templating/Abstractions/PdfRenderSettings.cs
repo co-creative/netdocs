@@ -1,4 +1,4 @@
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Settings of the PDF writer. Output is byte-deterministic: the same document, assets and settings always give

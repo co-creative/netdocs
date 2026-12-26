@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+**Template names and .NET names change once, before 1.0.** Run `netpdf template fix --template <file>` on each template: it
+writes the new names and puts the margins in their new order. A template with an old name fails, naming the new one.
+
+- `page.marginsCm: [top, left, bottom, right]` is now `page.margins: [top, right, bottom, left]`, the order of CSS, or one
+  number for all four. `page.widthCm`, `heightCm`, `marginTopCm` and the others lose their `Cm`. All lengths are in centimetres.
+- Directive attributes have one spelling: `left`, not `leftCm`; `path`, not `imagePath`. `:::spacer` takes `height` instead of
+  `spacingCm`. A brand file has the same keys; change it by hand.
+- Every public type is in the namespace `Net.Code.Pdf.Templating`: remove the `using` lines for `.Abstractions` and `.Assets`.
+- Reports, diagnostics, fixes, `ValidationResult` and `RenderedDocument` have no public constructor. `LayoutReport.Version` and
+  `CheckReport.Version` are now `JsonVersion`. `ValidationResult.Diagnostics` gives each error with its template line.
+
+New in templates:
+
+- `:::paragraph` takes `fontName`, `color`, `spaceBefore`, `spaceAfter`, `lineHeight` and `hyphenate`, besides the size, style and
+  alignment it took.
+- The body of a `:::image` is its caption, in inline Markdown.
+- Headings of level 6 (`######`), with `styles.h6`.
+- `template fix` keeps going until nothing is left to fix (it stopped after 10 rounds).
+- An unknown key lists the keys that exist, and common guesses (`title`, `theme.font`, `src`) name the right one.
+
 **Pages can break in other places than before**, because of the page break rules below. Look at your documents, or compare
 them with `template snapshot`, when you upgrade.
 

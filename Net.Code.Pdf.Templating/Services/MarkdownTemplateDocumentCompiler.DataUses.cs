@@ -114,7 +114,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             CollectSpanUses(spans, conditional, rows: scope, uses);
         }
-        else if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
+
+        if (node.Name.Equals("image", StringComparison.OrdinalIgnoreCase))
         {
             var image = ParseImageDirectiveOptions(node);
             CollectPlaceholderUses(image.Path, node.LineNumber, conditional, rows: scope, uses, imagePath: true);

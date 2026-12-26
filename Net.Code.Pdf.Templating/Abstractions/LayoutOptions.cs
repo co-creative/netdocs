@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Net.Code.Pdf.Templating.Abstractions;
+namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// The input of <c>template layout</c>: a template, the data payload and the record to lay out, counted from 1; or with

@@ -1,5 +1,4 @@
 using Net.Code.Pdf.Templating;
-using Net.Code.Pdf.Templating.Abstractions;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Actions;
 using UglyToad.PdfPig.Outline;
@@ -33,7 +32,7 @@ public sealed class BookOutputTests
     [Test]
     public async Task WidthAndHeight_WinOverTheNamedSize()
     {
-        using var document = PdfDocument.Open(Render("---\npage:\n  size: A4\n  widthCm: 15.24\n  heightCm: 22.86\n---\n# Title\n"));
+        using var document = PdfDocument.Open(Render("---\npage:\n  size: A4\n  width: 15.24\n  height: 22.86\n---\n# Title\n"));
 
         var box = document.GetPage(1).MediaBox.Bounds;
         await Assert.That(Math.Round(box.Width, 2)).IsEqualTo(432d);
@@ -43,17 +42,17 @@ public sealed class BookOutputTests
     [Test]
     public async Task WidthWithoutHeight_FailsValidation()
     {
-        var exception = ParseFails("---\npage:\n  widthCm: 15\n---\n# Title\n");
+        var exception = ParseFails("---\npage:\n  width: 15\n---\n# Title\n");
 
-        await Assert.That(exception.Message).Contains("page.widthCm and page.heightCm must be set together", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("page.width and page.height must be set together", StringComparison.Ordinal);
     }
 
     [Test]
     public async Task TinyPage_FailsValidation()
     {
-        var exception = ParseFails("---\npage:\n  widthCm: 2\n  heightCm: 20\n---\n# Title\n");
+        var exception = ParseFails("---\npage:\n  width: 2\n  height: 20\n---\n# Title\n");
 
-        await Assert.That(exception.Message).Contains("page.widthCm must be between 5 and 200 cm", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("page.width must be between 5 and 200 cm", StringComparison.Ordinal);
     }
 
     [Test]
@@ -62,7 +61,7 @@ public sealed class BookOutputTests
         var exception = ParseFails("---\npage:\n  size: A9\n---\n# Title\n");
 
         await Assert.That(exception.Message).Contains("'A5'", StringComparison.Ordinal);
-        await Assert.That(exception.Message).Contains("page.widthCm and page.heightCm", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("page.width and page.height", StringComparison.Ordinal);
     }
 
     private static int[] LinkPages(PdfDocument document, int page) =>
@@ -149,7 +148,7 @@ public sealed class BookOutputTests
     {
         var exception = ParseFails("---\noutline: 7\n---\n# Title\n");
 
-        await Assert.That(exception.Message).Contains("outline takes 'true', 'false' or a number of heading levels from 1 to 5", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("outline takes 'true', 'false' or a number of heading levels from 1 to 6", StringComparison.Ordinal);
         using var document = PdfDocument.Open(Render("---\noutline: true\n---\n# A\n\n##### E\n"));
         await Assert.That(document.TryGetBookmarks(out var bookmarks)).IsTrue();
         await Assert.That(bookmarks!.GetNodes().Count()).IsEqualTo(2);
@@ -179,7 +178,7 @@ public sealed class BookOutputTests
     [Test]
     public async Task Toc_NumbersAreRightAligned_AndEntriesIndentedByLevel()
     {
-        const string Template = "---\npage:\n  marginsCm: [2, 2, 2, 2]\n---\n:::toc\n:::\n\n# A\n\n## B\n";
+        const string Template = "---\npage:\n  margins: [2, 2, 2, 2]\n---\n:::toc\n:::\n\n# A\n\n## B\n";
 
         using var document = PdfDocument.Open(Render(Template));
 
@@ -196,9 +195,9 @@ public sealed class BookOutputTests
     [Test]
     public async Task Toc_LevelsOutOfRange_Fail()
     {
-        var exception = ParseFails(":::toc levels=6\n:::\n\n# A\n");
+        var exception = ParseFails(":::toc levels=7\n:::\n\n# A\n");
 
-        await Assert.That(exception.Message).Contains("'levels' must be a heading level from 1 to 5", StringComparison.Ordinal);
+        await Assert.That(exception.Message).Contains("'levels' must be a heading level from 1 to 6", StringComparison.Ordinal);
     }
 
     [Test]
