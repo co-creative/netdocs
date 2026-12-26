@@ -60,14 +60,14 @@ internal static partial class MarkdownTemplateParser
     /// <summary>The attributes of each directive (lowercased name), as the docs write them; names are case-sensitive.</summary>
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment", "pages"],
-        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt", "pages"],
+        ["paragraph"] = ["left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "border", "padding", "paddingCm", "fontSize", "bold", "italic", "alignment", "pages", "keepTogether", "keepWithNext"],
+        ["image"] = ["path", "imagePath", "left", "leftCm", "top", "topCm", "width", "widthCm", "height", "heightCm", "keepAspectRatio", "alignment", "alt", "pages", "keepWithNext"],
         ["spacer"] = ["spacingCm", "spacing"],
         ["pagebreak"] = ["side"],
         ["page"] = ["header", "footer", "pageNumber"],
         ["toc"] = ["levels"],
         ["footnotes"] = [],
-        ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths"],
+        ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths", "keepTogether"],
         ["if"] = ["condition"],
         ["each"] = ["from"],
     };
@@ -1200,10 +1200,22 @@ internal static partial class MarkdownTemplateParser
             "firstLineIndent" => new DocumentStyleSpec { FirstLineIndentCm = ParseLength(rawValue, lineNumber, templateName, key) },
             "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
             "border" => new DocumentStyleSpec { Border = ParseQuoteBorder(rawValue, lineNumber, templateName, key) },
+            "keepTogether" => new DocumentStyleSpec { KeepTogether = ParseBoolean(rawValue, lineNumber, templateName, key) },
+            "pageBreakBefore" => new DocumentStyleSpec { PageBreakBefore = ParsePageBreakBefore(rawValue, lineNumber, templateName, key) },
             "borderColor" => new DocumentStyleSpec { BorderColor = ParseYamlScalar(rawValue) },
             _ => new DocumentStyleSpec { Background = ParseYamlScalar(rawValue) },
         };
         styles[element] = value.Over(styles.GetValueOrDefault(element));
+    }
+
+    /// <summary>The values of <c>pageBreakBefore</c> in a heading style.</summary>
+    internal static readonly string[] PageBreakBeforeValues = ["true", "right", "left", "false"];
+
+    private static string ParsePageBreakBefore(string rawValue, int lineNumber, string? templateName, string keyName)
+    {
+        var value = ParseYamlScalar(rawValue);
+        return PageBreakBeforeValues.FirstOrDefault(known => known.Equals(value, StringComparison.OrdinalIgnoreCase))
+            ?? throw CreateParseException(templateName, lineNumber, $"{keyName} takes {string.Join(", ", PageBreakBeforeValues)}, not '{value}'.");
     }
 
     // '{ a: 1, b: "x, y" }': the pairs in order, values as written (quotes kept for ParseYamlScalar).

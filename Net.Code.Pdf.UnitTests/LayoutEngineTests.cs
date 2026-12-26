@@ -185,12 +185,12 @@ public sealed class LayoutEngineTests
     }
 
     [Test]
-    public async Task Heading_WhoseNextLineFits_StaysOnThePage()
+    public async Task Heading_WhoseNextTwoLinesFit_StaysOnThePage()
     {
-        var document = Layout(FillLeaving(HeadingBlock + 11), Heading("Title"), Paragraph("Body one\nBody two"));
+        var document = Layout(FillLeaving(HeadingBlock + 21), Heading("Title"), Paragraph("One\nTwo\nThree\nFour"));
 
-        await Assert.That(BodyRuns(document.Pages[0]).Select(run => run.Text)).IsEquivalentTo(["Title", "Body one"], CollectionOrdering.Matching);
-        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Body two"], CollectionOrdering.Matching);
+        await Assert.That(BodyRuns(document.Pages[0]).Select(run => run.Text)).IsEquivalentTo(["Title", "One", "Two"], CollectionOrdering.Matching);
+        await Assert.That(BodyRuns(document.Pages[1]).Select(run => run.Text)).IsEquivalentTo(["Three", "Four"], CollectionOrdering.Matching);
     }
 
     [Test]

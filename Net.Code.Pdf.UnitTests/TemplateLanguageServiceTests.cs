@@ -381,7 +381,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "paragraph", "list", "quote", "caption", "footnote", "code", "table"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
-        await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate", "pageBreakBefore"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    header:\n      |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "background"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  heading:\n    alignment: |^|")).IsEquivalentTo(["left", "center", "right", "justify"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  quote:\n    italic: |^|")).IsEquivalentTo(["true", "false"], CollectionOrdering.Matching);
@@ -472,7 +472,7 @@ public sealed class TemplateLanguageServiceTests
     public async Task Complete_DirectiveAttributes_LeaveOutTheOnesOnTheLine_AndOfferKnownValues()
     {
         var attributes = Complete(":::table zebra=true |^|");
-        await Assert.That(attributes.Select(completion => completion.Label)).IsEquivalentTo(["rowsFrom", "header", "borders", "widths"], CollectionOrdering.Matching);
+        await Assert.That(attributes.Select(completion => completion.Label)).IsEquivalentTo(["rowsFrom", "header", "borders", "widths", "keepTogether"], CollectionOrdering.Matching);
         await Assert.That(attributes[0].Insert).IsEqualTo("rowsFrom=");
 
         await Assert.That(Labels(":::if |^|")).IsEquivalentTo(["condition"], CollectionOrdering.Matching);

@@ -268,14 +268,14 @@ styles:
 
 | Element | What it styles | Properties |
 |---|---|---|
-| `heading` | every heading, `#` to `#####` | all text properties |
-| `h1` ... `h5` | headings of that level, over `heading` | all text properties |
-| `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent` |
-| `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding` |
-| `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties |
+| `heading` | every heading, `#` to `#####` | all text properties, `pageBreakBefore` |
+| `h1` ... `h5` | headings of that level, over `heading` | all text properties, `pageBreakBefore` |
+| `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent`, `keepTogether` |
+| `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `keepTogether` |
+| `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties, `keepTogether` |
 | `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` | all text properties |
 | `footnote` | [footnotes](#footnotes) and their numbers, over `list` and `paragraph` | all text properties |
-| `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter` |
+| `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter`, `keepTogether` |
 | `table.header` | the header row | `fontName`, `fontSize`, `bold`, `italic`, `color`, `background` |
 | `table.body` | the body rows | `fontName`, `fontSize`, `bold`, `italic`, `color` |
 
@@ -296,6 +296,7 @@ The text properties:
   font's own line spacing. The extra space goes half above and half below the text.
 - `hyphenate`: `true`, `false` or a language, as `theme.hyphenate`, which is the default except for headings; see
   [hyphenation](#hyphenation).
+- `keepTogether`, `pageBreakBefore`: see [page breaks](#page-breaks).
 - `background` (`table.header`): the header row's fill; default `theme.accentColor`.
 
 Book paragraphs (`paragraph` only):
@@ -579,8 +580,8 @@ Money is a promise to pay[^promise].
 [^promise]: See the central bank's own explanation.
 ```
 
-- Each note prints once, on the page of its first reference, under a short rule above the footer. It is 0.85 times the
-  paragraph size unless `styles.footnote` sets a size.
+- Each note prints on every page that refers to it, always with the same number, under a short rule above the footer. It
+  is 0.85 times the paragraph size unless `styles.footnote` sets a size.
 - A line, or a table row, whose note doesn't fit below it moves to the next page with the note. This can leave some space
   at the bottom of the page. A note too long for the page it moves to continues at the bottom of the next one.
 - `:::footnotes` has nothing to print then, so it fails.
@@ -605,7 +606,7 @@ sized, aligned or positioned image.
 
 The image's title is its caption: `![Growth since 1990](growth.png "Figure 1. Growth since 1990")` prints "Figure 1.
 Growth since 1990" under the image in the `caption` [style](#styles) (by default 0.85 times the paragraph size), and
-the image moves to the next page with its caption when the caption's first line doesn't fit under it. The caption
+the image moves to the next page with its caption when they don't fit together. The caption
 is inline Markdown: emphasis, code, links, placeholders and [footnote references](#footnotes); escape a `*` or `_` to
 print it. In a tagged PDF it is a paragraph after the figure.
 
@@ -680,6 +681,7 @@ Supported attributes:
   them the paragraph stays in the flow, at the full width, with the padding on every side and the border around it
   (a paragraph split across pages is framed on each page).
 - `fontSize`, `bold`, `italic`, `alignment`
+- `keepTogether`, `keepWithNext`: see [page breaks](#page-breaks); not with a fixed position
 - `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
 ### Image
@@ -709,6 +711,7 @@ Supported attributes:
   image is decorative (see [Accessibility](#accessibility)).
 - `left`/`leftCm`, `top`/`topCm`, `width`/`widthCm`, `height`/`heightCm`
 - `keepAspectRatio` (default `true`), `alignment`
+- `keepWithNext`: see [page breaks](#page-breaks); not with a fixed position
 - `pages` (with `left` and `top`): see [Repeated on later pages](#repeated-on-later-pages)
 
 Sizing: with only a width or a height the other follows the image's aspect ratio; with both and
@@ -792,6 +795,8 @@ references and references to other files fail. SVG images are allowed in PDF/A f
 :::spacer spacingCm=0.4
 :::
 ```
+
+Left out at the top of a page the text runs on to (see [page breaks](#page-breaks)).
 
 ### Page Break
 
@@ -1107,7 +1112,7 @@ styles:
   paragraph: { alignment: justify }
   quote: { hyphenate: false }
 ---
-De verantwoordelijkheid van de onderneming voor milieuvriendelijke verpakkingen.
+De verantwoordelijkheid van de onderneming voor duurzame verpakkingen.
 ```
 
 - `true` takes the language of `culture` (the template's, or the one given when rendering). A language sets it apart from
@@ -1116,11 +1121,14 @@ De verantwoordelijkheid van de onderneming voor milieuvriendelijke verpakkingen.
 - It holds for paragraphs, list items, quotes, captions and notes. A [style](#styles) can set its own `hyphenate`;
   headings are only hyphenated when their style says so. Tables, code, the table of contents, the header and footer
   keep whole words.
-- At least two letters stay before the hyphen and three after it, and at most three lines in a row end in one.
+- At least three letters stay before the hyphen and three after it, and at most three lines in a row end in one. The last
+  word of a paragraph stays whole.
 - Web and mail addresses, words with digits, abbreviations such as `BTW` and names such as `JavaScript` stay whole.
 - Values from the data are hyphenated too, names included.
 - To choose the break points of a word yourself, write soft hyphens (`&shy;`) in it: it then breaks only there. The
-  patterns are good, not perfect, and a soft hyphen also corrects a wrong break.
+  patterns are good, not perfect, and a soft hyphen also corrects a wrong break. A word of another language follows the
+  text's rules, so an English word in Dutch text can break wrongly; a soft hyphen at its end (`spillover&shy;`) keeps it
+  whole.
 
 ### Asset paths
 
@@ -1130,6 +1138,40 @@ inside the asset root (`--assets`, by default the template's folder). With the l
 root of the asset provider: `DocumentTemplate.Load` uses the template's folder as root, so for templates that refer to
 `../assets` pass a `DirectoryAssetProvider` rooted at the parent folder (see [library
 usage](library-usage.md#assets)).
+
+## Page breaks
+
+The layout breaks pages so that related lines stay together, without settings:
+
+- A paragraph leaves at least two lines at the bottom of a page and takes at least two to the next one. A paragraph of
+  up to three lines isn't split.
+- A heading stays with the block after it: the first two lines of a paragraph, a table's header and first row, an image
+  with its caption, the first line of a code block. Headings in a row move together.
+- A paragraph that ends in a colon ("You need:") and a divider (`---`) stay with the block after them in the same way. A
+  longer paragraph takes its last two lines along.
+- An image stays with its [caption](#thematic-breaks-and-images).
+- A [`:::spacer`](#spacer) is left out at the top of a page, except on page 1 and after a `:::pageBreak`.
+
+A rule that can't hold, because the blocks together don't fit on an empty page, is dropped for those blocks.
+
+To keep more together:
+
+| Setting | Where | What it does |
+|---|---|---|
+| `keepTogether: true` | `styles.paragraph`, `styles.quote`, `styles.list`, `styles.code`; `:::paragraph`, `:::table` | The paragraph, whole quote, list item, code block or table stays on one page when it fits on one |
+| `keepWithNext=true` | `:::paragraph`, `:::image` | It stays with the start of the block after it; `keepWithNext=false` on a `:::paragraph` turns the colon rule off |
+| `pageBreakBefore` | `styles.heading`, `styles.h1` ... | Each such heading starts a page: `true` the next one, `right` a right-hand (odd) page, `left` a left-hand one |
+
+```yaml
+styles:
+  h1: { fontSize: 24, pageBreakBefore: right, spaceBefore: 4 }   # chapters on a right-hand page, 4 cm down
+  quote: { background: "#F4EEF6", padding: 0.3, keepTogether: true }
+```
+
+A heading with `pageBreakBefore` keeps its `spaceBefore` at the top of its page, and starts no second page when nothing is on
+the page yet (the first chapter, or after a `:::pageBreak`). When the next page is on the other side, a blank page without
+header and footer comes in between. To leave the header out on the chapter's own page, put a
+[`:::page header=false`](#page) after the heading.
 
 ## Rendering
 
@@ -1146,11 +1188,7 @@ usage](library-usage.md#assets)).
 - Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
   page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
   rendering error naming the block.
-- A heading stays with the block after it: when the first line of the next flow block (a paragraph or list item
-  line, the first line of a code block, a table's header and first row, an image, a thematic break) doesn't fit below the
-  heading, the heading moves to the next page too. This holds inside lists and quotes too.
-  Consecutive headings move together. Positioned blocks are skipped; a page break or the end of the document leaves
-  the heading where it is, and so does a heading that couldn't fit with that first line even on an empty page.
+- [Page breaks](#page-breaks) never leave a single line of a paragraph alone, and keep a heading with what follows it.
 - Tables repeat their header row on every page they continue on.
 - Every page shows `theme.headerText` at the top and `theme.footerText` plus the page number line
   (`theme.pageNumberText`, by default "page / pages", e.g. `2 / 3`) at the bottom.

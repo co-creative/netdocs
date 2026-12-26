@@ -48,13 +48,13 @@ public sealed class HyphenationTests
 
     [Test]
     [Arguments("nl", "verantwoordelijkheid", "ver|ant|woor|de|lijk|heid")]
-    [Arguments("nl", "waterstaatsingenieur", "wa|ter|staats|in|ge|ni|eur")]
+    [Arguments("nl", "waterstaatsingenieur", "water|staats|in|ge|ni|eur")]
     [Arguments("nl", "IJslander", "IJs|lan|der")]
-    [Arguments("fr", "développement", "dé|ve|lop|pe|ment")]
-    [Arguments("de", "Geschwindigkeit", "Ge|schwin|dig|keit")]
+    [Arguments("fr", "développement", "déve|lop|pe|ment")]
+    [Arguments("de", "Geschwindigkeit", "Geschwin|dig|keit")]
     [Arguments("de", "Straßenbahn", "Stra|ßen|bahn")]
-    [Arguments("en-US", "hyphenation", "hy|phen|ation")]
-    [Arguments("en-US", "associate", "as|so|ciate")]
+    [Arguments("en-US", "hyphenation", "hyphen|ation")]
+    [Arguments("en-US", "associate", "asso|ciate")]
     public async Task BreakPoints_FollowTheLanguage(string language, string word, string expected)
     {
         await Assert.That(Hyphenated(language, word)).IsEqualTo(expected);
@@ -98,11 +98,11 @@ public sealed class HyphenationTests
     }
 
     [Test]
-    public async Task BreakPoints_KeepTwoLettersBeforeAndThreeAfter_AlsoInExceptions()
+    public async Task BreakPoints_KeepThreeLettersBeforeAndAfter_AlsoInExceptions()
     {
         var hyphenator = new Hyphenator(new StringReader("% comment\n1a1\n=b-cdefg-hi-jkl\n"));
 
-        await Assert.That(hyphenator.BreakPoints("aaaaaa")).IsEquivalentTo([2, 3]);
+        await Assert.That(hyphenator.BreakPoints("aaaaaa")).IsEquivalentTo([3]);
         await Assert.That(hyphenator.BreakPoints("Bcdefghijkl")).IsEquivalentTo([6, 8]);
     }
 
@@ -154,6 +154,20 @@ public sealed class HyphenationTests
         await Assert.That(lines.Count).IsGreaterThan(5);
         await Assert.That(lines.SkipLast(1)).DoesNotContain(line => !line.Segments[^1].Text.EndsWith('-'));
         await Assert.That(lines).DoesNotContain(line => line.Overflow);
+    }
+
+    [Test]
+    public async Task TheLastWord_MovesWholeToTheLastLine()
+    {
+        var hyphenator = new Hyphenator(new StringReader("1a1\n"));
+        string[] Broken(string text) => TextLayouter
+            .Layout([new StyledText(text, FontStyle.Regular)], _ => new FixedFont(), 10, 50, TextAlignment.Left, hyphenator: hyphenator)
+            .Select(line => string.Concat(line.Segments.Select(segment => segment.Text)).TrimEnd())
+            .ToArray();
+
+        await Assert.That(Broken("aa aaaaaaaaa")).IsEquivalentTo(["aa", "aaaaaaaaa"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(Broken("aa aaaaaaaaa\naa")).IsEquivalentTo(["aa", "aaaaaaaaa", "aa"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(Broken("aa aaaaaaaaa aa")).IsEquivalentTo(["aa aaaaaa-", "aaa aa"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]

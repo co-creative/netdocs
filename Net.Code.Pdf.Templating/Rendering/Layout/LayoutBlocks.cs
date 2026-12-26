@@ -69,6 +69,12 @@ internal abstract record LayoutBlock(int Index)
 
     /// <summary>Space after the block where boxed quotes end, for a block without a space after of its own (points).</summary>
     public double SpaceAfterQuote { get; init; }
+
+    /// <summary>Whether the block stays on one page when it fits on one (<c>keepTogether</c>).</summary>
+    public bool KeepWhole { get; init; }
+
+    /// <summary>Whether a paragraph or image stays with the start of the block after it.</summary>
+    public bool KeepWithNext { get; init; }
 }
 
 /// <summary>
@@ -94,6 +100,9 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
 
     /// <summary>The marker's colour (the list style's); null for the text colour.</summary>
     public RgbColor? MarkerColor { get; init; }
+
+    /// <summary>Whether all blocks in the quote or list item stay on one page when they fit on one.</summary>
+    public bool KeepWhole { get; init; }
 
     /// <summary>The space kept from the right edge (points): a boxed quote's padding.</summary>
     public double RightIndent { get; init; }
@@ -130,6 +139,12 @@ internal sealed record TextBlock(
 {
     /// <summary>The heading level (1 to 6), or 0 for a paragraph.</summary>
     public int HeadingLevel { get; init; }
+
+    /// <summary>The page a heading starts: <c>true</c> (the next), <c>right</c> or <c>left</c>; null for none.</summary>
+    public string? PageBreakBefore { get; init; }
+
+    /// <summary>The style's space before (points), which a heading with <see cref="PageBreakBefore"/> keeps at the top of its page.</summary>
+    public double PageTopSpace { get; init; }
 
     /// <summary>The id of the destination at the block's first line (a heading's id, a note's), or null.</summary>
     public string? Anchor { get; init; }
@@ -282,6 +297,8 @@ internal static class LayoutBlockMapper
         styles ??= new Dictionary<string, DocumentStyleSpec>(StringComparer.OrdinalIgnoreCase);
         var marker = ElementStyles.ListMarker(baseFontSize, styles);
         var quote = MapQuoteBox(styles.GetValueOrDefault("quote"));
+        var keepQuote = styles.GetValueOrDefault("quote")?.KeepTogether == true;
+        var keepItem = styles.GetValueOrDefault("list")?.KeepTogether == true;
 
         var containers = new Dictionary<DocumentContainerSpec, LayoutContainer>(ReferenceEqualityComparer.Instance);
         var columns = new Dictionary<DocumentListSpec, double>(ReferenceEqualityComparer.Instance);
@@ -304,7 +321,8 @@ internal static class LayoutBlockMapper
                         columns,
                         container.List?.Notes is { } place ? ElementStyles.FootnoteMarker(place, baseFontSize, styles) : marker,
                         measureMarker,
-                        quote)).ToArray()
+                        quote,
+                        container.Kind == DocumentContainerKind.Quote ? keepQuote : keepItem)).ToArray()
                 };
             }
 
@@ -404,7 +422,8 @@ internal static class LayoutBlockMapper
         Dictionary<DocumentListSpec, double> columns,
         DocumentStyleSpec marker,
         Func<string, double, double> measureMarker,
-        QuoteBox? quote)
+        QuoteBox? quote,
+        bool keepWhole)
     {
         var fontSize = marker.FontSize!.Value;
         if (containers.TryGetValue(container, out var mapped))
@@ -420,8 +439,9 @@ internal static class LayoutBlockMapper
                 {
                     RightIndent = box.Padding,
                     Box = box,
+                    KeepWhole = keepWhole,
                 }
-                : new LayoutContainer(DocumentContainerKind.Quote, QuoteIndent) { Box = quote };
+                : new LayoutContainer(DocumentContainerKind.Quote, QuoteIndent) { Box = quote, KeepWhole = keepWhole };
         }
         else
         {
@@ -435,6 +455,7 @@ internal static class LayoutBlockMapper
             mapped = new LayoutContainer(DocumentContainerKind.ListItem, column + MarkerGap, container.Marker, column)
             {
                 List = list,
+                KeepWhole = keepWhole,
                 MarkerFontSize = fontSize,
                 MarkerColor = ParseColor(marker.Color),
             };
@@ -524,6 +545,10 @@ internal static class LayoutBlockMapper
             SpaceBefore = Points(element.SpaceBeforeCm),
             LineHeight = element.LineHeight ?? lineHeight,
             Hyphenate = element.Hyphenate,
+            KeepWhole = !heading && (block.KeepTogether ?? element.KeepTogether) == true,
+            KeepWithNext = !heading && (block.KeepWithNext ?? (block.Text ?? string.Empty).TrimEnd().EndsWith(':')),
+            PageBreakBefore = heading && element.PageBreakBefore is { } side and not "false" ? side : null,
+            PageTopSpace = Points(element.SpaceBeforeCm),
         };
     }
 
@@ -583,6 +608,7 @@ internal static class LayoutBlockMapper
                 HeaderColor = ParseColor(headerStyle.Color),
                 HeaderBackground = ParseColor(headerStyle.Background),
                 BodyColor = ParseColor(bodyStyle.Color),
+                KeepWhole = block.KeepTogether == true,
             };
         }
 
@@ -598,7 +624,8 @@ internal static class LayoutBlockMapper
                 MapPosition(block))
             {
                 DataPaths = block.DataPaths,
-                Alt = block.AltText
+                Alt = block.AltText,
+                KeepWithNext = block.KeepWithNext == true
             };
         }
 
@@ -633,6 +660,7 @@ internal static class LayoutBlockMapper
                 Family = code.FontName,
                 Color = ParseColor(code.Color),
                 SpaceBefore = Points(code.SpaceBeforeCm),
+                KeepWhole = code.KeepTogether == true,
             };
         }
 

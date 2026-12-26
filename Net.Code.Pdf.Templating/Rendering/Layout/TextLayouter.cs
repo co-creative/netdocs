@@ -391,6 +391,8 @@ internal static class TextLayouter
 
         foreach (var word in words)
         {
+            // The last word stays whole while it can: a last line with only part of a word looks like an error.
+            var isLast = ReferenceEquals(word, words[^1]);
             var rest = word;
             var automatic = false;
             while (true)
@@ -407,7 +409,7 @@ internal static class TextLayouter
                     break;
                 }
 
-                if (!automatic && hyphenator is not null && Hyphenate(rest, hyphenator) is { } hyphenated)
+                if (!automatic && hyphenator is not null && (!isLast || current.Count == 0) && Hyphenate(rest, hyphenator) is { } hyphenated)
                 {
                     rest = hyphenated;
                     automatic = true;

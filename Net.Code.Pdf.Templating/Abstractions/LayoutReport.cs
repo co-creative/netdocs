@@ -195,7 +195,7 @@ public enum PageBreakCause
     /// <summary>A <c>:::pagebreak</c> in the template.</summary>
     Explicit,
 
-    /// <summary>A heading moved to the next page to stay with the first line of the block after it.</summary>
+    /// <summary>A heading, or another block kept with the next, moved to the next page to stay with the start of the block after it.</summary>
     KeepWithNext
 }
 

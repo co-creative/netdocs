@@ -17,7 +17,7 @@ from JSON files, and also splits and merges PDFs.
 
 - **Templates:** CommonMark Markdown with pipe tables: headings, bold, italic, code, clickable links, lists, block
   quotes, code blocks, dividers and images. `:::` directives add positioned text, sized images, tables with rows
-  from the data, conditionals, spacers and page breaks. Headings stay with the block after them. For books: page
+  from the data, conditionals, spacers and page breaks. Headings stay with the block after them and no line is left alone. For books: page
   sizes, links to headings, bookmarks, a table of contents and footnotes.
 - **Formatting:** `{{ value | number:2 }}`, `currency:EUR`, `percent`, `date:d MMMM yyyy`, `default:"-"` in the
   template's culture.

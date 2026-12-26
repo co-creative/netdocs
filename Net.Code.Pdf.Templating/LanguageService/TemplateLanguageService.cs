@@ -402,6 +402,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".alignment", StringComparison.Ordinal) => Alignments,
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".hyphenate", StringComparison.Ordinal) =>
                 [.. Booleans, .. HyphenationLanguages.Names],
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".pagebreakbefore", StringComparison.Ordinal) => MarkdownTemplateParser.PageBreakBeforeValues,
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".keeptogether", StringComparison.Ordinal) => Booleans,
             "styles.quote.border" => MarkdownTemplateParser.QuoteBorders,
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && (key.EndsWith(".bold", StringComparison.Ordinal) || key.EndsWith(".italic", StringComparison.Ordinal)) => Booleans,
             _ => [],

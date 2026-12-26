@@ -46,6 +46,12 @@ internal sealed class DocumentStyleSpec
     /// <summary>The space between a block quote's box and its text (cm).</summary>
     public double? PaddingCm { get; init; }
 
+    /// <summary>Whether the paragraph, code block, quote or list item stays on one page when it fits on one.</summary>
+    public bool? KeepTogether { get; init; }
+
+    /// <summary>Whether a heading starts a page: <c>true</c>, <c>right</c>, <c>left</c> or <c>false</c>.</summary>
+    public string? PageBreakBefore { get; init; }
+
     /// <summary>This style on top of <paramref name="below"/>: what this one sets wins, the rest comes from below.</summary>
     public DocumentStyleSpec Over(DocumentStyleSpec? below) => below is null ? this : new DocumentStyleSpec
     {
@@ -64,6 +70,8 @@ internal sealed class DocumentStyleSpec
         Border = Border ?? below.Border,
         BorderColor = BorderColor ?? below.BorderColor,
         PaddingCm = PaddingCm ?? below.PaddingCm,
+        KeepTogether = KeepTogether ?? below.KeepTogether,
+        PageBreakBefore = PageBreakBefore ?? below.PageBreakBefore,
     };
 
     /// <summary>The properties that are set, by their front matter names, in a fixed order.</summary>
@@ -85,6 +93,8 @@ internal sealed class DocumentStyleSpec
             ("border", Border),
             ("borderColor", BorderColor),
             ("padding", PaddingCm),
+            ("keepTogether", KeepTogether),
+            ("pageBreakBefore", PageBreakBefore),
         }
         .Where(entry => entry.Value is not null)
         .Select(entry => (entry.Property, entry.Value!));
@@ -95,21 +105,23 @@ internal static class DocumentStyles
 {
     private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate"];
 
+    private static readonly string[] Heading = [.. Text, "pageBreakBefore"];
+
     /// <summary>The elements in the order the docs list them, with their properties.</summary>
     public static IReadOnlyList<(string Element, string[] Properties)> Elements { get; } =
     [
-        ("heading", Text),
-        ("h1", Text),
-        ("h2", Text),
-        ("h3", Text),
-        ("h4", Text),
-        ("h5", Text),
-        ("paragraph", [.. Text, "firstLineIndent"]),
-        ("list", Text),
-        ("quote", [.. Text, "background", "border", "borderColor", "padding"]),
+        ("heading", Heading),
+        ("h1", Heading),
+        ("h2", Heading),
+        ("h3", Heading),
+        ("h4", Heading),
+        ("h5", Heading),
+        ("paragraph", [.. Text, "firstLineIndent", "keepTogether"]),
+        ("list", [.. Text, "keepTogether"]),
+        ("quote", [.. Text, "background", "border", "borderColor", "padding", "keepTogether"]),
         ("caption", Text),
         ("footnote", Text),
-        ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter"]),
+        ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter", "keepTogether"]),
         ("table.header", ["fontName", "fontSize", "bold", "italic", "color", "background"]),
         ("table.body", ["fontName", "fontSize", "bold", "italic", "color"]),
     ];

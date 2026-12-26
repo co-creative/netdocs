@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+**Pages can break in other places than before**, because of the page break rules below. Look at your documents, or compare
+them with `template snapshot`, when you upgrade.
+
+- Page breaks leave no single lines: a paragraph keeps at least two lines on each page, and one of up to three lines isn't
+  split. A paragraph that ends in a colon and a divider stay with the block after them, as a heading does, and an image stays
+  with its whole caption. A `:::spacer` is left out at the top of a page the text runs on to.
+- `keepTogether: true` keeps a paragraph, quote, list item or code block on one page (in `styles`), and a `:::paragraph` or
+  `:::table` (as an attribute). `keepWithNext=true` keeps a `:::paragraph` or `:::image` with the block after it.
+- `styles.h1.pageBreakBefore: right` starts each chapter on a right-hand page (`true`: the next page), for every heading level.
+  Its `spaceBefore` then counts at the top of the page.
+- With `page.footnotes` a note prints on every page that refers to it, with the same number. Before, only the first page had
+  it.
+- Hyphenation keeps at least three letters before the hyphen (was two) and doesn't break the last word of a paragraph.
 - `netpdf` reads and writes UTF-8 when its input or output is a file or a pipe. On Windows
   `netpdf template layout ... > report.json` lost characters such as `€` and `•`, and `--data -` could misread them.
 - A quote with a background, border or padding keeps its padding at the top of a page and in every part when it breaks

@@ -839,6 +839,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             Zebra = options?.Zebra,
             HeaderRow = options?.HeaderRow,
             Borders = options?.Borders,
+            KeepTogether = options?.KeepTogether,
             Containers = containers
         };
     }
@@ -1107,7 +1108,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 Bold = options.Bold,
                 Italic = options.Italic,
                 Alignment = options.Alignment,
-                Pages = options.Pages
+                Pages = options.Pages,
+                KeepTogether = options.KeepTogether,
+                KeepWithNext = options.KeepWithNext
             };
         }
 
@@ -1128,7 +1131,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 HeightCm = options.HeightCm,
                 KeepAspectRatio = options.KeepAspectRatio,
                 Alignment = options.Alignment,
-                Pages = options.Pages
+                Pages = options.Pages,
+                KeepWithNext = options.KeepWithNext
             };
         }
 
@@ -1191,7 +1195,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableBooleanAttribute(node, "bold"),
             ParseNullableBooleanAttribute(node, "italic"),
             ParseNullableStringAttribute(node, "alignment"),
-            ParsePagesAttribute(node, positioned: left is not null && top is not null));
+            ParsePagesAttribute(node, positioned: left is not null && top is not null),
+            ParseFlowAttribute(node, "keepTogether", positioned: left is not null && top is not null),
+            ParseFlowAttribute(node, "keepWithNext", positioned: left is not null && top is not null));
+    }
+
+    // An attribute about page breaks: a block at a fixed position has none.
+    private bool? ParseFlowAttribute(MarkdownDirectiveNode node, string name, bool positioned)
+    {
+        var value = ParseNullableBooleanAttribute(node, name);
+        return value is null || !positioned
+            ? value
+            : throw CreateBindingException(
+                node.LineNumber,
+                $"Directive '{node.Name}' attribute '{name}' is for the flow: a block at a fixed position (left and top) never breaks over pages.");
     }
 
     // pages=this|all|following: only a block at a fixed position can repeat on later pages.
@@ -1245,7 +1262,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableBooleanAttribute(node, "keepAspectRatio"),
             ParseNullableStringAttribute(node, "alignment"),
             ParseNullableStringAttribute(node, "alt"),
-            ParsePagesAttribute(node, positioned: left is not null && top is not null));
+            ParsePagesAttribute(node, positioned: left is not null && top is not null),
+            ParseFlowAttribute(node, "keepWithNext", positioned: left is not null && top is not null));
     }
 
     private SpacerDirectiveOptions ParseSpacerDirectiveOptions(MarkdownDirectiveNode node)
@@ -1292,7 +1310,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableBooleanAttribute(node, "zebra"),
             headerRow,
             ParseTableBorders(node),
-            ParseTableWidths(node, table.Columns.Count));
+            ParseTableWidths(node, table.Columns.Count),
+            ParseNullableBooleanAttribute(node, "keepTogether"));
     }
 
     private string? ParseTableBorders(MarkdownDirectiveNode node)
@@ -1943,7 +1962,9 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         bool? Bold,
         bool? Italic,
         string? Alignment,
-        string? Pages);
+        string? Pages,
+        bool? KeepTogether,
+        bool? KeepWithNext);
 
     private readonly record struct ImageDirectiveOptions(
         string Path,
@@ -1954,7 +1975,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         bool? KeepAspectRatio,
         string? Alignment,
         string? Alt,
-        string? Pages);
+        string? Pages,
+        bool? KeepWithNext);
 
     private readonly record struct SpacerDirectiveOptions(double SpacingCm);
 
@@ -1963,7 +1985,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         bool? Zebra,
         bool? HeaderRow,
         string? Borders,
-        IReadOnlyList<double?>? Widths);
+        IReadOnlyList<double?>? Widths,
+        bool? KeepTogether);
 }
 
 /// <summary>A record in error messages: its 1-based position, or the caller's identifier when there is one.</summary>

@@ -34,7 +34,7 @@ public sealed class PageFootnoteTests
         var report = await Layout(FrontMatter() + "One[^a] and two[^b].\n\n:::pageBreak\n:::\n\nThree[^c], again[^a].\n\n[^c]: note c\n[^b]: note b\n[^a]: note a\n");
 
         await Assert.That(Notes(report.Pages[0]).Select(note => note.Text)).IsEquivalentTo(["1. note a", "2. note b"], CollectionOrdering.Matching);
-        await Assert.That(Notes(report.Pages[1]).Select(note => note.Text)).IsEquivalentTo(["3. note c"], CollectionOrdering.Matching);
+        await Assert.That(Notes(report.Pages[1]).Select(note => note.Text)).IsEquivalentTo(["3. note c", "1. note a"], CollectionOrdering.Matching);
         await Assert.That(report.Pages.SelectMany(page => page.Blocks)).DoesNotContain(block => block.Kind == LayoutBlockKind.Divider);
 
         // The last note ends at the bottom margin, in 0.85 times the text size.
@@ -152,12 +152,31 @@ public sealed class PageFootnoteTests
         using var document = PdfDocument.Open(DocumentTemplate.Parse(Template).Render(new { }));
 
         await Assert.That(document.GetPage(1).Text).Contains("note");
-        await Assert.That(document.GetPage(2).Text).DoesNotContain("note");
+        await Assert.That(document.GetPage(2).Text).Contains("1.1.note").Because("the note prints again with its number, and its reference links to it");
         foreach (var page in document.GetPages())
         {
             var link = page.GetAnnotations().Single();
-            await Assert.That(((GoToAction)link.Action!).Destination.PageNumber).IsEqualTo(1);
+            await Assert.That(((GoToAction)link.Action!).Destination.PageNumber).IsEqualTo(page.Number);
         }
+    }
+
+    [Test]
+    public async Task ANoteReferredToTwiceOnAPage_PrintsOnceThere()
+    {
+        var report = await Layout(FrontMatter() + "One[^a].\n\nTwo[^a].\n\n:::pageBreak\n:::\n\nThree[^b], four[^a], five[^a].\n\n[^a]: note a\n[^b]: note b\n");
+
+        await Assert.That(report.Pages.Select(page => string.Join('|', Notes(page).Select(note => note.Text))))
+            .IsEquivalentTo(["1. note a", "2. note b|1. note a"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ANoteThatContinuesOnAPage_DoesNotStartAgainThere()
+    {
+        var words = string.Join(' ', Enumerable.Range(1, 110).Select(number => "w" + number.ToString(CultureInfo.InvariantCulture)));
+        var report = await Layout(FrontMatter(4) + "One[^a].\n\nTwo[^a].\n\n[^a]: " + words + "\n");
+
+        await Assert.That(report.Pages.Count).IsGreaterThan(1);
+        await Assert.That(report.Pages.SelectMany(Notes).Count(note => note.Text.StartsWith("1. ", StringComparison.Ordinal))).IsEqualTo(1);
     }
 
     [Test]

@@ -416,25 +416,29 @@ public sealed class LayoutReportTests
     }
 
     [Test]
-    public async Task Events_FirstLineAloneAtTheBottom_IsAnOrphan()
+    [Arguments(1)]
+    [Arguments(2)]
+    public async Task AParagraphOfThreeLines_IsNotSplit(int linesThatFit)
     {
-        var report = await LayoutParagraphAfterSpacerAsync(linesThatFit: 1);
+        var report = await LayoutParagraphAfterSpacerAsync(linesThatFit);
 
-        var orphan = await Assert.That(report.Events).HasSingleItem(e => e.Type == LayoutEventType.Orphan);
-        await Assert.That(orphan.Page).IsEqualTo(1);
-        await Assert.That(orphan.Line).IsEqualTo(4);
-        await Assert.That(orphan.DataPath).IsEqualTo("text");
-        await Assert.That(report.Events).DoesNotContain(e => e.Type == LayoutEventType.Widow);
+        await Assert.That(report.Events).DoesNotContain(e => e.Type is LayoutEventType.Orphan or LayoutEventType.Widow);
+        await Assert.That(report.Pages[0].Blocks).DoesNotContain(block => block.Kind == LayoutBlockKind.Paragraph);
+        await Assert.That(report.Pages[1].Blocks.Single(block => block.Kind == LayoutBlockKind.Paragraph).Text.Split('\n').Length).IsEqualTo(3);
     }
 
     [Test]
-    public async Task Events_Orphan_TakesTheDataPathOfTheFirstLine()
+    public async Task Events_OnAPageWithRoomForOneLine_AreAnOrphanAndAWidow()
     {
-        // The first line is fixed text, the placeholder's words start on the second line.
-        var report = await LayoutParagraphAfterSpacerAsync(linesThatFit: 1, fixedWords: 22, words: 30);
+        var template = DocumentTemplate.Parse("---\npage:\n  widthCm: 10\n  heightCm: 5\n  marginsCm: [2.2, 1, 2.2, 1]\ntheme:\n  pageNumberText: \"\"\n---\nfixed\n{{ text }}\nlast");
 
+        var report = await template.LayoutAsync(new { text = "value" }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+        await Assert.That(report.Pages.Count).IsEqualTo(3);
         var orphan = await Assert.That(report.Events).HasSingleItem(e => e.Type == LayoutEventType.Orphan);
-        Assert.Null(orphan.DataPath);
+        var widow = await Assert.That(report.Events).HasSingleItem(e => e.Type == LayoutEventType.Widow);
+        await Assert.That((orphan.Page, orphan.Line, orphan.DataPath)).IsEqualTo((1, 9, null));
+        await Assert.That((widow.Page, widow.Line)).IsEqualTo((3, 9));
     }
 
     [Test]
@@ -454,19 +458,8 @@ public sealed class LayoutReportTests
         await Assert.That(report.Pages[0].Blocks).DoesNotContain(block => block.Kind is LayoutBlockKind.Table or LayoutBlockKind.TableRow);
     }
 
-    [Test]
-    public async Task Events_LastLineAloneAtTheTop_IsAWidow()
-    {
-        var report = await LayoutParagraphAfterSpacerAsync(linesThatFit: 2);
-
-        var widow = await Assert.That(report.Events).HasSingleItem(e => e.Type == LayoutEventType.Widow);
-        await Assert.That(widow.Page).IsEqualTo(2);
-        await Assert.That(widow.Line).IsEqualTo(4);
-        await Assert.That(report.Events).DoesNotContain(e => e.Type == LayoutEventType.Orphan);
-    }
-
     // A three-line paragraph after a spacer that leaves room for linesThatFit of its lines on the first page.
-    private static async Task<LayoutReport> LayoutParagraphAfterSpacerAsync(int linesThatFit, int fixedWords = 0, int words = 60)
+    private static async Task<LayoutReport> LayoutParagraphAfterSpacerAsync(int linesThatFit)
     {
         var (top, lineHeight, bottom) = await MeasurePageAsync();
         var lines = (int)Math.Floor((bottom - top) / lineHeight);
@@ -476,13 +469,10 @@ public sealed class LayoutReportTests
             :::spacer spacingCm={spacer.ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture)}
             :::
 
-            {string.Concat(Enumerable.Repeat("fixed ", fixedWords))}{"{{ text }}"}
+            {"{{ text }}"}
             """);
-        var text = string.Join(" ", Enumerable.Repeat("word", words));
-        var report = await template.LayoutAsync(new { text }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
-        var parts = report.Pages.Select(page => page.Blocks.Where(block => block.Kind == LayoutBlockKind.Paragraph).Sum(block => block.Runs.Count)).ToArray();
-        await Assert.That(parts).IsEquivalentTo([linesThatFit, 3 - linesThatFit], CollectionOrdering.Matching);
-        return report;
+        var text = string.Join(" ", Enumerable.Repeat("word", 60));
+        return await template.LayoutAsync(new { text }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
     }
 
     // The top of the body, the height of a 10 pt paragraph line, and the bottom of the body (to a line), measured by

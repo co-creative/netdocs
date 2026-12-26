@@ -51,8 +51,6 @@ empty number | priced
 # A few totals lines (subtotal, VAT) are what the quote is for: 200 of them run over several pages. With 200 items or
 # totals a bullet of the terms can start at the bottom of a page (an ORPHAN event).
 many totals | fits one page
-many totals | no layout problems
-many items | no layout problems
 
 # IBM Plex Mono, used for the quote number, has no Greek glyphs.
 non-ASCII number | invalid

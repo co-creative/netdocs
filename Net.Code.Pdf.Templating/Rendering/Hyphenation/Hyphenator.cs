@@ -11,7 +11,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Hyphenation;
 internal sealed class Hyphenator
 {
     /// <summary>The fewest letters before a break.</summary>
-    public const int MinimumBefore = 2;
+    public const int MinimumBefore = 3;
 
     /// <summary>The fewest letters after a break.</summary>
     public const int MinimumAfter = 3;

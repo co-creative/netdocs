@@ -142,10 +142,11 @@ Types:
   edge of the page. A code block wrapping a long line at a character is how code blocks work, not an overflow, and
   a flow image wider than the text is scaled down, not overflowing.
 - `PAGE_BREAK`: a page ended. `content`: the next line, row, image or block didn't fit. `explicit`: a
-  `:::pageBreak`. `keepWithNext`: a heading that would have fit moved to the next page to stay with the first line of
-  the block after it.
+  `:::pageBreak`. `keepWithNext`: a heading, or another block that [stays with the next](template-format.md#page-breaks),
+  would have fit but moved to stay with the start of the block after it.
 - `HEADER_REPEATED`: a table's header row is repeated at the top of a page; `box` is the repeated row.
-- `ORPHAN`: the first line of a paragraph of several lines is alone at the bottom of a page; `box` is that line.
+- `ORPHAN`: the first line of a paragraph of several lines is alone at the bottom of a page; `box` is that line. The layout
+  avoids it, and a widow, unless a page has no room for two lines.
 - `WIDOW`: the last line of a paragraph of several lines is alone at the top of a page; `box` is that line.
 
 Events describe what layout did; they don't change it, and they don't fail a render. The examples have no `OVERFLOW`.

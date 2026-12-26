@@ -18,9 +18,8 @@ comes from the brand file they name with `brand: ../brand.yml`. The body is the 
 so the data is a single empty record (`data/sample.json`).
 
 Because each font has its own metrics, the page breaks fall in different places. Look at the bottom of each page:
-a heading is never the last line on a page. It moves to the next page unless at least the first line of the paragraph
-below it fits (Times, page 1, shows that case). There is no widow or orphan control beyond that, so a page can end
-or begin with a single line of a paragraph.
+a heading is never the last line on a page. It moves to the next page unless at least two lines of the paragraph below
+it fit (Lato, page 1, shows that case), and a split paragraph has at least two lines on each page.
 
 ## Render
 

@@ -61,6 +61,12 @@ internal sealed class DocumentBlockSpec
     /// <summary>Whether a paragraph is a footnote, set in the <c>footnote</c> style.</summary>
     public bool Footnote { get; init; }
 
+    /// <summary>Whether a paragraph or table stays on one page when it fits on one; null for the style's.</summary>
+    public bool? KeepTogether { get; init; }
+
+    /// <summary>Whether a paragraph stays with the start of the next block; null for the default (after a colon).</summary>
+    public bool? KeepWithNext { get; init; }
+
     public double? WidthCm { get; init; }
 
     public double? HeightCm { get; init; }
