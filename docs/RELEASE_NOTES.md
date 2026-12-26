@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.0.0
+
+Released 2026-12-26.
 
 The first stable version. The API follows semantic versioning from here: a breaking change comes only with a new major version. `--prerelease` is no longer needed to install the packages.
 
