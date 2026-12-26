@@ -11,7 +11,7 @@ same JSON the CLI prints. A person still approves the pages and decides what to 
 Install the CLI, a .NET tool (see [install](INSTALL.md#the-command-line-tool)):
 
 ```bash
-dotnet tool install --global Net.Code.Pdf.Cli --prerelease
+dotnet tool install --global Net.Code.Pdf.Cli
 ```
 
 To use a build from a clone instead, run `dotnet publish Net.Code.Pdf -c Release -o <folder>` and give the path of the

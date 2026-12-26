@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The first stable version. The API follows semantic versioning from here: a breaking change comes only with a new major version. `--prerelease` is no longer needed to install the packages.
+
 - A new example, a booklet with a cover, floating figures, columns and dividers; it is also a playground sample.
 
 ## 0.1.0-preview.17

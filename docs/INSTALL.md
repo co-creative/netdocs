@@ -3,10 +3,10 @@
 ## The library
 
 ```shell
-dotnet add package Net.Code.Pdf.Templating --prerelease
+dotnet add package Net.Code.Pdf.Templating
 ```
 
-The package is a preview (`0.1.0-preview.N`): the API may still change before 1.0. It targets .NET 11 and has no
+The package follows semantic versioning: a breaking change to the API comes only with a new major version. It targets .NET 11 and has no
 package dependencies. It is MIT licensed; the bundled Adobe font metrics notice and the sRGB profile licence are in
 the package.
 
@@ -22,12 +22,12 @@ globalization (`InvariantGlobalization`) in an application or container that ren
 version:
 
 ```shell
-dotnet tool install --global Net.Code.Pdf.Cli --prerelease
+dotnet tool install --global Net.Code.Pdf.Cli
 netpdf template render --help
 ```
 
-Update it with `dotnet tool update --global Net.Code.Pdf.Cli --prerelease`. To pin a version per repository, install
-it as a local tool (`dotnet new tool-manifest`, then `dotnet tool install Net.Code.Pdf.Cli --prerelease`) and run it as
+Update it with `dotnet tool update --global Net.Code.Pdf.Cli`. To pin a version per repository, install
+it as a local tool (`dotnet new tool-manifest`, then `dotnet tool install Net.Code.Pdf.Cli`) and run it as
 `dotnet netpdf`.
 
 To run the current source instead, use a

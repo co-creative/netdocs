@@ -110,7 +110,7 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
 - C#: file-scoped namespaces, classes `sealed` (or `static`) by default. Options and results are
   immutable `sealed record`s (`Abstractions/`); the `Document*Spec` models are mutable classes because they're
   built by the parser. New I/O APIs are async and take a `CancellationToken`. Follow the `co-creative-coding` skill.
-- The library API is public and versioned `0.1.0-preview.N`: keep parsed templates immutable and thread-safe, keep
+- The library API is public and versioned semantically (1.0 and later: a breaking change needs a new major version): keep parsed templates immutable and thread-safe, keep
   `RenderAsync` from closing the caller's stream, and make every error a `DocumentTemplateException` naming
   template, line and record.
 - Placeholder filters (`number`, `currency`, `percent`, `date`, `default`) format with .NET culture data (ICU);

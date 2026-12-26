@@ -21,8 +21,8 @@ rendered as PDFs and a [playground](https://co-creative.github.io/netdocs/playgr
 browser.
 
 ```shell
-dotnet add package Net.Code.Pdf.Templating --prerelease      # the library
-dotnet tool install --global Net.Code.Pdf.Cli --prerelease   # the CLI
+dotnet add package Net.Code.Pdf.Templating      # the library
+dotnet tool install --global Net.Code.Pdf.Cli   # the CLI
 ```
 
 ## Build, test, run

@@ -3,7 +3,7 @@
 Render PDFs in-process from Markdown templates and JSON data or .NET objects: quotes, invoices, letters,
 certificates. Parse a template once, then render any number of records to a `byte[]` or a `Stream`.
 
-> Preview: the API may still change before 1.0.
+> The API follows semantic versioning: a breaking change comes only with a new major version.
 
 ## Example
 

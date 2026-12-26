@@ -4,7 +4,7 @@
 success and 1 on failure, with the message on stderr. `--help` on any command lists its options. For worked
 commands, see the [CLI examples](templating/cli-examples.md).
 
-Install it with `dotnet tool install --global Net.Code.Pdf.Cli --prerelease` (see
+Install it with `dotnet tool install --global Net.Code.Pdf.Cli` (see
 [install](INSTALL.md#the-command-line-tool)).
 
 ## Template render, validate, fix, explain, schema, cases, layout, check and snapshot

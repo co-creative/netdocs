@@ -4,7 +4,7 @@
 merges PDFs. It needs the .NET 11 runtime and runs on Windows, Linux and macOS.
 
 ```shell
-dotnet tool install --global Net.Code.Pdf.Cli --prerelease
+dotnet tool install --global Net.Code.Pdf.Cli
 netpdf template render --template quote.md --data quote.json --output quote.pdf
 ```
 
