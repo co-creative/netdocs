@@ -126,7 +126,7 @@ internal sealed class DocumentBlockSpec
 }
 
 /// <summary>
-/// A <c>:::group</c> (compared by reference): its blocks stay on one page, or (<paramref name="KeepTogether"/> false) the
+/// A <c>:::group</c> (compared by reference): its blocks stay on one page, or (<paramref name="keepTogether"/> false) the
 /// quotes, items, code blocks and paragraphs inside may split whatever their style says.
 /// </summary>
 internal sealed class DocumentGroupSpec(bool keepTogether, bool? keepWithNext)
