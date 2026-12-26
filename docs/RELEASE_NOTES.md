@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 0.1.0-preview.16
+
+Released 2026-12-26.
 
 - `:::columns` puts blocks next to each other: an image beside text, or a row of cards from an array. Each `:::column` takes a
   width or a share of the rest; `alignment` places the shorter ones at the top, in the middle or at the bottom.
