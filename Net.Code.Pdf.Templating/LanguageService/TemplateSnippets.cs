@@ -32,6 +32,15 @@ internal static partial class TemplateSnippets
             ":::group\n" +
             "${1:These blocks stay on one page.}\n" +
             ":::\n"),
+        new("columns", "Columns", "Blocks next to each other: an image beside text", SnippetPlacement.Body,
+            ":::columns alignment=${1:middle}\n" +
+            ":::column width=${2:5}\n" +
+            "${3:The first column.}\n" +
+            ":::\n" +
+            ":::column\n" +
+            "${4:The second column.}\n" +
+            ":::\n" +
+            ":::\n"),
         new("image", "Image", "An image with a width in cm", SnippetPlacement.Body,
             ":::image path=\"${1:logo.png}\" width=${2:3}\n" +
             ":::\n"),

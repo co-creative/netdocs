@@ -350,7 +350,7 @@ public sealed class MarkdownBodyCompilerTests
             [MdKind.List] = "- item",
             [MdKind.ThematicBreak] = "***",
             [MdKind.CodeBlock] = "~~~\ncode\n~~~",
-            [MdKind.HtmlBlock] = "<!-- comment -->",
+            [MdKind.HtmlBlock] = "<div>html</div>",
             [MdKind.Table] = "| a |\n|---|",
         };
 

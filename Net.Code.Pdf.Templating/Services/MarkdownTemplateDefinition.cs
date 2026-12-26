@@ -117,7 +117,23 @@ internal sealed record MarkdownIfNode(
 internal sealed record MarkdownGroupNode(
     int LineNumber,
     DocumentGroupSpec Group,
-    IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownTemplateNode(LineNumber);
+    IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownWrapperNode(LineNumber, Children);
+
+/// <summary>A directive whose blocks are bound as they are, each once: it only says where they go.</summary>
+internal abstract record MarkdownWrapperNode(int LineNumber, IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownTemplateNode(LineNumber);
+
+/// <summary><c>:::columns</c>: its columns, some perhaps in an <c>:::if</c> or <c>:::each</c>, next to each other.</summary>
+internal sealed record MarkdownColumnsNode(
+    int LineNumber,
+    double GapCm,
+    string Alignment,
+    IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownWrapperNode(LineNumber, Children);
+
+/// <summary><c>:::column</c>: the blocks of one column.</summary>
+internal sealed record MarkdownColumnNode(
+    int LineNumber,
+    double? WidthCm,
+    IReadOnlyList<MarkdownTemplateNode> Children) : MarkdownWrapperNode(LineNumber, Children);
 
 /// <summary>A paragraph of inline Markdown, before binding.</summary>
 internal sealed record MarkdownParagraphNode(int LineNumber, IReadOnlyList<TemplateSpan> Spans)

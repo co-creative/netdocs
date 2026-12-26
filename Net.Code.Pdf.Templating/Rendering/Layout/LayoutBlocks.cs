@@ -91,7 +91,11 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
     /// <summary>The list a list item belongs to (shared by its items, compared by reference); null for a block quote.</summary>
     public object? List { get; init; }
 
-    public double Indent { get; } = indent;
+    /// <summary>The space at the left (points). The engine sets a column's, which depends on the text width.</summary>
+    public double Indent { get; set; } = indent;
+
+    /// <summary>For a column: its place in the row (compared by reference), with the row it belongs to.</summary>
+    public DocumentContainerSpec? Column { get; init; }
 
     public string? Marker { get; } = marker;
 
@@ -107,7 +111,7 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
     public bool KeepWhole { get; init; }
 
     /// <summary>The space kept from the right edge (points): a boxed quote's padding.</summary>
-    public double RightIndent { get; init; }
+    public double RightIndent { get; set; }
 
     /// <summary>A block quote's box (<c>styles.quote</c> background, border, padding); null for the plain left rule.</summary>
     public QuoteBox? Box { get; init; }
@@ -242,7 +246,27 @@ internal sealed record ImageBlock(
     public bool Floats { get; init; }
 }
 
-internal sealed record DividerBlock(int Index) : LayoutBlock(Index);
+/// <summary>A divider: a line, or the lines of <see cref="Ornament"/>.</summary>
+internal sealed record DividerBlock(int Index) : LayoutBlock(Index)
+{
+    public double Thickness { get; init; } = LayoutEngine.DividerThickness;
+
+    /// <summary>The line's width (points); null for the text width.</summary>
+    public double? Width { get; init; }
+
+    public TextAlignment Alignment { get; init; } = TextAlignment.Center;
+
+    /// <summary>The colour of the line or the text; null for the accent colour.</summary>
+    public RgbColor? Color { get; init; }
+
+    public double SpaceAfter { get; init; } = LayoutEngine.DividerSpaceAfter;
+
+    /// <summary>The text printed instead of a line; null for a line.</summary>
+    public TextBlock? Ornament { get; init; }
+
+    /// <summary>Whether the divider is left out where a page ends just before it.</summary>
+    public bool LeaveOutAtPageTop { get; init; }
+}
 
 /// <summary>A table of contents: its entries in the paragraph style, each linked to its heading.</summary>
 internal sealed record TocBlock(int Index, IReadOnlyList<DocumentTocEntrySpec> Entries, TextStyle Style, double SpaceAfter) : LayoutBlock(Index)
@@ -352,6 +376,12 @@ internal static class LayoutBlockMapper
                 };
             }
 
+            // A column is part of a page: a heading in one can't start a page.
+            if (block is TextBlock { PageBreakBefore: not null } && block.Containers.Any(container => container.Kind == DocumentContainerKind.Column))
+            {
+                block = (TextBlock)block with { PageBreakBefore = null };
+            }
+
             if (block is ImageBlock { Position: null } image && index + 1 < blocks.Count && blocks[index + 1].Caption)
             {
                 block = image with { KeepWithCaption = true };
@@ -385,7 +415,7 @@ internal static class LayoutBlockMapper
         {
             var after = index + 1 < specs.Count ? specs[index + 1] : null;
             var keep = (specs[index].Containers ?? [])
-                .Where(container => after?.Containers?.Contains(container) != true)
+                .Where(container => container.Kind != DocumentContainerKind.Column && after?.Containers?.Contains(container) != true)
                 .Any(container => container.Kind == DocumentContainerKind.Quote ? quotes : items);
             var group = specs[index].Groups
                 .Where(group => group.KeepWithNext is not null && after?.Groups.Contains(group) != true)
@@ -511,7 +541,11 @@ internal static class LayoutBlockMapper
             return mapped;
         }
 
-        if (container.Kind == DocumentContainerKind.Quote)
+        if (container.Kind == DocumentContainerKind.Column)
+        {
+            mapped = new LayoutContainer(DocumentContainerKind.Column, 0) { Column = container };
+        }
+        else if (container.Kind == DocumentContainerKind.Quote)
         {
             // A boxed quote with padding: the text starts that far inside the box (and the rule), and keeps it on the right.
             mapped = quote is { Padding: > 0 } box
@@ -600,6 +634,25 @@ internal static class LayoutBlockMapper
     private static RgbColor? ParseColor(string? raw) => raw is null ? null : RgbColor.ParseOrDefault(raw, RgbColor.Black);
 
     private static double Points(double? cm) => (cm ?? 0) * PointsPerCentimeter;
+
+    private static DividerBlock MapDivider(int index, DocumentStyleSpec style, double baseFontSize)
+    {
+        var alignment = style.Alignment is { } own ? ParseAlignment(own) : TextAlignment.Center;
+        var text = new TextStyle(style.FontSize ?? baseFontSize, Bold: false, Italic: false, style.FontName);
+        return new DividerBlock(index)
+        {
+            SpaceBefore = style.SpaceBeforeCm is { } before ? Points(before) : LayoutEngine.DividerSpaceBefore,
+            SpaceAfter = style.SpaceAfterCm is { } after ? Points(after) : LayoutEngine.DividerSpaceAfter,
+            Thickness = style.Thickness ?? LayoutEngine.DividerThickness,
+            Width = style.WidthCm is { } width ? Points(width) : null,
+            Alignment = alignment,
+            Color = ParseColor(style.Color),
+            LeaveOutAtPageTop = style.AtPageTop == false,
+            Ornament = string.IsNullOrWhiteSpace(style.Text)
+                ? null
+                : new TextBlock(index, [new StyledText(style.Text, text.Face)], text, alignment, 0, KeepTogether: false, Position: null) { Hyphenate = "false" },
+        };
+    }
 
     // A heading or paragraph: its element style, with the directive's own attributes (on the block) over it.
     private static TextBlock MapText(DocumentBlockSpec block, int index, DocumentStyleSpec element, bool heading, double? lineHeight)
@@ -718,7 +771,7 @@ internal static class LayoutBlockMapper
 
         if (Is(block, DocumentBlockTypes.Divider))
         {
-            return new DividerBlock(index);
+            return MapDivider(index, block.Look ?? styles.GetValueOrDefault("divider") ?? DocumentStyleSpec.Empty, baseFontSize);
         }
 
         if (Is(block, DocumentBlockTypes.Spacer))

@@ -3,7 +3,10 @@ namespace Net.Code.Pdf.Templating.Models;
 internal enum DocumentContainerKind
 {
     Quote,
-    ListItem
+    ListItem,
+
+    /// <summary>A <c>:::column</c>: a part of the text width, next to the other columns of its row.</summary>
+    Column
 }
 
 /// <summary>
@@ -20,6 +23,24 @@ internal sealed class DocumentContainerSpec
 
     /// <summary>The list a list item belongs to.</summary>
     public DocumentListSpec? List { get; init; }
+
+    /// <summary>The <c>:::columns</c> a column belongs to.</summary>
+    public DocumentColumnsSpec? Columns { get; init; }
+
+    /// <summary>A column's width (cm); null for an equal share of what the others leave.</summary>
+    public double? WidthCm { get; init; }
+}
+
+/// <summary>A <c>:::columns</c> row: all its columns, also those that bound to no block.</summary>
+internal sealed class DocumentColumnsSpec(double gapCm, string alignment)
+{
+    /// <summary>The space between two columns (cm).</summary>
+    public double GapCm { get; } = gapCm;
+
+    /// <summary>Where a column shorter than the row goes: <c>top</c>, <c>middle</c> or <c>bottom</c>.</summary>
+    public string Alignment { get; } = alignment;
+
+    public List<DocumentContainerSpec> Columns { get; } = [];
 }
 
 /// <summary>Where notes print: in the flow (endnotes) or at the bottom of the page that refers to them.</summary>

@@ -38,7 +38,7 @@ internal static class ElementStyles
         IReadOnlyDictionary<string, DocumentStyleSpec> styles)
     {
         var style = Of(styles, "paragraph").Over(BodyText(baseFontSize));
-        foreach (var container in containers ?? [])
+        foreach (var container in (containers ?? []).Where(container => container.Kind != DocumentContainerKind.Column))
         {
             style = Of(styles, container.Kind == DocumentContainerKind.Quote ? "quote" : "list").Over(style);
         }

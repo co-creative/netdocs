@@ -3,7 +3,9 @@
 ## Purpose
 SVG images drawn as PDF vector graphics: a static subset of SVG (shapes, paths, paint, gradients, transforms),
 parsed safely, with everything outside the subset rejected naming the element and its line.
+
 ## Requirements
+
 ### Requirement: SVG drawn as vectors
 An SVG image SHALL be written as vector content (a PDF form XObject), not as pixels, and embedded once however
 often it is used. Rendering the same SVG SHALL give the same bytes on every platform, the browser included.
@@ -92,12 +94,13 @@ An SVG image SHALL be allowed in PDF/A-2b and PDF/A-3b output, and the result SH
 - **THEN** veraPDF reports the file compliant
 
 ### Requirement: Text in SVG images
-The library SHALL draw an SVG `text` element as text in the template's fonts, with `x`, `y`, `dx`, `dy`,
+The library SHALL draw an SVG `text` element and its `tspan` elements as text in the template's fonts, with `x`, `y`, `dx`, `dy`,
 `font-family`, `font-size`, `font-weight`, `font-style`, `text-anchor`, `dominant-baseline`, `fill`, `fill-opacity`,
 `opacity` and `transform`, inherited as SVG specifies. `font-family` SHALL use the first declared family it names,
-else the body font. `theme.fallbackFonts` SHALL apply. `tspan`, `textPath`, several `x` or `y` values, a stroke or a
-gradient on text, `letter-spacing`, `word-spacing`, `text-decoration`, `textLength` and vertical writing modes SHALL
-fail validation naming the element and its line.
+else the body font. `theme.fallbackFonts` SHALL apply. Whitespace SHALL be collapsed over the whole text, and `text-anchor` SHALL
+place each part from one `x` or `y` to the next by itself. `textPath`, several `x` or `y` values, a
+gradient on text, `letter-spacing`, `word-spacing`, `text-decoration`, `baseline-shift`, `textLength`, `opacity` on a `tspan` and
+vertical writing modes SHALL fail validation naming the element and its line.
 
 #### Scenario: Chart label
 - **WHEN** an SVG with `font-family="Inter, sans-serif"` has `<text x="100" y="20" text-anchor="middle" font-weight="600">2025</text>` and the template declares Inter with a bold face
@@ -108,6 +111,9 @@ fail validation naming the element and its line.
 - **THEN** the text is drawn in the body font
 
 #### Scenario: tspan
-- **WHEN** a `text` element contains a `tspan`
-- **THEN** validation fails naming `tspan` and its line, and suggesting one `text` element per line
+- **WHEN** a `text` with `text-anchor="middle"` holds two `tspan` elements with the same `x`, the second with `dy="1.2em"`
+- **THEN** the second is a line below the first, and each is centred on `x`
 
+#### Scenario: A word in another colour
+- **WHEN** a `text` holds `A <tspan fill="red">red</tspan> word`
+- **THEN** the three words are on one line with their spaces, the second in red

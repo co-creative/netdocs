@@ -119,6 +119,7 @@ internal static class LayoutEngine
             blocks = blocks.Where(block => block is not TextBlock { PageNote: true }).ToArray();
         }
 
+        state.SetColumns(blocks);
         for (var index = 0; index < blocks.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -252,6 +253,11 @@ internal static class LayoutEngine
         private readonly List<PageBands> _pageBands = [];
         private readonly IReadOnlyDictionary<int, (int Level, string Text)> _headingTexts;
         private readonly HashSet<int> _placedHeadings = [];
+
+        // The rows of columns by their first and by their last block, and the one being placed on its page.
+        private readonly Dictionary<int, ColumnsRow> _rows = [];
+        private readonly Dictionary<int, ColumnsRow> _rowEnds = [];
+        private ColumnsRow? _columns;
         private readonly List<(int Page, int Level, string Text)> _headings = [];
         private readonly string? _headerText;
         private readonly string? _footerText;
@@ -628,6 +634,11 @@ internal static class LayoutEngine
 
         private void AddBlock(LayoutBlock block, IReadOnlyList<LayoutBlock> blocks, int index)
         {
+            if (_columns is { } done && index >= done.End)
+            {
+                EndColumns(done);
+            }
+
             if (index <= _floated || (block is ImageBlock { Floats: true, Position: null } image && FloatsAway(image, blocks, index)))
             {
                 return;
@@ -644,7 +655,15 @@ internal static class LayoutEngine
             (_frameLeft, _frameWidth) = FrameOf(block);
             CloseQuoteRules(block);
             _boxPadding = block.Containers.Sum(container => container.Box?.Padding ?? 0);
-            if (block is TextBlock { PageBreakBefore: { } start, Position: null } chapter)
+            if (_columns is { } open)
+            {
+                StartInColumn(open, blocks, index);
+            }
+            else if (_rows.TryGetValue(index, out var row))
+            {
+                StartColumns(row, blocks, index);
+            }
+            else if (block is TextBlock { PageBreakBefore: { } start, Position: null } chapter)
             {
                 StartPage(start);
                 _cursor += chapter.PageTopSpace;
@@ -693,7 +712,7 @@ internal static class LayoutEngine
                 case DividerBlock divider:
                     AddDivider(divider, RoomToStart(blocks, index));
                     break;
-                case SpacerBlock when AtPageTop && _startedByLayout:
+                case SpacerBlock when AtPageTop && _startedByLayout && _columns is null:
                     break;
                 case SpacerBlock spacer:
                     var onlySpacers = HasOnlySpacers;
@@ -1129,6 +1148,11 @@ internal static class LayoutEngine
             var parent = _structure.Root;
             for (var index = 0; index < count; index++)
             {
+                if (containers[index].Kind == DocumentContainerKind.Column)
+                {
+                    continue;
+                }
+
                 var node = ContainerNode(containers[index], parent);
                 if (containers[index].Kind == DocumentContainerKind.ListItem)
                 {
@@ -1234,7 +1258,7 @@ internal static class LayoutEngine
             if (_width - indent < MinimumContentWidth - Tolerance)
             {
                 throw new InvalidOperationException(
-                    $"blocks[{block.Index}] is indented {indent / Cm:0.##} cm by its lists and quotes, which leaves less " +
+                    $"blocks[{block.Index}] is indented {indent / Cm:0.##} cm by its lists, quotes and columns, which leaves less " +
                     $"than {MinimumContentWidth / Cm:0.##} cm of the {_width / Cm:0.##} cm body width for its content.");
             }
 
@@ -1542,6 +1566,12 @@ internal static class LayoutEngine
         /// </summary>
         private Room? RoomToStart(IReadOnlyList<LayoutBlock> blocks, int index)
         {
+            // Columns that are on one page have their room.
+            if (_columns is not null)
+            {
+                return null;
+            }
+
             var total = 0d;
             var after = 0d;
             var kept = new List<TextLine>();
@@ -1581,7 +1611,7 @@ internal static class LayoutEngine
                     return End();
                 }
 
-                total += i > index ? SpaceBeforeOf(block) : 0;
+                total += i > index ? SpaceBeforeAt(blocks, i) : 0;
                 if (GroupEnd(blocks, i) is var end && end > i && GroupHeight(blocks, i, end, kept) is var group && total + group <= ContentHeight + Tolerance)
                 {
                     if (!StaysWithNext(blocks, end - 1))
@@ -1589,7 +1619,7 @@ internal static class LayoutEngine
                         return Kept(blocks[end - 1], group);
                     }
 
-                    after = SpaceAfterOf(blocks[end - 1]);
+                    after = SpaceAfterAt(blocks, end - 1);
                     total += group + after;
                     i = end - 1;
                     continue;
@@ -1683,7 +1713,7 @@ internal static class LayoutEngine
             }
 
             _measuredLine = blocks[index].Line;
-            return room with { Height = SpaceBeforeOf(blocks[index + 1]) + room.Height };
+            return room with { Height = SpaceBeforeAt(blocks, index + 1) + room.Height };
         }
 
         // A caption stays with the next block when its image does.
@@ -1693,7 +1723,9 @@ internal static class LayoutEngine
         /// <summary>Room blocks need below the cursor: a height, and the lines in it, whose notes need room too.</summary>
         private readonly record struct Room(double Height, IReadOnlyList<TextLine> Lines);
 
-        private static double PaddingOf(LayoutBlock block) => block.Containers.Sum(container => container.Box?.Padding ?? 0);
+        // The padding of the boxed quotes around a block; not of those in its column, which count in the column's height.
+        private static double PaddingOf(LayoutBlock block) =>
+            block.Containers.TakeWhile(container => container.Kind != DocumentContainerKind.Column).Sum(container => container.Box?.Padding ?? 0);
 
         // Whether room fits on an empty page with its notes: only then moving to the next page helps.
         private bool FitsOnAPage(double height, double notes) =>
@@ -1701,7 +1733,7 @@ internal static class LayoutEngine
 
         // The end (exclusive) of the blocks kept together that start at index: those of the outermost quote or list
         // item with keepTogether that starts there, or the block itself; index when there are none.
-        private static int GroupEnd(IReadOnlyList<LayoutBlock> blocks, int index)
+        private int GroupEnd(IReadOnlyList<LayoutBlock> blocks, int index)
         {
             // A :::group and a quote or item may start together: the one that reaches furthest.
             var whole = index;
@@ -1713,6 +1745,12 @@ internal static class LayoutEngine
                 {
                     whole++;
                 }
+            }
+
+            // Columns stay together, next to each other.
+            if (_rows.TryGetValue(index, out var row))
+            {
+                whole = Math.Max(whole, row.End);
             }
 
             var path = blocks[index].Containers;
@@ -1735,10 +1773,28 @@ internal static class LayoutEngine
         private double GroupHeight(IReadOnlyList<LayoutBlock> blocks, int index, int end, List<TextLine> kept)
         {
             var total = 0d;
+            var after = 0d;
             for (var i = index; i < end; i++)
             {
+                if (blocks[i] is TextBlock { Position: not null } or ImageBlock { Position: not null })
+                {
+                    continue;
+                }
+
                 _measuredLine = blocks[i].Line;
-                total += (i > index ? SpaceBeforeOf(blocks[i]) + SpaceAfterOf(blocks[i - 1]) : 0) + HeightOf(blocks[i], FrameOf(blocks[i]).Width, kept);
+                total += after + (i > index ? SpaceBeforeAt(blocks, i) : 0);
+                if (_rows.TryGetValue(i, out var row) && row.End <= end)
+                {
+                    total += Measure(row, blocks).Height;
+                    kept.AddRange(row.Lines);
+                    i = row.End - 1;
+                }
+                else
+                {
+                    total += HeightOf(blocks[i], FrameOf(blocks[i]).Width, kept);
+                }
+
+                after = SpaceAfterAt(blocks, i);
             }
 
             return total;
@@ -1758,7 +1814,7 @@ internal static class LayoutEngine
             if (StaysWithNext(blocks, end - 1) && end < blocks.Count && RoomToStart(blocks, end) is { } next)
             {
                 // With the start of the block after the group, when a page has room for both.
-                var together = height + SpaceAfterOf(blocks[end - 1]) + SpaceBeforeOf(blocks[end]) + next.Height;
+                var together = height + SpaceAfterAt(blocks, end - 1) + SpaceBeforeAt(blocks, end) + next.Height;
                 if (FitsOnAPage(together, NotesHeight(lines.Concat(next.Lines))))
                 {
                     height = together;
@@ -1767,11 +1823,221 @@ internal static class LayoutEngine
             }
 
             _measuredLine = blocks[index].Line;
-            if (FitsOnAPage(height, NotesHeight(lines)) && !Fits(SpaceBeforeOf(blocks[index]) + height, NotesHeight(lines)))
+            if (FitsOnAPage(height, NotesHeight(lines)) && !Fits(SpaceBeforeAt(blocks, index) + height, NotesHeight(lines)))
             {
                 NewPage(PageBreakCause.Content);
                 EnsureRoom(height, NotesHeight(lines));
             }
+        }
+
+        /// <summary>A row of columns: the blocks from <see cref="Start"/> to <see cref="End"/> (exclusive), column by column.</summary>
+        private sealed class ColumnsRow(int start, int end, string alignment, IReadOnlyList<(int Start, int End)> parts, double spaceBefore, double spaceAfter)
+        {
+            public int Start { get; } = start;
+
+            public int End { get; } = end;
+
+            public string Alignment { get; } = alignment;
+
+            /// <summary>The columns that have blocks.</summary>
+            public IReadOnlyList<(int Start, int End)> Parts { get; } = parts;
+
+            /// <summary>The largest space before a column's first block; the columns start below it.</summary>
+            public double SpaceBefore { get; } = spaceBefore;
+
+            /// <summary>The largest space after a column's last block, below the highest column.</summary>
+            public double SpaceAfter { get; } = spaceAfter;
+
+            /// <summary>The height of each column, once measured.</summary>
+            public double[] Heights { get; } = new double[parts.Count];
+
+            public double? MeasuredHeight { get; set; }
+
+            public double Height => MeasuredHeight ?? 0;
+
+            public List<TextLine> Lines { get; } = [];
+
+            /// <summary>Where the row starts on its page.</summary>
+            public double Top { get; set; }
+        }
+
+        private static LayoutContainer? ColumnOf(LayoutBlock block) =>
+            block.Containers.FirstOrDefault(container => container.Kind == DocumentContainerKind.Column);
+
+        // The padding of the boxed quotes inside a block's column: at its top and bottom, part of the column's height.
+        private static double PaddingInColumn(LayoutBlock block) =>
+            block.Containers.SkipWhile(container => container.Kind != DocumentContainerKind.Column).Sum(container => container.Box?.Padding ?? 0);
+
+        /// <summary>Finds the rows of columns and gives every column its place in the text width, before any block is added.</summary>
+        public void SetColumns(IReadOnlyList<LayoutBlock> blocks)
+        {
+            for (var start = 0; start < blocks.Count;)
+            {
+                if (ColumnOf(blocks[start])?.Column?.Columns is not { } row)
+                {
+                    start++;
+                    continue;
+                }
+
+                var parts = new List<(int Start, int End)>();
+                var end = start;
+                while (end < blocks.Count && ColumnOf(blocks[end]) is { } column && ReferenceEquals(column.Column!.Columns, row))
+                {
+                    var first = end;
+                    while (end < blocks.Count && ReferenceEquals(ColumnOf(blocks[end]), column))
+                    {
+                        end++;
+                    }
+
+                    parts.Add((first, end));
+                    PlaceColumn(column, row, start);
+                }
+
+                var columns = new ColumnsRow(
+                    start,
+                    end,
+                    row.Alignment,
+                    parts,
+                    parts.Max(part => SpaceBeforeOf(blocks[part.Start]) - PaddingInColumn(blocks[part.Start])),
+                    parts.Max(part => SpaceAfterOf(blocks[part.End - 1]) - PaddingInColumn(blocks[part.End - 1])));
+                _rows[start] = columns;
+                _rowEnds[end - 1] = columns;
+                start = end;
+            }
+        }
+
+        private void PlaceColumn(LayoutContainer column, DocumentColumnsSpec row, int index)
+        {
+            var set = row.Columns.Sum(other => other.WidthCm ?? 0) * Cm;
+            var gaps = (row.Columns.Count - 1) * row.GapCm * Cm;
+            var shares = row.Columns.Count(other => other.WidthCm is null);
+            if (set + gaps + (shares * MinimumContentWidth) > _width + Tolerance)
+            {
+                throw new InvalidOperationException(
+                    string.Create(CultureInfo.InvariantCulture, $"blocks[{index}] is in {row.Columns.Count} columns that don't fit next to each other: ") +
+                    string.Create(CultureInfo.InvariantCulture, $"their widths and gaps take {(set + gaps) / Cm:0.##} cm of the {_width / Cm:0.##} cm body width") +
+                    (shares > 0 ? string.Create(CultureInfo.InvariantCulture, $", and a column needs at least {MinimumContentWidth / Cm:0.##} cm.") : "."));
+            }
+
+            var share = shares == 0 ? 0 : (_width - set - gaps) / shares;
+            var left = 0d;
+            foreach (var other in row.Columns)
+            {
+                var width = other.WidthCm * Cm ?? share;
+                if (ReferenceEquals(other, column.Column))
+                {
+                    column.Indent = left;
+                    column.RightIndent = Math.Max(0, _width - left - width);
+                    return;
+                }
+
+                left += width + (row.GapCm * Cm);
+            }
+        }
+
+        private double SpaceBeforeAt(IReadOnlyList<LayoutBlock> blocks, int index) =>
+            _rows.TryGetValue(index, out var row) ? row.SpaceBefore : SpaceBeforeOf(blocks[index]);
+
+        private double SpaceAfterAt(IReadOnlyList<LayoutBlock> blocks, int index) =>
+            _rowEnds.TryGetValue(index, out var row) ? row.SpaceAfter : SpaceAfterOf(blocks[index]);
+
+        private ColumnsRow Measure(ColumnsRow row, IReadOnlyList<LayoutBlock> blocks)
+        {
+            if (row.MeasuredHeight is not null)
+            {
+                return row;
+            }
+
+            for (var column = 0; column < row.Parts.Count; column++)
+            {
+                var (start, end) = row.Parts[column];
+                var height = PaddingInColumn(blocks[start]) + PaddingInColumn(blocks[end - 1]);
+                for (var i = start; i < end; i++)
+                {
+                    if (blocks[i] is TextBlock { Position: not null } or ImageBlock { Position: not null })
+                    {
+                        continue;
+                    }
+
+                    _measuredLine = blocks[i].Line;
+                    height += (i > start ? SpaceBeforeOf(blocks[i]) : 0) + HeightOf(blocks[i], FrameOf(blocks[i]).Width, row.Lines) + (i < end - 1 ? SpaceAfterOf(blocks[i]) : 0);
+                }
+
+                row.Heights[column] = height;
+            }
+
+            row.MeasuredHeight = row.Heights.Max();
+            return row;
+        }
+
+        // Starts a row of columns on a page that has room for all of it. One taller than a page isn't a row: its columns
+        // follow each other, each in its own width.
+        private void StartColumns(ColumnsRow row, IReadOnlyList<LayoutBlock> blocks, int index)
+        {
+            var padding = _boxPadding;
+            _boxPadding = PaddingOf(blocks[index]);
+            Measure(row, blocks);
+            var notes = NotesHeight(row.Lines);
+            KeepGroupTogether(blocks, index);
+            _measuredLine = blocks[index].Line;
+            if (!FitsOnAPage(row.Height, notes))
+            {
+                _boxPadding = padding;
+                AddSpaceBefore(blocks[index]);
+                Overflow(
+                    new LayoutBox(_left, _cursor, _width, Math.Max(0, Bottom - _cursor)),
+                    null,
+                    "The columns don't fit on a page next to each other, so they follow each other.");
+                return;
+            }
+
+            if (!AtPageTop && Fits(row.SpaceBefore + row.Height, notes))
+            {
+                _cursor += row.SpaceBefore;
+            }
+            else if (!PageIsEmpty)
+            {
+                NewPage(PageBreakCause.Content);
+                EnsureRoom(row.Height, notes);
+            }
+
+            if (AtPageTop)
+            {
+                _contentTop = _top + _boxPadding;
+                _cursor = _contentTop;
+            }
+
+            _boxPadding = padding;
+            row.Top = _cursor;
+            _columns = row;
+            StartInColumn(row, blocks, index);
+        }
+
+        // Before a block of the row: a column's first goes to the top of the column, another below the one before it.
+        private void StartInColumn(ColumnsRow row, IReadOnlyList<LayoutBlock> blocks, int index)
+        {
+            for (var column = 0; column < row.Parts.Count; column++)
+            {
+                if (row.Parts[column].Start == index)
+                {
+                    var room = row.Height - row.Heights[column];
+                    _cursor = row.Top + PaddingInColumn(blocks[index]) + (row.Alignment switch
+                    {
+                        "middle" => room / 2,
+                        "bottom" => room,
+                        _ => 0,
+                    });
+                    return;
+                }
+            }
+
+            _cursor += SpaceBeforeOf(blocks[index]);
+        }
+
+        private void EndColumns(ColumnsRow row)
+        {
+            _columns = null;
+            _cursor = Math.Min(Bottom, row.Top + row.Height + row.SpaceAfter);
         }
 
         // The height of a flow block without the space around it. Adds its lines to kept.
@@ -1809,8 +2075,10 @@ internal static class LayoutEngine
                     return (2 * CodePadding) + (CodeLines(code, width).Count * _resources.GetFont(CodeFace(code)).LineHeight(code.FontSize));
                 case EmptyItemBlock empty:
                     return _resources.GetFont(FontStyle.Regular).LineHeight(empty.FontSize);
-                case DividerBlock:
-                    return DividerSpaceBefore + DividerThickness;
+                case DividerBlock { Ornament: { } ornament }:
+                    return HeightOf(ornament, width, kept);
+                case DividerBlock divider:
+                    return divider.Thickness;
                 case SpacerBlock spacer:
                     return spacer.Height;
                 default:
@@ -1825,7 +2093,7 @@ internal static class LayoutEngine
             EmptyItemBlock empty => empty.SpaceAfter,
             TableBlock => TableSpaceAfter,
             ImageBlock => ImageSpaceAfter,
-            DividerBlock => DividerSpaceAfter,
+            DividerBlock divider => divider.SpaceAfter,
             _ => 0
         };
 
@@ -2321,20 +2589,46 @@ internal static class LayoutEngine
         // A divider; <paramref name="next"/> is the room it needs with the start of the block after it.
         private void AddDivider(DividerBlock block, Room? next)
         {
-            var together = next is { } room && FitsOnAPage(room.Height, NotesHeight(room.Lines)) && !Fits(room.Height, NotesHeight(room.Lines));
-            _cursor += DividerSpaceBefore;
+            // One that is left out at the top of a page may end this one, without the block after it.
+            var together = !block.LeaveOutAtPageTop && next is { } room &&
+                FitsOnAPage(room.Height, NotesHeight(room.Lines)) && !Fits(room.Height, NotesHeight(room.Lines));
             if (together && !PageIsEmpty)
             {
                 NewPage(PageBreakCause.KeepWithNext);
             }
 
-            EnsureRoom(DividerThickness);
+            var height = HeightOf(block, _frameWidth, []);
+            EnsureRoom(height);
+            if (block.LeaveOutAtPageTop && AtPageTop && _startedByLayout && _columns is null)
+            {
+                return;
+            }
 
-            Extend(_frameLeft, _cursor, _frameWidth, DividerThickness);
-            var y = _cursor + (DividerThickness / 2);
-            Emit(new LineItem(_frameLeft, y, _frameLeft + _frameWidth, y, DividerThickness, _accent));
-            Placed(block, _cursor, _cursor + DividerThickness, MarkerBaseline(_cursor));
-            _cursor += DividerThickness + DividerSpaceAfter;
+            var top = _cursor;
+            var color = block.Color ?? _accent;
+            var width = block.Ornament is null ? Math.Min(block.Width ?? _frameWidth, _frameWidth) : _frameWidth;
+            var left = block.Alignment switch
+            {
+                TextAlignment.Center => _frameLeft + ((_frameWidth - width) / 2),
+                TextAlignment.Right => _frameLeft + _frameWidth - width,
+                _ => _frameLeft,
+            };
+            Extend(left, top, width, height);
+            if (block.Ornament is { } ornament)
+            {
+                var (lines, metrics) = MeasureText(ornament, _frameWidth);
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    PlaceLine(lines[i], metrics, ornament.Style.Face, ornament.Style.FontSize, _frameLeft, top + (i * metrics.LineHeight), color, color);
+                }
+            }
+            else
+            {
+                Emit(new LineItem(left, top + (height / 2), left + width, top + (height / 2), height, color));
+            }
+
+            Placed(block, top, top + height, MarkerBaseline(top));
+            _cursor = top + height + block.SpaceAfter;
         }
 
         private void AddTable(TableBlock table, Room? next)

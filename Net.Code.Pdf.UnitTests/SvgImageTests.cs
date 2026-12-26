@@ -292,7 +292,10 @@ public sealed partial class SvgImageTests
     // --- Unsupported content fails validation ---
 
     [Test]
-    [Arguments("<text>Hi <tspan>there</tspan></text>", "each line as its own <text>")]
+    [Arguments("<text>Hi <textPath href=\"#p\">there</textPath></text>", "text along a path")]
+    [Arguments("<text>Hi <tspan x=\"1 2\">there</tspan></text>", "several values")]
+    [Arguments("<g><tspan>there</tspan></g>", "inside a <text>")]
+    [Arguments("<text>H<tspan baseline-shift=\"sub\">2</tspan>O</text>", "baseline-shift")]
     [Arguments("<text letter-spacing=\"2\">Hi</text>", "letter-spacing")]
     [Arguments("<text x=\"1 2 3\">Hi</text>", "several values")]
     [Arguments("<style>rect{fill:red}</style>", "style sheet")]
@@ -401,14 +404,14 @@ public sealed partial class SvgImageTests
     [Test]
     public async Task Validate_UnsupportedSvg_FailsNamingTheBlockAndTheSvgLine()
     {
-        var assets = new InMemoryAssetProvider(new Dictionary<string, byte[]> { ["logo.svg"] = Svg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\">\n<text>Hi<tspan>!</tspan></text></svg>") });
+        var assets = new InMemoryAssetProvider(new Dictionary<string, byte[]> { ["logo.svg"] = Svg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\">\n<text>Hi<textPath>!</textPath></text></svg>") });
         var template = DocumentTemplate.Parse(":::image path=\"logo.svg\" width=2\n:::\n", new TemplateOptions { Assets = assets });
 
         var result = template.Validate([new { }]);
 
         await Assert.That(result.IsValid).IsFalse();
         var error = await Assert.That(result.Errors).HasSingleItem();
-        await Assert.That(error).Contains("<tspan>", StringComparison.Ordinal);
+        await Assert.That(error).Contains("<textPath>", StringComparison.Ordinal);
         await Assert.That(error).Contains("line 2 of the SVG", StringComparison.Ordinal);
     }
 

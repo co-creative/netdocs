@@ -1,5 +1,18 @@
 # Release Notes
 
+## Unreleased
+
+- `:::columns` puts blocks next to each other: an image beside text, or a row of cards from an array. Each `:::column` takes a
+  width or a share of the rest; `alignment` places the shorter ones at the top, in the middle or at the bottom.
+- `styles.divider` gives `---` a colour, thickness, width, alignment and space of its own, or prints a text such as `* * *`
+  instead of a line. `atPageTop: false` leaves it out where a page ends just before it.
+- Comments: `<!-- ... -->` isn't printed, between blocks and inside text.
+- `<tspan>` in SVG text: other fonts, sizes and colours inside a text, and several lines in one `<text>`. `baseline-shift` was
+  ignored and now fails.
+- A `#` heading that ends in `{key=value}` gives a `HEADING_ATTRIBUTES` warning: it prints as text.
+- **Changed:** the space before a divider (0.1 cm) is left out at the top of a page, as for every other block.
+- Fixed: a positioned paragraph or image inside a `:::group` counted in the group's height.
+
 ## 0.1.0-preview.15
 
 Released 2026-12-26.

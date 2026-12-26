@@ -119,7 +119,7 @@ internal static class BookBlocks
 
         if (!atPageBottom)
         {
-            yield return new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Line = line };
+            yield return new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Line = line, Look = DocumentStyleSpec.Empty };
         }
 
         var list = new DocumentListSpec

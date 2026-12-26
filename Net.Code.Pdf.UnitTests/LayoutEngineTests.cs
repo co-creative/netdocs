@@ -595,7 +595,7 @@ public sealed class LayoutEngineTests
         await Assert.That(Math.Round(line.X1, 6)).IsEqualTo(Math.Round(Left, 6));
         await Assert.That(Math.Round(line.X2, 6)).IsEqualTo(Math.Round(Right, 6));
         var after = await Assert.That(BodyRuns(document)).HasSingleItem();
-        await Assert.That(Math.Round(after.Baseline, 6)).IsEqualTo(Math.Round(TopMargin + (0.1 * Cm) + 1 + (0.2 * Cm) + (1 * Cm) + 8, 6));
+        await Assert.That(Math.Round(after.Baseline, 6)).IsEqualTo(Math.Round(TopMargin + 1 + (0.2 * Cm) + (1 * Cm) + 8, 6));
     }
 
     [Test]

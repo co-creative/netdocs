@@ -203,6 +203,40 @@ public sealed partial class SvgTextTests
     }
 
     [Test]
+    public async Task Tspans_ContinueTheTextOrStartANewLine()
+    {
+        var letters = Letters(Render(Svg(
+            "<text x=\"20\" y=\"40\" font-size=\"20\">one\n  <tspan font-weight=\"bold\" fill=\"red\">two</tspan>\n  <tspan x=\"20\" dy=\"1.5em\">three</tspan>\n</text>" +
+            "<text x=\"20\" y=\"70\" font-size=\"20\">four</text>")));
+
+        await Assert.That(string.Concat(letters.Select(letter => letter.Value))).Contains("one two", StringComparison.Ordinal);
+        await Assert.That(Word(letters, "two")[0].StartBaseLine.Y).IsEqualTo(Word(letters, "one")[0].StartBaseLine.Y).Within(0.01);
+        await Assert.That(Word(letters, "two")[0].FontName).Contains("Bold", StringComparison.Ordinal);
+        await Assert.That(Word(letters, "three")[0].StartBaseLine.X).IsEqualTo(Word(letters, "one")[0].StartBaseLine.X).Within(0.01);
+        await Assert.That(Word(letters, "three")[0].StartBaseLine.Y).IsEqualTo(Word(letters, "four")[0].StartBaseLine.Y).Within(0.01);
+    }
+
+    [Test]
+    public async Task TextAnchor_CentresEachLineOfTspans()
+    {
+        var letters = Letters(Render(Svg(
+            "<text text-anchor=\"middle\"><tspan x=\"200\" y=\"40\">wide line</tspan> <tspan x=\"200\" y=\"70\">ab</tspan></text>")));
+
+        double Middle(string word) => (Word(letters, word)[0].StartBaseLine.X + Word(letters, word)[^1].EndBaseLine.X) / 2;
+        await Assert.That(Middle("wide line")).IsEqualTo(Middle("ab")).Within(0.1);
+    }
+
+    [Test]
+    public async Task SvgPage_KeepsATspansColour()
+    {
+        var pages = await Template(Svg("<text x=\"10\" y=\"30\">A <tspan fill=\"#ff0000\">red</tspan></text>"))
+            .RenderSvgPagesAsync(new { }, cancellationToken: TestContext.Current!.Execution.CancellationToken);
+
+        var inner = Encoding.UTF8.GetString(Convert.FromBase64String(ImageData().Match(pages[0]).Groups[1].Value));
+        await Assert.That(inner).Matches("fill=\"#ff0000\"[^>]*>red</tspan>");
+    }
+
+    [Test]
     public async Task Rendering_IsDeterministic()
     {
         var svg = Svg("<text x=\"200\" y=\"30\" text-anchor=\"middle\" font-weight=\"bold\">Same</text>");

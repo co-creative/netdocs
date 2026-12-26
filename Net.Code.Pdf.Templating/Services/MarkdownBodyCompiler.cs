@@ -162,6 +162,11 @@ internal static partial class MarkdownBodyCompiler
         foreach (var block in parent.Children)
         {
             var entry = AddOutline(block, context);
+            if (IsComment(block))
+            {
+                continue;
+            }
+
             var node = CompileBlock(block, entry, context, depth);
             var extra = ExtraLinesBefore(block, entry, context);
             nodes.Add(extra == 0 ? node : node with { ExtraLinesBefore = extra });
@@ -227,6 +232,7 @@ internal static partial class MarkdownBodyCompiler
     private static MarkdownTemplateNode CompileBlock(MdNode block, BodyDiagnostics.Entry entry, Context context, int depth)
     {
         var line = block.StartLine;
+        CheckColumns(block, context);
         Warn(block, entry, context);
         switch (block.Kind)
         {
@@ -283,10 +289,26 @@ internal static partial class MarkdownBodyCompiler
                         return new MarkdownGroupNode(context.Line(line), group, CompileBlocks(block, context, depth + 1));
                     }
 
+                    if (block.DirectiveName == "columns")
+                    {
+                        var (gap, alignment) = MarkdownTemplateParser.ParseColumns(attributes, context.Line(line), context.TemplateName);
+                        return new MarkdownColumnsNode(context.Line(line), gap, alignment, CompileBlocks(block, context, depth + 1));
+                    }
+
+                    if (block.DirectiveName == "column")
+                    {
+                        var width = MarkdownTemplateParser.ParseColumnWidth(attributes, context.Line(line), context.TemplateName);
+                        return new MarkdownColumnNode(context.Line(line), width, CompileBlocks(block, context, depth + 1));
+                    }
+
                     var condition = MarkdownTemplateParser.ParseIfCondition(attributes, context.Line(line), context.TemplateName);
                     return new MarkdownIfNode(context.Line(line), condition, CompileBlocks(block, context, depth + 1));
                 }
 
+            case MdKind.HtmlBlock when block.Literal?.TrimStart().StartsWith("<!--", StringComparison.Ordinal) == true:
+                throw context.Error(line, block.Literal.Contains("-->", StringComparison.Ordinal)
+                    ? "Text after a comment on the same line isn't read as Markdown: put it on a line of its own, after '-->'."
+                    : "The comment '<!--' has no '-->'.");
             case MdKind.HtmlBlock:
                 throw context.Error(line, $"HTML isn't supported in templates: '{FirstLine(context.Placeholders.Restore(block.Literal))}'.");
             case MdKind.List:
@@ -333,6 +355,54 @@ internal static partial class MarkdownBodyCompiler
         }
     }
 
+    private static readonly string[] NotInAColumn = ["pagebreak", "page", "toc", "footnotes", "columns"];
+
+    // A :::columns holds :::column blocks only (in an :::if or :::each too), which hold what fits in part of a page.
+    private static void CheckColumns(MdNode block, Context context)
+    {
+        var parent = block.Parent;
+        while (parent is { Kind: MdKind.DirectiveBlock, DirectiveName: "if" or "each" })
+        {
+            parent = parent.Parent;
+        }
+
+        var inColumns = parent is { Kind: MdKind.DirectiveBlock, DirectiveName: "columns" };
+        var isColumn = block is { Kind: MdKind.DirectiveBlock, DirectiveName: "column" };
+        if (isColumn && !inColumns)
+        {
+            throw context.Error(block.StartLine, "Directive 'column' goes inside a ':::columns'.");
+        }
+
+        if (inColumns && !isColumn && block is not { Kind: MdKind.DirectiveBlock, DirectiveName: "if" or "each" })
+        {
+            throw context.Error(block.StartLine, "Directive 'columns' takes ':::column' blocks only: put this in one of them.");
+        }
+
+        if (block.DirectiveName is not { } name || !NotInAColumn.Contains(name))
+        {
+            return;
+        }
+
+        for (; parent is not null; parent = parent.Parent)
+        {
+            if (parent is { Kind: MdKind.DirectiveBlock, DirectiveName: "column" })
+            {
+                throw context.Error(block.StartLine, $"Directive '{DirectiveDisplayName(name)}' can't be inside a ':::column'.");
+            }
+        }
+    }
+
+    // <!-- a comment -->: not printed.
+    private static bool IsComment(MdNode? node) =>
+        node?.Literal is { } html && ((node.Kind == MdKind.HtmlInline && html.StartsWith("<!--", StringComparison.Ordinal)) ||
+            (node.Kind == MdKind.HtmlBlock && html.TrimStart().StartsWith("<!--", StringComparison.Ordinal) && Comments().Replace(html, string.Empty).Trim().Length == 0));
+
+    [System.Text.RegularExpressions.GeneratedRegex("<!--.*?-->", System.Text.RegularExpressions.RegexOptions.Singleline)]
+    private static partial System.Text.RegularExpressions.Regex Comments();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\{[^{}#=]+=[^{}]*\}$")]
+    private static partial System.Text.RegularExpressions.Regex HeadingAttributes();
+
     /// <summary>
     /// Records an image without alternative text: decorative, so a tagged PDF writes it as an artifact. Its range runs
     /// from <paramref name="start"/> (<c>![</c> or <c>:::</c>) to the end of the line.
@@ -374,6 +444,15 @@ internal static partial class MarkdownBodyCompiler
                         WarningFixes.SetextHeading(context.Source, block.StartLine, block.SetextLine, block.Level));
                     break;
                 }
+
+            case MdKind.Heading when HeadingAttributes().Match(PlainText(block, context)) is { Success: true } attributes:
+                context.Diagnostics.Warn(
+                    entry,
+                    TemplateWarningCodes.HeadingAttributes,
+                    context.Line(block.StartLine),
+                    $"'{attributes.Value}' prints as text: a '#' heading takes only an id ('{{#id}}'). For a look or a page " +
+                    $"of its own write ':::heading level={block.Level}' with the attributes, or a style (styles.h{block.Level}).");
+                break;
 
             case MdKind.List when block.ListData is { Ordered: true, Start: not 1 } data && block.FirstChild == block.LastChild:
                 {
@@ -441,6 +520,8 @@ internal static partial class MarkdownBodyCompiler
                 return ("thematic break", string.Empty);
             case MdKind.Table:
                 return ("table", TableDetail(block));
+            case MdKind.HtmlBlock when IsComment(block):
+                return ("comment", string.Empty);
             case MdKind.HtmlBlock:
                 return ("html", string.Empty);
             case MdKind.Directive or MdKind.DirectiveBlock:
@@ -487,6 +568,8 @@ internal static partial class MarkdownBodyCompiler
             {
                 case MdKind.Text or MdKind.Code:
                     text.Append(node.Literal);
+                    break;
+                case MdKind.HtmlInline when IsComment(node):
                     break;
                 case MdKind.HtmlInline when !IsBreakTag(node.Literal):
                     text.Append(node.Literal);
@@ -596,6 +679,11 @@ internal static partial class MarkdownBodyCompiler
             CompileInline(child, TemplateSpanStyle.None, null, spans, context);
         }
 
+        if (IsComment(block.LastChild) && spans is [.., { Kind: TemplateSpanKind.Text } last])
+        {
+            spans[^1] = last with { Text = last.Text.TrimEnd(' ') };
+        }
+
         return spans;
     }
 
@@ -603,6 +691,12 @@ internal static partial class MarkdownBodyCompiler
     {
         switch (node.Kind)
         {
+            case MdKind.HtmlInline when IsComment(node):
+                break;
+            case MdKind.Text when IsComment(node.Previous) && node.Literal is [' ', ..] && spans is [] or [.., { Text: [.., ' '] }]:
+                // The spaces around a comment are one.
+                AddText(node.Literal!.TrimStart(' '), style, link, node.StartLine, spans, context);
+                break;
             case MdKind.Text:
             case MdKind.Code:
                 AddText(node.Literal ?? string.Empty, node.Kind == MdKind.Code ? style | TemplateSpanStyle.Code : style, link, node.StartLine, spans, context);

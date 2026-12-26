@@ -14,7 +14,7 @@ internal static partial class MarkdownTemplateParser
     internal const int MaxHeadingLevel = 6;
 
     /// <summary>The directive names, as the docs write them (names are matched ignoring case).</summary>
-    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "heading", "if", "each", "toc", "footnotes"];
+    internal static readonly string[] DirectiveNames = ["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "if", "each", "toc", "footnotes"];
 
     // Front matter keys and sections per level (dotted parent path, lowercase; "" is the top), as the docs write them.
     internal static readonly IReadOnlyDictionary<string, string[]> FrontMatterKeys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -38,6 +38,7 @@ internal static partial class MarkdownTemplateParser
         ["styles.caption"] = DocumentStyles.PropertiesOf("caption")!,
         ["styles.footnote"] = DocumentStyles.PropertiesOf("footnote")!,
         ["styles.code"] = DocumentStyles.PropertiesOf("code")!,
+        ["styles.divider"] = DocumentStyles.PropertiesOf("divider")!,
         ["styles.table.header"] = DocumentStyles.PropertiesOf("table.header")!,
         ["styles.table.body"] = DocumentStyles.PropertiesOf("table.body")!,
     };
@@ -68,10 +69,18 @@ internal static partial class MarkdownTemplateParser
         ["footnotes"] = [],
         ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths", "keepTogether", "keepWithNext"],
         ["group"] = ["keepTogether", "keepWithNext"],
+        ["columns"] = ["gap", "alignment"],
+        ["column"] = ["width"],
         ["heading"] = ["level", .. DocumentStyles.PropertiesOf("heading")!],
         ["if"] = ["condition"],
         ["each"] = ["from"],
     };
+
+    /// <summary>The directives whose body is blocks.</summary>
+    internal static bool HoldsBlocks(string directiveName) => directiveName is "if" or "each" or "group" or "columns" or "column";
+
+    /// <summary>The values of the <c>:::columns</c> attribute <c>alignment</c>.</summary>
+    internal static readonly string[] ColumnAlignments = ["top", "middle", "bottom"];
 
     /// <summary>The values of the <c>:::pageBreak</c> attribute <c>side</c>.</summary>
     internal static readonly string[] PageSides = ["right", "left"];
@@ -651,6 +660,34 @@ internal static partial class MarkdownTemplateParser
             ? ParseBoolean(value, lineNumber, templateName, $"Directive 'group' attribute '{name}'")
             : null;
         return new DocumentGroupSpec(Boolean("keepTogether") ?? true, Boolean("keepWithNext"));
+    }
+
+    /// <summary>The space between the columns of a <c>:::columns</c> without <c>gap</c> (cm).</summary>
+    internal const double DefaultColumnGapCm = 0.5;
+
+    /// <summary>The attributes of a <c>:::columns</c>: the gap in cm and the vertical alignment.</summary>
+    internal static (double GapCm, string Alignment) ParseColumns(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
+    {
+        EnsureOnlyAllowedDirectiveAttributes("columns", attributes, DirectiveAttributes["columns"], lineNumber, templateName);
+        var gap = attributes.TryGetValue("gap", out var length)
+            ? ParseLength(length, lineNumber, templateName, "Directive 'columns' attribute 'gap'")
+            : DefaultColumnGapCm;
+        if (!attributes.TryGetValue("alignment", out var value))
+        {
+            return (gap, ColumnAlignments[0]);
+        }
+
+        return (gap, ColumnAlignments.FirstOrDefault(known => known.Equals(value, StringComparison.OrdinalIgnoreCase))
+            ?? throw CreateParseException(templateName, lineNumber, $"Directive 'columns' attribute 'alignment' takes {string.Join(", ", ColumnAlignments)}, not '{value}'."));
+    }
+
+    /// <summary>The width of a <c>:::column</c> in cm; null for a share of the rest.</summary>
+    internal static double? ParseColumnWidth(IReadOnlyDictionary<string, string> attributes, int lineNumber, string? templateName)
+    {
+        EnsureOnlyAllowedDirectiveAttributes("column", attributes, DirectiveAttributes["column"], lineNumber, templateName);
+        return attributes.TryGetValue("width", out var width)
+            ? ParsePositive(width, lineNumber, templateName, "Directive 'column' attribute 'width'")
+            : null;
     }
 
     /// <summary>The level of a <c>:::heading</c> and what it sets over its style.</summary>
@@ -1279,6 +1316,10 @@ internal static partial class MarkdownTemplateParser
         "footer" => new DocumentStyleSpec { ShowFooter = ParseBoolean(rawValue, lineNumber, templateName, key) },
         "pageNumber" => new DocumentStyleSpec { ShowPageNumber = ParseBoolean(rawValue, lineNumber, templateName, key) },
         "pageBreakBefore" => new DocumentStyleSpec { PageBreakBefore = ParsePageBreakBefore(rawValue, lineNumber, templateName, key) },
+        "thickness" => new DocumentStyleSpec { Thickness = ParsePositive(rawValue, lineNumber, templateName, key) },
+        "width" => new DocumentStyleSpec { WidthCm = ParsePositive(rawValue, lineNumber, templateName, key) },
+        "text" => new DocumentStyleSpec { Text = ParseYamlScalar(rawValue) },
+        "atPageTop" => new DocumentStyleSpec { AtPageTop = ParseBoolean(rawValue, lineNumber, templateName, key) },
         "borderColor" => new DocumentStyleSpec { BorderColor = ParseYamlScalar(rawValue) },
         _ => new DocumentStyleSpec { Background = ParseYamlScalar(rawValue) },
     };
@@ -1404,6 +1445,12 @@ internal static partial class MarkdownTemplateParser
     {
         var value = ParseYamlDouble(rawValue, lineNumber, templateName, keyName);
         return value >= 0 ? value : throw CreateParseException(templateName, lineNumber, $"{keyName} can't be negative.");
+    }
+
+    private static double ParsePositive(string rawValue, int lineNumber, string? templateName, string keyName)
+    {
+        var value = ParseYamlDouble(rawValue, lineNumber, templateName, keyName);
+        return value > 0 && double.IsFinite(value) ? value : throw CreateParseException(templateName, lineNumber, $"{keyName} must be greater than zero.");
     }
 
     /// <summary>The values of <c>styles.quote.border</c>.</summary>

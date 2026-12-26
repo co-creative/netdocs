@@ -106,6 +106,7 @@ internal static class SvgImageWriter
                 .Append("\" y=\"").Append(SvgPainter.Number(run.Y))
                 .Append("\" font-size=\"").Append(SvgPainter.Number(run.FontSize)).Append("\" ");
             faces.AppendFont(svg, run);
+            WriteSpanAttributes(svg, run.Spans);
             if (run.Width > 0)
             {
                 svg.Append(" textLength=\"").Append(SvgPainter.Number(run.Width)).Append("\" lengthAdjust=\"spacingAndGlyphs\"");
@@ -117,6 +118,23 @@ internal static class SvgImageWriter
         }
 
         svg.Append("</text>");
+    }
+
+    // The colours and strokes of the <tspan>s around a run, the innermost last.
+    private static void WriteSpanAttributes(StringBuilder svg, IReadOnlyList<SvgElement> spans)
+    {
+        if (spans.Count == 0)
+        {
+            return;
+        }
+
+        var merged = new SvgElement("tspan", spans[^1].Line);
+        foreach (var (name, value) in spans.SelectMany(span => span.Attributes))
+        {
+            merged.Attributes[name] = value;
+        }
+
+        WriteAttributes(svg, merged, skip: ["id", "x", "y", "transform", "opacity"]);
     }
 
     /// <summary>The faces an image's text uses, each embedded once with the characters it writes.</summary>

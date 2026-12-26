@@ -387,46 +387,71 @@ internal sealed class SvgImage : IPaintedXObject
 
         private void RenderText(SvgElement element, SvgStyle style, SvgMatrix matrix, double opacity, PdfContentBuilder content)
         {
-            SvgText.Check(element, style);
-            var text = SvgText.Collapse(element.Text);
-            var size = style.FontSize;
-            var x = SvgText.Coordinate(element, "x", size, viewport.ViewWidth) + SvgText.Coordinate(element, "dx", size, viewport.ViewWidth);
-            var y = SvgText.Coordinate(element, "y", size, viewport.ViewHeight) + SvgText.Coordinate(element, "dy", size, viewport.ViewHeight);
-            if (text.Length == 0 || size <= 0)
+            var pieces = SvgText.Pieces(element, style, viewport.ViewWidth, viewport.ViewHeight, viewport.Diagonal)
+                .Where(piece => piece.Style.FontSize > 0)
+                .ToArray();
+            if (pieces.Length == 0)
             {
                 return;
             }
 
-            _budget.AddPathCommand(element.Line);
+            foreach (var piece in pieces)
+            {
+                _budget.AddPathCommand(piece.Line);
+            }
+
             if (fonts is not null && !_textRuns.ContainsKey((element, style)))
             {
-                _textRuns[(element, style)] = SvgText.Layout(element, text, style, x, y, fonts);
+                _textRuns[(element, style)] = SvgText.Layout(pieces, fonts);
             }
 
-            if (fontWriter is null || !style.Visible || !TextRuns.TryGetValue((element, style), out var runs))
+            if (fontWriter is null || !TextRuns.TryGetValue((element, style), out var runs))
             {
                 return;
             }
 
-            var fill = style.Fill.Kind == SvgPaintKind.None ? (Paint?)null
-                : style.Fill.Kind == SvgPaintKind.CurrentColor ? new Paint(style.Color, null, style.Color.Alpha)
-                : new Paint(style.Fill.Color, null, style.Fill.Color.Alpha);
-            var stroke = style.StrokeWidth <= 0 || style.Stroke.Kind == SvgPaintKind.None ? (Paint?)null
-                : style.Stroke.Kind == SvgPaintKind.CurrentColor ? new Paint(style.Color, null, style.Color.Alpha)
-                : new Paint(style.Stroke.Color, null, style.Stroke.Color.Alpha);
-            if (fill is null && stroke is null)
+            // The runs of one style together: a <tspan> may have its own colours.
+            var parts = new List<(List<SvgTextRun> Runs, Paint? Fill, Paint? Stroke)>();
+            foreach (var run in runs.Where(run => run.Style.Visible))
             {
+                if (parts.Count > 0 && parts[^1].Runs[^1].Style == run.Style)
+                {
+                    parts[^1].Runs.Add(run);
+                    continue;
+                }
+
+                var fill = TextPaint(run.Style.Fill, run.Style);
+                var stroke = run.Style.StrokeWidth <= 0 ? null : TextPaint(run.Style.Stroke, run.Style);
+                if (fill is not null || stroke is not null)
+                {
+                    parts.Add(([run], fill, stroke));
+                }
+            }
+
+            if (opacity < 1 && parts.Any(part => part.Fill is not null && part.Stroke is not null))
+            {
+                InGroup(opacity, content, group => parts.ForEach(part => DrawText(part.Runs, part.Runs[0].Style, matrix, part.Fill, part.Stroke, group)));
                 return;
             }
 
-            if (opacity < 1 && fill is not null && stroke is not null)
+            foreach (var (drawn, fill, stroke) in parts)
             {
-                InGroup(opacity, content, group => DrawText(runs, style, matrix, fill, stroke, group));
-                return;
+                DrawText(
+                    drawn,
+                    drawn[0].Style,
+                    matrix,
+                    fill is { } f ? f with { Alpha = f.Alpha * opacity } : null,
+                    stroke is { } s ? s with { Alpha = s.Alpha * opacity } : null,
+                    content);
             }
-
-            DrawText(runs, style, matrix, fill is { } f ? f with { Alpha = f.Alpha * opacity } : null, stroke is { } s ? s with { Alpha = s.Alpha * opacity } : null, content);
         }
+
+        private static Paint? TextPaint(SvgPaint paint, SvgStyle style) => paint.Kind switch
+        {
+            SvgPaintKind.None => null,
+            SvgPaintKind.CurrentColor => new Paint(style.Color, null, style.Color.Alpha),
+            _ => new Paint(paint.Color, null, paint.Color.Alpha),
+        };
 
         // The runs as text in the element's user space; the text matrix flips y back so the glyphs stand upright.
         private void DrawText(IReadOnlyList<SvgTextRun> runs, SvgStyle style, SvgMatrix matrix, Paint? fill, Paint? stroke, PdfContentBuilder content)

@@ -183,7 +183,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownEachNode eachNode:
                     CollectTemplateBlocks(eachNode.Children, blocks);
                     break;
-                case MarkdownGroupNode groupNode:
+                case MarkdownWrapperNode groupNode:
                     CollectTemplateBlocks(groupNode.Children, blocks);
                     break;
                 case MarkdownImageNode imageNode:
@@ -321,7 +321,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         MarkdownDirectiveNode { Table: { } table } => HasCode([table]),
         MarkdownIfNode ifNode => HasCode(ifNode.Children),
         MarkdownEachNode eachNode => HasCode(eachNode.Children),
-        MarkdownGroupNode groupNode => HasCode(groupNode.Children),
+        MarkdownWrapperNode groupNode => HasCode(groupNode.Children),
         MarkdownCodeNode => true,
         MarkdownTableNode table => table.Columns.Any(column => column.Header.Any(IsCode)) ||
             table.Rows.Any(row => row.Cells.Any(cell => cell.Any(IsCode))),
@@ -353,7 +353,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownEachNode eachNode:
                     ValidateStaticNodes(eachNode.Children);
                     break;
-                case MarkdownGroupNode groupNode:
+                case MarkdownWrapperNode groupNode:
                     ValidateStaticNodes(groupNode.Children);
                     break;
                 case MarkdownCodeNode codeNode:
@@ -702,6 +702,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         return;
                     }
 
+                    block.Containers ??= containers;
                     blocks.Add(block);
                     blockLines.Add(directiveNode.LineNumber);
                     if (block.Type == DocumentBlockTypes.Image)
@@ -714,12 +715,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             case MarkdownEachNode eachNode:
                 {
                     // The blocks once per item, each bound in the item first, then the enclosing items, then the record.
-                    var items = ResolveArray(eachNode.From, context, eachNode.LineNumber, "Repeated blocks source");
-                    var fields = DeclaredItemFields(eachNode.From, context);
-                    var path = DataPathOf(eachNode.From, context);
-                    var scopes = items.EnumerateArray()
-                        .Select((item, index) => context.Enter(item, fields, string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]")))
-                        .ToList();
+                    var scopes = ItemScopes(eachNode, context);
                     if (eachNode.Children is [MarkdownListNode list])
                     {
                         // A list alone repeats its items: one list, not a list per item.
@@ -744,6 +740,18 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                     foreach (var block in blocks.Skip(first))
                     {
                         block.Groups = [group, .. block.Groups];
+                    }
+
+                    break;
+                }
+            case MarkdownColumnsNode columnsNode:
+                {
+                    var row = new DocumentColumnsSpec(columnsNode.GapCm, columnsNode.Alignment);
+                    foreach (var (column, scope) in ColumnsOf(columnsNode.Children, context).ToList())
+                    {
+                        var container = new DocumentContainerSpec { Kind = DocumentContainerKind.Column, Columns = row, WidthCm = column.WidthCm };
+                        row.Columns.Add(container);
+                        BindNodes(column.Children, scope, blocks, blockLines, [.. containers ?? [], container]);
                     }
 
                     break;
@@ -804,6 +812,33 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             default:
                 throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'.");
         }
+    }
+
+    // The columns of a :::columns for this record: those of an :::if that holds, and those of an :::each per item.
+    private IEnumerable<(MarkdownColumnNode Column, BindingContext Context)> ColumnsOf(IReadOnlyList<MarkdownTemplateNode> nodes, BindingContext context)
+    {
+        foreach (var node in nodes)
+        {
+            var inner = node switch
+            {
+                MarkdownIfNode ifNode => EvaluateCondition(ifNode.Condition, context, ifNode.LineNumber) ? ColumnsOf(ifNode.Children, context) : [],
+                MarkdownEachNode eachNode => ItemScopes(eachNode, context).SelectMany(scope => ColumnsOf(eachNode.Children, scope)),
+                MarkdownColumnNode column => [(column, context)],
+                _ => throw CreateBindingException(node.LineNumber, $"Unsupported node '{node.GetType().Name}'."),
+            };
+            foreach (var column in inner)
+            {
+                yield return column;
+            }
+        }
+    }
+
+    private List<BindingContext> ItemScopes(MarkdownEachNode node, BindingContext context)
+    {
+        var items = ResolveArray(node.From, context, node.LineNumber, "Repeated blocks source");
+        var fields = DeclaredItemFields(node.From, context);
+        var path = DataPathOf(node.From, context);
+        return [.. items.EnumerateArray().Select((item, index) => context.Enter(item, fields, string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]")))];
     }
 
     // A pipe table: its cells keep their plain text (Header, Rows) next to their styled spans. Its rows are static, or,

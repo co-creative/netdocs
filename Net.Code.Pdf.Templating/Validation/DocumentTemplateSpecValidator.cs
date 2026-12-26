@@ -229,6 +229,8 @@ internal static partial class DocumentTemplateSpecValidator
         Check(spec.Theme?.FirstPageFooterText, "theme.firstPageFooterText", bands);
         Check(spec.Theme?.PageNumberText, "theme.pageNumberText", bands);
 
+        Check(spec.Styles.GetValueOrDefault("divider")?.Text, "styles.divider.text", FontOf(["divider"]));
+
         // {h1} and {h2} print the chapter and section titles in the band font as well.
         string?[] bandTexts = [spec.Theme?.HeaderText, spec.Theme?.FooterText, spec.Theme?.FirstPageHeaderText, spec.Theme?.FirstPageFooterText];
         for (var level = 1; level <= 2; level++)
@@ -284,7 +286,7 @@ internal static partial class DocumentTemplateSpecValidator
             // A heading: its level, then heading. A paragraph: its innermost container's style first, then paragraph.
             string[] elements = Is(block, DocumentBlockTypes.Heading)
                 ? [$"h{block.Level ?? 1}", "heading"]
-                : [.. (block.Containers ?? []).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list").Prepend(block.Footnote ? "footnote" : block.Caption ? "caption" : null).OfType<string>(), "paragraph"];
+                : [.. (block.Containers ?? []).Where(container => container.Kind != DocumentContainerKind.Column).Reverse().Select(container => container.Kind == DocumentContainerKind.Quote ? "quote" : "list").Prepend(block.Footnote ? "footnote" : block.Caption ? "caption" : null).OfType<string>(), "paragraph"];
             var plainSpans = block.Spans?.Where(span => !span.Code).ToList();
             var plain = plainSpans is null ? block.Text : string.Concat(plainSpans.Select(span => span.Text));
             var font = block.Look?.FontName is { } own

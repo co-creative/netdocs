@@ -14,8 +14,13 @@ internal sealed class SvgElement(string name, int line)
 
     public List<SvgElement> Children { get; } = [];
 
-    /// <summary>The characters of a <c>text</c> element, as written (whitespace not yet collapsed); null elsewhere.</summary>
-    public string? Text { get; set; }
+    /// <summary>
+    /// The characters of a <see cref="Characters"/> element, as written (whitespace not yet collapsed); null elsewhere.
+    /// </summary>
+    public string? Text { get; init; }
+
+    /// <summary>The name of the elements that hold the characters of a <c>text</c> or <c>tspan</c>, between its <c>tspan</c>s.</summary>
+    public const string Characters = "#text";
 
     public string? this[string attribute] => Attributes.TryGetValue(attribute, out var value) ? value : null;
 }
@@ -34,7 +39,7 @@ internal sealed class SvgDocument
     private static readonly HashSet<string> Supported =
     [
         "svg", "g", "defs", "use", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
-        "linearGradient", "radialGradient", "stop", "text",
+        "linearGradient", "radialGradient", "stop", "text", "tspan",
     ];
 
     private static readonly HashSet<string> Metadata = ["title", "desc", "metadata"];
@@ -84,7 +89,8 @@ internal sealed class SvgDocument
             XmlResolver = null,
             IgnoreComments = true,
             IgnoreProcessingInstructions = true,
-            IgnoreWhitespace = true,
+            // The space between two <tspan>s is part of the text.
+            IgnoreWhitespace = false,
         };
 
         var ids = new Dictionary<string, SvgElement>(StringComparer.Ordinal);
@@ -204,12 +210,17 @@ internal sealed class SvgDocument
                 var child = ReadElement(reader, info, ids, depth + 1, inDefs || name == "defs", ref count);
                 if (child is not null)
                 {
+                    if (child.Name == "tspan" && name is not ("text" or "tspan"))
+                    {
+                        throw new SvgException("a <tspan> goes inside a <text>", child.Line);
+                    }
+
                     element.Children.Add(child);
                 }
             }
-            else if (name == "text" && reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace)
+            else if (name is "text" or "tspan" && reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace)
             {
-                element.Text += reader.Value;
+                element.Children.Add(new SvgElement(SvgElement.Characters, info.LineNumber) { Text = reader.Value });
                 reader.Read();
             }
             else
@@ -227,7 +238,7 @@ internal sealed class SvgDocument
     {
         var hint = name switch
         {
-            "tspan" or "textPath" => ": write each line as its own <text> element",
+            "textPath" => ": text along a path isn't drawn; use <text> with a transform",
             "style" => ": save the SVG with presentation attributes or inline styles instead of a style sheet",
             "image" => ": SVG images can't contain raster images; place the PNG or JPEG as its own image block",
             "clipPath" or "mask" => ": clipping and masks aren't supported yet",

@@ -64,6 +64,18 @@ internal sealed class DocumentStyleSpec
     /// <summary>Whether a heading starts a page: <c>true</c>, <c>right</c>, <c>left</c> or <c>false</c>.</summary>
     public string? PageBreakBefore { get; init; }
 
+    /// <summary>A divider's thickness (points).</summary>
+    public double? Thickness { get; init; }
+
+    /// <summary>A divider's width (cm); null for the text width.</summary>
+    public double? WidthCm { get; init; }
+
+    /// <summary>The text a divider prints instead of its line, such as <c>* * *</c>.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>False leaves a divider out where a page ends just before it.</summary>
+    public bool? AtPageTop { get; init; }
+
     /// <summary>This style on top of <paramref name="below"/>: what this one sets wins, the rest comes from below.</summary>
     public DocumentStyleSpec Over(DocumentStyleSpec? below) => below is null ? this : new DocumentStyleSpec
     {
@@ -88,6 +100,10 @@ internal sealed class DocumentStyleSpec
         ShowFooter = ShowFooter ?? below.ShowFooter,
         ShowPageNumber = ShowPageNumber ?? below.ShowPageNumber,
         PageBreakBefore = PageBreakBefore ?? below.PageBreakBefore,
+        Thickness = Thickness ?? below.Thickness,
+        WidthCm = WidthCm ?? below.WidthCm,
+        Text = Text ?? below.Text,
+        AtPageTop = AtPageTop ?? below.AtPageTop,
     };
 
     /// <summary>The properties that are set, by their front matter names, in a fixed order.</summary>
@@ -115,6 +131,10 @@ internal sealed class DocumentStyleSpec
             ("header", ShowHeader),
             ("footer", ShowFooter),
             ("pageNumber", ShowPageNumber),
+            ("thickness", Thickness),
+            ("width", WidthCm),
+            ("text", Text),
+            ("atPageTop", AtPageTop),
         }
         .Where(entry => entry.Value is not null)
         .Select(entry => (entry.Property, entry.Value!));
@@ -146,6 +166,7 @@ internal static class DocumentStyles
         ("caption", Text),
         ("footnote", Text),
         ("code", ["fontName", "fontSize", "color", "spaceBefore", "spaceAfter", "keepTogether", "keepWithNext"]),
+        ("divider", ["color", "thickness", "width", "alignment", "text", "fontName", "fontSize", "spaceBefore", "spaceAfter", "atPageTop"]),
         ("table.header", ["fontName", "fontSize", "bold", "italic", "color", "background"]),
         ("table.body", ["fontName", "fontSize", "bold", "italic", "color"]),
     ];

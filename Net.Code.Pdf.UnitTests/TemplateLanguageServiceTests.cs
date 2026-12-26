@@ -215,7 +215,7 @@ public sealed class TemplateLanguageServiceTests
         // On request (Ctrl+Space), the directive names, inserted after the ':::'.
         await Assert.That(CompletionContextFinder.Find(text, offset, requested: true).Kind).IsEqualTo(CompletionContextKind.DirectiveName);
         var completions = service.Complete(text, offset, null, requested: true);
-        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(completions.Select(completion => completion.Label)).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
         foreach (var completion in completions)
         {
             await Assert.That((completion.From, completion.To)).IsEqualTo((offset, offset));
@@ -251,7 +251,7 @@ public sealed class TemplateLanguageServiceTests
     {
         var labels = Labels("# Hi\n\n:::|^|");
 
-        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
+        await Assert.That(labels).IsEquivalentTo(["paragraph", "image", "spacer", "pageBreak", "page", "table", "group", "columns", "column", "heading", "if", "each", "toc", "footnotes"], CollectionOrdering.Matching);
     }
 
     [Test]
@@ -553,7 +553,7 @@ public sealed class TemplateLanguageServiceTests
     [Test]
     public async Task Snippets_CoverTheCatalogue_WithUniqueNames()
     {
-        await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Label)).IsEquivalentTo(["Table from data", "Static table", "If block", "Each block", "Group", "Image", "Positioned paragraph", "Spacer", "Page break", "Table of contents", "Footnote", "Notes here", "List", "Code block", "Link", "Data declaration", "Checks"], CollectionOrdering.Matching);
+        await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Label)).IsEquivalentTo(["Table from data", "Static table", "If block", "Each block", "Group", "Columns", "Image", "Positioned paragraph", "Spacer", "Page break", "Table of contents", "Footnote", "Notes here", "List", "Code block", "Link", "Data declaration", "Checks"], CollectionOrdering.Matching);
         await Assert.That(TemplateLanguageService.Snippets.Select(snippet => snippet.Name).Distinct().Count()).IsEqualTo(TemplateLanguageService.Snippets.Count);
     }
 

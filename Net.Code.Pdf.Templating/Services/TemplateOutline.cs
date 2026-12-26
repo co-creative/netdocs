@@ -80,5 +80,6 @@ internal static class TemplateWarningCodes
     public const string UndefinedReference = "UNDEFINED_REFERENCE";
     public const string CollapsedBlankLines = "COLLAPSED_BLANK_LINES";
     public const string BrandOverride = "BRAND_OVERRIDE";
+    public const string HeadingAttributes = "HEADING_ATTRIBUTES";
     public const string DecorativeImage = "DECORATIVE_IMAGE";
 }

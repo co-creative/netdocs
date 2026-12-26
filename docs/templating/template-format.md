@@ -277,6 +277,7 @@ styles:
 | `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` except its size and its space before and after | all text properties |
 | `footnote` | [footnotes](#footnotes) and their numbers, over `list` and `paragraph` | all text properties |
 | `code` | code blocks (code spans keep `theme.codeFontName`) | `fontName`, `fontSize`, `color`, `spaceBefore`, `spaceAfter`, `keepTogether`, `keepWithNext` |
+| `divider` | a [`---`](#thematic-breaks-and-images) | `color`, `thickness`, `width`, `alignment`, `text`, `fontName`, `fontSize`, `spaceBefore`, `spaceAfter`, `atPageTop` |
 | `table.header` | the header row | `fontName`, `fontSize`, `bold`, `italic`, `color`, `background` |
 | `table.body` | the body rows | `fontName`, `fontSize`, `bold`, `italic`, `color` |
 
@@ -316,6 +317,18 @@ Boxed quotes (`quote` only): without these, a quote is indented with a rule alon
 - `padding`: the space between the box and the text, in cm, on every side; the text keeps it from the right edge too.
 
 A quote split over pages gets its box, with its padding, on each page. A quote inside a quote gets its own box, over the outer one.
+
+Dividers (`divider` only):
+
+- `thickness`: the line's thickness in points; default 1. `color` defaults to `theme.accentColor`, `spaceBefore` to 0.1 and
+  `spaceAfter` to 0.2 cm.
+- `width`: the line's width in cm; default the text width. `alignment` places a shorter one: `center` (the default), `left` or
+  `right`.
+- `text`: printed instead of the line, in `fontName` and `fontSize`: `divider: { text: "* * *" }`.
+- `atPageTop`: `false` leaves the divider out where a page ends just before it, for a line that closes what is above it. It
+  then doesn't move to the next page with the block after it.
+
+The line above the notes at the end of a document keeps its own look.
 
 Precedence, property by property: the built-in look, then `heading`, then the level (`h2`); for a paragraph,
 `paragraph`, then `quote` or `list` for each container it is in, the innermost last. The attributes of a
@@ -600,7 +613,8 @@ Above the line.
 ```
 
 A line of three or more `-`, `*` or `_` (with a blank line before it, or `---` would underline a heading) is a
-divider across the text width, in the accent colour; inside a list or a quote it spans that block's width. An image
+divider across the text width, in the accent colour; inside a list or a quote it spans that block's width.
+`styles.divider` gives it another [look](#styles), such as a short line or `* * *`. An image
 alone in its paragraph is a flow image at its natural size, left-aligned and narrowed to the text width when it's
 wider. Its path follows the `:::image` rules (relative to the template, from the data, a `data:` URI); the alt text
 isn't shown, but a tagged PDF keeps it as the image's alternative text (placeholders included:
@@ -634,7 +648,8 @@ block's width. For rows from the data, zebra rows, borders, column widths or no 
 
 These fail validation with a message naming the line:
 
-- HTML, as blocks (`<div>`) or inline (`<b>bold</b>`). `<br>` is the one exception: a line break.
+- HTML, as blocks (`<div>`) or inline (`<b>bold</b>`). There are two exceptions: `<br>`, a line break, and a comment,
+  `<!-- not printed -->`, which may span lines. A comment between blocks has its own lines; text after `-->` fails.
 - Links other than `http:`, `https:`, `mailto:` and `#id` (relative paths, `javascript:`). A destination from the
   data is checked per record, and a record with another scheme fails naming the record and the line.
 - Images inside text (`Signed ![](sig.png) by us`): put the image in a paragraph of its own.
@@ -653,6 +668,7 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 |---|---|
 | [`:::paragraph`](#paragraph) | A paragraph with its own font, size, colour or alignment, or at a fixed position on the page |
 | [`:::group`](#group) | Blocks that stay together on one page |
+| [`:::columns`](#columns) | Blocks next to each other, such as an image beside text |
 | [`:::heading`](#heading) | One heading with its own look or page |
 | [`:::image`](#image) | An image with a size, an alignment, a caption or a fixed position |
 | [`:::table`](#table) | A pipe table with rows from the data, zebra rows, borders, column widths or no header row |
@@ -664,7 +680,7 @@ A directive starts with a `:::name` line, may have `key=value` attributes on tha
 | [`:::toc`](#table-of-contents) | A table of contents: the headings after it with their page numbers |
 | [`:::footnotes`](#footnotes-here) | The [footnotes](#footnotes) referenced so far |
 
-Directives are allowed at the top level of the body and inside `:::if` and `:::each`; a `:::` line inside a list item or a block
+Directives are allowed at the top level of the body and inside `:::if`, `:::each`, `:::group` and `:::column`; a `:::` line inside a list item or a block
 quote fails parsing. A directive line interrupts a paragraph. Write a divider as a thematic break (`---`):
 `:::divider` doesn't exist.
 
@@ -795,7 +811,9 @@ Text (`<text>`, as charts made in a browser, with D3 or by a script have) is dra
   opacities and `transform` work as in a browser, also when set on a `<g>` or the `<svg>`. Whitespace is collapsed
   as SVG does.
 - The text is real text in the PDF, in the document's embedded fonts: it can be selected and searched.
-- One `<text>` per line: `<tspan>` and `<textPath>` aren't supported yet, nor a list of positions in `x` or `y`, a
+- `<tspan>` gives part of the text its own font, size or colours, and moves it with `x`, `y`, `dx` and `dy`: a `<tspan>` with
+  the text's `x` and a `dy` of `1.2em` is a new line, and `text-anchor` places each such line by itself.
+- `<textPath>` isn't supported, nor a list of positions in `x` or `y`, `baseline-shift`, `opacity` on a `<tspan>`, a
   gradient on text, `letter-spacing`, `word-spacing`, `text-decoration`, `textLength` or vertical text. They fail
   validation with the line.
 
@@ -834,6 +852,33 @@ The blocks inside, of any kind, stay on one page when they fit on one. Directive
   [style](#styles) says `keepTogether: true`
 - `keepWithNext=true`: the last block stays with the start of the block after the group; `false` turns the colon rule off
   for it (see [page breaks](#page-breaks))
+
+### Columns
+
+```md
+:::columns alignment=middle
+:::column width=5
+![A shop with empty shelves](images/shop.svg)
+:::
+:::column
+**Why it is wrong.** Below the market price, shops sell out: producers make less, and more people want to buy.
+:::
+:::
+
+This paragraph is below the columns, across the page.
+```
+
+Each `:::column` holds blocks of any kind, and the columns stand next to each other, from left to right.
+
+- `gap` (`:::columns`): the space between two columns in cm; default 0.5
+- `alignment` (`:::columns`): where a column goes that is shorter than the highest: `top` (the default), `middle` or `bottom`
+- `width` (`:::column`): the column's width in cm. Columns without one share what is left equally
+
+The columns stay together on one page. When they don't fit on a page next to each other, they follow each other instead, each
+in its own width, and the [layout report](layout-report.md) has an overflow event. The columns can come from the data:
+an `:::if` or `:::each` directly inside `:::columns` holds `:::column` blocks. A page break, `:::page`, `:::toc`,
+`:::footnotes` and other columns can't be inside a column, an image in one doesn't float, and a heading in one starts no page.
+Text doesn't flow from one column to the next.
 
 ### Heading
 
@@ -1202,7 +1247,7 @@ The layout breaks pages so that related lines stay together, without settings:
   with its caption, the first line of a code block. Headings in a row move together.
 - A paragraph that ends in a colon ("You need:") and a divider (`---`) stay with the block after them in the same way. A
   longer paragraph takes its last two lines along.
-- An image stays with its [caption](#thematic-breaks-and-images).
+- An image stays with its [caption](#thematic-breaks-and-images), and [columns](#columns) stay next to each other.
 - A [`:::spacer`](#spacer) is left out at the top of a page, except on page 1 and after a `:::pageBreak`.
 
 A rule that can't hold, because the blocks together don't fit on an empty page, is dropped for those blocks.
@@ -1229,7 +1274,7 @@ heading. When the next page is on the other side, a blank page without
 header and footer comes in between. To leave the header out on the chapter's own page, put a
 [`:::page header=false`](#page) after the heading: before it, the directive sets the previous page. `header: false` in the style
 does it for every chapter. For one heading that differs, write [`:::heading`](#heading): a `#` heading takes no attributes, and
-`## Title {pageBreakBefore=false}` prints the braces.
+`## Title {pageBreakBefore=false}` prints the braces, with a warning.
 
 ## Rendering
 
@@ -1434,7 +1479,7 @@ and table rows, images, characters the standard fonts can show) are checked for 
   must be a declared font, `documentTitle` must be set, the first heading must be level 1 and no heading may skip a
   level (see [Accessibility](#accessibility)).
 - Table `borders` must be `grid`, `rows` or `none`.
-- HTML (except `<br>`), images inside text and links other than `http:`, `https:` and `mailto:` fail
+- HTML (except `<br>` and comments), images inside text and links other than `http:`, `https:` and `mailto:` fail
   (a link destination from the data is checked per record).
 - With a `data` section, every path the template uses must name a declared field of a type that suits its filter,
   and every record must match the declaration (see [Data declaration](#data-declaration)).
@@ -1458,6 +1503,7 @@ parses and renders as written, and `template validate` reports the warning with 
 | `INDENTED_CODE` | Text indented by four spaces or more after a blank line: it is a code block. | Remove the indentation, or fence the code block with ```` ``` ````. |
 | `UNDEFINED_REFERENCE` | `[text]`, `[text][label]` or `[text][]` with no definition `[label]: url`: it reads as a link reference and prints as text. Not reported when a placeholder is inside (`[{{ n }}]`). | Escape each opening bracket (`\[note]`, `\[text]\[label]`), or add the definition. |
 | `COLLAPSED_BLANK_LINES` | With `markdown.blankLines: collapse`, more than one blank line between blocks: the extra lines have no effect. | Remove the extra lines, or use `blankLines: space`. |
+| `HEADING_ATTRIBUTES` | A `#` heading that ends in `{key=value}`: it prints as text, because such a heading takes only an id (`{#id}`). | [`:::heading`](#heading) with the attributes, or a heading [style](#styles). |
 | `BRAND_OVERRIDE` | A front matter value overrides the value of the template's brand file (see [Brand files](#brand-files)); one warning per template line, naming each key with both values. | Remove the key to use the brand's look, or keep it when this template must differ. |
 | `DECORATIVE_IMAGE` | With `accessibility: pdfua-1` (or `--accessibility pdfua-1`), an image without alternative text: PDF/UA writes it as an artifact that assistive technology skips. | A description: `![Company logo](logo.png)`, or `alt="..."` on `:::image`; nothing when the image is decorative. |
 
@@ -1486,6 +1532,7 @@ warning fix, because a warning means the author probably meant something else:
 | `INDENTED_CODE` | Remove four columns of indentation (a paragraph); or fence the lines with ```` ``` ```` (a code block that prints the same). |
 | `UNDEFINED_REFERENCE` | Escape the opening brackets (`\[note]`). |
 | `COLLAPSED_BLANK_LINES` | Remove the extra blank lines. |
+| `HEADING_ATTRIBUTES` | None. |
 | `BRAND_OVERRIDE` | Remove the overriding line, and the sections it leaves empty, so the brand's value applies. |
 | `DECORATIVE_IMAGE` | None: only the author knows what the image shows. |
 

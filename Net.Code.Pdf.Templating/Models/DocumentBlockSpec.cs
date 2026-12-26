@@ -101,7 +101,7 @@ internal sealed class DocumentBlockSpec
     public string? Borders { get; init; }
 
     /// <summary>The block quotes and list items around the block, outermost first; <see langword="null"/> for none.</summary>
-    public IReadOnlyList<DocumentContainerSpec>? Containers { get; init; }
+    public IReadOnlyList<DocumentContainerSpec>? Containers { get; set; }
 
     /// <summary>The <c>:::group</c>s around the block, outermost first; empty for none.</summary>
     public IReadOnlyList<DocumentGroupSpec> Groups { get; set; } = [];

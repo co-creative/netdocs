@@ -55,6 +55,8 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         ["page"] = "the page without its header, footer or page number",
         ["table"] = "a pipe table, with rows from the data",
         ["group"] = "blocks kept together on one page",
+        ["columns"] = "blocks next to each other",
+        ["column"] = "one of the columns of a :::columns",
         ["heading"] = "a heading with its own look or page",
         ["if"] = "blocks shown only when a field is true",
         ["each"] = "blocks repeated for every item of an array",
@@ -451,6 +453,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
         "pageBreakBefore" => MarkdownTemplateParser.PageBreakBeforeValues,
         "level" => ["1", "2", "3", "4", "5", "6"],
         "side" when directive == "pageBreak" => MarkdownTemplateParser.PageSides,
+        "alignment" when directive == "columns" => MarkdownTemplateParser.ColumnAlignments,
         "alignment" => Alignments,
         "pages" => MarkdownTemplateParser.PagesValues,
         "path" => _assetNames.Where(name =>
