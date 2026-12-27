@@ -3,6 +3,9 @@
 ## Unreleased
 
 - The library also targets .NET 10. The `netpdf` tool still needs .NET 11.
+- **Changed:** text in Hebrew, Arabic, the Indic scripts, Thai and similar scripts fails with an error that names the script. With a font
+  that has the letters it printed in the wrong order or form until now. See
+  [Scripts that aren't supported](templating/template-format.md#scripts-that-arent-supported).
 - An empty page is written without compression, in the same bytes on every .NET version.
 
 ## 1.0.0

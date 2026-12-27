@@ -1185,6 +1185,18 @@ theme:
 
 The typography example declares Lato in four styles (SIL Open Font License, `example/fonts` in the repository).
 
+### Scripts that aren't supported
+
+Text prints from left to right, one character after another. That is right for Latin, Greek, Cyrillic, Armenian, Georgian,
+Chinese, Japanese and Korean. Scripts that run from right to left, or whose letters take their form or place from their
+neighbours, would print wrongly: Hebrew, Arabic, Syriac, Thaana, N'Ko, the Indic scripts, Thai, Lao, Tibetan, Myanmar,
+Khmer and Mongolian. Such text fails validation or rendering with an error that names the script, the field and the line, whatever
+the font has. Currency signs of these scripts (`฿`) print.
+
+Chinese and Japanese text without spaces is broken where the line is full, as one word that is too long: the layout report has an
+`OVERFLOW` event for it, and a line can start with a full stop. Support for more
+scripts is on the [roadmap](https://github.com/co-creative/netdocs/blob/master/ROADMAP.md).
+
 ### Fallback fonts
 
 A character the font of its text has no glyph for (`₂` or `→` in a book font) fails rendering. `theme.fallbackFonts`

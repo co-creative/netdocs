@@ -45,12 +45,12 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
 
     public double LineGap { get; }
 
-    public bool CanRender(int codePoint) => Font.GetGlyphId(codePoint) != 0;
+    public bool CanRender(int codePoint) => ComplexScripts.NameOf(codePoint) is null && Font.GetGlyphId(codePoint) != 0;
 
     public double GetAdvanceWidth(int codePoint)
     {
         var glyph = Font.GetGlyphId(codePoint);
-        if (glyph == 0)
+        if (glyph == 0 || ComplexScripts.NameOf(codePoint) is not null)
         {
             throw new MissingGlyphException(DisplayName, codePoint);
         }

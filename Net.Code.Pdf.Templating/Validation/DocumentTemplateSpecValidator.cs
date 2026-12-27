@@ -355,6 +355,12 @@ internal static partial class DocumentTemplateSpecValidator
                 continue;
             }
 
+            if (ComplexScripts.NameOf(rune.Value) is { } script)
+            {
+                errors.Add($"{label}{DataPathAt(spans, offset)} contains {FontMetricsExtensions.DescribeCodePoint(rune.Value)}, which {ComplexScripts.Explain(script)}");
+                return;
+            }
+
             errors.Add(
                 $"{label}{DataPathAt(spans, offset)} contains {FontMetricsExtensions.DescribeCodePoint(rune.Value)}, which the standard font " +
                 $"{family.Name} cannot write (standard fonts support the WinAnsi characters only); declare a " +
