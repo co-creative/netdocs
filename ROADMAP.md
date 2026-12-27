@@ -42,12 +42,13 @@ doesn't matter for an invoice; it does for a server that renders long reports in
 
 ## Layout engine
 
-**Today.** `LayoutEngine.cs` is one file of about 3,100 lines around one large mutable state. It is well covered by
-tests, but floats, footnotes, columns, keep rules and tables meet in the same methods, so each new feature costs more
-than the last.
+**Today.** Measuring (`BlockMeasurer`), the pages and the layout report (`PageCanvas`), the structure tree (`StructureBuilder`),
+notes (`PageFootnotes`), bands (`PageFurniture`) and the marks of lists and quotes (`ContainerMarks`) are parts of their own. What
+decides where a page ends is still one class of about 1,800 lines, `LayoutState`: floats, columns, keep rules, tables and text
+share its cursor, so each new feature costs more than the last.
 
-1. Split it by responsibility (page breaking, tables, floats, footnotes, columns, page furniture), each with its own
-   state and tests, without changing a byte of the output: the page snapshots prove it.
+1. Go on with the split, without changing a byte of the output: the cursor and the page breaks as one part, then tables, the
+   table of contents, columns, floats and the keep rules on top of it, each with its own state and tests.
 2. Then what the split makes affordable: table rows that split over pages, and line breaking over a whole paragraph
    for more even justified text.
 
