@@ -162,6 +162,17 @@ public sealed partial class PdfWriterTests
     }
 
     [Test]
+    public async Task EmptyStream_IsWrittenWithoutAFilter()
+    {
+        var bytes = MinimalPdf.Write((_, _) => new PdfContentBuilder());
+
+        var text = Encoding.Latin1.GetString(bytes);
+
+        await Assert.That(text).Contains("/Length 0", StringComparison.Ordinal);
+        await Assert.That(text).DoesNotContain("FlateDecode", StringComparison.Ordinal);
+    }
+
+    [Test]
     public async Task Stream_IsDeflatedWithLengthAndFilter()
     {
         using var output = new MemoryStream();

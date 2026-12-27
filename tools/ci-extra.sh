@@ -49,6 +49,22 @@ tools/check-example-cases.sh -c Release --no-build
 # the script yourself and open the review.html it writes in the snapshots folder.
 tools/snapshot-examples.sh -c Release --no-build
 
+# specs/package-release: the library's .NET 10 build renders the same bytes as its .NET 11 build, which the tests use.
+net10=$(mktemp -d)
+for example in "example/invoices/templates/invoice.md example/invoices/data/invoices.single.json" \
+  "example/book/templates/book.md example/book/data/book.json"; do
+  read -r template data <<< "$example"
+  echo "$template on .NET 10"
+  dotnet run tools/render-net10.cs -- "$template" "$data" "$net10/net10.pdf"
+  dotnet run --project Net.Code.Pdf -c Release --no-build -- template render --template "$template" --data "$data" \
+    --output "$net10/net11.pdf" --force
+  if ! cmp "$net10/net10.pdf" "$net10/net11.pdf"; then
+    echo "::error::$template doesn't render the same on .NET 10."
+    exit 1
+  fi
+done
+rm -rf "$net10"
+
 # specs/pdf-writer and specs/package-release: the templating package writes PDFs itself, so its .nuspec lists no
 # package dependency, and it declares the MIT licence.
 packages=$(mktemp -d)
@@ -65,6 +81,13 @@ if ! echo "$nuspec" | grep -q '<license type="expression">MIT</license>'; then
   echo "::error::Net.Code.Pdf.Templating does not declare the MIT licence."
   exit 1
 fi
+
+for framework in net10.0 net11.0; do
+  if ! unzip -Z1 "$packages"/Net.Code.Pdf.Templating.*[0-9].nupkg | grep -qx "lib/$framework/Net.Code.Pdf.Templating.dll"; then
+    echo "::error::Net.Code.Pdf.Templating has no build for $framework."
+    exit 1
+  fi
+done
 
 # specs/package-release: the CLI's package is a tool that installs from a folder and runs, MIT, with the notices of
 # what it contains and no package dependency.

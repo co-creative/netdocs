@@ -6,8 +6,8 @@
 dotnet add package Net.Code.Pdf.Templating
 ```
 
-The package follows semantic versioning: a breaking change to the API comes only with a new major version. It targets .NET 11 and has no
-package dependencies. It is MIT licensed; the bundled Adobe font metrics notice and the sRGB profile licence are in
+The package follows semantic versioning: a breaking change to the API comes only with a new major version. It targets .NET 10
+and .NET 11 and has no package dependencies. It is MIT licensed; the bundled Adobe font metrics notice and the sRGB profile licence are in
 the package.
 
 It runs wherever .NET runs: Windows, Linux, macOS and containers. Fonts installed on the machine are never used, so
@@ -18,8 +18,8 @@ globalization (`InvariantGlobalization`) in an application or container that ren
 
 ## The command-line tool
 
-`netpdf` is a .NET tool, in the package `Net.Code.Pdf.Cli`. It needs the .NET 11 SDK to install and has the library's
-version:
+`netpdf` is a .NET tool, in the package `Net.Code.Pdf.Cli`. It needs the .NET 11 SDK, also when your
+application uses the library on .NET 10, and has the library's version:
 
 ```shell
 dotnet tool install --global Net.Code.Pdf.Cli

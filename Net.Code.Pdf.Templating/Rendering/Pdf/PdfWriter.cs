@@ -165,7 +165,8 @@ internal sealed class PdfWriter
         }
 
         ReadOnlyMemory<byte> data = stream.Data;
-        if (stream.Compress)
+        // An empty stream (a blank page) stays as it is: .NET 10 deflates nothing to nothing, which isn't Flate data.
+        if (stream.Compress && !data.IsEmpty)
         {
             data = Deflate(stream.Data.Span);
             dictionary["Filter"] = PdfName.Of("FlateDecode");

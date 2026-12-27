@@ -1,5 +1,10 @@
 # Release Notes
 
+## Unreleased
+
+- The library also targets .NET 10. The `netpdf` tool still needs .NET 11.
+- An empty page is written without compression, in the same bytes on every .NET version.
+
 ## 1.0.0
 
 Released 2026-12-26.

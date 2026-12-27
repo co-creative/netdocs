@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- .NET 10 is the long-term support release. TargetFramework is set for every project in Directory.Build.props and
+         has to be empty for a project with more than one. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <IsPackable>true</IsPackable>
     <PackageId>Net.Code.Pdf.Templating</PackageId>
     <Description>Render PDFs in-process from Markdown templates and JSON or .NET objects: parse a template once, render records to a byte array or stream, with culture-aware number, currency, percent and date formatting, embedded TrueType fonts, PNG/JPEG images from disk, memory, embedded resources or data: URIs, PDF/A-2b/3b output with file attachments and custom XMP, and byte-deterministic output. Managed-only with its own PDF writer: no third-party PDF library, no native or HTML engine.</Description>
