@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.1.0
+
+Released 2026-12-27.
 
 - The library also targets .NET 10. The `netpdf` tool still needs .NET 11.
 - **Changed:** declared fonts are kerned: pairs such as `AV` and `To` stand closer, as the font's designer set them. Lines get
