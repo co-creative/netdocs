@@ -9,7 +9,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 /// are kept and renumbered in their original order; hinting is dropped (the instructions in the glyphs and the
 /// <c>cvt </c>, <c>fpgm</c> and <c>prep</c> tables) because a review page doesn't need it and it is most of a small
 /// subset. A browser needs what the PDF doesn't: a <c>cmap</c> (format 4, plus format 12 for characters outside the
-/// BMP), a <c>name</c> table with the given family name, a format 3 <c>post</c> and the original <c>OS/2</c>.
+/// BMP), a <c>kern</c> table with the kerning between those characters (the layout measured with it), a <c>name</c> table with the given family name, a format 3 <c>post</c> and the original <c>OS/2</c>.
 /// A font with CFF outlines keeps its glyph ids. The output depends only on the font, the set of code points and the family name.
 /// </summary>
 internal static class WebFontSubsetter
@@ -113,6 +113,7 @@ internal static class WebFontSubsetter
             tables["OS/2"] = os2.ToArray();
         }
 
+        AddKerning(tables, font, glyphByCodePoint, newIds);
         return TrueTypeSubsetter.Finish(tables);
     }
 
@@ -125,7 +126,9 @@ internal static class WebFontSubsetter
             return font.Data.ToArray();
         }
 
-        tables["cmap"] = CharacterMap(glyphByCodePoint, kept.ToDictionary(glyph => glyph));
+        var sameIds = kept.ToDictionary(glyph => glyph);
+        tables["cmap"] = CharacterMap(glyphByCodePoint, sameIds);
+        AddKerning(tables, font, glyphByCodePoint, sameIds);
         tables["name"] = Names(familyName);
         tables["post"] = PostScript(font);
         if (font.TryGetTable("OS/2", out var os2))
@@ -302,6 +305,54 @@ internal static class WebFontSubsetter
         }
 
         return result;
+    }
+
+    // One horizontal format 0 subtable with every pair of the characters that kerns; no table when none does.
+    private static void AddKerning(
+        IDictionary<string, byte[]> tables,
+        TrueTypeFile font,
+        SortedDictionary<int, ushort> glyphByCodePoint,
+        Dictionary<ushort, ushort> newIds)
+    {
+        var pairs = new SortedDictionary<uint, short>();
+        foreach (var (left, leftGlyph) in glyphByCodePoint)
+        {
+            foreach (var (right, rightGlyph) in glyphByCodePoint)
+            {
+                if (font.GetKerning(left, right) is var value and not 0)
+                {
+                    pairs.TryAdd(((uint)newIds[leftGlyph] << 16) | newIds[rightGlyph], value);
+                }
+            }
+        }
+
+        // The subtable's length is a 16-bit number.
+        const int header = 18, subtableHeader = 14, pairSize = 6;
+        var count = Math.Min(pairs.Count, (ushort.MaxValue - subtableHeader) / pairSize);
+        if (count == 0)
+        {
+            return;
+        }
+
+        var result = new byte[header + (count * pairSize)];
+        var entrySelector = (int)Math.Floor(Math.Log2(count));
+        var searchRange = pairSize * (1 << entrySelector);
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(2), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(6), (ushort)(subtableHeader + (count * pairSize)));
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(10), (ushort)count);
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(12), (ushort)searchRange);
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(14), (ushort)entrySelector);
+        BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(16), (ushort)((count * pairSize) - searchRange));
+        var at = header;
+        foreach (var (pair, value) in pairs.Take(count))
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(at), pair);
+            BinaryPrimitives.WriteInt16BigEndian(result.AsSpan(at + 4), value);
+            at += pairSize;
+        }
+
+        tables["kern"] = result;
     }
 
     // Family, subfamily, full name and PostScript name, for Windows (UTF-16BE, en-US).

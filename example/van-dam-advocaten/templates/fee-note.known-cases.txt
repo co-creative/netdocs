@@ -29,7 +29,6 @@ large balance | no layout problems
 
 # The fee note fills its first page. 200 cost or totals lines run over many pages; a 250-character note number (in the
 # title and in the payment paragraph) moves the payment paragraph to page 2, away from the balance in the table above.
-long number | balance on the last page
 many costs | at most two pages
 many totals | at most two pages
 

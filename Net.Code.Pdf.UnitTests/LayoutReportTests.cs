@@ -366,9 +366,9 @@ public sealed class LayoutReportTests
         var (top, lineHeight, bottom) = await MeasurePageAsync();
         _ = lineHeight;
 
-        // Room for the heading alone (about 21 pt at 18 pt Helvetica), not for its space after (7 pt) plus a paragraph
+        // Room for the heading alone (0.5 cm space before and about 21 pt at 18 pt Helvetica), not for its space after (7 pt) plus a paragraph
         // line (12 pt); the bottom is known to half a line.
-        var spacer = (bottom - top - 30) / Cm;
+        var spacer = (bottom - top - 44) / Cm;
         var template = DocumentTemplate.Parse(
             $"""
             :::spacer height={spacer.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}

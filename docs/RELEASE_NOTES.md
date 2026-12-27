@@ -3,6 +3,10 @@
 ## Unreleased
 
 - The library also targets .NET 10. The `netpdf` tool still needs .NET 11.
+- **Changed:** declared fonts are kerned: pairs such as `AV` and `To` stand closer, as the font's designer set them. Lines get
+  slightly shorter or longer, so a line or page can break elsewhere. The standard fonts aren't kerned.
+- **Changed:** headings have space before them by default (0.5 cm for `h1`, 0.4 for `h2`, 0.3 for `h3`, 0.2 for `h4` to `h6`), except at
+  the top of a page. A document with headings gets longer. For the old look: `styles.heading.spaceBefore: 0`.
 - **Changed:** text in Hebrew, Arabic, the Indic scripts, Thai and similar scripts fails with an error that names the script. With a font
   that has the letters it printed in the wrong order or form until now. See
   [Scripts that aren't supported](templating/template-format.md#scripts-that-arent-supported).

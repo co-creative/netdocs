@@ -171,8 +171,46 @@ public sealed class LayoutEngineTests
 
     // ---- keep headings with the next block ----
 
-    // A level-1 heading is one 18 pt line plus 0.25 cm space after; a paragraph line is 10 pt.
-    private static readonly double HeadingBlock = 18 + (0.25 * Cm);
+    // A level-1 heading is 0.5 cm space before, one 18 pt line and 0.25 cm space after; a paragraph line is 10 pt.
+    private static readonly double HeadingBlock = (0.5 * Cm) + 18 + (0.25 * Cm);
+
+    [Test]
+    [Arguments(1, 0.5)]
+    [Arguments(2, 0.4)]
+    [Arguments(3, 0.3)]
+    [Arguments(4, 0.2)]
+    [Arguments(6, 0.2)]
+    public async Task Heading_HasMoreSpaceBeforeThanBelowText_ExceptAtTheTopOfAPage(int level, double before)
+    {
+        var heading = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "H", Level = level };
+
+        var below = BodyRuns(Layout(Paragraph("Body"), heading).Pages[0]).ToArray();
+        var atTop = BodyRuns(Layout(heading).Pages[0]).Single();
+        var first = BodyRuns(Layout(Paragraph("Body")).Pages[0]).Single();
+
+        // A paragraph is a 10 pt line and 0.15 cm space after.
+        await Assert.That(below[1].LineTop - below[0].LineTop).IsEqualTo(10 + ((0.15 + before) * Cm)).Within(0.001);
+        await Assert.That(atTop.LineTop).IsEqualTo(first.LineTop).Within(0.001);
+    }
+
+    [Test]
+    [Arguments(null, 0)]
+    [Arguments(1.0, 1.0)]
+    public async Task HeadingThatStartsAPage_KeepsOnlyTheSpaceItsStyleSets(double? set, double expected)
+    {
+        var heading = new DocumentBlockSpec
+        {
+            Type = DocumentBlockTypes.Heading,
+            Text = "H",
+            Level = 1,
+            Look = new DocumentStyleSpec { PageBreakBefore = "true", SpaceBeforeCm = set },
+        };
+
+        var document = Layout(Paragraph("Body"), heading);
+
+        var body = BodyRuns(document.Pages[0]).Single();
+        await Assert.That(BodyRuns(document.Pages[1]).Single().LineTop - body.LineTop).IsEqualTo(expected * Cm).Within(0.001);
+    }
 
     [Test]
     public async Task Heading_WhoseNextLineDoesNotFit_MovesToTheNextPageWithIt()
@@ -265,7 +303,7 @@ public sealed class LayoutEngineTests
     public async Task Heading_ThatCannotFitWithItsNextLineEvenOnAnEmptyPage_IsPlacedNormally()
     {
         // 724 pt + 0.25 cm + 10 pt is taller than the page body, so moving wouldn't help: the heading stays.
-        var huge = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "H", Level = 1, Look = new DocumentStyleSpec { FontSize = 724 } };
+        var huge = new DocumentBlockSpec { Type = DocumentBlockTypes.Heading, Text = "H", Level = 1, Look = new DocumentStyleSpec { FontSize = 724, SpaceBeforeCm = 0 } };
 
         var document = Layout(Paragraph("Intro"), huge, Paragraph("Body"));
 

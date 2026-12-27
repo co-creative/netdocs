@@ -57,4 +57,6 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
 
         return Font.GetAdvanceWidth(glyph) / _unitsPerEm;
     }
+
+    public double GetKerning(int leftCodePoint, int rightCodePoint) => Font.GetKerning(leftCodePoint, rightCodePoint) / _unitsPerEm;
 }

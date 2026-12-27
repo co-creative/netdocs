@@ -77,6 +77,30 @@ internal sealed class PdfType0Font
         return [.. glyphs];
     }
 
+    /// <summary>
+    /// The kerning after each glyph of <see cref="Encode"/> for the same text, in thousandths of the font size
+    /// (negative: the next glyph comes closer).
+    /// </summary>
+    public double[] Kerning(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var kerning = new List<double>(text.Length);
+        var previous = -1;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (previous >= 0)
+            {
+                kerning.Add(Font.GetKerning(previous, rune.Value) * 1000d / Font.UnitsPerEm);
+            }
+
+            previous = rune.Value;
+        }
+
+        kerning.Add(0);
+        return [.. kerning];
+    }
+
     /// <summary>Writes the font program, descriptor, descendant font, ToUnicode CMap and the Type 0 dictionary.</summary>
     public void Write(PdfWriter writer)
     {

@@ -1511,8 +1511,7 @@ internal static class LayoutEngine
         private List<(string Text, double Width, IReadOnlyList<SourceSegment> Segments)> CodeLines(CodeBlock block, double width)
         {
             var face = CodeFace(block);
-            var font = _resources.GetFont(face);
-            return BreakCodeLines(block.Text, block.Segments, codePoint => Advance(face, font, codePoint, block.FontSize), Math.Max(1, width - (2 * CodePadding)));
+            return BreakCodeLines(block.Text, block.Segments, (previous, codePoint) => Advance(face, previous, codePoint, block.FontSize), Math.Max(1, width - (2 * CodePadding)));
         }
 
         // The lines of a code block with their widths and segments: one per source line (at least one; \r\n, \r and \n
@@ -1520,7 +1519,7 @@ internal static class LayoutEngine
         private static List<(string Text, double Width, IReadOnlyList<SourceSegment> Segments)> BreakCodeLines(
             string text,
             IReadOnlyList<SourceSegment> segments,
-            Func<int, double> advanceOf,
+            Func<int?, int, double> advanceOf,
             double width)
         {
             var lines = new List<(string, double, IReadOnlyList<SourceSegment>)>();
@@ -1546,6 +1545,7 @@ internal static class LayoutEngine
                 var lineWidth = 0d;
                 var column = 0;
                 var position = start;
+                int? previous = null;
                 foreach (var rune in source.EnumerateRunes())
                 {
                     var path = segments.Count == 0 ? null : SourceSegments.PathAt(segments, position);
@@ -1553,18 +1553,20 @@ internal static class LayoutEngine
                     var piece = rune.Value == '\t' ? new string(' ', CodeTabSize - (column % CodeTabSize)) : rune.ToString();
                     foreach (var character in piece.EnumerateRunes())
                     {
-                        var advance = advanceOf(character.Value);
+                        var advance = advanceOf(previous, character.Value);
                         if (line.Length != 0 && lineWidth + advance > width + Tolerance)
                         {
                             lines.Add((line.ToString(), lineWidth, SourceSegments.Concat(pieces)));
                             line.Clear();
                             pieces.Clear();
                             lineWidth = 0;
+                            advance = advanceOf(null, character.Value);
                         }
 
                         line.Append(character.ToString());
                         pieces.Add((character.Utf16SequenceLength, path is null ? [] : [new SourceSegment(0, character.Utf16SequenceLength, path)]));
                         lineWidth += advance;
+                        previous = character.Value;
                         column++;
                     }
                 }
@@ -2141,11 +2143,22 @@ internal static class LayoutEngine
             return runs.Count == 1 && runs[0].Piece == text ? [(text, 0, width)] : runs;
         }
 
-        // The advance of one character in the face it is set in (its own, or a fallback's), in points.
-        private double Advance(FontStyle face, IFontMetrics font, int codePoint, double fontSize) =>
-            !font.CanRender(codePoint) && !TextLayouter.IsInvisible(codePoint) && Fallbacks is { } fallback && fallback(face, codePoint) is { } other
-                ? _resources.GetFont(other).GetAdvanceWidth(codePoint) * fontSize
-                : font.GetAdvanceWidth(codePoint) * fontSize;
+        // The advance of one character in the face it is set in (its own, or a fallback's), in points, kerned with the
+        // character before it (null at the start of a line) when that one is in the same face.
+        private double Advance(FontStyle face, int? previous, int codePoint, double fontSize)
+        {
+            var font = FaceOf(codePoint);
+            var kerning = previous is { } left && ReferenceEquals(FaceOf(left), font) ? font.GetKerning(left, codePoint) : 0;
+            return (font.GetAdvanceWidth(codePoint) + kerning) * fontSize;
+
+            IFontMetrics FaceOf(int character)
+            {
+                var own = _resources.GetFont(face);
+                return !own.CanRender(character) && !TextLayouter.IsInvisible(character) && Fallbacks is { } fallback && fallback(face, character) is { } other
+                    ? _resources.GetFont(other)
+                    : own;
+            }
+        }
 
         private Hyphenator? HyphenatorOf(TextBlock block) =>
             HyphenationLanguages.For(block.Hyphenate, block.HeadingLevel > 0, _hyphenate, _culture);

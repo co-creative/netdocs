@@ -15,6 +15,9 @@ internal static class ElementStyles
 
     private static readonly double[] HeadingSizes = [18, 14, 12, 11, 10, 10];
 
+    // The space above a heading, more than the space below it so it goes with its own text.
+    private static readonly double[] HeadingSpacesBeforeCm = [0.5, 0.4, 0.3, 0.2, 0.2, 0.2];
+
     // Spacing after flow blocks, as with the previous (MigraDoc) renderer.
     private const double HeadingSpaceAfterCm = 0.25;
     private const double ParagraphSpaceAfterCm = 0.15;
@@ -26,11 +29,18 @@ internal static class ElementStyles
             FontSize = HeadingSizes[Math.Clamp(level, 1, MaxHeadingLevel) - 1],
             Bold = true,
             Italic = false,
-            SpaceBeforeCm = 0,
+            SpaceBeforeCm = HeadingSpacesBeforeCm[Math.Clamp(level, 1, MaxHeadingLevel) - 1],
             SpaceAfterCm = HeadingSpaceAfterCm,
         };
         return Of(styles, $"h{Math.Clamp(level, 1, MaxHeadingLevel)}").Over(Of(styles, "heading").Over(builtIn));
     }
+
+    /// <summary>
+    /// The space before a heading (cm) when the <c>styles</c> set it. Only that stays at the top of a page the heading
+    /// starts; the built-in space is left out there, as at the top of every page.
+    /// </summary>
+    public static double? HeadingSpaceBefore(int level, IReadOnlyDictionary<string, DocumentStyleSpec> styles) =>
+        Of(styles, $"h{Math.Clamp(level, 1, MaxHeadingLevel)}").SpaceBeforeCm ?? Of(styles, "heading").SpaceBeforeCm;
 
     public static DocumentStyleSpec Paragraph(
         IReadOnlyList<DocumentContainerSpec>? containers,

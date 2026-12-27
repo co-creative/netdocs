@@ -375,6 +375,19 @@ the last row of a longer one, SHALL be on the page where the next block starts, 
 - **WHEN** a table with `keepWithNext=true` ends at the bottom of a page and a paragraph follows
 - **THEN** its last row is on the next page with the paragraph, below the repeated header row
 
+### Requirement: Pair kerning
+Text in a declared font SHALL be kerned with the pairs of the font's `GPOS` `kern` feature, or without one of its `kern` table. Measuring,
+line breaking, the PDF and the SVG pages SHALL use the same values. A pair with a space, a fixed-pitch font, a pair over two faces and
+the standard fonts SHALL NOT be kerned. A damaged table SHALL give no kerning and no error.
+
+#### Scenario: A kerned word
+- **WHEN** "AVATAR" is set in Lato
+- **THEN** the `V` starts closer to the `A` than the `A`'s advance width, by the value in the font, and the extracted text is "AVATAR"
+
+#### Scenario: Line breaking
+- **WHEN** a word fits the line only with its kerning
+- **THEN** it isn't broken
+
 ### Requirement: Scripts the layout can't set
 Text in a script that runs from right to left or needs shaping (Hebrew, Arabic, Syriac, Thaana, N'Ko, the Indic scripts, Thai,
 Lao, Tibetan, Myanmar, Khmer, Mongolian and the like) SHALL fail validation or rendering with an error naming the

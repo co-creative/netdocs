@@ -32,6 +32,7 @@ internal sealed class TrueTypeFile
     private readonly TableRecord _glyf;
     private readonly uint[] _glyphOffsets;
     private readonly CharacterMap? _cmap;
+    private readonly Lazy<PairKerning> _kerning;
 
     private TrueTypeFile(byte[] data, bool requireCharacterMap)
     {
@@ -152,6 +153,8 @@ internal sealed class TrueTypeFile
             ItalicAngle = post.Int32(4) / 65536d;
             IsFixedPitch = post.UInt32(12) != 0;
         }
+
+        _kerning = new Lazy<PairKerning>(() => new PairKerning(TableOrEmpty("GPOS"), TableOrEmpty("kern")));
     }
 
     public int UnitsPerEm { get; }
@@ -276,6 +279,27 @@ internal sealed class TrueTypeFile
         var index = Math.Min(glyphId, NumberOfHMetrics - 1);
         return Table(_hmtx, "hmtx").UInt16(index * 4L);
     }
+
+    /// <summary>
+    /// The change of the space between two characters next to each other, in font units (negative: closer). None beside
+    /// a space, so the width of a line is the sum of its words and spaces, and none in a fixed-pitch font.
+    /// </summary>
+    public short GetKerning(int leftCodePoint, int rightCodePoint)
+    {
+        if (IsFixedPitch)
+        {
+            return 0;
+        }
+
+        var left = GetGlyphId(leftCodePoint);
+        var right = GetGlyphId(rightCodePoint);
+        var space = GetGlyphId(' ');
+        return left == 0 || right == 0 || left == space || right == space
+            ? (short)0
+            : _kerning.Value.Get(left, right, leftCodePoint, rightCodePoint);
+    }
+
+    private ReadOnlyMemory<byte> TableOrEmpty(string tag) => TryGetTable(tag, out var table) ? table : default;
 
     /// <summary>The outline data of a glyph (empty for a glyph without contours, such as the space).</summary>
     public ReadOnlySpan<byte> GetGlyph(int glyphId)

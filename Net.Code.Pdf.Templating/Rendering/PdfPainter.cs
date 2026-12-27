@@ -462,7 +462,7 @@ internal static class PdfPainter
         {
             if (_trueType is not null)
             {
-                content.ShowGlyphs(_trueType.Encode(text));
+                content.ShowGlyphs(_trueType.Encode(text), _trueType.Kerning(text));
             }
             else
             {

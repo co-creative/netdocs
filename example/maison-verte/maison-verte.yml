@@ -19,6 +19,7 @@ theme:
 styles:
   heading:
     alignment: center
+    spaceBefore: 0
     spaceAfter: 0.15
   h1:
     fontSize: 28

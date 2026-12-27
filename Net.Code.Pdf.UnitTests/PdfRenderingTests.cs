@@ -44,9 +44,7 @@ public sealed class PdfRenderingTests
     public async Task DeclaredFont_WithMoreThan255DistinctCharacters_RendersEveryCharacterInPlace()
     {
         // Simple fonts hold at most 255 codes; a Type 0 font has no such limit, and positions must follow the widths.
-        var lato = new TrueTypeFontMetrics(
-            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")),
-            "Lato");
+        var lato = Lato();
         var characters = Enumerable.Range(0x21, 0x7E - 0x20).Concat(Enumerable.Range(0xA1, 0x17F - 0xA0))
             .Select(code => (char)code)
             .Where(character => character != '­' && !@"*_`#<>[]{}|\~&:""'".Contains(character) && lato.CanRender(character))
@@ -73,7 +71,7 @@ public sealed class PdfRenderingTests
             await Assert.That(line[0].StartBaseLine.X).IsEqualTo(Left).Within(Tolerance);
             for (var i = 1; i < line.Count; i++)
             {
-                await Assert.That(line[i].StartBaseLine.X).IsEqualTo(line[i - 1].EndBaseLine.X).Within(Tolerance);
+                await Assert.That(line[i].StartBaseLine.X).IsEqualTo(line[i - 1].EndBaseLine.X + Kerning(lato, line[i - 1], line[i])).Within(Tolerance);
             }
         }
     }
@@ -81,9 +79,7 @@ public sealed class PdfRenderingTests
     [Test]
     public async Task DeclaredFont_WithSixHundredDistinctCharacters_EmbedsTheFaceOnceAndExtractsTheText()
     {
-        var lato = new TrueTypeFontMetrics(
-            File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")),
-            "Lato");
+        var lato = Lato();
         var characters = Enumerable.Range(0x21, 0xD7FF - 0x20)
             .Where(code => lato.CanRender(code) && !@"*_`#<>[]{}|\~&:""'".Contains((char)code))
             .Where(code => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(code) is not
@@ -174,7 +170,8 @@ public sealed class PdfRenderingTests
         await Assert.That(last[0].StartBaseLine.X).IsEqualTo(Left).Within(Tolerance);
         for (var i = 1; i < last.Count; i++)
         {
-            await Assert.That(last[i].StartBaseLine.X).IsEqualTo(last[i - 1].EndBaseLine.X).Within(Tolerance);
+            var kerning = font == "Lato" ? Kerning(Lato(), last[i - 1], last[i]) : 0;
+            await Assert.That(last[i].StartBaseLine.X).IsEqualTo(last[i - 1].EndBaseLine.X + kerning).Within(Tolerance);
         }
     }
 
@@ -326,6 +323,12 @@ public sealed class PdfRenderingTests
     }
 
     // Body lines (footer excluded), top to bottom, each left to right.
+    private static TrueTypeFontMetrics Lato() =>
+        new(File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")), "Lato");
+
+    private static double Kerning(TrueTypeFontMetrics font, Letter left, Letter right) =>
+        font.GetKerning(char.ConvertToUtf32(left.Value, 0), char.ConvertToUtf32(right.Value, 0)) * left.PointSize;
+
     private static List<List<Letter>> Lines(Page page)
     {
         return page.Letters

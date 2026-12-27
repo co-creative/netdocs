@@ -292,8 +292,10 @@ The text properties:
 - `color`: `#RRGGBB`; default `theme.textColor` (white in the table header).
 - `alignment`: `left` (the default), `center`, `right` or `justify`. Table cells take their column's alignment
   (`:--:`, `--:`).
-- `spaceBefore`, `spaceAfter`: the space before and after the block in cm; defaults 0 before, 0.25 after a heading or
-  a caption (whatever `paragraph` sets) and 0.15 after a paragraph or code block. Space before is left out at the top of a page; blank lines add to it (see
+- `spaceBefore`, `spaceAfter`: the space before and after the block in cm. Before a heading the default is 0.5 for `h1`, 0.4
+  for `h2`, 0.3 for `h3` and 0.2 for `h4` to `h6`, so a heading stands closer to its own text than to the text above it;
+  before other blocks 0. After a heading or a caption (whatever `paragraph` sets) it is 0.25, and after a paragraph or
+  code block 0.15. Space before is left out at the top of a page; blank lines add to it (see
   [Line breaks and blank lines](#line-breaks-and-blank-lines)). In a tight list the items keep no space between them.
 - `lineHeight`: the line height as a multiple of the font size, from 1 to 3; default `theme.lineHeight`, else the
   font's own line spacing. The extra space goes half above and half below the text.
@@ -1167,6 +1169,8 @@ theme:
   everywhere else. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
   "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
   a font marked "no subsetting" is embedded whole.
+- Pairs of letters are kerned (`AV`, `To`) with the pairs in the font's own `GPOS` or `kern` table; the line breaks count with
+  it. Fixed-pitch fonts and the standard fonts aren't kerned.
 - There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
   example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only
   the glyphs the document uses (or whole, when the font forbids subsetting).
@@ -1348,7 +1352,7 @@ the roles come from the Markdown and the directives:
 
 | Template | Structure element |
 |---|---|
-| `#`, `##`, `###` headings | `H1`, `H2`, `H3` |
+| `#` to `######` headings | `H1` to `H6` |
 | Paragraphs, `:::paragraph` | `P` |
 | Lists | `L`, with an `LI` per item holding the marker (`Lbl`) and the content (`LBody`) |
 | Block quotes | `BlockQuote` |

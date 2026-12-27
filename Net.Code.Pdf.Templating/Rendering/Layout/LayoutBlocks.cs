@@ -701,7 +701,6 @@ internal static class LayoutBlockMapper
             KeepWhole = !heading && (block.KeepTogether ?? element.KeepTogether) == true,
             KeepWithNext = !heading && (block.KeepWithNext ?? element.KeepWithNext ?? (block.Text ?? string.Empty).TrimEnd().EndsWith(':')),
             PageBreakBefore = heading && element.PageBreakBefore is { } side and not "false" ? side : null,
-            PageTopSpace = Points(element.SpaceBeforeCm),
             Caption = block.Caption,
             Bands = heading && (element.ShowHeader ?? element.ShowFooter ?? element.ShowPageNumber) is not null
                 ? new PageBandsBlock(index, element.ShowHeader ?? true, element.ShowFooter ?? true, element.ShowPageNumber ?? true)
@@ -718,7 +717,10 @@ internal static class LayoutBlockMapper
     {
         if (Is(block, DocumentBlockTypes.Heading))
         {
-            return MapText(block, index, ElementStyles.Heading(block.Level ?? 1, baseFontSize, styles), heading: true, lineHeight);
+            return MapText(block, index, ElementStyles.Heading(block.Level ?? 1, baseFontSize, styles), heading: true, lineHeight) with
+            {
+                PageTopSpace = Points(block.Look?.SpaceBeforeCm ?? ElementStyles.HeadingSpaceBefore(block.Level ?? 1, styles))
+            };
         }
 
         if (Is(block, DocumentBlockTypes.Paragraph))

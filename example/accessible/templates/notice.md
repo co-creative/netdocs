@@ -12,6 +12,9 @@ theme:
   headerText: "Northwind Borough Council"
   footerText: "Northwind Borough Council, 1 Market Square, Northwind"
   pageNumberText: "Page {page} of {pages}"
+styles:
+  table:
+    body: { fontSize: 9 }
 data:
   year: number
   name: string

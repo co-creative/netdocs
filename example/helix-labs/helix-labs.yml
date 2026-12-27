@@ -22,3 +22,5 @@ theme:
 styles:
   heading:
     color: "#312E81"
+    # Less than the default: a quote with a long address stays on one page.
+    spaceBefore: 0.2

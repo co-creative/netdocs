@@ -37,6 +37,9 @@ data:
   notes: string
   paymentTerms: string
 # What must be true of every invoice: 'netpdf template check' verifies it on the layout of each record.
+# The logo above the title has its own space.
+styles:
+  h1: { spaceBefore: 0 }
 checks:
   - name: fits one page
     pages: { max: 1 }

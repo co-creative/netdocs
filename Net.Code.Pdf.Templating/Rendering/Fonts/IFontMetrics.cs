@@ -25,6 +25,9 @@ internal interface IFontMetrics
 
     /// <summary>The advance width of a Unicode code point; throws when the face has no glyph for it.</summary>
     double GetAdvanceWidth(int codePoint);
+
+    /// <summary>The change of the space between two characters next to each other (negative: closer); 0 without kerning.</summary>
+    double GetKerning(int leftCodePoint, int rightCodePoint) => 0;
 }
 
 internal static class FontMetricsExtensions
@@ -32,9 +35,16 @@ internal static class FontMetricsExtensions
     public static double MeasureWidth(this IFontMetrics metrics, ReadOnlySpan<char> text, double fontSize)
     {
         var width = 0d;
+        var previous = -1;
         foreach (var rune in text.EnumerateRunes())
         {
             width += metrics.GetAdvanceWidth(rune.Value);
+            if (previous >= 0)
+            {
+                width += metrics.GetKerning(previous, rune.Value);
+            }
+
+            previous = rune.Value;
         }
 
         return width * fontSize;

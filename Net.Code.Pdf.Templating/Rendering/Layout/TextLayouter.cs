@@ -555,10 +555,11 @@ internal static class TextLayouter
             // By code point, so a character outside the BMP (a surrogate pair) is never split.
             var rest = span.Text.AsSpan();
             var pieceStart = 0;
+            var previous = -1;
             while (!rest.IsEmpty)
             {
                 Rune.DecodeFromUtf16(rest, out var rune, out var length);
-                var characterWidth = font.GetAdvanceWidth(rune.Value) * measure.FontSize;
+                var characterWidth = (font.GetAdvanceWidth(rune.Value) + (previous < 0 ? 0 : font.GetKerning(previous, rune.Value))) * measure.FontSize;
                 if ((piece.Length != 0 || pieces.Count != 0) && lineWidth + characterWidth > width + Tolerance)
                 {
                     if (piece.Length != 0)
@@ -570,6 +571,7 @@ internal static class TextLayouter
                     lines.Add(new Word([.. pieces], null));
                     pieces.Clear();
                     lineWidth = 0;
+                    characterWidth = font.GetAdvanceWidth(rune.Value) * measure.FontSize;
                 }
 
                 if (piece.Length == 0)
@@ -580,6 +582,7 @@ internal static class TextLayouter
                 piece.Append(rest[..length]);
                 rest = rest[length..];
                 lineWidth += characterWidth;
+                previous = rune.Value;
             }
 
             if (piece.Length != 0)
@@ -774,7 +777,22 @@ internal static class TextLayouter
             }
         }
 
-        public double Width(IEnumerable<StyledText> pieces) => pieces.Sum(Width);
+        /// <summary>The width of pieces next to each other, measured as they are written: those in one face as one run.</summary>
+        public double Width(IReadOnlyList<StyledText> pieces)
+        {
+            if (pieces.Count < 2)
+            {
+                return pieces.Count == 0 ? 0 : Width(pieces[0]);
+            }
+
+            var runs = new List<StyledText>(pieces.Count);
+            foreach (var piece in pieces)
+            {
+                Append(runs, piece);
+            }
+
+            return runs.Sum(Width);
+        }
 
         public double GapWidth(Word word) => word.Gap is { } gap ? Width(gap) : 0;
     }
