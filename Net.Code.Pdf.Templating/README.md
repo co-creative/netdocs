@@ -1,7 +1,22 @@
 # Net.Code.Pdf.Templating
 
-Render PDFs in-process from Markdown templates and JSON data or .NET objects: quotes, invoices, letters,
-certificates. Parse a template once, then render any number of records to a `byte[]` or a `Stream`.
+PDF templates you can test. Write a document as Markdown, render it in-process from JSON or .NET objects, and check it like
+code before anyone receives it: quotes, invoices, letters, reports, books.
+
+## What makes it different
+
+- **Checks in the template**: "fits one page", "the total is on the last page", "nothing overflows".
+- **Edge cases made for you**: records with very long names, no lines, 200 lines, missing fields and huge amounts, each run
+  through those checks.
+- **A layout report**: the page, position, template line and data field of every text, without parsing the PDF.
+- **Approved pages**: a visual change fails CI until a person approves it.
+- **Ready for coding agents**: an MCP server with validation, fixes, checks and page comparison.
+- **Errors instead of wrong documents**, naming the template, line, field and record.
+- **No dependencies**: its own layout engine and PDF writer, all .NET, MIT. The same bytes on Windows, Linux, macOS and in the
+  browser.
+- **PDF/A and PDF/UA**, validated with veraPDF in CI.
+
+More, and when to choose something else: [Why Net.Code.Pdf](https://co-creative.github.io/netdocs/WHY.html).
 
 > The API follows semantic versioning: a breaking change comes only with a new major version.
 
@@ -65,8 +80,9 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
   `DocumentTemplate.FromResource`), or a `data:` URI PNG, JPEG or SVG in the record. SVG images are drawn as vectors (a static subset:
   paths, shapes, transforms, solid colours, opacity, linear and radial gradients).
 - Fonts: fonts declared in the template (TrueType, OpenType/CFF, WOFF, WOFF2) are embedded; output is the same on Windows, Linux, macOS and in
-  containers, as subsets with no limit on characters. Without a declared font, the PDF standard fonts are used
-  (WinAnsi characters: Western European letters, `€`, curly quotes).
+  containers, as subsets with no limit on characters, and kerned. Without a declared font, the PDF standard fonts are used
+  (WinAnsi characters: Western European letters, `€`, curly quotes). Right-to-left and complex scripts (Arabic, Hebrew,
+  Indic, Thai) aren't supported: such text fails with an error.
 - Archiving: PDF/A-2b and PDF/A-3b (`RenderSettings.Conformance` or `conformance: pdfa-3b`), file attachments with
   their relationship (`PdfAttachment`, for example the UBL or CII XML of an invoice) and custom XMP metadata. The
   library knows no invoice formats: what is attached is the application's business.
@@ -78,12 +94,10 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
   a page, no overflow, every field used), `GenerateEdgeCases` makes records that each vary one field (long and
   non-ASCII text, empty and long lists, missing fields, extreme numbers and dates) to check them on, and
   `RenderSvgPagesAsync` draws each page as SVG for visual review; none of them writes a PDF.
-- Deterministic: the same template, record, assets and settings give byte-identical PDFs.
 - Errors: `DocumentTemplateException` naming the template, line, record and field.
 - Small API: `DocumentTemplate`, its options and settings records, the asset providers and the archiving types;
   everything else (the CLI's batch layer, the parsed models) is internal.
-- No dependencies: its own PDF writer (no third-party PDF library), no native or HTML engine. Runs in the browser
-  with Blazor WebAssembly too.
+- Platforms: .NET 10 and .NET 11, on Windows, Linux, macOS, in containers and in the browser with Blazor WebAssembly.
 
 ## Documentation
 

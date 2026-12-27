@@ -3,6 +3,7 @@
 ## Get started
 
 - [Overview](index.md): what Net.Code.Pdf does.
+- [Why Net.Code.Pdf](WHY.md): what makes it different, and when to choose something else.
 - [Install](INSTALL.md): the NuGet package, the platforms it runs on, the command-line tool.
 - [Quick start](QUICKSTART.md): render a quote from a template and a .NET object.
 - [For agents](FOR_AGENTS.md): the call for each task, the rules and the fix for each error, for coding agents.

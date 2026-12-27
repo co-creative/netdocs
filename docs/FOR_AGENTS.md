@@ -18,6 +18,10 @@ This page is for coding agents, and for people who review their work. The tests 
 | Read the warnings of a template | `template.Warnings`, each with a `Code`, a range and `Fixes`. See [Warnings](templating/template-format.md#warnings). |
 | See where text landed, what overflowed | `await template.LayoutAsync(record, settings, ct)`: a `LayoutReport`. See [Layout report](templating/layout-report.md). |
 | Run the template's own checks | `await template.CheckAsync(record, settings, ct)`: a `CheckReport`. See [Checks](templating/template-format.md#checks). |
+| Check it on difficult records | `template.GenerateEdgeCases(sample)`: a JSON array, each record named in `$case`; run `CheckAsync` on each. Command line: `netpdf template check --template quote.md --data quote.json --cases`. See [Edge cases](templating/library-usage.md#edge-cases). |
+| See the pages as images | `await template.RenderSvgPagesAsync(record, settings, ct)`: one SVG per page. See [SVG pages](templating/library-usage.md#svg-pages). |
+| Compare the pages with the approved ones | `netpdf template snapshot --template quote.md --data quote.json --approved snapshots`. See [Reviewing changes](templating/reviewing.md). |
+| Apply the safe fixes | `netpdf template fix --template quote.md`. See [CLI reference](CLI.md). |
 | Get the JSON Schema of a record | `template.DataSchema`. See [Data schema](templating/library-usage.md#data-schema). |
 | Images and fonts from memory or resources | `TemplateOptions.Assets` = `InMemoryAssetProvider`, `EmbeddedResourceAssetProvider` or `DirectoryAssetProvider`. See [Assets](templating/library-usage.md#assets). |
 | Render from the command line | `netpdf template render --template quote.md --data quote.json --output quote.pdf`. See [CLI reference](CLI.md). |
@@ -61,17 +65,53 @@ byte[] pdf = template.Render(new
 File.WriteAllBytes("quote.pdf", pdf);
 ```
 
+## The loop for writing a template
+
+A template that renders isn't finished. Work in this order, and go back when a step fails:
+
+1. **Declare.** Write `data:` with every field, and `checks:` with what must be true of each document (page count, the fields that
+   must be shown, no overflow).
+2. **Write** the body. For a company's look use its [brand file](templating/template-format.md#brand-files), not settings of
+   your own.
+3. **Validate**: `netpdf template validate --template quote.md --data quote.json --format json`. Fix every error, read every
+   warning.
+4. **Check on edge cases**: `netpdf template check --template quote.md --data quote.json --cases`. Fix what real data could contain;
+   don't weaken a check to make a case pass. An unbroken word of 120 characters, an empty required field and Chinese
+   text without a font for it can stay failing: say so.
+5. **Look** at the layout report or the SVG pages of a failing record to find the line and field that cause it.
+6. **Hand over**: say what changed on the pages, and which cases still fail and why. A person approves the pages.
+
+Over MCP the same steps are the tools `validate`, `fix`, `check`, `layout` and `snapshot`: see [Agents (MCP)](agents.md).
+
+## What to write for what
+
+| You want | Write |
+|---|---|
+| A table with a row per item | `:::table rowsFrom=lines` around a pipe table with one body row. See [Table](templating/template-format.md#table). |
+| Any other block per item | `:::each`. See [Repeated blocks](templating/template-format.md#repeated-blocks). |
+| Text only for some records | `:::if condition="note"`. See [Conditional](templating/template-format.md#conditional). |
+| A total, a count, a computed value | A field in the record: templates don't calculate. |
+| An amount, a date, a percentage | A filter and a `culture`: `{{ total | currency:EUR }}`. See [Formatting values](templating/template-format.md#formatting-values). |
+| Blocks next to each other | `:::columns` with a `:::column` each. See [Columns](templating/template-format.md#columns). |
+| Text at a fixed place, such as an address window | `:::paragraph` with a position. See [Paragraph](templating/template-format.md#paragraph). |
+| Another size, colour or space for an element | `styles:`, not a directive per block. See [Styles](templating/template-format.md#styles). |
+| A chapter on a new page | `styles.h1.pageBreakBefore`. See [Page breaks](templating/template-format.md#page-breaks). |
+| Header, footer, page numbers | `theme.headerText`, `theme.footerText`, `theme.pageNumberText: "Page {page} of {pages}"`. See [Front matter](templating/template-format.md#front-matter). |
+| A note for the next author | `<!-- a comment -->`: it isn't printed. |
+
 ## Rules
 
 1. **Parse once, render many.** Parsing is the expensive part and checks everything that doesn't depend on a record. Keep one `DocumentTemplate` per template (a singleton) and render from any thread; don't parse per request.
 2. **One record per call.** A record is one JSON object: a `JsonElement`, `JsonNode` or any object (serialised with camelCase names). Placeholders are case-insensitive. A JSON array of records is the CLI's contract, not the library's.
 3. **Declare the data.** A `data` section in the front matter makes the template state the shape of its records: every placeholder must name a declared field, and each record is checked before it is bound, with all its problems in one error. See [Data declaration](templating/template-format.md#data-declaration).
-4. **Write Markdown, not HTML.** Headings are levels 1 to 3; HTML other than `<br>` and `<!-- comments -->`, images inside text and links other than `http:`, `https:` and `mailto:` fail. Use `:::` directives for what Markdown can't say. See [Template format](templating/template-format.md).
-5. **Declare and embed fonts.** Fonts are `.ttf` files declared under `fonts:`, never read from the operating system. The standard fonts (Helvetica, Times, Courier) show WinAnsi characters only, and PDF/A and PDF/UA need an embedded font. See [Fonts](templating/template-format.md#fonts).
+4. **Write Markdown, not HTML.** HTML other than `<br>` and `<!-- comments -->`, images inside text and links other than `http:`, `https:` and `mailto:` fail. Use `:::` directives for what Markdown can't say. See [Template format](templating/template-format.md).
+5. **Declare and embed fonts.** Fonts are files (`.ttf`, `.otf`, `.woff`, `.woff2`) declared under `fonts:`, never read from the operating system. The standard fonts (Helvetica, Times, Courier) show WinAnsi characters only, and PDF/A and PDF/UA need an embedded font. For single characters the font lacks, add a declared family to `theme.fallbackFonts`. See [Fonts](templating/template-format.md#fonts).
 6. **Keep the output deterministic.** The same template, record, assets and settings give the same bytes, with a fixed creation date by default. Set `CreationDate` only when the PDF must carry the real date.
 7. **Treat warnings as mistakes until shown otherwise.** A warning is text that parses but probably doesn't mean what it looks like, such as `---` under a line of text (a heading, not a divider). Apply a fix only when it says what you meant: no warning fix is marked safe.
 8. **Let a person approve the pages.** Use `CheckAsync`, the layout report and the snapshot commands to find problems; a person decides what the document should look like.
 9. **`RenderAsync` never closes the stream**, and writes nothing when rendering fails or is cancelled.
+10. **Don't promise what it can't do.** No HTML or CSS, no calculations in templates, no forms, signatures or encryption, and no Arabic, Hebrew, Indic or Thai text. When a request needs one, say so instead of working around it. See [Why Net.Code.Pdf](WHY.md#when-to-choose-something-else).
+11. **.NET 10 or later** for the library; the `netpdf` tool needs .NET 11.
 
 ## Errors and their fixes
 
@@ -82,6 +122,8 @@ Every error is a `DocumentTemplateException` whose message names the template, t
 | `Field 'customer.vat' could not be resolved` | The record has no such field, and the data section doesn't declare it optional. | Add the field to the record, fix the name (the message suggests a close one), or declare it optional: `vat: string?`. |
 | An unknown filter, or a filter on a value of the wrong type | `{{ total | currncy:EUR }}`, or `currency` on text. | Use a [filter](templating/template-format.md#formatting-values) that exists and suits the value; the diagnostic's safe fix corrects a misspelt name. |
 | A character the standard font can't show | Text outside WinAnsi in Helvetica, Times or Courier. | Declare a font under `fonts:` and use it. |
+| `has no glyph for` | The declared font lacks the character. | Add a family that has it to `theme.fallbackFonts`, or use another font. |
+| `is Arabic text, which isn't supported` (or another script) | The layout can't set right-to-left or complex scripts. | No font helps: leave the text out, or tell the person that this document needs another tool. |
 | A standard font with a conformance level or `pdfua-1` | PDF/A and PDF/UA need every font embedded. | Declare a font and set `theme.fontName` to it. |
 | `resolves outside the asset root` | An image path leaves the asset root (`..`, an absolute path). | Keep assets under the root, or choose a wider root with `DirectoryAssetProvider(root, baseDirectory)`. |
 | A table row that doesn't fit on a page | One row is taller than the page. | Shorten the cell text or split the row. |

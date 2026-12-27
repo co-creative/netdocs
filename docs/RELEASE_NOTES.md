@@ -11,6 +11,8 @@
   that has the letters it printed in the wrong order or form until now. See
   [Scripts that aren't supported](templating/template-format.md#scripts-that-arent-supported).
 - An empty page is written without compression, in the same bytes on every .NET version.
+- New: [Why Net.Code.Pdf](WHY.md), a fuller [page for agents](FOR_AGENTS.md) and a
+  [roadmap](https://github.com/co-creative/netdocs/blob/master/ROADMAP.md).
 
 ## 1.0.0
 
