@@ -530,15 +530,14 @@ public sealed class LayoutEngineTests
     }
 
     [Test]
-    public async Task Table_RowsAreNeverSplit_AndTooTallRowFailsNamingTableAndRow()
+    public async Task Table_RowTallerThanAPage_IsSplit_WithAllItsTextInOrder()
     {
-        var tallCell = string.Join('\n', Enumerable.Range(1, 200).Select(i => $"line {i}"));
-        var spec = new DocumentTemplateSpec { Blocks = [Paragraph("intro"), Table([new() { "ok", "1" }, new() { tallCell, "2" }])] };
+        var lines = Enumerable.Range(1, 200).Select(i => $"line {i}").ToArray();
+        var document = Layout(Paragraph("intro"), Table([new() { "ok", "1" }, new() { string.Join('\n', lines), "2" }]));
 
-        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => LayoutEngine.Layout(spec, new FakeResources(), TestContext.Current!.Execution.CancellationToken));
-
-        await Assert.That(exception.Message).Contains("blocks[1]", StringComparison.Ordinal);
-        await Assert.That(exception.Message).Contains("row 2", StringComparison.Ordinal);
+        await Assert.That(document.Pages.Count >= 3).IsTrue();
+        await Assert.That(document.Pages.SelectMany(BodyRuns).Select(run => run.Text).Where(text => text.StartsWith("line ", StringComparison.Ordinal)))
+            .IsEquivalentTo(lines, CollectionOrdering.Matching);
     }
 
     [Test]

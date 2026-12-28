@@ -450,7 +450,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
     private IEnumerable<string> AttributeValues(string directive, string attribute) => attribute switch
     {
         "borders" when directive == "table" => MarkdownTemplateParser.TableBorderValues,
-        "zebra" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" or "keepTogether" or "keepWithNext" or "atPageTop" => Booleans,
+        "zebra" or "splitRows" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" or "keepTogether" or "keepWithNext" or "atPageTop" => Booleans,
         "float" => MarkdownTemplateParser.FloatValues,
         "pageBreakBefore" => MarkdownTemplateParser.PageBreakBeforeValues,
         "level" => ["1", "2", "3", "4", "5", "6"],

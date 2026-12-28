@@ -651,7 +651,8 @@ A pipe table (a header row, a delimiter row, then one or more rows) is a static 
 its columns sharing the width equally. The delimiter row sets each column's alignment: `:---` or `---` left, `:---:`
 centred, `---:` right. Cells take inline Markdown and placeholders; a filter's `|` inside `{{ }}` doesn't split a
 cell, and `\|` prints a pipe. The header row is bold on the accent colour, repeats on every page the table continues
-on, and its cells can't be empty. Rows aren't split across pages. A table inside a list item or a quote takes that
+on, and its cells can't be empty. A row that fits on a page isn't split across pages, unless the table has
+[`splitRows`](#table). A table inside a list item or a quote takes that
 block's width. For rows from the data, zebra rows, borders, column widths or no header row, wrap it in the
 [`:::table` directive](#table).
 
@@ -1076,6 +1077,9 @@ Conditions are strict:
   row, `none` draws no borders.
 - `widths`: column widths in cm, separated by spaces (`widths="2 * 3"`). A `*`, or a column without an entry, shares
   the remaining width equally. Widths that exceed the text width are scaled down together.
+- `splitRows=true`: a row that doesn't fit in the room left on the page starts there and goes on over the next page, instead of
+  moving there whole. All its cells break at the same height, with at least two lines on each page; a row of three lines or fewer
+  stays whole. A row taller than a page is always split.
 
 Rules:
 - `rowsFrom` must resolve to an array (or to a missing or `null` field the [data section](#data-declaration)
@@ -1329,8 +1333,9 @@ does it for every chapter. For one heading that differs, write [`:::heading`](#h
   not for the soft hyphen; without a `-` glyph soft hyphens stay invisible and never break. With [`hyphenate`](#hyphenation) words also break
   where the language allows it.
 - Blocks flow from page to page; paragraphs split between lines, headings, images and table rows move to the next
-  page as a whole. A table row, an image or a line of text (a very large font size) taller than a page is a
-  rendering error naming the block.
+  page as a whole. A table row taller than a page is split between lines, and with [`splitRows`](#table) every row that doesn't
+  fit is. An image, a table's header row or a line of text (a very large font size) taller than a page is a rendering error naming
+  the block.
 - [Page breaks](#page-breaks) never leave a single line of a paragraph alone, and keep a heading with what follows it.
 - Tables repeat their header row on every page they continue on.
 - Every page shows `theme.headerText` at the top and `theme.footerText` plus the page number line

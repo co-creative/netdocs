@@ -126,7 +126,7 @@ Every error is a `DocumentTemplateException` whose message names the template, t
 | `is Arabic text, which isn't supported` (or another script) | The layout can't set right-to-left or complex scripts. | No font helps: leave the text out, or tell the person that this document needs another tool. |
 | A standard font with a conformance level or `pdfua-1` | PDF/A and PDF/UA need every font embedded. | Declare a font and set `theme.fontName` to it. |
 | `resolves outside the asset root` | An image path leaves the asset root (`..`, an absolute path). | Keep assets under the root, or choose a wider root with `DirectoryAssetProvider(root, baseDirectory)`. |
-| A table row that doesn't fit on a page | One row is taller than the page. | Shorten the cell text or split the row. |
+| A table's header row, or a line of a row, that doesn't fit on a page | The page is very low, or the font size very large. | Use a higher page, a smaller font size or a shorter header. |
 | `The template is empty.` | The body has no block. | Write the body below the front matter. |
 
 Other exceptions: `ArgumentNullException` for a `null` argument, `OperationCanceledException` for a cancelled render, and the usual file errors from `Load`, `LoadAsync` and `FromResource`.

@@ -97,6 +97,9 @@ internal sealed class DocumentBlockSpec
     /// <summary>Whether a table shows its header row; <see langword="null"/> means it does.</summary>
     public bool? HeaderRow { get; init; }
 
+    /// <summary>Whether a table's row that doesn't fit in the room left is split; <see langword="null"/> means only one taller than a page.</summary>
+    public bool? SplitRows { get; init; }
+
     /// <summary>Table borders: <c>grid</c> (default), <c>rows</c> or <c>none</c>.</summary>
     public string? Borders { get; init; }
 

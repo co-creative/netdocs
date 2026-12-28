@@ -4,7 +4,8 @@ using static Net.Code.Pdf.Templating.Rendering.Layout.LayoutEngine;
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
 
 /// <summary>
-/// Tables: row by row over the pages, with the header row at the top of every part.
+/// Tables: row by row over the pages, with the header row at the top of every part. A row that fits on a page stays whole,
+/// unless the table lets its rows split.
 /// </summary>
 internal sealed class TablePlacer(LayoutContext layout)
 {
@@ -43,11 +44,11 @@ internal sealed class TablePlacer(LayoutContext layout)
         for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
         {
             var row = _measurer.LayoutRow(table.Rows[rowIndex], table.Columns, widths, _measurer.BodyText(table), BodyRowVerticalPadding);
-            if (row.Height > available + Tolerance)
+            if (row.HeightOf(1) > available + Tolerance)
             {
                 var below = header is null ? string.Empty : " below the header row";
                 throw new InvalidOperationException(
-                    $"Table blocks[{table.Index}] row {rowIndex + 1} is {row.Height / Cm:0.##} cm tall and does not " +
+                    $"Table blocks[{table.Index}] row {rowIndex + 1} has lines {row.HeightOf(1) / Cm:0.##} cm tall; a line does not " +
                     $"fit on a page{below} ({available / Cm:0.##} cm available).");
             }
 
@@ -55,10 +56,12 @@ internal sealed class TablePlacer(LayoutContext layout)
         }
 
         // The header row starts every page part of the table and must be followed by at least one row.
-        var firstRowHeight = rows.Count != 0 ? rows[0].Height : 0;
-        var startLines = (header?.Lines ?? []).Concat(rows.Take(1).SelectMany(row => row.Lines)).ToArray();
+        var splits = rows.Count != 0 && rows[0].Splits(table, available);
+        var firstRow = splits ? rows[0].Part(0, LinesPerPage) : rows.FirstOrDefault();
+        var firstRowHeight = firstRow?.Height ?? 0;
+        var startLines = (header?.Lines ?? []).Concat(firstRow?.Lines ?? []).ToArray();
         var startHeight = headerHeight + firstRowHeight;
-        if (rows.Count <= 1 && next is { } start && _flow.FitsOnAPage(startHeight + TableSpaceAfter + start.Height, _notes.HeightOf(startLines.Concat(start.Lines))))
+        if (rows.Count <= 1 && !splits && next is { } start && _flow.FitsOnAPage(startHeight + TableSpaceAfter + start.Height, _notes.HeightOf(startLines.Concat(start.Lines))))
         {
             startHeight += TableSpaceAfter + start.Height;
             startLines = [.. startLines, .. start.Lines];
@@ -86,6 +89,12 @@ internal sealed class TablePlacer(LayoutContext layout)
 
         for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
         {
+            if (rows[rowIndex].Splits(table, available))
+            {
+                PlaceSplitRow(rowIndex);
+                continue;
+            }
+
             // A row moves with the notes it refers to; alone on its page it stays, and its notes may be split.
             var notes = _notes.HeightOf(rows[rowIndex].Lines);
 
@@ -96,28 +105,44 @@ internal sealed class TablePlacer(LayoutContext layout)
                 !_flow.Fits(together, allNotes) && _flow.FitsOnAPage(headerHeight + together, allNotes);
             if (!(partOnEmptyPage && rowsOnPage == 0) && (movesAlong || !_flow.Fits(rows[rowIndex].Height, notes)))
             {
-                _canvas.Begin(tableOrigin);
-                _flow.NewPage(PageBreakCause.Content);
-                _flow.EnsureRoom(headerHeight + rows[rowIndex].Height, notes);
-                partOnEmptyPage = _flow.PageIsEmpty;
-                rowsOnPage = 0;
-                tablePart = _canvas.Part();
-                partStart = true;
-                if (header is not null)
-                {
-                    _canvas.AddEvent(new LayoutEvent(
-                        LayoutEventType.HeaderRepeated,
-                        _canvas.CurrentPage + 1,
-                        new LayoutBox(_flow.Area.LeftOf(0, widths.Sum()), _flow.Cursor, widths.Sum(), header.Height),
-                        tableOrigin.Line,
-                        dataPath: null,
-                        "The table's header row is repeated at the top of the page."));
-                    PlaceRow(table, header, widths, _measurer.HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
-                    partStart = false;
-                }
+                StartNextPage(rows[rowIndex].Height, notes);
             }
 
-            _notes.Add(rows[rowIndex].Lines, _flow.Cursor + rows[rowIndex].Height, _flow.BoxPadding);
+            PlaceBodyRow(rows[rowIndex], rowIndex, structureRow: null);
+        }
+
+        _canvas.Begin(tableOrigin);
+        _canvas.Node = tableNode;
+        _flow.Advance(TableSpaceAfter);
+
+        // The table goes on at the top of the next page, below its header row.
+        void StartNextPage(double height, double notes)
+        {
+            _canvas.Begin(tableOrigin);
+            _canvas.Node = tableNode;
+            _flow.NewPage(PageBreakCause.Content);
+            _flow.EnsureRoom(headerHeight + height, notes);
+            partOnEmptyPage = _flow.PageIsEmpty;
+            rowsOnPage = 0;
+            tablePart = _canvas.Part();
+            partStart = true;
+            if (header is not null)
+            {
+                _canvas.AddEvent(new LayoutEvent(
+                    LayoutEventType.HeaderRepeated,
+                    _canvas.CurrentPage + 1,
+                    new LayoutBox(_flow.Area.LeftOf(0, widths.Sum()), _flow.Cursor, widths.Sum(), header.Height),
+                    tableOrigin.Line,
+                    dataPath: null,
+                    "The table's header row is repeated at the top of the page."));
+                PlaceRow(table, header, widths, _measurer.HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
+                partStart = false;
+            }
+        }
+
+        void PlaceBodyRow(RowLayout row, int rowIndex, StructureNode? structureRow)
+        {
+            _notes.Add(row.Lines, _flow.Cursor + row.Height, _flow.BoxPadding);
             rowsOnPage++;
             RgbColor? fill = table.Zebra && rowIndex % 2 == 1 ? ZebraColor : null;
             if (tableNode is not null)
@@ -125,13 +150,63 @@ internal sealed class TablePlacer(LayoutContext layout)
                 body ??= new StructureNode(StructureRole.TBody, tableNode);
             }
 
-            PlaceRow(table, rows[rowIndex], widths, _measurer.BodyText(table), fill, table.BodyColor ?? _textColor, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex, body);
+            PlaceRow(table, row, widths, _measurer.BodyText(table), fill, table.BodyColor ?? _textColor, _accent, BodyRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex, body, structureRow);
             partStart = false;
         }
 
-        _canvas.Begin(tableOrigin);
-        _canvas.Node = tableNode;
-        _flow.Advance(TableSpaceAfter);
+        // Part by part, as a paragraph: the lines that fit on the page with their notes, at least two of them here and on
+        // the next page where there is room. The parts are one row in the structure.
+        void PlaceSplitRow(int rowIndex)
+        {
+            var row = rows[rowIndex];
+            if (tableNode is not null)
+            {
+                body ??= new StructureNode(StructureRole.TBody, tableNode);
+            }
+
+            var structureRow = body is null ? null : new StructureNode(StructureRole.TR, body);
+            var placed = 0;
+            while (true)
+            {
+                var rest = row.LineCount - placed;
+                var fitting = 0;
+                while (fitting < rest && _flow.Fits(row.HeightOf(fitting + 1), _notes.HeightOf(row.Part(placed, fitting + 1).Lines)))
+                {
+                    fitting++;
+                }
+
+                var count = fitting == rest ? rest : Math.Min(fitting, rest - LinesPerPage);
+                if (fitting == rest && rowIndex == rows.Count - 1 && next is { } following && rest >= 2 * LinesPerPage)
+                {
+                    // The block that stays with the table doesn't start on this page: the row's last lines go along, if that helps.
+                    var tail = row.Part(row.LineCount - LinesPerPage, LinesPerPage);
+                    if (!_flow.Fits(row.HeightOf(rest) + TableSpaceAfter + following.Height, _notes.HeightOf(row.Part(placed, rest).Lines.Concat(following.Lines))) &&
+                        _flow.FitsOnAPage(headerHeight + tail.Height + TableSpaceAfter + following.Height, _notes.HeightOf(tail.Lines.Concat(following.Lines))))
+                    {
+                        count = rest - LinesPerPage;
+                    }
+                }
+
+                if (count < Math.Min(LinesPerPage, rest))
+                {
+                    // An empty page takes at least one line; moving on would give no more room.
+                    count = partOnEmptyPage && rowsOnPage == 0 ? Math.Max(1, Math.Min(fitting, rest)) : 0;
+                }
+
+                if (count > 0)
+                {
+                    PlaceBodyRow(row.Part(placed, count), rowIndex, structureRow);
+                    placed += count;
+                    if (placed == row.LineCount)
+                    {
+                        return;
+                    }
+                }
+
+                var start = row.Part(placed, LinesPerPage);
+                StartNextPage(start.Height, _notes.HeightOf(start.Lines));
+            }
+        }
     }
 
     private void PlaceRow(
@@ -147,11 +222,14 @@ internal sealed class TablePlacer(LayoutContext layout)
         bool firstOnPage,
         PartBuilder? tablePart,
         int? rowIndex,
-        StructureNode? group)
+        StructureNode? group,
+        StructureNode? structureRow = null)
     {
-        // The row's element in its group (head or body), a cell element per column; none for a repeated header.
+        // The row's element in its group (head or body), a cell element per column; none for a repeated header. The parts
+        // of a split row share theirs.
         var tableNode = _canvas.Node;
-        var structureRow = group is null ? null : new StructureNode(StructureRole.TR, group);
+        structureRow ??= group is null ? null : new StructureNode(StructureRole.TR, group);
+        var structureCells = structureRow?.Kids.OfType<StructureNode>().ToArray() ?? [];
         _canvas.Node = null;
         var tableWidth = widths.Sum();
         var left = _flow.Area.LeftOf(0, tableWidth);
@@ -182,7 +260,9 @@ internal sealed class TablePlacer(LayoutContext layout)
         var cells = _flow.Area;
         for (var column = 0; column < widths.Count; column++)
         {
-            _canvas.Node = structureRow is null ? null : new StructureNode(rowIndex is null ? StructureRole.TH : StructureRole.TD, structureRow);
+            _canvas.Node = structureRow is null ? null
+                : column < structureCells.Length ? structureCells[column]
+                : new StructureNode(rowIndex is null ? StructureRole.TH : StructureRole.TD, structureRow);
             _canvas.OpenLink = null;
             var x = cells.LeftOf(0, widths[column]);
             var lines = row.Cells[column];

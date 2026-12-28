@@ -205,6 +205,9 @@ internal sealed record TableBlock(
     bool HeaderRow = true,
     TableBorders Borders = TableBorders.Grid) : LayoutBlock(Index)
 {
+    /// <summary>Whether a row that doesn't fit in the room left is split over the pages; without it only one taller than a page is.</summary>
+    public bool SplitRows { get; init; }
+
     /// <summary>The header row's text (null: the base size, bold).</summary>
     public TextStyle? HeaderStyle { get; init; }
 
@@ -777,6 +780,7 @@ internal static class LayoutBlockMapper
                 HeaderColor = ParseColor(headerStyle.Color),
                 HeaderBackground = ParseColor(headerStyle.Background),
                 BodyColor = ParseColor(bodyStyle.Color),
+                SplitRows = block.SplitRows == true,
                 KeepWhole = block.KeepTogether == true,
                 KeepWithNext = block.KeepWithNext == true,
             };

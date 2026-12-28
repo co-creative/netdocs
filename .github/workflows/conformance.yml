@@ -71,6 +71,12 @@ jobs:
           --output "$RUNNER_TEMP/samples/book.pdfua-1.pdfa-2b.pdf"
           --conformance pdfa-2b
           --accessibility pdfua-1
+      # What the layout splits and joins: a table row that goes on over the pages (one TR), in a tagged PDF/A.
+      - run: >
+          dotnet run --project Net.Code.Pdf -c Release --
+          template render
+          --template tools/conformance/typesetting.md
+          --output "$RUNNER_TEMP/samples/typesetting.pdfua-1.pdfa-2b.pdf"
       # OpenType fonts with CFF outlines, embedded as subsets (FontFile3 /OpenType): the CFF test fonts of the unit tests,
       # one plain and one with hints and subroutines.
       - name: Render the CFF font samples

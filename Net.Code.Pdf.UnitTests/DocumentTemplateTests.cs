@@ -473,14 +473,13 @@ public sealed class DocumentTemplateTests
     public async Task Render_LayoutError_FailsNamingTemplateLineAndRecord()
     {
         var template = DocumentTemplate.Parse(
-            "Intro\n\n:::table rowsFrom=rows\n| A |\n|---|\n| {{ text }} |\n:::\n",
+            "---\nstyles:\n  table:\n    body: { fontSize: 2000 }\n---\nIntro\n\n:::table rowsFrom=rows\n| A |\n|---|\n| {{ text }} |\n:::\n",
             new TemplateOptions { Name = "doc.md" });
-        var text = string.Join(' ', Enumerable.Repeat("abcdefghij", 8000));
 
-        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { rows = new[] { new { text } } }));
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { rows = new[] { new { text = "x" } } }));
 
         await Assert.That(exception.Message).Contains("does not fit");
-        await Assert.That(exception.Message).Contains("'doc.md' at line 3");
+        await Assert.That(exception.Message).Contains("'doc.md' at line 8");
         await Assert.That(exception.Message).Contains("record 1");
     }
 

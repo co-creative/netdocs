@@ -489,7 +489,7 @@ public sealed class TaggedPdfTests
         throw new InvalidOperationException($"No parent tree entry {key}.");
     }
 
-    private static async Task<Element> StructureTree(PdfArchiveReader pdf)
+    internal static async Task<Element> StructureTree(PdfArchiveReader pdf)
     {
         var root = (DictionaryToken)pdf.Resolve(pdf.Catalog.Data["StructTreeRoot"]);
         await Assert.That(((NameToken)root.Data["Type"]).Data).IsEqualTo("StructTreeRoot");
@@ -497,7 +497,7 @@ public sealed class TaggedPdfTests
     }
 
     /// <summary>A structure element as read back: its role, children, marked-content and object references.</summary>
-    private sealed class Element
+    internal sealed class Element
     {
         private Element(string role, DictionaryToken dictionary)
         {

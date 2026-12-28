@@ -115,7 +115,7 @@ internal sealed class KeepRules(LayoutContext layout, ColumnRows columns)
                     total += whole + after;
                     continue;
                 case TableBlock table:
-                    return Kept(block, _measurer.MeasureTableStart(table, width, kept));
+                    return Kept(block, _measurer.MeasureTableStart(table, width, _flow.ContentHeight, kept));
                 case ImageBlock image:
                     {
                         var height = _measurer.HeightOf(image, width, kept);

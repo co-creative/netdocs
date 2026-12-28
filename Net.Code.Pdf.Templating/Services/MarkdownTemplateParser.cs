@@ -74,7 +74,7 @@ internal static partial class MarkdownTemplateParser
         ["page"] = ["header", "footer", "pageNumber"],
         ["toc"] = ["levels"],
         ["footnotes"] = [],
-        ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths", "keepTogether", "keepWithNext"],
+        ["table"] = ["rowsFrom", "zebra", "header", "borders", "widths", "splitRows", "keepTogether", "keepWithNext"],
         ["group"] = ["keepTogether", "keepWithNext"],
         ["columns"] = ["gap", "alignment"],
         ["column"] = ["width"],

@@ -471,7 +471,7 @@ public sealed class TemplateLanguageServiceTests
     public async Task Complete_DirectiveAttributes_LeaveOutTheOnesOnTheLine_AndOfferKnownValues()
     {
         var attributes = Complete(":::table zebra=true |^|");
-        await Assert.That(attributes.Select(completion => completion.Label)).IsEquivalentTo(["rowsFrom", "header", "borders", "widths", "keepTogether", "keepWithNext"], CollectionOrdering.Matching);
+        await Assert.That(attributes.Select(completion => completion.Label)).IsEquivalentTo(["rowsFrom", "header", "borders", "widths", "splitRows", "keepTogether", "keepWithNext"], CollectionOrdering.Matching);
         await Assert.That(attributes[0].Insert).IsEqualTo("rowsFrom=");
 
         await Assert.That(Labels(":::if |^|")).IsEquivalentTo(["condition"], CollectionOrdering.Matching);

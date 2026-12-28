@@ -133,12 +133,12 @@ internal sealed class BlockMeasurer(
 
         var metrics = LineMetrics.Of(values.SelectMany(cell => cell).Select(span => span.Style).Append(text.Face), text.FontSize, resources);
         var height = (maxLines * metrics.LineHeight) + (2 * verticalPadding);
-        return new RowLayout(cells, metrics, height);
+        return new RowLayout(cells, metrics, height, verticalPadding);
     }
 
-    // A table's header row (when shown) and first row: what has to fit before the table starts on a page. Adds
-    // their lines to kept.
-    public double MeasureTableStart(TableBlock table, double width, List<TextLine> kept)
+    // A table's header row (when shown) and first row, or the lines a split one starts with: what has to fit before the
+    // table starts on a page of contentHeight. Adds their lines to kept.
+    public double MeasureTableStart(TableBlock table, double width, double contentHeight, List<TextLine> kept)
     {
         double Start(RowLayout row)
         {
@@ -156,7 +156,9 @@ internal sealed class BlockMeasurer(
                 HeaderRowVerticalPadding))
             : 0;
         var firstRow = table.Rows.Count != 0
-            ? Start(LayoutRow(table.Rows[0], table.Columns, widths, BodyText(table), BodyRowVerticalPadding))
+            ? Start(LayoutRow(table.Rows[0], table.Columns, widths, BodyText(table), BodyRowVerticalPadding) is var first && first.Splits(table, contentHeight - header)
+                ? first.Part(0, LinesPerPage)
+                : first)
             : 0;
         return header + firstRow;
     }
@@ -324,7 +326,24 @@ internal sealed class BlockMeasurer(
 internal readonly record struct Room(double Height, IReadOnlyList<TextLine> Lines);
 
 /// <summary>A table row broken into lines, cell by cell.</summary>
-internal sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, LineMetrics Metrics, double Height)
+internal sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, LineMetrics Metrics, double Height, double VerticalPadding)
 {
+    /// <summary>The lines of the highest cell; a row without text has the height of one.</summary>
+    public int LineCount { get; } = Math.Max(1, Cells.Count == 0 ? 0 : Cells.Max(cell => cell.Count));
+
+    /// <summary>
+    /// Whether the row goes on over the pages: it is higher than a page has room for, or its table lets rows split and it
+    /// has more lines than those that stay together.
+    /// </summary>
+    public bool Splits(TableBlock table, double pageRoom) =>
+        LineCount > 1 && (Height > pageRoom + Tolerance || (table.SplitRows && LineCount > WholeLines));
+
+    /// <summary>The height of <paramref name="lines"/> lines of the row on a page.</summary>
+    public double HeightOf(int lines) => (lines * Metrics.LineHeight) + (2 * VerticalPadding);
+
+    /// <summary>The row's lines from <paramref name="first"/> on, at most <paramref name="count"/>, in every cell.</summary>
+    public RowLayout Part(int first, int count) =>
+        new([.. Cells.Select(cell => cell.Skip(first).Take(count).ToArray())], Metrics, HeightOf(Math.Min(count, LineCount - first)), VerticalPadding);
+
     public IEnumerable<TextLine> Lines => Cells.SelectMany(cell => cell);
 }

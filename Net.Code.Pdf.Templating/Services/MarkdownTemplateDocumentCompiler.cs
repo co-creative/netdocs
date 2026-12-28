@@ -902,6 +902,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             Zebra = options?.Zebra,
             HeaderRow = options?.HeaderRow,
             Borders = options?.Borders,
+            SplitRows = options?.SplitRows,
             KeepTogether = options?.KeepTogether,
             KeepWithNext = options?.KeepWithNext,
             Containers = containers
@@ -1471,6 +1472,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             headerRow,
             ParseTableBorders(node),
             ParseTableWidths(node, table.Columns.Count),
+            ParseNullableBooleanAttribute(node, "splitRows"),
             ParseNullableBooleanAttribute(node, "keepTogether"),
             ParseNullableBooleanAttribute(node, "keepWithNext"));
     }
@@ -2144,6 +2146,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         bool? HeaderRow,
         string? Borders,
         IReadOnlyList<double?>? Widths,
+        bool? SplitRows,
         bool? KeepTogether,
         bool? KeepWithNext);
 }
