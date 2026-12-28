@@ -1,5 +1,13 @@
 # Release Notes
 
+## Unreleased
+
+The same as 1.4.0-preview.1. New since 1.3.0, both for `page.footnotes: marked`:
+
+- **Changed:** the asterisks of the notes on the page start again on every page, so a page with one note has `*`. Lines with a mark
+  can break elsewhere.
+- A note on the page can refer to a numbered endnote. See [Footnotes](TEMPLATE_FORMAT.md#footnotes).
+
 ## 1.4.0-preview.1
 
 Released 2026-12-28.
