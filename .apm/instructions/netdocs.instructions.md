@@ -96,6 +96,9 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
 - Declared fonts are kerned (`Fonts/TrueType/PairKerning.cs`), the same in measuring, the PDF and the SVG pages. Text becomes
   glyphs in one place, `IFontMetrics.Shape`: never look up advances or kerning next to it. Right-to-left
   and complex scripts are rejected (`Fonts/ComplexScripts.cs`), never printed wrongly; `ROADMAP.md` says what comes next.
+- Layout (`Rendering/Layout/`): only `PageFlow` moves the cursor and starts pages; a kind of block is placed by its own class
+  on top of it (`TextPlacer`, `TablePlacer`, ...), and `LayoutState` only hands blocks out. Place flow blocks with `FlowArea` (from the
+  start edge), never with an own sum from the left.
 - The library runs in the browser (Blazor WebAssembly): its project declares `SupportedPlatform browser`, so an API
   the browser lacks (such as `System.Security.Cryptography.MD5`; use the own `Md5`) fails the build.
 - Rendering is byte-deterministic: same template, data, assets and settings give the same bytes on every OS and in

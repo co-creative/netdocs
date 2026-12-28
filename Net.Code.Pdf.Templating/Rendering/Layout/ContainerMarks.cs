@@ -13,8 +13,7 @@ internal sealed class ContainerMarks(
     PageCanvas canvas,
     StructureBuilder structure,
     ILayoutResources resources,
-    double bodyLeft,
-    double bodyWidth,
+    FlowArea body,
     double bodyTop,
     double baseFontSize,
     RgbColor textColor,
@@ -36,8 +35,7 @@ internal sealed class ContainerMarks(
     /// </summary>
     public void Placed(LayoutBlock block, double top, double bottom, double baseline)
     {
-        var left = bodyLeft;
-        var right = bodyLeft + bodyWidth;
+        var area = body;
 
         // An outer box reaches around the padding of the boxes inside it.
         var inner = block.Containers.Sum(container => container.Box?.Padding ?? 0);
@@ -53,9 +51,10 @@ internal sealed class ContainerMarks(
                 // The marker is the item's label, before its body whatever was placed first.
                 var content = canvas.Node;
                 canvas.Node = structure.ContainerNode(container, structure.ContainerParent(block.Containers, level)).AddFirst(StructureRole.Lbl);
+                var markerLeft = area.LeftOf(container.MarkerColumn - width, width);
                 foreach (var (piece, offset, pieceWidth) in runs)
                 {
-                    canvas.Emit(new TextRun(piece.Text, piece.Style, markerSize, left + container.MarkerColumn - width + offset, baseline, pieceWidth, container.MarkerColor ?? textColor));
+                    canvas.Emit(new TextRun(piece.Text, piece.Style, markerSize, markerLeft + offset, baseline, pieceWidth, container.MarkerColor ?? textColor));
                 }
 
                 canvas.Node = content;
@@ -71,10 +70,10 @@ internal sealed class ContainerMarks(
                 }
                 else
                 {
-                    var rule = new QuoteRule(container, page, left + (QuoteRuleWidth / 2), top - inner, bottom + inner)
+                    var rule = new QuoteRule(container, page, area.LeftOf(0, QuoteRuleWidth) + (QuoteRuleWidth / 2), top - inner, bottom + inner)
                     {
-                        Left = left,
-                        Right = right,
+                        Left = area.Left,
+                        Width = area.Width,
                         ItemIndex = canvas.ItemsOn(page).Count,
                     };
                     if (index >= 0)
@@ -89,8 +88,7 @@ internal sealed class ContainerMarks(
                 }
             }
 
-            left += container.Indent;
-            right -= container.RightIndent;
+            area = area.Indent(container.Indent, container.RightIndent);
         }
     }
 
@@ -121,7 +119,7 @@ internal sealed class ContainerMarks(
         var items = new List<LaidOutItem>();
         if (box.Background is { } fill)
         {
-            items.Add(new RectangleItem(rule.Left, top, rule.Right - rule.Left, bottom - top, fill, null, 0));
+            items.Add(new RectangleItem(rule.Left, top, rule.Width, bottom - top, fill, null, 0));
         }
 
         switch (box.Border)
@@ -130,7 +128,7 @@ internal sealed class ContainerMarks(
                 items.Add(new LineItem(rule.X, top, rule.X, bottom, QuoteRuleWidth, color));
                 break;
             case QuoteBorder.Box:
-                items.Add(new RectangleItem(rule.Left, top, rule.Right - rule.Left, bottom - top, null, color, QuoteRuleWidth / 2));
+                items.Add(new RectangleItem(rule.Left, top, rule.Width, bottom - top, null, color, QuoteRuleWidth / 2));
                 break;
         }
 
@@ -162,8 +160,8 @@ internal sealed class ContainerMarks(
         /// <summary>The left edge of the quote's box (points).</summary>
         public double Left { get; init; }
 
-        /// <summary>The right edge of the quote's box (points).</summary>
-        public double Right { get; init; }
+        /// <summary>The width of the quote's box (points).</summary>
+        public double Width { get; init; }
 
         /// <summary>The index of the page's first item of the quote, where its box goes (under the text).</summary>
         public int ItemIndex { get; init; }

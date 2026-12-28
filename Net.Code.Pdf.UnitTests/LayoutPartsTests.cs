@@ -2,7 +2,6 @@ using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
-using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
 
@@ -13,6 +12,8 @@ public sealed class LayoutPartsTests
 {
     private const double BodyTop = 50;
     private const double BodyBottom = 150;
+
+    private static FlowArea Body => new(0, 200);
 
     [Test]
     public async Task Canvas_FacingPages_MovesFlowContentOfEvenPagesOnly_NotPositionedContent()
@@ -101,34 +102,12 @@ public sealed class LayoutPartsTests
     {
         var structure = new StructureBuilder();
         var canvas = new PageCanvas(structure.Document, mirrorShift: 0);
-        var measurer = new BlockMeasurer(new Resources(), 0, 200, 10, hyphenate: null, System.Globalization.CultureInfo.InvariantCulture);
-        var notes = new PageFootnotes(canvas, measurer, structure, 0, BodyTop, BodyBottom, RgbColor.Black, RgbColor.Black);
+        var measurer = new BlockMeasurer(new FixedResources(), Body, 10, hyphenate: null, System.Globalization.CultureInfo.InvariantCulture);
+        var notes = new PageFootnotes(canvas, measurer, structure, Body, BodyTop, BodyBottom, RgbColor.Black, RgbColor.Black);
         var text = string.Join('\n', Enumerable.Repeat("note", lines));
         notes.Set([new TextBlock(0, [new StyledText(text, FontStyle.Regular)], new TextStyle(10, Bold: false, Italic: false), TextAlignment.Left, 0, false, null) { Anchor = "n", PageNote = true }]);
         canvas.AddPage();
         notes.AddPage(boxPadding: 0);
         return (canvas, notes);
-    }
-
-    private sealed class Resources : ILayoutResources
-    {
-        public IFontMetrics GetFont(FontStyle style) => new Fixed();
-
-        public ImageInfo GetImage(string imagePath) => throw new NotSupportedException();
-    }
-
-    private sealed class Fixed : IFontMetrics
-    {
-        public string DisplayName => "Fixed";
-
-        public double Ascent => 0.8;
-
-        public double Descent => -0.2;
-
-        public double LineGap => 0;
-
-        public bool CanRender(int codePoint) => true;
-
-        public double GetAdvanceWidth(int codePoint) => 0.5;
     }
 }

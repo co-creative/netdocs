@@ -107,7 +107,7 @@ public sealed class KerningTests
     public async Task CodeLines_InAKernedFont_AreAsWideAsTheyAreWritten_AfterATabToo()
     {
         var metrics = new TrueTypeFontMetrics(FontBytes("Lato-Regular.ttf"), "Lato");
-        var measurer = new BlockMeasurer(new OneFont(metrics), 0, 500, 10, hyphenate: null, System.Globalization.CultureInfo.InvariantCulture);
+        var measurer = new BlockMeasurer(new OneFont(metrics), new FlowArea(0, 500), 10, hyphenate: null, System.Globalization.CultureInfo.InvariantCulture);
         var narrow = metrics.MeasureWidth("AVAV", 10) + (2 * LayoutEngine.CodePadding);
 
         var line = measurer.CodeLines(new CodeBlock(0, "AV\tAVA", 10, 0), 500).Single();

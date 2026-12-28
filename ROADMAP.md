@@ -46,16 +46,14 @@ doesn't matter for an invoice; it does for a server that renders long reports in
 
 ## Layout engine
 
-**Today.** Measuring (`BlockMeasurer`), the pages and the layout report (`PageCanvas`), the structure tree (`StructureBuilder`),
-notes (`PageFootnotes`), bands (`PageFurniture`) and the marks of lists and quotes (`ContainerMarks`) are parts of their own. What
-decides where a page ends is still one class of about 1,800 lines, `LayoutState`: floats, columns, keep rules, tables and text
-share its cursor, so each new feature costs more than the last.
+**Today.** The engine is split: `PageFlow` has the cursor and the page breaks, and each kind of block (text, tables, code,
+images, tables of contents, columns, floats, positioned blocks) and the keep rules are a part of their own on top of it.
+`FlowArea` places flow blocks from their start edge, so a right-to-left body needs no second rewrite of the placing; what
+is inside a line, and the direction itself, is still left to right. `tools/compare-output/compare.sh` shows that a
+refactoring leaves the output the same.
 
-1. Go on with the split, without changing a byte of the output: the cursor and the page breaks as one part, which places
-   blocks from the start side instead of the left, so right-to-left text needs no second rewrite; then tables, the
-   table of contents, columns, floats and the keep rules on top of it, each with its own state and tests. `tools/compare-output/compare.sh` shows that the output stays the same.
-2. Then what the split makes affordable: table rows that split over pages, and line breaking over a whole paragraph
-   for more even justified text.
+Next is what the split makes affordable: table rows that split over pages, and line breaking over a whole paragraph for
+more even justified text.
 
 This comes before Hebrew and Arabic, which touch the same code.
 

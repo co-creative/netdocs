@@ -54,7 +54,7 @@ internal abstract record LayoutBlock(int Index)
     /// <summary>How far the containers indent the block (points).</summary>
     public double Indent => Containers.Sum(container => container.Indent);
 
-    /// <summary>How far the containers keep the block from the right edge (points): a boxed quote's padding.</summary>
+    /// <summary>How far the containers keep the block from the end edge (points): a boxed quote's padding.</summary>
     public double RightIndent => Containers.Sum(container => container.RightIndent);
 
     /// <summary>
@@ -81,7 +81,7 @@ internal abstract record LayoutBlock(int Index)
 
 /// <summary>
 /// A block quote or a list item around flow blocks; one instance per container, shared by its blocks. A list item's
-/// <see cref="Marker"/> is right-aligned in a column <see cref="MarkerColumn"/> wide at the item's left edge, and its
+/// <see cref="Marker"/> is right-aligned in a column <see cref="MarkerColumn"/> wide at the item's start edge, and its
 /// content starts <see cref="Indent"/> from that edge.
 /// </summary>
 internal sealed class LayoutContainer(DocumentContainerKind kind, double indent, string? marker = null, double markerColumn = 0)
@@ -91,7 +91,7 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
     /// <summary>The list a list item belongs to (shared by its items, compared by reference); null for a block quote.</summary>
     public object? List { get; init; }
 
-    /// <summary>The space at the left (points). The engine sets a column's, which depends on the text width.</summary>
+    /// <summary>The space at the start (points). The engine sets a column's, which depends on the text width.</summary>
     public double Indent { get; set; } = indent;
 
     /// <summary>For a column: its place in the row (compared by reference), with the row it belongs to.</summary>
@@ -110,7 +110,7 @@ internal sealed class LayoutContainer(DocumentContainerKind kind, double indent,
     /// <summary>Whether all blocks in the quote or list item stay on one page when they fit on one.</summary>
     public bool KeepWhole { get; init; }
 
-    /// <summary>The space kept from the right edge (points): a boxed quote's padding.</summary>
+    /// <summary>The space kept from the end edge (points): a boxed quote's padding.</summary>
     public double RightIndent { get; set; }
 
     /// <summary>A block quote's box (<c>styles.quote</c> background, border, padding); null for the plain left rule.</summary>

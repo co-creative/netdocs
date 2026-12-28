@@ -13,8 +13,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Layout;
 /// </summary>
 internal sealed class BlockMeasurer(
     ILayoutResources resources,
-    double bodyLeft,
-    double bodyWidth,
+    FlowArea body,
     double baseFontSize,
     string? hyphenate,
     CultureInfo culture)
@@ -25,23 +24,23 @@ internal sealed class BlockMeasurer(
     /// </summary>
     public int Line { get; set; }
 
-    /// <summary>The left edge and width of a flow block inside its lists and quotes.</summary>
-    public (double Left, double Width) FrameOf(LayoutBlock block)
+    /// <summary>The place of a flow block inside its lists and quotes.</summary>
+    public FlowArea AreaOf(LayoutBlock block)
     {
         var indent = block.Indent + block.RightIndent;
         if (indent <= 0)
         {
-            return (bodyLeft, bodyWidth);
+            return body;
         }
 
-        if (bodyWidth - indent < MinimumContentWidth - Tolerance)
+        if (body.Width - indent < MinimumContentWidth - Tolerance)
         {
             throw new InvalidOperationException(
                 $"blocks[{block.Index}] is indented {indent / Cm:0.##} cm by its lists, quotes and columns, which leaves less " +
-                $"than {MinimumContentWidth / Cm:0.##} cm of the {bodyWidth / Cm:0.##} cm body width for its content.");
+                $"than {MinimumContentWidth / Cm:0.##} cm of the {body.Width / Cm:0.##} cm body width for its content.");
         }
 
-        return (bodyLeft + block.Indent, bodyWidth - indent);
+        return body.Indent(block.Indent, block.RightIndent);
     }
 
     public (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
@@ -250,13 +249,13 @@ internal sealed class BlockMeasurer(
     // The room an image's caption needs below the image: the gap and the caption's lines.
     public Room CaptionHeight(TextBlock caption)
     {
-        var (lines, metrics) = MeasureText(caption, FrameOf(caption).Width);
+        var (lines, metrics) = MeasureText(caption, AreaOf(caption).Width);
         return new Room(ImageSpaceAfter + caption.SpaceBefore + (lines.Count * metrics.LineHeight), lines);
     }
 
     // A header, footer or page number text: centred in the body font, at the band size.
     public IReadOnlyList<TextLine> BandLayout(string text) =>
-        TextLayouter.Layout([new StyledText(text, FontStyle.Regular)], resources.GetFont, BandFontSize, bodyWidth, TextAlignment.Center, fallback: Fallbacks);
+        TextLayouter.Layout([new StyledText(text, FontStyle.Regular)], resources.GetFont, BandFontSize, body.Width, TextAlignment.Center, fallback: Fallbacks);
 
     // A text in one face as runs by face; a text its face writes keeps its width as measured by the caller.
     public IReadOnlyList<(StyledText Piece, double Offset, double Width)> Faced(StyledText text, double fontSize, double width)

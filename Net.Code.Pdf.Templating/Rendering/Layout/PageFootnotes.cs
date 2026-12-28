@@ -11,7 +11,7 @@ internal sealed class PageFootnotes(
     PageCanvas canvas,
     BlockMeasurer measurer,
     StructureBuilder structure,
-    double bodyLeft,
+    FlowArea body,
     double bodyTop,
     double bodyBottom,
     RgbColor textColor,
@@ -84,7 +84,7 @@ internal sealed class PageFootnotes(
             var block = _notes[id];
             var line = measurer.Line;
             measurer.Line = block.Line;
-            var (lines, metrics) = measurer.MeasureText(block, measurer.FrameOf(block).Width);
+            var (lines, metrics) = measurer.MeasureText(block, measurer.AreaOf(block).Width);
             measurer.Line = line;
             note = new PageNote(block, lines, metrics);
             _measuredNotes[id] = note;
@@ -163,14 +163,16 @@ internal sealed class PageFootnotes(
         }
 
         var top = bodyBottom - _notesHeights[page] + NotesSpaceBefore;
+        var ruleLeft = body.LeftOf(0, NotesRuleWidth);
         canvas.Begin(Origin.None);
         canvas.Node = null;
-        canvas.Emit(new LineItem(bodyLeft, top + (NotesRuleThickness / 2), bodyLeft + NotesRuleWidth, top + (NotesRuleThickness / 2), NotesRuleThickness, textColor));
+        canvas.Emit(new LineItem(ruleLeft, top + (NotesRuleThickness / 2), ruleLeft + NotesRuleWidth, top + (NotesRuleThickness / 2), NotesRuleThickness, textColor));
         top += NotesRuleThickness + NotesSpaceAfterRule;
         foreach (var (note, first, count, anchor) in _pageNotes[page])
         {
             var block = note.Block;
-            var (left, width) = measurer.FrameOf(block);
+            var area = measurer.AreaOf(block);
+            var (left, width) = (area.Left, area.Width);
             canvas.Begin(new Origin(LayoutBlockKind.Footnote, block.Line > 0 ? block.Line : null, [], null));
             if (first == 0)
             {
