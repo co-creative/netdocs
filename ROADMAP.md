@@ -34,15 +34,14 @@ Steps 1 to 3 are realistic. Step 4 is possible, but large for the documents it o
 
 ## Accessibility: links on repeated content
 
-**Today.** A text or an image with a link and `pages=all` or `pages=following` gets its link on every page, but on the later pages
-the link has no `Link` element in the structure tree: the copies are page furniture. Links in the repeated header row of a table
-are probably the same. PDF/UA-1 wants every link annotation in a `Link` element, so a `pdfua-1` document with such a link
-probably doesn't comply. That was read from the code and isn't confirmed with veraPDF yet.
+**Today.** A text or an image with a link and `pages=all` or `pages=following`, and a link in a table header that is repeated, has a link on
+every page. On the later pages it has no `Link` element in the structure tree, so a `pdfua-1` document with such a link doesn't comply:
+veraPDF confirms it.
 
-Next would be a failing test and a sample in `tools/conformance/typesetting.md`, then the choice: tag the copies, which a screen
-reader then reads on every page, or leave the link out of them in a PDF/UA document.
+**Proposed** in [tag-repeated-links](openspec/changes/tag-repeated-links/proposal.md): the links on the later pages belong to the element of the
+original, so the link works on every page and is read once.
 
-## Memory
+## Memory and throughput on a server
 
 **Today.** A render holds the bound record, the laid-out document and then the PDF in memory before it writes a byte to the
 stream. `tools/measure-memory/measure.cs` measures it: a table of 10,000 rows of four cells allocates about 270 MB in total
@@ -53,6 +52,13 @@ Next would be to write pages to the stream as they are finished, where the docum
 memory: writing just the PDF's bytes earlier would save less than 1 MB. `Page {page} of {pages}`, a table of contents and the
 promise that nothing is written when a render fails all need the whole layout first, so this is a choice for the caller, not a new
 default.
+
+**On a server** the garbage collector limits how many documents are rendered per second. `tools/measure-memory/throughput.cs` measures
+it: with the default collector a report of 17 pages is rendered 158 times per second on one thread and 166 times on 24, as every thread
+stands still for 66% of the time. With the server collector it is 1,117 times.
+
+**Proposed** in [more-documents-per-second](openspec/changes/more-documents-per-second/proposal.md): allocate about a third less per document,
+without a change in the output. That helps every document; writing page by page helps only the very long ones, so it comes after it.
 
 ## Layout engine
 
