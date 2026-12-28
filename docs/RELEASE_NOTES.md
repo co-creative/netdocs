@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An agent skill, `netdocs`, teaches a coding agent to use the library. See [The agent skill](AGENT_SKILL.md).
 - The documentation has the same structure as the other co-creative libraries, with a Tools tab for the `netpdf` command, the
   MCP server and the playground. Pages moved: `templating/template-format` is now `TEMPLATE_FORMAT`, the other pages of
   `templating/` likewise, and `agents` is now `MCP`. Links to the old addresses no longer work.

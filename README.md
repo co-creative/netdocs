@@ -70,6 +70,13 @@ The [roadmap](ROADMAP.md) says what is next.
 
 The [agent guide](https://co-creative.github.io/netdocs/FOR_AGENTS.html) gives the call for each task and the rules to follow. [llms.txt](https://co-creative.github.io/netdocs/llms.txt) lists every page of the documentation as Markdown. [`netpdf mcp`](https://co-creative.github.io/netdocs/MCP.html) is an MCP server that validates, fixes, lays out and checks templates.
 
+For Claude Code, install the guide as a skill ([other agents](https://co-creative.github.io/netdocs/AGENT_SKILL.html)):
+
+```
+/plugin marketplace add co-creative/netdocs
+/plugin install netdocs@netdocs
+```
+
 ## Build
 
 You need the .NET SDK that `global.json` names, and the co-creative package feed in `nuget.config` (see `RELEASING.md`, "Setup"). The shared build, site builder, workflows and release come from the co-creative library kit (`kit.json`).

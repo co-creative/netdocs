@@ -9,6 +9,8 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
 .NET objects, and a CLI (`netpdf`) that renders templates and splits and merges PDFs. Repository `co-creative/netdocs`
 (formerly `netpdf`); the package ID, the namespaces and the `netpdf` command keep their names.
 
+## Repository
+
 - **Stack:** System.CommandLine (CLI), PdfPig (only in the CLI for split/merge, and in the tests as an independent
   reader), `ModelContextProtocol.Core` (only in the CLI, for the `netpdf mcp` server). The templating library has no
   package dependencies: it writes PDFs with its own writer.
@@ -67,7 +69,7 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
   `tools/site-extras.sh` renders every example into the site's `examples/` (kit site runs it); add a new example to
   it and to `docs/EXAMPLES.md`.
 
-## Library-specific rules
+## Rules
 
 - Templates are Markdown (`.md`, `.markdown`). Scriban `.sbn` templates are the previous format; don't add new ones.
 - Data input for `template render` is always a JSON array: one record gives a file, several give a directory plus

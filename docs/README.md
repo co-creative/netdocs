@@ -25,6 +25,7 @@ The Net.Code.Pdf documentation, published at [co-creative.github.io/netdocs](htt
 - [The netpdf command](CLI.md): every command and option.
 - [Command examples](CLI_EXAMPLES.md): worked commands.
 - [The netpdf MCP server](MCP.md): the tools agents connect to, the authoring loop and the safety rules.
+- [The agent skill](AGENT_SKILL.md): how to install the skill that teaches a coding agent this library.
 - [The playground](PLAYGROUND.md): edit a template in the browser, see the pages, and comment on them for an agent.
 
 ## Reference

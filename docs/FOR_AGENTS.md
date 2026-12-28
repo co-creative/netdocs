@@ -1,6 +1,6 @@
 # For agents
 
-How to write templates and render PDFs with Net.Code.Pdf.Templating {{version}}: the call for each task, the rules to follow, and the fix for each error.
+How to write templates and render PDFs with Net.Code.Pdf.Templating: the call for each task, the rules to follow, and the fix for each error.
 
 This page is for coding agents, and for people who review their work. The tests of the library parse every template example on it. The other pages of this site give the details; the links lead to them. An agent that writes templates can also use the `netpdf mcp` server, which validates, fixes, lays out and checks templates for it: see [The netpdf MCP server](MCP.md).
 
@@ -8,7 +8,7 @@ This page is for coding agents, and for people who review their work. The tests 
 
 | Task | Call |
 |---|---|
-| Install | `dotnet add package Net.Code.Pdf.Templating --version {{version}}`. See [Install](INSTALL.md). |
+| Install | `dotnet add package Net.Code.Pdf.Templating`. See [Install](INSTALL.md). |
 | Load a template | `DocumentTemplate.Load(path)` (or `LoadAsync`), `DocumentTemplate.FromResource(assembly, "Quote.md")`, `DocumentTemplate.Parse(markdown, options)`. See [Library usage](LIBRARY_USAGE.md#parse-once-render-many). |
 | Render one record | `template.Render(record)`: a `byte[]`. To a stream: `await template.RenderAsync(record, stream, settings, cancellationToken)`. See [Output](LIBRARY_USAGE.md#output). |
 | Set the culture, creation date or record name | `new RenderSettings { Culture = ..., CreationDate = ..., RecordId = ... }`. See [Render settings](LIBRARY_USAGE.md#render-settings). |

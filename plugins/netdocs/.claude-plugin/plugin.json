@@ -1,0 +1,17 @@
+{
+  "name": "netdocs",
+  "description": "Skill for writing PDF templates and rendering them with Net.Code.Pdf.Templating: the call for each task, the rules, and the fix for each error.",
+  "author": {
+    "name": "Jeroen Haegebaert",
+    "url": "https://github.com/jhgbrt"
+  },
+  "homepage": "https://co-creative.github.io/netdocs/AGENT_SKILL.html",
+  "repository": "https://github.com/co-creative/netdocs",
+  "license": "MIT",
+  "keywords": [
+    "pdf",
+    "markdown",
+    "dotnet",
+    "csharp"
+  ]
+}

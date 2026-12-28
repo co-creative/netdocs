@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <!-- PdfPig reads the rendered PDFs back as an independent reader. -->
+    <PackageReference Include="CoCreative.DocSite" />
     <PackageReference Include="PdfPig" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
