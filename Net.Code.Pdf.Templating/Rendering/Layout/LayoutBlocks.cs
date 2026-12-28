@@ -414,7 +414,7 @@ internal static class LayoutBlockMapper
         }
 
         ApplyListSpacing(blocks, result);
-        ApplyQuotePadding(blocks, result);
+        ApplyQuoteSpace(blocks, result, styles.GetValueOrDefault("quote"));
         ApplyKeepWithNext(blocks, result, styles.GetValueOrDefault("quote")?.KeepWithNext == true, styles.GetValueOrDefault("list")?.KeepWithNext == true);
         return result;
     }
@@ -462,28 +462,38 @@ internal static class LayoutBlockMapper
 
     /// <summary>
     /// A boxed quote's padding above its first block and below its last: added to their space, so the box reaches
-    /// that far beyond the text.
+    /// that far beyond the text. The space around the whole quote (<c>boxSpaceBefore</c>, <c>boxSpaceAfter</c>) goes
+    /// there too, outside the box; quotes that start or end together have the outer one's only, above or below them all.
     /// </summary>
-    private static void ApplyQuotePadding(IReadOnlyList<DocumentBlockSpec> specs, List<LayoutBlock> blocks)
+    private static void ApplyQuoteSpace(IReadOnlyList<DocumentBlockSpec> specs, List<LayoutBlock> blocks, DocumentStyleSpec? style)
     {
+        var spaceBefore = Points(style?.BoxSpaceBeforeCm);
+        var spaceAfter = Points(style?.BoxSpaceAfterCm);
         for (var index = 0; index < blocks.Count; index++)
         {
             var previous = index > 0 ? specs[index - 1].Containers ?? [] : [];
             var next = index + 1 < specs.Count ? specs[index + 1].Containers ?? [] : [];
             var before = 0d;
             var after = 0d;
+            var starts = false;
+            var ends = false;
             for (var level = 0; level < blocks[index].Containers.Count; level++)
             {
-                if (blocks[index].Containers[level] is not { Kind: DocumentContainerKind.Quote, Box.Padding: > 0 } quote)
+                if (blocks[index].Containers[level] is not { Kind: DocumentContainerKind.Quote } quote)
                 {
                     continue;
                 }
 
                 var spec = specs[index].Containers![level];
-                before += previous.Contains(spec) ? 0 : quote.Box.Padding;
-                after += next.Contains(spec) ? 0 : quote.Box.Padding;
+                var padding = quote.Box?.Padding ?? 0;
+                starts |= !previous.Contains(spec);
+                ends |= !next.Contains(spec);
+                before += previous.Contains(spec) ? 0 : padding;
+                after += next.Contains(spec) ? 0 : padding;
             }
 
+            before += starts ? spaceBefore : 0;
+            after += ends ? spaceAfter : 0;
             blocks[index] = blocks[index] with { SpaceBefore = blocks[index].SpaceBefore + before };
             blocks[index] = (blocks[index], after) switch
             {

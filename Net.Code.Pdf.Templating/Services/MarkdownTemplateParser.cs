@@ -1310,6 +1310,8 @@ internal static partial class MarkdownTemplateParser
         "hyphenate" => new DocumentStyleSpec { Hyphenate = ParseHyphenate(rawValue, lineNumber, templateName, key) },
         "firstLineIndent" => new DocumentStyleSpec { FirstLineIndentCm = ParseLength(rawValue, lineNumber, templateName, key) },
         "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
+        "boxSpaceBefore" => new DocumentStyleSpec { BoxSpaceBeforeCm = ParseLength(rawValue, lineNumber, templateName, key) },
+        "boxSpaceAfter" => new DocumentStyleSpec { BoxSpaceAfterCm = ParseLength(rawValue, lineNumber, templateName, key) },
         "border" => new DocumentStyleSpec { Border = ParseQuoteBorder(rawValue, lineNumber, templateName, key) },
         "keepTogether" => new DocumentStyleSpec { KeepTogether = ParseBoolean(rawValue, lineNumber, templateName, key) },
         "keepWithNext" => new DocumentStyleSpec { KeepWithNext = ParseBoolean(rawValue, lineNumber, templateName, key) },

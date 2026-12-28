@@ -272,7 +272,7 @@ styles:
 | `heading` | every heading, `#` to `######` | all text properties, `pageBreakBefore`, `header`, `footer`, `pageNumber` |
 | `h1` ... `h6` | headings of that level, over `heading` | all text properties, `pageBreakBefore`, `header`, `footer`, `pageNumber` |
 | `paragraph` | paragraphs, `:::paragraph` included | all text properties, `firstLineIndent`, `keepTogether`, `keepWithNext` |
-| `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `keepTogether`, `keepWithNext` |
+| `quote` | paragraphs in a block quote, over `paragraph`; the quote's box | all text properties, `background`, `border`, `borderColor`, `padding`, `boxSpaceBefore`, `boxSpaceAfter`, `keepTogether`, `keepWithNext` |
 | `list` | paragraphs in a list item, over `paragraph` (and over `quote` for a list in a quote); also the markers' size and colour | all text properties, `keepTogether`, `keepWithNext` |
 | `image` | images in the flow | `alignment`, `spaceBefore`, `spaceAfter` |
 | `caption` | an image's [caption](#thematic-breaks-and-images), over `paragraph` except its size and its space before and after | all text properties |
@@ -312,12 +312,16 @@ Book paragraphs (`paragraph` only):
   paragraph after a heading, list, quote, image, table, code block, divider or directive starts at the margin, as in
   a book. Combine it with `spaceAfter: 0`.
 
-Boxed quotes (`quote` only): without these, a quote is indented with a rule along its left side.
+Quotes (`quote` only): without the first four of these, a quote is indented with a rule along its left side.
 
 - `background`: the fill behind the quote's text (`#RRGGBB`).
 - `border`: `left` (the default: the rule), `box` (a frame on four sides) or `none`.
 - `borderColor`: the colour of the rule or frame (`#RRGGBB`); default `theme.accentColor`.
 - `padding`: the space between the box and the text, in cm, on every side; the text keeps it from the right edge too.
+- `boxSpaceBefore`, `boxSpaceAfter`: the space above and below the whole quote in cm, outside its box; default 0. They also
+  work for a quote with only the rule. Use these to set a quote apart from the text around it: `spaceBefore` and
+  `spaceAfter` belong to each paragraph in the quote. The space before is left out at the top of a page, and stays when a
+  floating image before the quote moves to a later page. A quote that opens or closes with another quote has this space once.
 
 A quote split over pages gets its box, with its padding, on each page. A quote inside a quote gets its own box, over the outer one.
 

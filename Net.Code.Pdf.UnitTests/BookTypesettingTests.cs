@@ -212,6 +212,77 @@ public sealed class BookTypesettingTests
     }
 
     [Test]
+    [Arguments("> ##### Title\n>\n> one\n>\n> two", ", background: \"#EEEEEE\", padding: 0.2")]
+    [Arguments("> one\n>\n> two", ", background: \"#EEEEEE\", padding: 0.2")]
+    [Arguments("> - one\n> - two", ", background: \"#EEEEEE\", padding: 0.2")]
+    [Arguments("> | a |\n> |---|\n> | b |", ", background: \"#EEEEEE\", padding: 0.2")]
+    [Arguments("> > one", ", background: \"#EEEEEE\", padding: 0.2")]
+    [Arguments("> ##### Title\n>\n> one", "")]
+    public async Task QuoteBoxSpace_MovesTheWholeQuoteAndTheTextAfterIt_NotWhatIsInIt(string quote, string style)
+    {
+        LaidOutPage Page(double before, double after) => Layout(
+            $"Before.\n\n{quote}\n\nAfter.",
+            string.Create(CultureInfo.InvariantCulture, $"styles:\n  quote: {{ boxSpaceBefore: {before}, boxSpaceAfter: {after}{style} }}")).Pages[0];
+
+        var without = Page(0, 0).Items;
+        var with = Page(0.5, 0.3).Items;
+
+        await Assert.That(with.Count).IsEqualTo(without.Count);
+        await Assert.That(without.OfType<RectangleItem>().Any()).IsEqualTo(style.Length != 0).Because("the space alone makes no box");
+        foreach (var (was, now) in without.Zip(with))
+        {
+            var moved = was switch
+            {
+                TextRun run when run.Text == "Before." || run.Color == RgbColor.Gray => 0,
+                TextRun { Text: "After." } => 0.8 * Cm,
+                _ => 0.5 * Cm,
+            };
+            await Assert.That(TopOf(now) - TopOf(was)).IsEqualTo(moved).Within(1e-6).Because(was.ToString());
+            if (was is RectangleItem box)
+            {
+                await Assert.That(((RectangleItem)now).Height).IsEqualTo(box.Height).Within(1e-6);
+            }
+        }
+
+        static double TopOf(LaidOutItem item) => item switch
+        {
+            TextRun run => run.Baseline,
+            RectangleItem box => box.Top,
+            LineItem line => line.Y1,
+            _ => throw new NotSupportedException(item.ToString()),
+        };
+    }
+
+    [Test]
+    public async Task QuoteBoxSpace_OfAQuoteThatStartsWithTheOuterOne_CountsOnlyWhereItEndsAlone()
+    {
+        double Of(string text, double space) => Runs(Layout(
+            "Before.\n\n> > one\n>\n> two\n\nAfter.",
+            string.Create(CultureInfo.InvariantCulture, $"theme:\n  fontSize: 10\nstyles:\n  quote: {{ padding: 0.2, boxSpaceBefore: {space}, boxSpaceAfter: {space} }}")).Pages[0], 10)
+            .Single(run => run.Text == text).Baseline;
+
+        await Assert.That(Of("one", 0.5) - Of("one", 0)).IsEqualTo(0.5 * Cm).Within(1e-6);
+        await Assert.That(Of("two", 0.5) - Of("two", 0)).IsEqualTo(1 * Cm).Within(1e-6);
+        await Assert.That(Of("After.", 0.5) - Of("After.", 0)).IsEqualTo(1.5 * Cm).Within(1e-6);
+    }
+
+    [Test]
+    public async Task QuoteBoxSpace_IsLeftOutAtTheTopOfAPage()
+    {
+        var page = Layout("Before.\n\n:::pageBreak\n:::\n\n> Boxed.", "styles:\n  quote: { background: \"#EEEEEE\", boxSpaceBefore: 1 }\npage:\n  margins: [2, 2, 2, 2]").Pages[^1];
+
+        await Assert.That(page.Items.OfType<RectangleItem>().Single().Top).IsEqualTo(2 * Cm).Within(1e-6);
+    }
+
+    [Test]
+    public async Task QuoteBoxSpace_Negative_IsAnError()
+    {
+        var error = Assert.Throws<DocumentTemplateException>(() => DocumentTemplate.Parse("---\nstyles:\n  quote: { boxSpaceBefore: -1 }\n---\n> a\n"));
+
+        await Assert.That(error.Message).Contains("styles.quote.boxSpaceBefore", StringComparison.Ordinal);
+    }
+
+    [Test]
     public async Task QuoteWithBoxBorder_IsFramedOnFourSidesInTheBorderColour()
     {
         var document = Layout("> Framed.", "styles:\n  quote: { border: box, borderColor: \"#336699\", padding: 0.2 }");

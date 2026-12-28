@@ -209,6 +209,19 @@ public sealed class GroupsAndFloatsTests
     }
 
     [Test]
+    public async Task ABoxedQuoteAfterAFigureThatMoved_KeepsTheSpaceAroundIt()
+    {
+        async Task<LayoutReportBlock> Title(string space)
+        {
+            var report = await Layout(Page(9, $"  quote: {{ background: \"#EEEEEE\", padding: 0.1{space} }}\n  h5: {{ spaceBefore: 0 }}\n") + Paragraph("a", 5) + Figure("fig") + ":::spacer height=0.4\n:::\n\n> ##### Title\n>\n> b1\n");
+            await Assert.That(report.Pages[1].Blocks[0].Kind).IsEqualTo(LayoutBlockKind.Image);
+            return report.Pages[0].Blocks.Single(block => block.Text == "Title");
+        }
+
+        await Assert.That((await Title(", boxSpaceBefore: 0.3")).Box.Y - (await Title(string.Empty)).Box.Y).IsEqualTo(0.3 * Cm).Within(0.01);
+    }
+
+    [Test]
     public async Task TheTextAfterAFigureThatMoved_ContinuesTheParagraphsBeforeIt()
     {
         const string Indented = "  paragraph: { spaceAfter: 0, firstLineIndent: 0.5 }\n";

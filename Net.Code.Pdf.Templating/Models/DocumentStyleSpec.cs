@@ -46,6 +46,12 @@ internal sealed class DocumentStyleSpec
     /// <summary>The space between a block quote's box and its text (cm).</summary>
     public double? PaddingCm { get; init; }
 
+    /// <summary>The space above a whole block quote, outside its box (cm).</summary>
+    public double? BoxSpaceBeforeCm { get; init; }
+
+    /// <summary>The space below a whole block quote, outside its box (cm).</summary>
+    public double? BoxSpaceAfterCm { get; init; }
+
     /// <summary>Whether the paragraph, code block, quote or list item stays on one page when it fits on one.</summary>
     public bool? KeepTogether { get; init; }
 
@@ -94,6 +100,8 @@ internal sealed class DocumentStyleSpec
         Border = Border ?? below.Border,
         BorderColor = BorderColor ?? below.BorderColor,
         PaddingCm = PaddingCm ?? below.PaddingCm,
+        BoxSpaceBeforeCm = BoxSpaceBeforeCm ?? below.BoxSpaceBeforeCm,
+        BoxSpaceAfterCm = BoxSpaceAfterCm ?? below.BoxSpaceAfterCm,
         KeepTogether = KeepTogether ?? below.KeepTogether,
         KeepWithNext = KeepWithNext ?? below.KeepWithNext,
         ShowHeader = ShowHeader ?? below.ShowHeader,
@@ -125,6 +133,8 @@ internal sealed class DocumentStyleSpec
             ("border", Border),
             ("borderColor", BorderColor),
             ("padding", PaddingCm),
+            ("boxSpaceBefore", BoxSpaceBeforeCm),
+            ("boxSpaceAfter", BoxSpaceAfterCm),
             ("keepTogether", KeepTogether),
             ("keepWithNext", KeepWithNext),
             ("pageBreakBefore", PageBreakBefore),
@@ -162,7 +172,7 @@ internal static class DocumentStyles
         ("h6", Heading),
         ("paragraph", [.. Text, "firstLineIndent", "keepTogether", "keepWithNext"]),
         ("list", [.. Text, "keepTogether", "keepWithNext"]),
-        ("quote", [.. Text, "background", "border", "borderColor", "padding", "keepTogether", "keepWithNext"]),
+        ("quote", [.. Text, "background", "border", "borderColor", "padding", "boxSpaceBefore", "boxSpaceAfter", "keepTogether", "keepWithNext"]),
         ("image", ["alignment", "spaceBefore", "spaceAfter"]),
         ("caption", Text),
         ("footnote", Text),
