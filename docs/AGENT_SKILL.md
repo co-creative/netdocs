@@ -24,7 +24,7 @@ apm install netdocs@co-creative --skill netdocs
 
 `--skill` writes the skill as plain files, which every agent reads; without it, APM installs the whole plugin, which not every agent loads. APM installs for the agents it finds in the repository, such as Claude Code when there is a `.claude` folder. Add `--target claude,codex,copilot,opencode` to name them yourself.
 
-Commit the files it writes, with `apm.yml` and `apm.lock.yaml`, which records the version. Your colleagues then need only `apm install`; `apm update` gets a newer version.
+Commit the files it writes, with `apm.yml` and `apm.lock.yaml`, which records the version. Your colleagues then need only `apm install`. `apm update` gets a newer version; whoever runs it needs the marketplace, added as above.
 
 ## By hand
 
