@@ -60,13 +60,34 @@ below hold in every library; the repository's own rules add to them.
 - `docs/` is the site for users of the package, built by `kit site` (the repository's `*.Site` host on
   `CoCreative.DocSite`) and published under `/<repo>/` on co-creative.github.io. Every page is listed in
   `docs/site.json` or matches an `unlisted` pattern; a broken link or anchor fails the build.
-- Tabs: Get started, Guide, Reference, Playground (a repository may add its own). Get started holds `index.md`,
-  `INSTALL.md`, `QUICKSTART.md` and `FOR_AGENTS.md`; Reference ends with `RELEASE_NOTES.md` and `README.md` ("All
-  pages"). The site also publishes `llms.txt` and the agent skill.
+- Tabs: Get started, Guide, Tools, Reference, Playground (a repository may add one for its own topic). Get started
+  holds `index.md`, `INSTALL.md`, `QUICKSTART.md` and `FOR_AGENTS.md`; Guide has a page per task or concept of the
+  library; Tools has what is outside the library's API: `CLI.md` ("The X command"), `MCP.md` ("The X MCP server"),
+  `AGENT_SKILL.md` ("The agent skill") and `PLAYGROUND.md` ("The playground"); Reference has migration, performance and the like, and ends
+  with `RELEASE_NOTES.md` and `README.md` ("All pages", with the sections of the navigation). The site also publishes
+  `llms.txt`.
+- Page files are directly in `docs/`, named in capitals (`TYPED_READING.md`); only a course or an archive has a folder.
 - Never write the package version by hand in `docs/`: write `{{version}}`, which the site build replaces with the
   latest version on nuget.org.
 - The playground (Blazor WebAssembly, under `/playground/`) uses the site's stylesheet and script, and the site
   build fills its header; don't give it a header of its own.
+
+## For agents that use the library
+
+- **Agent skill: required.** `docs/FOR_AGENTS.md` (the call for each task, the rules, the errors and their fixes) is
+  its one source. `agentGuide` in `docs/site.json` names the skill, says when it applies and holds the command that
+  writes `plugins/<name>/skills/<name>/SKILL.md`; `.claude-plugin/marketplace.json` lists the plugin, without a
+  version. Never edit the skill: change the page and run the command. A test compares the two. Don't use `{{version}}`
+  on that page: only the site build knows it.
+- **Command and MCP server: advised**, when the library has something useful to do on a file, a text or a database
+  outside a program. One .NET tool holds both: the MCP server is its `mcp` subcommand, offers the same operations with
+  the same JSON, stays inside the folders it is given and writes nothing unless a person allows it. A library without
+  them needs no reason and no placeholder page.
+
+## This repository's own rules
+
+- `.apm/instructions/<repo>.instructions.md` has what is true only here: an introduction, `## Repository` (projects,
+  tests, tools) and `## Rules`. What holds for every library belongs in the harness, not in a copy.
 
 ## Code and tests
 
