@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.3.0
+
+Released 2026-12-28.
 
 Everything from the two previews below; nothing else changed since 1.3.0-preview.2. New since 1.2.0:
 
