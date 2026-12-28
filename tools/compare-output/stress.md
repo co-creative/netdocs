@@ -145,6 +145,57 @@ Caption in flow
 Positioned[^a]
 :::
 
+:::table
+| Name | Text |
+|:-----|:-----|
+| A | A row |
+| B[^j] | A row whose note is longer than a low page |
+| C | A row |
+:::
+
+:::columns
+:::column
+---
+
+A column that starts with a divider.
+:::
+:::column
+Text next to it.
+:::
+:::
+
+:::pageBreak
+:::
+
+:::paragraph left=2 top=2 width=4 pages=following
+On the later pages
+:::
+
+:::spacer height=0.5
+:::
+
+:::spacer height=0.5
+:::
+
+:::heading level=1 pageBreakBefore=true
+On the page with only spacers
+:::
+
+:::pageBreak
+:::
+
+:::paragraph left=2 top=3 width=4
+On this page only
+:::
+
+:::heading level=1 pageBreakBefore=true
+On the page after it
+:::
+
+:::heading level=1 pageBreakBefore=left
+On a left page
+:::
+
 # The end {#end}
 
 Last words[^g].
@@ -158,3 +209,4 @@ Last words[^g].
 [^g]: Note g, again rather long, because long notes are what makes a page layout difficult, and this one goes on for a while to take three lines.
 [^h]: Note h, in a box, of a good two lines long because the text of this note simply goes on until it does not fit one line.
 [^i]: Note i.
+[^j]: Note j. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one. This note is long enough to fill a low page, and then it goes on over the next one.
