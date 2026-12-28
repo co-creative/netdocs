@@ -231,18 +231,20 @@ internal static partial class MarkdownBodyCompiler
         switch (block.Kind)
         {
             case MdKind.Paragraph:
-                if (block.FirstChild is { Kind: MdKind.Image } image && image.Next is null)
+                if (LoneImage(block) is { } image)
                 {
+                    var link = image.Parent is { Kind: MdKind.Link } around ? CompileLink(around, context) : null;
                     var path = context.Placeholders.Restore(image.Destination) ?? string.Empty;
                     var alt = PlainText(image, context);
                     if (alt.Length == 0)
                     {
-                        AddDecorativeImage(line, "![", path, $"Write a description in the brackets ('![a description]({path})')", context);
+                        AddDecorativeImage(line, "![", path, $"Write a description in the brackets ('![a description]({path})')", link is not null, context);
                     }
 
                     return new MarkdownImageNode(context.Line(line), path, alt)
                     {
-                        Caption = image.Caption is { } caption ? CompileInlines(caption, context) : []
+                        Caption = image.Caption is { } caption ? CompileInlines(caption, context) : [],
+                        Link = link
                     };
                 }
 
@@ -417,19 +419,29 @@ internal static partial class MarkdownBodyCompiler
     [System.Text.RegularExpressions.GeneratedRegex(@"\{[^{}#=]+=[^{}]*\}$")]
     private static partial System.Text.RegularExpressions.Regex HeadingAttributes();
 
+    // The image that is alone in a paragraph, or alone in the link that is.
+    private static MdNode? LoneImage(MdNode paragraph) => paragraph.FirstChild switch
+    {
+        { Kind: MdKind.Image, Next: null } image => image,
+        { Kind: MdKind.Link, Next: null, FirstChild: { Kind: MdKind.Image, Next: null } image } => image,
+        _ => null
+    };
+
     /// <summary>
-    /// Records an image without alternative text: decorative, so a tagged PDF writes it as an artifact. Its range runs
-    /// from <paramref name="start"/> (<c>![</c> or <c>:::</c>) to the end of the line.
+    /// Records an image without alternative text: decorative, so a tagged PDF writes it as an artifact, unless it is a
+    /// link (<paramref name="linked"/>), which is described by its destination. Its range runs from <paramref name="start"/> (<c>![</c> or <c>:::</c>) to the end of the line.
     /// </summary>
-    private static void AddDecorativeImage(int bodyLine, string start, string path, string instead, Context context)
+    private static void AddDecorativeImage(int bodyLine, string start, string path, string instead, bool linked, Context context)
     {
         var column = Math.Max(0, context.Source.Text(bodyLine).IndexOf(start, StringComparison.Ordinal));
         var range = context.Source.Rest(bodyLine, column);
         context.Diagnostics.AddDecorativeImage(new TemplateWarning(
             TemplateWarningCodes.DecorativeImage,
             range.Line,
-            $"The image '{path}' has no alternative text, so it is decorative: PDF/UA writes it as an artifact that " +
-            $"assistive technology skips. {instead} if the image carries meaning.")
+            linked
+                ? $"The image '{path}' is a link without alternative text, so assistive technology reads its destination. {instead} that says where it leads."
+                : $"The image '{path}' has no alternative text, so it is decorative: PDF/UA writes it as an artifact that " +
+                  $"assistive technology skips. {instead} if the image carries meaning.")
         {
             Column = range.Column,
             EndLine = range.EndLine,
@@ -512,7 +524,7 @@ internal static partial class MarkdownBodyCompiler
         {
             case MdKind.Heading:
                 return ($"heading {block.Level}", PlainText(block, context));
-            case MdKind.Paragraph when block.FirstChild is { Kind: MdKind.Image } image && image.Next is null:
+            case MdKind.Paragraph when LoneImage(block) is { } image:
                 return ("image", context.Placeholders.Restore(image.Destination) ?? string.Empty);
             case MdKind.Paragraph:
                 return ("paragraph", string.Empty);
@@ -669,7 +681,7 @@ internal static partial class MarkdownBodyCompiler
         if (directive.Name == "image" && (!attributes.TryGetValue("alt", out var alt) || string.IsNullOrWhiteSpace(alt)))
         {
             var path = attributes.GetValueOrDefault("path") ?? string.Empty;
-            AddDecorativeImage(block.StartLine, ":::", path, "Add a description with alt=\"...\"", context);
+            AddDecorativeImage(block.StartLine, ":::", path, "Add a description with alt=\"...\"", attributes.ContainsKey("link"), context);
         }
 
         if (directive.Name == "image" && attributes.GetValueOrDefault("float")?.ToLowerInvariant() is "true" or "section" && KeptIn(block, context) is { } around)
@@ -818,9 +830,22 @@ internal static partial class MarkdownBodyCompiler
     /// <summary>Whether a link destination points inside the document: <c>#</c> and an id.</summary>
     public static bool IsInternal(string destination) => destination.Length > 1 && destination[0] == '#';
 
-    private static TemplateLink CompileLink(MdNode node, Context context)
+    private static TemplateLink CompileLink(MdNode node, Context context) => CreateLink(
+        context.Placeholders.Split(node.Destination ?? string.Empty).ToList(),
+        context.Placeholders.Restore(node.Destination),
+        context.Line(node.StartLine),
+        message => context.Error(node.StartLine, message));
+
+    /// <summary>
+    /// A link to a destination, of which <paramref name="written"/> is the text in the template; <paramref name="error"/>
+    /// makes the exception for one that isn't supported.
+    /// </summary>
+    public static TemplateLink CreateLink(
+        IReadOnlyList<(bool IsPlaceholder, string Text)> destination,
+        string? written,
+        int lineNumber,
+        Func<string, Exception> error)
     {
-        var destination = context.Placeholders.Split(node.Destination ?? string.Empty).ToList();
         var prefix = new StringBuilder();
         foreach (var (isPlaceholder, text) in destination)
         {
@@ -837,18 +862,15 @@ internal static partial class MarkdownBodyCompiler
         if (colon < 0 && hasPlaceholder)
         {
             // The scheme comes from the data: checked when the record is bound.
-            return new TemplateLink(destination, context.Line(node.StartLine)) { SchemeFromData = true };
+            return new TemplateLink(destination, lineNumber) { SchemeFromData = true };
         }
 
         if (!HasSupportedScheme(prefix.ToString(), out _) && !IsInternal(prefix.ToString()))
         {
-            throw context.Error(
-                node.StartLine,
-                $"Link to '{context.Placeholders.Restore(node.Destination)}': only http, https and mailto links and links " +
-                "to a heading ('#id') are supported.");
+            throw error($"Link to '{written}': only http, https and mailto links and links to a heading ('#id') are supported.");
         }
 
-        return new TemplateLink(destination, context.Line(node.StartLine));
+        return new TemplateLink(destination, lineNumber);
     }
 
     private static string FirstLine(string? text)

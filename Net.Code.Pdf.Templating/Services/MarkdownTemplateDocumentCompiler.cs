@@ -385,6 +385,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownImageNode imageNode:
                     ValidatePlaceholders(imageNode.Path, imageNode.LineNumber);
                     ValidatePlaceholders(imageNode.Alt, imageNode.LineNumber);
+                    ValidateLinkPlaceholders(imageNode.Link);
                     ValidateSpanPlaceholders(imageNode.Caption);
                     break;
                 case MarkdownThematicBreakNode:
@@ -460,12 +461,17 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 ValidatePlaceholders(span.Text, span.LineNumber);
             }
 
-            foreach (var (isPlaceholder, text) in span.Link?.Destination ?? [])
+            ValidateLinkPlaceholders(span.Link);
+        }
+    }
+
+    private void ValidateLinkPlaceholders(TemplateLink? link)
+    {
+        foreach (var (isPlaceholder, text) in link?.Destination ?? [])
+        {
+            if (isPlaceholder)
             {
-                if (isPlaceholder)
-                {
-                    ValidatePlaceholders(text, span.Link!.LineNumber);
-                }
+                ValidatePlaceholders(text, link!.LineNumber);
             }
         }
     }
@@ -482,6 +488,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             var image = ParseImageDirectiveOptions(node);
             ValidatePlaceholders(image.Path, node.LineNumber);
             ValidatePlaceholders(image.Alt ?? string.Empty, node.LineNumber);
+            ValidatePlaceholders(node.Attributes.GetValueOrDefault("link") ?? string.Empty, node.LineNumber);
         }
         else if (node.Table is { } table)
         {
@@ -810,6 +817,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                         ImagePath = Interpolate(imageNode.Path, context, imageNode.LineNumber, dataPaths),
                         ImagePathFromData = ContainsPlaceholder(imageNode.Path),
                         AltText = Interpolate(imageNode.Alt, context, imageNode.LineNumber),
+                        Link = imageNode.Link is { } link ? BindLink(link, context) : null,
                         DataPaths = dataPaths,
                         Containers = containers
                     });
@@ -1232,6 +1240,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 ImagePath = Interpolate(options.Path, context, node.LineNumber, dataPaths),
                 ImagePathFromData = ContainsPlaceholder(options.Path),
                 AltText = options.Alt is null ? null : Interpolate(options.Alt, context, node.LineNumber),
+                Link = options.Link is { } link ? BindLink(link, context) : null,
                 DataPaths = dataPaths,
                 LeftCm = options.LeftCm,
                 TopCm = options.TopCm,
@@ -1439,9 +1448,40 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             ParseNullableBooleanAttribute(node, "keepAspectRatio"),
             ParseLook(node, DocumentStyles.PropertiesOf("image")!, positioned: left is not null && top is not null),
             ParseNullableStringAttribute(node, "alt"),
+            ParseLinkAttribute(node),
             ParsePagesAttribute(node, positioned: left is not null && top is not null),
             keepWithNext,
             floating);
+    }
+
+    // The destination of a click on the image, with the rules of a link in the text.
+    private TemplateLink? ParseLinkAttribute(MarkdownDirectiveNode node)
+    {
+        if (!TryGetAttribute(node.Attributes, out var written, "link"))
+        {
+            return null;
+        }
+
+        written = written.Trim();
+        var parts = new List<(bool IsPlaceholder, string Text)>();
+        var end = 0;
+        foreach (Match match in PlaceholderPattern().Matches(written))
+        {
+            if (match.Index > end)
+            {
+                parts.Add((false, written[end..match.Index]));
+            }
+
+            parts.Add((true, match.Value));
+            end = match.Index + match.Length;
+        }
+
+        if (end < written.Length)
+        {
+            parts.Add((false, written[end..]));
+        }
+
+        return MarkdownBodyCompiler.CreateLink(parts, written, node.LineNumber, message => CreateBindingException(node.LineNumber, message));
     }
 
     private SpacerDirectiveOptions ParseSpacerDirectiveOptions(MarkdownDirectiveNode node)
@@ -2151,6 +2191,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         bool? KeepAspectRatio,
         DocumentStyleSpec? Look,
         string? Alt,
+        TemplateLink? Link,
         string? Pages,
         bool? KeepWithNext,
         string? Float);

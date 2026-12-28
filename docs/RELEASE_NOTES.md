@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+- An image can be a link: `:::image path="qr.svg" alt="The shop" link="https://shop.example"`, or `[![The shop](qr.svg)](https://shop.example)`
+  for an image on its own line. All of the image is clickable, also in a float, a column or a group, and a caption keeps its
+  own links. It takes the destinations of a link in the text. See [Image](TEMPLATE_FORMAT.md#image).
+
 ## 1.4.0
 
 Released 2026-12-28.

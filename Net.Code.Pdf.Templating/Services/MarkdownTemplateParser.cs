@@ -68,7 +68,7 @@ internal static partial class MarkdownTemplateParser
     internal static readonly IReadOnlyDictionary<string, string[]> DirectiveAttributes = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["paragraph"] = ["left", "top", "width", "height", "border", "padding", .. ParagraphProperties, "pages", "keepTogether", "keepWithNext"],
-        ["image"] = ["path", "left", "top", "width", "height", "keepAspectRatio", "alignment", "spaceBefore", "spaceAfter", "alt", "pages", "keepWithNext", "float"],
+        ["image"] = ["path", "left", "top", "width", "height", "keepAspectRatio", "alignment", "spaceBefore", "spaceAfter", "alt", "link", "pages", "keepWithNext", "float"],
         ["spacer"] = ["height"],
         ["pagebreak"] = ["side"],
         ["page"] = ["header", "footer", "pageNumber"],

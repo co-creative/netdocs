@@ -104,6 +104,6 @@ internal static class HeadingAnchors
             spans = spans.Concat(columns.SelectMany(column => column.HeaderSpans ?? []));
         }
 
-        return spans.Select(span => span.Link).OfType<string>().Distinct(StringComparer.Ordinal);
+        return spans.Select(span => span.Link).Append(block.Link).OfType<string>().Distinct(StringComparer.Ordinal);
     }
 }

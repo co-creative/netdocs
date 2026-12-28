@@ -263,6 +263,9 @@ internal sealed record ImageBlock(
     /// <summary>The alternative text; empty or <see langword="null"/> for a decorative image.</summary>
     public string? Alt { get; init; }
 
+    /// <summary>The URI or <c>#id</c> a click on the image goes to, if any.</summary>
+    public string? Link { get; init; }
+
     /// <summary>
     /// Whether the image, with its caption, goes to the top of the next page when it doesn't fit on this one, and the
     /// blocks after it fill this page. Not in a list, a quote or a group kept together.
@@ -824,6 +827,7 @@ internal static class LayoutBlockMapper
                 FloatsInSection = block.FloatInSection,
                 DataPaths = block.DataPaths,
                 Alt = block.AltText,
+                Link = block.Link,
                 KeepWithNext = block.KeepWithNext == true,
                 Floats = block.Float
             };

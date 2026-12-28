@@ -22,6 +22,7 @@ internal sealed class StructureBuilder
     /// The structure element of a block's content: a heading by level, a paragraph, code, a table (its rows and
     /// cells are added as they are placed) or a figure with alternative text, inside the elements of its block
     /// quotes and list items. Null for what has no content (a divider, a spacer) and for a decorative image.
+    /// The figure of an image with a link is in a link element, and without alternative text its destination describes it.
     /// </summary>
     public StructureNode? StructureOf(LayoutBlock block)
     {
@@ -32,7 +33,7 @@ internal sealed class StructureBuilder
             CodeBlock => StructureRole.Code,
             TableBlock => StructureRole.Table,
             TocBlock => StructureRole.TOC,
-            ImageBlock image when !string.IsNullOrWhiteSpace(image.Alt) => StructureRole.Figure,
+            ImageBlock image when !string.IsNullOrWhiteSpace(image.Alt) || image.Link is not null => StructureRole.Figure,
             _ => (StructureRole?)null
         };
 
@@ -41,9 +42,15 @@ internal sealed class StructureBuilder
             return null;
         }
 
-        return new StructureNode(known, ContainerParent(block.Containers, block.Containers.Count))
+        var parent = ContainerParent(block.Containers, block.Containers.Count);
+        if (block is not ImageBlock figure)
         {
-            Alt = block is ImageBlock { Alt: { } alt } ? alt.Trim() : null
+            return new StructureNode(known, parent);
+        }
+
+        return new StructureNode(known, figure.Link is null ? parent : new StructureNode(StructureRole.Link, parent))
+        {
+            Alt = string.IsNullOrWhiteSpace(figure.Alt) ? figure.Link : figure.Alt.Trim()
         };
     }
 

@@ -41,6 +41,12 @@ The first office offers fifty different files, and the staff finds it difficult 
 
 The last paragraph is there to follow the table, and confirms that the text after a split row starts in the right place on the page[^*other].
 
+:::image path="../assets/booklet-rise.svg" width=4 float=true alt="Rise" link="https://example.com/rise"
+A figure with a link, and [another](https://example.com/caption) in its caption.
+:::
+
+[![Fold](data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='60pt'%20height='30pt'%3E%3Crect%20width='60'%20height='30'/%3E%3C/svg%3E)](#difficult-final-affairs)
+
 [^*remark]: A remark on the page, with enough text to take a second line in this narrow page of the sample.
 [^*other]: Another one, with a source[^source].
 [^source]: The source of the finding.

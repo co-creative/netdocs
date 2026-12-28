@@ -664,6 +664,9 @@ the image moves to the next page with its caption when they don't fit together. 
 is inline Markdown: emphasis, code, links, placeholders and [footnote references](#footnotes); escape a `*` or `_` to
 print it. In a tagged PDF it is a paragraph after the figure.
 
+An image alone in a link is a link itself: `[![The shop](shop.png)](https://shop.example)`. It takes the destinations of a
+link in the text: `https:`, `http:`, `mailto:`, a heading (`#id`), or a placeholder.
+
 ### Pipe tables
 
 ```md
@@ -780,6 +783,9 @@ Supported attributes:
   and symbolic links leading outside fail validation naming the record and the path.
 - `alt`: the image's alternative text in a tagged PDF (`alt="Company logo"`, placeholders allowed); without it the
   image is decorative (see [Accessibility](#accessibility)).
+- `link`: where a click on the image goes, such as `link="https://shop.example"`, `link="#prices"` or `link="{{ url }}"`, with the
+  rules of a link in the text. All of the image is clickable, wherever it is placed; the caption isn't, and can have links of its own.
+  For a QR code that readers scan on paper and click on a screen, use the same address. Links inside an SVG file aren't kept.
 - `left`, `top`, `width`, `height`
 - `keepAspectRatio` (default `true`), `alignment`
 - `spaceBefore`, `spaceAfter`: the space around it, as in the `image` [style](#styles); not with a fixed position
@@ -1423,6 +1429,7 @@ the roles come from the Markdown and the directives:
 | Links | `Link`, with its text and the link annotation |
 | `:::toc` | `TOC`, with a `TOCI` per entry holding its title, page number and links |
 | Images with alternative text | `Figure`, with the alt text |
+| Images with a link | `Link`, with the `Figure` and the link annotation, both described by the alt text (without one, by the destination) |
 
 Everything else is an artifact, which assistive technology skips: the header, footer and page numbers, a table's
 header row repeated on the next pages, borders, zebra stripes, dividers, and images without alternative text
@@ -1442,7 +1449,7 @@ template can break, naming the line:
 
 An image without alternative text is a `DECORATIVE_IMAGE` warning under PDF/UA, with no fix: if the image carries
 meaning, write a description (`![Company logo](logo.png)`, `alt="Company logo"` on `:::image`); a decorative image
-(a rule, a background) is fine as it is. `tagged: false` doesn't turn tagging off with `pdfua-1`. Without `tagged`
+(a rule, a background) is fine as it is. An image with a link always needs a description that says where it leads. `tagged: false` doesn't turn tagging off with `pdfua-1`. Without `tagged`
 and `accessibility` the PDF is exactly as before, byte for byte.
 
 ## Checks
@@ -1604,7 +1611,7 @@ parses and renders as written, and `template validate` reports the warning with 
 | `HEADING_ATTRIBUTES` | A `#` heading that ends in `{key=value}`: it prints as text, because such a heading takes only an id (`{#id}`). | [`:::heading`](#heading) with the attributes, or a heading [style](#styles). |
 | `FLOAT_IGNORED` | `float` on an image in a `:::group` that is kept together or in a `:::column`: the image stays with the blocks around it. | Remove `float`, or put the image outside. |
 | `BRAND_OVERRIDE` | A front matter value overrides the value of the template's brand file (see [Brand files](#brand-files)); one warning per template line, naming each key with both values. | Remove the key to use the brand's look, or keep it when this template must differ. |
-| `DECORATIVE_IMAGE` | With `accessibility: pdfua-1` (or `--accessibility pdfua-1`), an image without alternative text: PDF/UA writes it as an artifact that assistive technology skips. | A description: `![Company logo](logo.png)`, or `alt="..."` on `:::image`; nothing when the image is decorative. |
+| `DECORATIVE_IMAGE` | With `accessibility: pdfua-1` (or `--accessibility pdfua-1`), an image without alternative text: PDF/UA writes it as an artifact that assistive technology skips. | A description: `![Company logo](logo.png)`, or `alt="..."` on `:::image`; nothing when the image is decorative. An image with a link always needs one. |
 
 For example, this body gives a `SETEXT_HEADING` warning at its second line, and renders "Total due" as a heading:
 

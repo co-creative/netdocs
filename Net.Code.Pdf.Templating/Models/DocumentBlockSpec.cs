@@ -38,6 +38,9 @@ internal sealed class DocumentBlockSpec
     /// <summary>An image's alternative text (bound); empty or <see langword="null"/> for a decorative image.</summary>
     public string? AltText { get; init; }
 
+    /// <summary>Where a click on an image goes (bound), as the link of a span; <see langword="null"/> for none.</summary>
+    public string? Link { get; init; }
+
     /// <summary>The side a <c>:::pageBreak</c> starts on: <c>right</c> (odd pages), <c>left</c> (even pages) or null for the next page.</summary>
     public string? Side { get; init; }
 

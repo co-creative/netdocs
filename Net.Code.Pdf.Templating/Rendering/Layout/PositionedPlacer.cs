@@ -133,7 +133,7 @@ internal sealed class PositionedPlacer(LayoutContext layout, double pageWidth, d
                 "The image reaches past the edge of the page.");
         }
 
-        _canvas.Emit(new ImageItem(block.ImagePath, position.Left, position.Top, width, height));
+        _canvas.PlaceImage(block, position.Left, position.Top, width, height);
     }
 
     // A positioned block with pages=all|following, placed again on every page from FirstPage (0-based) on.

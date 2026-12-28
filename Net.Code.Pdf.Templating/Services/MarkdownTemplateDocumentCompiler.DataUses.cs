@@ -92,6 +92,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 case MarkdownImageNode imageNode:
                     CollectPlaceholderUses(imageNode.Path, imageNode.LineNumber, conditional, rows: scope, uses, imagePath: true);
                     CollectPlaceholderUses(imageNode.Alt, imageNode.LineNumber, conditional, rows: scope, uses);
+                    CollectLinkUses(imageNode.Link, conditional, rows: scope, uses);
                     CollectSpanUses(imageNode.Caption, conditional, rows: scope, uses);
                     break;
                 case MarkdownTableNode tableNode:
@@ -126,6 +127,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             {
                 CollectPlaceholderUses(alt, node.LineNumber, conditional, rows: scope, uses);
             }
+
+            CollectLinkUses(image.Link, conditional, rows: scope, uses);
         }
         else if (node.Table is { } table)
         {
@@ -167,13 +170,18 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
             if (span.Link is { } link && links.Add(link))
             {
-                foreach (var (isPlaceholder, text) in link.Destination)
-                {
-                    if (isPlaceholder)
-                    {
-                        CollectPlaceholderUses(text, link.LineNumber, conditional, rows, uses);
-                    }
-                }
+                CollectLinkUses(link, conditional, rows, uses);
+            }
+        }
+    }
+
+    private static void CollectLinkUses(TemplateLink? link, bool conditional, DataUse? rows, List<DataUse> uses)
+    {
+        foreach (var (isPlaceholder, text) in link?.Destination ?? [])
+        {
+            if (isPlaceholder)
+            {
+                CollectPlaceholderUses(text, link!.LineNumber, conditional, rows, uses);
             }
         }
     }

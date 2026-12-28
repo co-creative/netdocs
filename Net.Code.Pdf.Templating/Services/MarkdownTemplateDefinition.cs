@@ -180,6 +180,9 @@ internal sealed record MarkdownImageNode(int LineNumber, string Path, string Alt
 {
     /// <summary>The image's title (<c>![alt](path "title")</c>) as inline Markdown, or empty.</summary>
     public IReadOnlyList<TemplateSpan> Caption { get; init; } = [];
+
+    /// <summary>Where a click on the image goes (<c>[![alt](path)](destination)</c>); null for an image without a link.</summary>
+    public TemplateLink? Link { get; init; }
 }
 
 /// <summary>A block quote and the blocks inside it.</summary>

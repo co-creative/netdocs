@@ -48,7 +48,7 @@ internal sealed class WholeBlockPlacer(LayoutContext layout)
 
         _canvas.Extend(x, _flow.Cursor, width, height);
         layout.PlaceMarks(block, _flow.Cursor, _flow.Cursor + height, _measurer.MarkerBaseline(_flow.Cursor));
-        _canvas.Emit(new ImageItem(block.ImagePath, x, _flow.Cursor, width, height));
+        _canvas.PlaceImage(block, x, _flow.Cursor, width, height);
         _flow.Advance(height + (block.KeepWithCaption ? ImageSpaceAfter : block.SpaceAfter));
     }
 

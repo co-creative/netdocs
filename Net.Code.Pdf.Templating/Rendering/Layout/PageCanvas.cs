@@ -119,6 +119,21 @@ internal sealed class PageCanvas(DocumentStructure structure, double mirrorShift
         }
     }
 
+    // Places an image and, over all of it, the clickable area of its link, which is in the link element around the figure.
+    public void PlaceImage(ImageBlock block, double x, double top, double width, double height)
+    {
+        Emit(new ImageItem(block.ImagePath, x, top, width, height));
+        if (block.Link is not { } link)
+        {
+            return;
+        }
+
+        var figure = Node;
+        Node = figure?.Parent;
+        Emit(new LinkItem(link, x, top, width, height));
+        Node = figure;
+    }
+
     // Extends the box of the current part.
     public void Extend(double x, double y, double width, double height) => Part()?.Extend(x + ShiftOf(CurrentPage), y, width, height);
 

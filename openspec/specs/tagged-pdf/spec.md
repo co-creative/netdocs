@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-tagged-pdf. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Structure tree from the template
 When tagging is on (`tagged: true`, `RenderSettings.Tagged` or `--tagged`), the PDF SHALL have a structure tree in
 reading order with one element per template block: headings as `H1`–`H6` by level, paragraphs as `P`, lists as `L`
@@ -62,3 +64,11 @@ every image without a text alternative. The XMP SHALL carry `pdfuaid:part 1`. It
 - **WHEN** the PDF/UA sample is rendered with `conformance: pdfa-2b` and `accessibility: pdfua-1`
 - **THEN** veraPDF reports it compliant with PDF/UA-1 and PDF/A-2b
 
+### Requirement: Links on images
+In a tagged PDF an image with a link SHALL be a `Link` element with the `Figure` and the annotation. The figure's `Alt` and the annotation's
+`Contents` SHALL be the alternative text, or the destination without one. Under PDF/UA an image with a link and no alternative text
+SHALL give the `DECORATIVE_IMAGE` warning.
+
+#### Scenario: Image with a link
+- **WHEN** a tagged template has `[![Shop](shop.png)](https://shop.example)`
+- **THEN** the structure tree has a `Link` with a `Figure`, and both are described as "Shop"

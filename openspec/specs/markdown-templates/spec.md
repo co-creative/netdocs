@@ -76,7 +76,8 @@ after the last.
 
 ### Requirement: Every construct is rendered or rejected
 Each CommonMark construct SHALL be rendered, or SHALL fail validation with a message naming the construct and the
-template line. Raw HTML (blocks and inline) other than `<br>` and comments, an image inside running text, and a link whose
+template line. Raw HTML (blocks and inline) other than `<br>` and comments, an image inside running text (one alone in a link that is alone in
+its paragraph isn't), and a link whose
 destination isn't `http:`, `https:`, `mailto:` or `#id` SHALL fail validation.
 
 #### Scenario: Raw HTML
@@ -726,3 +727,19 @@ note. Any other reference from a note to a note SHALL fail, naming the line of t
 #### Scenario: An endnote that refers to an endnote
 - **WHEN** the note `[^b]` refers to `[^c]`
 - **THEN** parsing fails at the line of `[^b]`
+
+### Requirement: Image links
+`:::image` SHALL accept `link`, and an image alone in a link that is alone in its paragraph SHALL be an image with that link. The
+destination SHALL follow the rules of a link in the text: `http`, `https`, `mailto` or `#id`, placeholders bound per record, and the same errors.
+
+#### Scenario: Link on the directive
+- **WHEN** a `:::image` has `link="{{ url }}"` and the record's url is `https://shop.example`
+- **THEN** the image links to `https://shop.example`
+
+#### Scenario: Markdown form
+- **WHEN** a paragraph consists only of `[![Shop](shop.png)](https://shop.example)`
+- **THEN** the image is drawn as `![Shop](shop.png)` is, and links to `https://shop.example`
+
+#### Scenario: Unsafe image link
+- **WHEN** a `:::image` has `link="javascript:alert(1)"`
+- **THEN** validation fails naming the links that are supported

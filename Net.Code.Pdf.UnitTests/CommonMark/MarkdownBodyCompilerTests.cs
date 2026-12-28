@@ -236,7 +236,7 @@ public sealed class MarkdownBodyCompilerTests
     [Test]
     [Arguments("Signed ![](sig.png) by us")]
     [Arguments("**![logo](logo.png)**")]
-    [Arguments("[![logo](logo.png)](https://example.com)")]
+    [Arguments("[![logo](logo.png) text](https://example.com)")]
     [Arguments("# ![logo](logo.png)")]
     public async Task ImageInsideText_Fails(string markdown)
     {
