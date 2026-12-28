@@ -185,12 +185,13 @@ internal sealed class PageCanvas(DocumentStructure structure, double mirrorShift
             }
 
             Node = links[index] ?? content;
+            var (scale, rise) = segment.Superscript ? TextLayouter.Superscript(segment.Text) : (1, 0);
             Emit(new TextRun(
                 segment.Text,
                 segment.Style ?? style,
-                segment.Superscript ? fontSize * TextLayouter.SuperscriptScale : fontSize,
+                fontSize * scale,
                 left + segment.Offset,
-                segment.Superscript ? baseline - (fontSize * TextLayouter.SuperscriptRise) : baseline,
+                baseline - (fontSize * rise),
                 segment.Width,
                 segment.Link is null ? color : linkColor)
             {

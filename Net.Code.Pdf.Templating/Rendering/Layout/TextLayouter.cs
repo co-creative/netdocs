@@ -11,7 +11,7 @@ internal sealed record StyledText(string Text, FontStyle Style, string? Link = n
     /// <summary>The ranges of <see cref="Text"/> bound from placeholders; they never change how the text is laid out.</summary>
     public IReadOnlyList<SourceSegment> Segments { get; init; } = [];
 
-    /// <summary>Set smaller and raised (a footnote reference): <see cref="TextLayouter.SuperscriptScale"/> of the size.</summary>
+    /// <summary>Set smaller and raised (a footnote reference): see <see cref="TextLayouter.Superscript"/>.</summary>
     public bool Superscript { get; init; }
 
     /// <summary>The characters <paramref name="start"/> to <paramref name="end"/>, with their segments.</summary>
@@ -74,11 +74,11 @@ internal sealed record TextLine(IReadOnlyList<TextSegment> Segments)
 /// </summary>
 internal static partial class TextLayouter
 {
-    /// <summary>The size of superscript text, relative to the text around it.</summary>
-    public const double SuperscriptScale = 0.65;
-
-    /// <summary>How far superscript text is raised, relative to the size of the text around it.</summary>
-    public const double SuperscriptRise = 0.35;
+    /// <summary>
+    /// The size of superscript text and how far it is raised, relative to the size of the text around it. The mark of a page
+    /// note stays as it is: an asterisk is small and raised by itself.
+    /// </summary>
+    public static (double Scale, double Rise) Superscript(string text) => text.AsSpan().ContainsAnyExcept('*') ? (0.65, 0.35) : (1, 0);
 
     /// <summary>The most lines in a row that end in an automatic hyphen.</summary>
     public const int MaximumHyphenatedLines = 3;
@@ -822,7 +822,7 @@ internal static partial class TextLayouter
         {
             try
             {
-                return Font(piece.Style).MeasureWidth(piece.Text, piece.Superscript ? FontSize * SuperscriptScale : FontSize);
+                return Font(piece.Style).MeasureWidth(piece.Text, piece.Superscript ? FontSize * Superscript(piece.Text).Scale : FontSize);
             }
             catch (MissingGlyphException ex) when (ex.DataPath is null)
             {

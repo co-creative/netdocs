@@ -202,6 +202,11 @@ public sealed class PageFootnoteTests
         await Assert.That(Body(report.Pages[0]).First().Text).IsEqualTo("One1, wow!* and two2,**.");
         await Assert.That(Notes(report.Pages.Single()).Select(note => note.Text)).IsEquivalentTo(["* note b", "** note d"], CollectionOrdering.Matching);
         await Assert.That(EndNotes(report)).IsEquivalentTo(["1. note a", "2. note c", "3. note e"], CollectionOrdering.Matching);
+
+        // An asterisk is small and raised by itself; a number is made so.
+        var runs = Body(report.Pages[0]).First().Runs;
+        await Assert.That(runs.Single(run => run.Text == "*").FontSize).IsEqualTo(10).Within(Tolerance);
+        await Assert.That(runs.Single(run => run.Text == "1").FontSize).IsEqualTo(6.5).Within(Tolerance);
     }
 
     [Test]
