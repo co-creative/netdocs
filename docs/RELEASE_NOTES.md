@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.2.0-preview.1
+
+Released 2026-12-28.
 
 - `styles.quote` takes `boxSpaceBefore` and `boxSpaceAfter`: the space above and below the whole quote, outside its box, whatever
   is in it. `spaceBefore` and `spaceAfter` are still those of each paragraph in the quote.
