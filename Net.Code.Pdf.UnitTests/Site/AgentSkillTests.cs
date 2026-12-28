@@ -12,7 +12,7 @@ namespace Net.Code.Pdf.UnitTests.Site;
 /// <summary>
 /// The agent skill (<c>plugins/netdocs/skills/netdocs/SKILL.md</c>) is generated from <c>docs/FOR_AGENTS.md</c> by
 /// CoCreative.DocSite (<c>agentGuide</c> in <c>docs/site.json</c>) and checked in. These tests fail when it is out of
-/// date, and when the plugin that carries it is not in the marketplace.
+/// date, and when the plugin that carries it has another name.
 /// </summary>
 public sealed class AgentSkillTests
 {
@@ -43,14 +43,10 @@ public sealed class AgentSkillTests
     }
 
     [Test]
-    public async Task Marketplace_ListsThePlugin_WithoutAVersion()
+    public async Task Plugin_HasTheNameOfTheRepository_AndNoVersion()
     {
-        using var marketplace = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, ".claude-plugin", "marketplace.json")));
-        var listed = marketplace.RootElement.GetProperty("plugins").EnumerateArray().Single();
-        var source = listed.GetProperty("source").GetString()!;
-        using var plugin = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, source, ".claude-plugin", "plugin.json")));
+        using var plugin = JsonDocument.Parse(File.ReadAllText(Path.Combine(Repository, "plugins", "netdocs", ".claude-plugin", "plugin.json")));
 
-        await Assert.That(listed.GetProperty("name").GetString()).IsEqualTo("netdocs");
         await Assert.That(plugin.RootElement.GetProperty("name").GetString()).IsEqualTo("netdocs");
 
         // Without a version, Claude Code takes the commit as the version, so every commit is an update.

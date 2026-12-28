@@ -10,7 +10,7 @@ targets:
   - opencode
 dependencies:
   apm:
-    - co-creative/library-kit/packages/co-creative-library#v1.0.16
+    - co-creative/library-kit/packages/co-creative-library#v1.0.17
   mcp:
     - name: roslynk
       registry: false

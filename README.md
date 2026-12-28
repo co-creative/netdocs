@@ -73,8 +73,8 @@ The [agent guide](https://co-creative.github.io/netdocs/FOR_AGENTS.html) gives t
 For Claude Code, install the guide as a skill ([other agents](https://co-creative.github.io/netdocs/AGENT_SKILL.html)):
 
 ```
-/plugin marketplace add co-creative/netdocs
-/plugin install netdocs@netdocs
+/plugin marketplace add co-creative/plugins
+/plugin install netdocs@co-creative
 ```
 
 ## Build
