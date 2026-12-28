@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.4.0
+
+Released 2026-12-28.
 
 The same as 1.4.0-preview.1. New since 1.3.0, both for `page.footnotes: marked`:
 
