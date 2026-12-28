@@ -6,7 +6,7 @@ it validates a template and gets every error with its range and fixes, applies t
 runs the template's checks on its edge cases and compares the pages with the approved ones. Results are JSON, the
 same JSON the CLI prints. A person still approves the pages and decides what to render.
 
-## Connect
+## Configure a host
 
 Install the CLI, a .NET tool (see [install](INSTALL.md#the-netpdf-command)):
 
