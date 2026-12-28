@@ -284,15 +284,17 @@ internal sealed class TrueTypeFile
     /// The change of the space between two characters next to each other, in font units (negative: closer). None beside
     /// a space, so the width of a line is the sum of its words and spaces, and none in a fixed-pitch font.
     /// </summary>
-    public short GetKerning(int leftCodePoint, int rightCodePoint)
+    public short GetKerning(int leftCodePoint, int rightCodePoint) =>
+        GetKerning(GetGlyphId(leftCodePoint), GetGlyphId(rightCodePoint), leftCodePoint, rightCodePoint);
+
+    /// <summary>As <see cref="GetKerning(int, int)"/>, for characters whose glyphs are known.</summary>
+    public short GetKerning(ushort left, ushort right, int leftCodePoint, int rightCodePoint)
     {
         if (IsFixedPitch)
         {
             return 0;
         }
 
-        var left = GetGlyphId(leftCodePoint);
-        var right = GetGlyphId(rightCodePoint);
         var space = GetGlyphId(' ');
         return left == 0 || right == 0 || left == space || right == space
             ? (short)0

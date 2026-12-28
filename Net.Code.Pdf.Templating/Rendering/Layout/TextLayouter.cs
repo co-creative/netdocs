@@ -546,20 +546,19 @@ internal static class TextLayouter
         var lines = new List<Word>();
         var pieces = new List<StyledText>();
         var piece = new StringBuilder();
+        var glyphs = new List<ShapedGlyph>();
         var lineWidth = 0d;
 
         foreach (var span in word.Pieces)
         {
-            var font = measure.Font(span.Style);
-
-            // By code point, so a character outside the BMP (a surrogate pair) is never split.
-            var rest = span.Text.AsSpan();
+            // Between glyphs, so the characters one glyph stands for (a surrogate pair) are never split.
+            glyphs.Clear();
+            measure.Font(span.Style).Shape(span.Text, glyphs);
             var pieceStart = 0;
-            var previous = -1;
-            while (!rest.IsEmpty)
+            var kerning = 0d;
+            foreach (var glyph in glyphs)
             {
-                Rune.DecodeFromUtf16(rest, out var rune, out var length);
-                var characterWidth = (font.GetAdvanceWidth(rune.Value) + (previous < 0 ? 0 : font.GetKerning(previous, rune.Value))) * measure.FontSize;
+                var characterWidth = (glyph.Advance + kerning) * measure.FontSize;
                 if ((piece.Length != 0 || pieces.Count != 0) && lineWidth + characterWidth > width + Tolerance)
                 {
                     if (piece.Length != 0)
@@ -571,18 +570,17 @@ internal static class TextLayouter
                     lines.Add(new Word([.. pieces], null));
                     pieces.Clear();
                     lineWidth = 0;
-                    characterWidth = font.GetAdvanceWidth(rune.Value) * measure.FontSize;
+                    characterWidth = glyph.Advance * measure.FontSize;
                 }
 
                 if (piece.Length == 0)
                 {
-                    pieceStart = span.Text.Length - rest.Length;
+                    pieceStart = glyph.Start;
                 }
 
-                piece.Append(rest[..length]);
-                rest = rest[length..];
+                piece.Append(span.Text, glyph.Start, glyph.Length);
                 lineWidth += characterWidth;
-                previous = rune.Value;
+                kerning = glyph.Kerning;
             }
 
             if (piece.Length != 0)

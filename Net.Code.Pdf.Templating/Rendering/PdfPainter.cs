@@ -412,7 +412,7 @@ internal static class PdfPainter
                 var name = $"F{_fonts.Count + 1}";
                 font = metrics switch
                 {
-                    TrueTypeFontMetrics trueType => PaintedFont.ForTrueType(new PdfType0Font(trueType.Font, writer.Allocate(), trueType.DisplayName), name),
+                    TrueTypeFontMetrics trueType => PaintedFont.ForTrueType(trueType, new PdfType0Font(trueType.Font, writer.Allocate(), trueType.DisplayName), name),
                     StandardFontMetrics standard => PaintedFont.ForStandard(new PdfStandardFont(standard.Font, writer.Allocate()), name),
                     _ => throw new InvalidOperationException($"Unsupported font metrics {metrics.GetType().Name}.")
                 };
@@ -439,13 +439,16 @@ internal static class PdfPainter
     /// <summary>A font of the document: its resource name and how it encodes and writes text.</summary>
     private sealed class PaintedFont
     {
+        private readonly List<ShapedGlyph> _glyphs = [];
+        private readonly IFontMetrics? _metrics;
         private readonly PdfType0Font? _trueType;
         private readonly PdfStandardFont? _standard;
 
-        private PaintedFont(string resourceName, PdfReference reference, PdfType0Font? trueType, PdfStandardFont? standard)
+        private PaintedFont(string resourceName, PdfReference reference, IFontMetrics? metrics, PdfType0Font? trueType, PdfStandardFont? standard)
         {
             ResourceName = resourceName;
             Reference = reference;
+            _metrics = metrics;
             _trueType = trueType;
             _standard = standard;
         }
@@ -454,15 +457,18 @@ internal static class PdfPainter
 
         public PdfReference Reference { get; }
 
-        public static PaintedFont ForTrueType(PdfType0Font font, string resourceName) => new(resourceName, font.Reference, font, null);
+        public static PaintedFont ForTrueType(IFontMetrics metrics, PdfType0Font font, string resourceName) => new(resourceName, font.Reference, metrics, font, null);
 
-        public static PaintedFont ForStandard(PdfStandardFont font, string resourceName) => new(resourceName, font.Reference, null, font);
+        public static PaintedFont ForStandard(PdfStandardFont font, string resourceName) => new(resourceName, font.Reference, null, null, font);
 
         public void Show(PdfContentBuilder content, string text)
         {
             if (_trueType is not null)
             {
-                content.ShowGlyphs(_trueType.Encode(text), _trueType.Kerning(text));
+                _glyphs.Clear();
+                _metrics!.Shape(text, _glyphs);
+                var (ids, kerning) = _trueType.Encode(text, _glyphs);
+                content.ShowGlyphs(ids, kerning);
             }
             else
             {

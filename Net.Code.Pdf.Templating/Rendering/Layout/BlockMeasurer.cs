@@ -163,7 +163,7 @@ internal sealed class BlockMeasurer(
     public List<(string Text, double Width, IReadOnlyList<SourceSegment> Segments)> CodeLines(CodeBlock block, double width)
     {
         var face = CodeFace(block);
-        return BreakCodeLines(block.Text, block.Segments, (previous, codePoint) => Advance(face, previous, codePoint, block.FontSize), Math.Max(1, width - (2 * CodePadding)));
+        return BreakCodeLines(block.Text, block.Segments, line => ShapeCode(face, line), block.FontSize, Math.Max(1, width - (2 * CodePadding)));
     }
 
     // The lines of a code block with their widths and segments: one per source line (at least one; \r\n, \r and \n
@@ -171,7 +171,8 @@ internal sealed class BlockMeasurer(
     private static List<(string Text, double Width, IReadOnlyList<SourceSegment> Segments)> BreakCodeLines(
         string text,
         IReadOnlyList<SourceSegment> segments,
-        Func<int?, int, double> advanceOf,
+        Func<string, List<ShapedGlyph>> shape,
+        double fontSize,
         double width)
     {
         var lines = new List<(string, double, IReadOnlyList<SourceSegment>)>();
@@ -195,31 +196,30 @@ internal sealed class BlockMeasurer(
         foreach (var source in normalized.Split('\n'))
         {
             var lineWidth = 0d;
-            var column = 0;
+            var index = 0;
             var position = start;
-            int? previous = null;
+            var glyphs = shape(ExpandTabs(source));
             foreach (var rune in source.EnumerateRunes())
             {
                 var path = segments.Count == 0 ? null : SourceSegments.PathAt(segments, position);
                 position += rune.Utf16SequenceLength;
-                var piece = rune.Value == '\t' ? new string(' ', CodeTabSize - (column % CodeTabSize)) : rune.ToString();
+                var piece = rune.Value == '\t' ? new string(' ', CodeTabSize - (index % CodeTabSize)) : rune.ToString();
                 foreach (var character in piece.EnumerateRunes())
                 {
-                    var advance = advanceOf(previous, character.Value);
+                    var advance = (glyphs[index].Advance + (index == 0 ? 0 : glyphs[index - 1].Kerning)) * fontSize;
                     if (line.Length != 0 && lineWidth + advance > width + Tolerance)
                     {
                         lines.Add((line.ToString(), lineWidth, SourceSegments.Concat(pieces)));
                         line.Clear();
                         pieces.Clear();
                         lineWidth = 0;
-                        advance = advanceOf(null, character.Value);
+                        advance = glyphs[index].Advance * fontSize;
                     }
 
                     line.Append(character.ToString());
                     pieces.Add((character.Utf16SequenceLength, path is null ? [] : [new SourceSegment(0, character.Utf16SequenceLength, path)]));
                     lineWidth += advance;
-                    previous = character.Value;
-                    column++;
+                    index++;
                 }
             }
 
@@ -265,21 +265,36 @@ internal sealed class BlockMeasurer(
         return runs.Count == 1 && runs[0].Piece == text ? [(text, 0, width)] : runs;
     }
 
-    // The advance of one character in the face it is set in (its own, or a fallback's), in points, kerned with the
-    // character before it (null at the start of a line) when that one is in the same face.
-    private double Advance(FontStyle face, int? previous, int codePoint, double fontSize)
+    private static string ExpandTabs(string line)
     {
-        var font = FaceOf(codePoint);
-        var kerning = previous is { } left && ReferenceEquals(FaceOf(left), font) ? font.GetKerning(left, codePoint) : 0;
-        return (font.GetAdvanceWidth(codePoint) + kerning) * fontSize;
-
-        IFontMetrics FaceOf(int character)
+        if (!line.Contains('\t', StringComparison.Ordinal))
         {
-            var own = resources.GetFont(face);
-            return !own.CanRender(character) && !TextLayouter.IsInvisible(character) && Fallbacks is { } fallback && fallback(face, character) is { } other
-                ? resources.GetFont(other)
-                : own;
+            return line;
         }
+
+        var expanded = new System.Text.StringBuilder();
+        var column = 0;
+        foreach (var rune in line.EnumerateRunes())
+        {
+            var count = rune.Value == '\t' ? CodeTabSize - (column % CodeTabSize) : 1;
+            expanded.Append(rune.Value == '\t' ? new string(' ', count) : rune.ToString());
+            column += count;
+        }
+
+        return expanded.ToString();
+    }
+
+    // The glyphs of a code line, each in the face it is set in (its own, or a fallback's). Code is broken anywhere, so it
+    // is shaped without ligatures: one glyph per character.
+    private List<ShapedGlyph> ShapeCode(FontStyle face, string line)
+    {
+        var glyphs = new List<ShapedGlyph>(line.Length);
+        foreach (var (piece, _, _) in TextLayouter.Runs(new StyledText(line, face), resources, 1))
+        {
+            resources.GetFont(piece.Style).Shape(piece.Text, glyphs);
+        }
+
+        return glyphs;
     }
 
     private Hyphenator? HyphenatorOf(TextBlock block) =>

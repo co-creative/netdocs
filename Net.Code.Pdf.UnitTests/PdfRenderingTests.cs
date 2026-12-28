@@ -327,7 +327,7 @@ public sealed class PdfRenderingTests
         new(File.ReadAllBytes(TemplateRenderingIntegrationTests.ExamplePath("fonts", "Lato-Regular.ttf")), "Lato");
 
     private static double Kerning(TrueTypeFontMetrics font, Letter left, Letter right) =>
-        font.GetKerning(char.ConvertToUtf32(left.Value, 0), char.ConvertToUtf32(right.Value, 0)) * left.PointSize;
+        font.Font.GetKerning(char.ConvertToUtf32(left.Value, 0), char.ConvertToUtf32(right.Value, 0)) / (double)font.Font.UnitsPerEm * left.PointSize;
 
     private static List<List<Letter>> Lines(Page page)
     {

@@ -26,25 +26,41 @@ internal interface IFontMetrics
     /// <summary>The advance width of a Unicode code point; throws when the face has no glyph for it.</summary>
     double GetAdvanceWidth(int codePoint);
 
-    /// <summary>The change of the space between two characters next to each other (negative: closer); 0 without kerning.</summary>
-    double GetKerning(int leftCodePoint, int rightCodePoint) => 0;
+    /// <summary>
+    /// Turns text into glyphs, added to <paramref name="glyphs"/> in the order they are drawn. Measuring, line breaking and
+    /// the PDF all take the glyphs from here, so they can't disagree. Throws when the face has no glyph for a character.
+    /// A face without rules of its own gives one glyph per character, without kerning.
+    /// </summary>
+    void Shape(ReadOnlySpan<char> text, List<ShapedGlyph> glyphs)
+    {
+        var start = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            glyphs.Add(new ShapedGlyph(0, start, rune.Utf16SequenceLength, GetAdvanceWidth(rune.Value), 0));
+            start += rune.Utf16SequenceLength;
+        }
+    }
 }
 
 internal static class FontMetricsExtensions
 {
+    // Measuring is by far the most frequent use of shaping, so it reuses one list per thread.
+    [ThreadStatic]
+    private static List<ShapedGlyph>? _measured;
+
     public static double MeasureWidth(this IFontMetrics metrics, ReadOnlySpan<char> text, double fontSize)
     {
-        var width = 0d;
-        var previous = -1;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            width += metrics.GetAdvanceWidth(rune.Value);
-            if (previous >= 0)
-            {
-                width += metrics.GetKerning(previous, rune.Value);
-            }
+        var glyphs = _measured ??= [];
+        glyphs.Clear();
+        metrics.Shape(text, glyphs);
 
-            previous = rune.Value;
+        var width = 0d;
+        var kerning = 0d;
+        foreach (var glyph in glyphs)
+        {
+            width += glyph.Advance;
+            width += kerning;
+            kerning = glyph.Kerning;
         }
 
         return width * fontSize;

@@ -47,16 +47,35 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
 
     public bool CanRender(int codePoint) => ComplexScripts.NameOf(codePoint) is null && Font.GetGlyphId(codePoint) != 0;
 
-    public double GetAdvanceWidth(int codePoint)
-    {
-        var glyph = Font.GetGlyphId(codePoint);
-        if (glyph == 0 || ComplexScripts.NameOf(codePoint) is not null)
-        {
-            throw new MissingGlyphException(DisplayName, codePoint);
-        }
+    public double GetAdvanceWidth(int codePoint) => Font.GetAdvanceWidth(GlyphOf(codePoint)) / _unitsPerEm;
 
-        return Font.GetAdvanceWidth(glyph) / _unitsPerEm;
+    /// <summary>One glyph per character, with the font's pair kerning.</summary>
+    public void Shape(ReadOnlySpan<char> text, List<ShapedGlyph> glyphs)
+    {
+        ArgumentNullException.ThrowIfNull(glyphs);
+        var start = 0;
+        ushort previous = 0;
+        var previousCodePoint = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var glyph = GlyphOf(rune.Value);
+            if (previous != 0 && Font.GetKerning(previous, glyph, previousCodePoint, rune.Value) is var kerning and not 0)
+            {
+                glyphs[^1] = glyphs[^1] with { Kerning = kerning / _unitsPerEm };
+            }
+
+            glyphs.Add(new ShapedGlyph(glyph, start, rune.Utf16SequenceLength, Font.GetAdvanceWidth(glyph) / _unitsPerEm, 0));
+            start += rune.Utf16SequenceLength;
+            previous = glyph;
+            previousCodePoint = rune.Value;
+        }
     }
 
-    public double GetKerning(int leftCodePoint, int rightCodePoint) => Font.GetKerning(leftCodePoint, rightCodePoint) / _unitsPerEm;
+    private ushort GlyphOf(int codePoint)
+    {
+        var glyph = Font.GetGlyphId(codePoint);
+        return glyph == 0 || ComplexScripts.NameOf(codePoint) is not null
+            ? throw new MissingGlyphException(DisplayName, codePoint)
+            : glyph;
+    }
 }

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Net.Code.Pdf.Templating;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
+using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using UglyToad.PdfPig;
 
@@ -57,7 +58,7 @@ public sealed class KerningTests
 
         var font = new TrueTypeFontMetrics(bytes, "Damaged");
 
-        await Assert.That(font.GetKerning('A', 'V')).IsEqualTo(0d);
+        await Assert.That(Kerning(font, 'A', 'V')).IsEqualTo(0d);
         await Assert.That(font.MeasureWidth("AV", 10)).IsGreaterThan(0d);
     }
 
@@ -96,8 +97,57 @@ public sealed class KerningTests
         await Assert.That(letters[^1].EndBaseLine.X - letters[0].StartBaseLine.X)
             .IsEqualTo(metrics.MeasureWidth("AVATAR To Tove", 20)).Within(0.02);
         await Assert.That(letters[1].StartBaseLine.X - letters[0].EndBaseLine.X)
-            .IsEqualTo(metrics.GetKerning('A', 'V') * 20).Within(0.01);
-        await Assert.That(metrics.GetKerning('A', 'V')).IsLessThan(0d);
+            .IsEqualTo(Kerning(metrics, 'A', 'V') * 20).Within(0.01);
+        await Assert.That(Kerning(metrics, 'A', 'V')).IsLessThan(0d);
+    }
+
+    private static double Kerning(TrueTypeFontMetrics metrics, char left, char right) => metrics.Font.GetKerning(left, right) / (double)metrics.Font.UnitsPerEm;
+
+    [Test]
+    public async Task CodeLines_InAKernedFont_AreAsWideAsTheyAreWritten_AfterATabToo()
+    {
+        var metrics = new TrueTypeFontMetrics(FontBytes("Lato-Regular.ttf"), "Lato");
+        var measurer = new BlockMeasurer(new OneFont(metrics), 0, 500, 10, hyphenate: null, System.Globalization.CultureInfo.InvariantCulture);
+        var narrow = metrics.MeasureWidth("AVAV", 10) + (2 * LayoutEngine.CodePadding);
+
+        var line = measurer.CodeLines(new CodeBlock(0, "AV\tAVA", 10, 0), 500).Single();
+        var broken = measurer.CodeLines(new CodeBlock(0, "AVAVAV", 10, 0), narrow);
+
+        await Assert.That(line.Text).DoesNotContain("\t", StringComparison.Ordinal);
+        await Assert.That(line.Width).IsEqualTo(metrics.MeasureWidth(line.Text, 10)).Within(1e-9);
+        await Assert.That(broken.Select(part => part.Text)).IsEquivalentTo(["AVAV", "AV"], CollectionOrdering.Matching);
+        await Assert.That(broken[1].Width).IsEqualTo(metrics.MeasureWidth("AV", 10)).Within(1e-9);
+    }
+
+    private sealed class OneFont(IFontMetrics font) : ILayoutResources
+    {
+        public IFontMetrics GetFont(FontStyle style) => font;
+
+        public ImageInfo GetImage(string imagePath) => throw new NotSupportedException();
+    }
+
+    [Test]
+    public async Task Shaping_GivesAGlyphPerCharacter_WithTheKerningAfterIt()
+    {
+        var metrics = new TrueTypeFontMetrics(FontBytes("Lato-Regular.ttf"), "Lato");
+        var glyphs = new List<ShapedGlyph>();
+
+        metrics.Shape("AV n", glyphs);
+
+        await Assert.That(glyphs.Select(glyph => (glyph.Start, glyph.Length))).IsEquivalentTo([(0, 1), (1, 1), (2, 1), (3, 1)], CollectionOrdering.Matching);
+        await Assert.That(glyphs.Select(glyph => glyph.Id)).IsEquivalentTo("AV n".Select(character => metrics.Font.GetGlyphId(character)), CollectionOrdering.Matching);
+        await Assert.That(glyphs.Select(glyph => glyph.Kerning)).IsEquivalentTo([Kerning(metrics, 'A', 'V'), 0d, 0d, 0d], CollectionOrdering.Matching);
+        await Assert.That(metrics.MeasureWidth("AV n", 1)).IsEqualTo(glyphs.Sum(glyph => glyph.Advance + glyph.Kerning)).Within(1e-9);
+    }
+
+    [Test]
+    public async Task Shaping_ACharacterWithoutAGlyph_IsAnError()
+    {
+        IFontMetrics metrics = new TrueTypeFontMetrics(new SyntheticTrueTypeFont().Build(), "Synthetic");
+
+        var error = Assert.ThrowsExactly<MissingGlyphException>(() => metrics.Shape("x", []));
+
+        await Assert.That(error.CodePoint).IsEqualTo((int)'x');
     }
 
     [Test]

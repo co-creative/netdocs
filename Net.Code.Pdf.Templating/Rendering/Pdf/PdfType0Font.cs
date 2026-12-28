@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
 namespace Net.Code.Pdf.Templating.Rendering.Pdf;
@@ -44,61 +45,49 @@ internal sealed class PdfType0Font
     public int GlyphCount => _textByGlyph.Count;
 
     /// <summary>
-    /// The glyph ids for <paramref name="text"/>, by code point; records them for the subset, <c>/W</c> and
-    /// ToUnicode. Throws when the face has no glyph for a character.
+    /// The glyph ids of shaped <paramref name="text"/>, and the kerning after each in thousandths of the font size
+    /// (negative: the next glyph comes closer); records the glyphs for the subset, <c>/W</c> and ToUnicode.
     /// </summary>
-    public ushort[] Encode(string text)
+    public (ushort[] Ids, double[] Kerning) Encode(string text, IReadOnlyList<ShapedGlyph> glyphs)
     {
         ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(glyphs);
         if (_written)
         {
             throw new InvalidOperationException("The font has already been written.");
         }
 
-        var glyphs = new List<ushort>(text.Length);
-        foreach (var rune in text.EnumerateRunes())
+        var ids = new ushort[glyphs.Count];
+        var kerning = new double[glyphs.Count];
+        for (var i = 0; i < ids.Length; i++)
         {
-            var glyph = Font.GetGlyphId(rune.Value);
-            if (glyph == 0)
-            {
-                throw new InvalidOperationException(
-                    $"Font {DisplayName} has no glyph for {Fonts.FontMetricsExtensions.DescribeCodePoint(rune.Value)}.");
-            }
+            var glyph = glyphs[i];
+            ids[i] = glyph.Id;
+            kerning[i] = glyph.Kerning * 1000d;
 
-            // A glyph several code points share (a space and a no-break space) maps back to the lowest of them, so
+            // A glyph several characters share (a space and a no-break space) maps back to the lowest of them, so
             // the ToUnicode CMap doesn't depend on the order the text was encoded in.
-            if (!_textByGlyph.TryGetValue(glyph, out var existing) || rune.Value < char.ConvertToUtf32(existing, 0))
+            var characters = text.AsSpan(glyph.Start, glyph.Length);
+            if (!_textByGlyph.TryGetValue(glyph.Id, out var existing) || IsLower(characters, existing))
             {
-                _textByGlyph[glyph] = rune.ToString();
+                _textByGlyph[glyph.Id] = characters.ToString();
             }
-            glyphs.Add(glyph);
         }
 
-        return [.. glyphs];
+        return (ids, kerning);
     }
 
-    /// <summary>
-    /// The kerning after each glyph of <see cref="Encode"/> for the same text, in thousandths of the font size
-    /// (negative: the next glyph comes closer).
-    /// </summary>
-    public double[] Kerning(string text)
+    // By code point, not by UTF-16 unit: a character outside the BMP comes after every other.
+    private static bool IsLower(ReadOnlySpan<char> text, string other)
     {
-        ArgumentNullException.ThrowIfNull(text);
-
-        var kerning = new List<double>(text.Length);
-        var previous = -1;
-        foreach (var rune in text.EnumerateRunes())
+        if (text.SequenceEqual(other))
         {
-            if (previous >= 0)
-            {
-                kerning.Add(Font.GetKerning(previous, rune.Value) * 1000d / Font.UnitsPerEm);
-            }
-
-            previous = rune.Value;
+            return false;
         }
 
-        kerning.Add(0);
-        return [.. kerning];
+        Rune.DecodeFromUtf16(text, out var first, out _);
+        Rune.DecodeFromUtf16(other, out var second, out _);
+        return first == second ? text.SequenceCompareTo(other) < 0 : first < second;
     }
 
     /// <summary>Writes the font program, descriptor, descendant font, ToUnicode CMap and the Type 0 dictionary.</summary>

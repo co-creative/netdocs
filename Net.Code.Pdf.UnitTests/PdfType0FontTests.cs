@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 using Net.Code.Pdf.Templating.Rendering.Pdf;
 using UglyToad.PdfPig;
@@ -117,12 +118,41 @@ public sealed class PdfType0FontTests
     }
 
     [Test]
-    public async Task MissingGlyph_IsRejected()
+    [Arguments("a b\u00A0c")]
+    [Arguments("a\u00A0b c")]
+    public async Task AGlyphTwoCharactersShare_MapsBackToTheLowest_WhateverTheOrder(string text)
     {
-        var font = new PdfType0Font(TrueTypeFile.Parse(new SyntheticTrueTypeFont().Build()), MinimalReference(), "Synthetic");
+        var face = TrueTypeFile.Parse(TrueTypeFileTests.Lato());
+        using var pdf = PdfDocument.Open(WriteDocument(face, [text]));
 
-        var error = Assert.ThrowsExactly<InvalidOperationException>(() => font.Encode("x"));
-        await Assert.That(error.Message).IsEqualTo("Font Synthetic has no glyph for 'x' (U+0078).");
+        await Assert.That(face.GetGlyphId('\u00A0')).IsEqualTo(face.GetGlyphId(' '));
+        await Assert.That(string.Concat(pdf.GetPage(1).Letters.Select(letter => letter.Value))).IsEqualTo("a b c");
+    }
+
+    [Test]
+    public async Task AGlyphForTwoCharacters_MapsBackToBoth()
+    {
+        var face = TrueTypeFile.Parse(TrueTypeFileTests.Lato());
+        var glyph = face.GetGlyphId('\uFB01');
+        var bytes = MinimalPdf.Write((writer, resources) =>
+        {
+            var font = new PdfType0Font(face, writer.Allocate(), "Test");
+            resources["Font"] = new PdfDictionary { ["F1"] = font.Reference };
+            var content = new PdfContentBuilder().BeginText().SetFont("F1", 12).MoveText(72, 780);
+            content.ShowGlyphs(font.Encode("fin", [new ShapedGlyph(glyph, 0, 2, 0.5, 0), new ShapedGlyph(face.GetGlyphId('n'), 2, 1, 0.5, 0)]).Ids).EndText();
+            font.Write(writer);
+            return content;
+        });
+
+        using var pdf = PdfDocument.Open(bytes);
+        await Assert.That(pdf.GetPage(1).Letters.Select(letter => letter.Value)).IsEquivalentTo(["fi", "n"], CollectionOrdering.Matching);
+    }
+
+    private static List<ShapedGlyph> Glyphs(TrueTypeFile face, string text)
+    {
+        var glyphs = new List<ShapedGlyph>();
+        new TrueTypeFontMetrics(face.Data.ToArray(), "Test").Shape(text, glyphs);
+        return glyphs;
     }
 
     /// <summary>Code points of the font with distinct, non-blank glyphs (one glyph maps back to one character).</summary>
@@ -160,7 +190,7 @@ public sealed class PdfType0FontTests
                     content.MoveText(0, -18);
                 }
 
-                content.ShowGlyphs(font.Encode(lines[i]));
+                content.ShowGlyphs(font.Encode(lines[i], Glyphs(face, lines[i])).Ids);
             }
 
             content.EndText();

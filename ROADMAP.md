@@ -13,6 +13,10 @@ characters print.
 **Feasible, in this order.** The library takes managed code only, so HarfBuzz (native) isn't an option: each step is our
 own code, tested against HarfBuzz's output, as pair kerning already is.
 
+**Under way: one place that turns text into glyphs.** Measuring, line breaking and the PDF take their glyphs from
+`IFontMetrics.Shape`, and a glyph knows the characters it stands for. Every step below adds to that. Still to do: runs that
+keep their glyphs where shaping looks across a change of style, and "start" and "end" instead of left and right.
+
 1. **Combining marks and line breaking for the scripts that print today.** Compose text to NFC and place marks with the
    font's `mark` and `mkmk` positions (today `e` + U+0301 needs a glyph for the accent, which prints where the font puts it by default); break Chinese
    and Japanese text between characters, by the rules of UAX #14 (today a line without spaces breaks only as a word that is
@@ -47,12 +51,13 @@ notes (`PageFootnotes`), bands (`PageFurniture`) and the marks of lists and quot
 decides where a page ends is still one class of about 1,800 lines, `LayoutState`: floats, columns, keep rules, tables and text
 share its cursor, so each new feature costs more than the last.
 
-1. Go on with the split, without changing a byte of the output: the cursor and the page breaks as one part, then tables, the
+1. Go on with the split, without changing a byte of the output: the cursor and the page breaks as one part, which places
+   blocks from the start side instead of the left, so right-to-left text needs no second rewrite; then tables, the
    table of contents, columns, floats and the keep rules on top of it, each with its own state and tests.
 2. Then what the split makes affordable: table rows that split over pages, and line breaking over a whole paragraph
    for more even justified text.
 
-This comes before right-to-left text, which touches the same code.
+This comes before Hebrew and Arabic, which touch the same code.
 
 ## Smaller items
 
