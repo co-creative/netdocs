@@ -8,7 +8,7 @@ internal sealed record McpResourceDefinition(string Uri, string Name, string Tit
 /// <summary>
 /// The documentation the MCP server offers, read from the pages of <c>docs/</c> embedded in this assembly at build
 /// time (one source of truth): the template format, its checks section, the layout report, and the
-/// <c>author-template</c> prompt, which is the marked section of <c>docs/agents.md</c>.
+/// <c>author-template</c> prompt, which is the marked section of <c>docs/MCP.md</c>.
 /// </summary>
 internal static class NetPdfDocs
 {
@@ -24,19 +24,19 @@ internal static class NetPdfDocs
             "template-format",
             "Template format",
             "The template format reference: front matter, data declaration, Markdown, directives, value formatting, fonts, checks and validation rules.",
-            () => Read("template-format.md")),
+            () => Read("TEMPLATE_FORMAT.md")),
         new(
             "netpdf://docs/checks",
             "checks",
             "Checks",
             "The checks a template declares in its front matter ('checks:'), from the template format reference.",
-            () => Section(Read("template-format.md"), "## Checks")),
+            () => Section(Read("TEMPLATE_FORMAT.md"), "## Checks")),
         new(
             "netpdf://docs/layout-report",
             "layout-report",
             "Layout report",
             "The layout report format: pages, blocks with their positions, and layout events.",
-            () => Read("layout-report.md")),
+            () => Read("LAYOUT_REPORT.md")),
         new(
             "netpdf://docs/author-template",
             "author-template",
@@ -48,15 +48,15 @@ internal static class NetPdfDocs
     public const string PromptDescription =
         "How to author a netpdf template with the tools: declare the data and the checks, write the body, validate and fix, check with cases, then snapshot for a person to approve.";
 
-    /// <summary>The text of the <c>author-template</c> prompt: the marked section of <c>docs/agents.md</c>.</summary>
+    /// <summary>The text of the <c>author-template</c> prompt: the marked section of <c>docs/MCP.md</c>.</summary>
     public static string AuthorTemplatePrompt()
     {
-        var page = Read("agents.md");
+        var page = Read("MCP.md");
         var start = page.IndexOf(PromptStart, StringComparison.Ordinal);
         var end = page.IndexOf(PromptEnd, StringComparison.Ordinal);
         if (start < 0 || end < start)
         {
-            throw new InvalidOperationException($"docs/agents.md has no '{PromptStart}' ... '{PromptEnd}' section.");
+            throw new InvalidOperationException($"docs/MCP.md has no '{PromptStart}' ... '{PromptEnd}' section.");
         }
 
         return page[(start + PromptStart.Length)..end].Trim().ReplaceLineEndings("\n") + "\n";

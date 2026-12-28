@@ -1,12 +1,12 @@
 # Install
 
-## The library
+## Add the package
 
 ```shell
 dotnet add package Net.Code.Pdf.Templating
 ```
 
-The package follows semantic versioning: a breaking change to the API comes only with a new major version. It targets .NET 10
+The package targets .NET 10
 and .NET 11 and has no package dependencies. It is MIT licensed; the bundled Adobe font metrics notice and the sRGB profile licence are in
 the package.
 
@@ -16,7 +16,7 @@ the output doesn't depend on the operating system.
 Formatting with a `culture` (for example `nl-BE` currency and dates) needs ICU culture data: don't enable invariant
 globalization (`InvariantGlobalization`) in an application or container that renders such templates.
 
-## The command-line tool
+## The netpdf command
 
 `netpdf` is a .NET tool, in the package `Net.Code.Pdf.Cli`. It needs the .NET 11 SDK, also when your
 application uses the library on .NET 10, and has the library's version:
@@ -39,4 +39,13 @@ dotnet run --project Net.Code.Pdf -- template render --help
 
 The tool contains other packages' assemblies; their licences are in its `THIRD-PARTY-NOTICES.txt`.
 
-See the [CLI reference](CLI.md).
+See [The netpdf command](CLI.md).
+
+## Versions
+
+This site describes version {{version}}. The package follows semantic versioning: a breaking change to the API comes only
+with a new major version. The [release notes](RELEASE_NOTES.md) say what changed in each version.
+
+## Where to go next
+
+The [quickstart](QUICKSTART.md) renders a quote from a template and a .NET object.

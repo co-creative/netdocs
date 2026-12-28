@@ -13,9 +13,9 @@ public sealed partial class DocsSnippetTests
 {
     private static readonly string[] Documents =
     [
-        "docs/templating/template-format.md",
-        "docs/templating/library-usage.md",
-        "docs/templating/cli-examples.md",
+        "docs/TEMPLATE_FORMAT.md",
+        "docs/LIBRARY_USAGE.md",
+        "docs/CLI_EXAMPLES.md",
         "docs/QUICKSTART.md",
         "docs/FOR_AGENTS.md",
         "docs/index.md",
@@ -80,7 +80,7 @@ public sealed partial class DocsSnippetTests
     [Test]
     public async Task Documents_HaveSnippets()
     {
-        await Assert.That(Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), "docs/templating/template-format.md"))).Count > 10).IsTrue();
+        await Assert.That(Extract(File.ReadAllText(Path.Combine(RepositoryRoot(), "docs/TEMPLATE_FORMAT.md"))).Count > 10).IsTrue();
     }
 
     // The md fences, with their own length of backticks (a ````md fence holds ``` lines).

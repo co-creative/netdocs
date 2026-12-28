@@ -36,7 +36,7 @@ A discount of {{ discount | percent }} applies.
 ## Data Contract
 
 - A template renders one record, a JSON object, at a time. The library takes the record as a .NET object or JSON
-  (see [library usage](library-usage.md#records)); with the CLI, the data file is a JSON array of records.
+  (see [library usage](LIBRARY_USAGE.md#records)); with the CLI, the data file is a JSON array of records.
 - Placeholders resolve against the current record root, case-insensitively.
 - `{{ record.some.path }}` also works, and always addresses the record, also inside a table row.
 - A path is letters, digits, `_`, `-` and `.`. A `{{` or `}}` that isn't part of a placeholder
@@ -141,7 +141,7 @@ Without a declaration, and for a path below an `any` field, a missing field stil
 resolved".
 
 Without a declaration nothing is checked against a shape; the shape is inferred from the template instead (for the
-[JSON Schema export](library-usage.md#data-schema)): the paths it uses become fields (dots make objects), a `rowsFrom`
+[JSON Schema export](LIBRARY_USAGE.md#data-schema)): the paths it uses become fields (dots make objects), a `rowsFrom`
 makes an array whose items have the row's fields (a row path without `record.` is taken as a field of the item),
 filters set the type (`number`, `currency` and `percent` a number, `date` a date; two different ones, or none, give
 `any`), and a field is optional when every use of it is inside a `:::if` or has the `default` filter. A `:::if`
@@ -184,7 +184,7 @@ Supported keys:
   [Fonts](#fonts)) and RGB or grayscale JPEGs (a CMYK JPEG fails
   validation). The CLI's `--conformance` and the library's
   `RenderSettings.Conformance` override it. Attachments (PDF/A-3b) are added through the library, see
-  [Archiving and attachments](library-usage.md#archiving-and-attachments).
+  [Archiving and attachments](LIBRARY_USAGE.md#archiving-and-attachments).
 - `tagged`: `true` writes a tagged PDF, with a structure tree read from the template (see
   [Accessibility](#accessibility)); `false` (the default) an untagged one. The CLI's `--tagged` and the library's
   `RenderSettings.Tagged` turn it on too.
@@ -400,9 +400,9 @@ brand: brand/acme.yml
   the template's `brand:` line. Editors mark errors in a brand file on the template's `brand:` line; they offer no
   fixes there, since a fix would edit the template rather than the brand file.
 - `template explain --effective` prints every look key in effect with its value and where it comes from: the template,
-  the brand or the default (see the [CLI reference](../CLI.md)).
+  the brand or the default (see [The netpdf command](CLI.md)).
 
-The [examples](../EXAMPLES.md) of four fictional companies each share a brand file between two documents: Aurora
+The [examples](EXAMPLES.md) of four fictional companies each share a brand file between two documents: Aurora
 Studio (a family of two typefaces), Helix Labs (IBM Plex Sans and Mono, PDF/A and PDF/UA), Maison Verte (Fraunces,
 centred paragraphs, `fr-BE`) and Van Dam Advocaten (Times and `locked: true`). The typography samples share
 `example/typography/brand.yml`; the letter and the release note share Northwind
@@ -890,7 +890,7 @@ Each `:::column` holds blocks of any kind, and the columns stand next to each ot
 - `width` (`:::column`): the column's width in cm. Columns without one share what is left equally
 
 The columns stay together on one page. When they don't fit on a page next to each other, they follow each other instead, each
-in its own width, and the [layout report](layout-report.md) has an overflow event. The columns can come from the data:
+in its own width, and the [layout report](LAYOUT_REPORT.md) has an overflow event. The columns can come from the data:
 an `:::if` or `:::each` directly inside `:::columns` holds `:::column` blocks. A page break, `:::page`, `:::toc`,
 `:::footnotes` and other columns can't be inside a column, an image in one doesn't float, and a heading in one starts no page.
 Text doesn't flow from one column to the next.
@@ -1168,7 +1168,7 @@ theme:
   CID-keyed OpenType fonts (some CJK `.otf` fonts) fail validation: use the `.ttf` version. A
   variable TrueType font prints in its default style only: declare the static files for bold and italic. Check that the
   font's licence allows embedding.
-- WOFF2 needs a Brotli decoder, which .NET doesn't have in the browser: in the [playground](playground.md) a WOFF2
+- WOFF2 needs a Brotli decoder, which .NET doesn't have in the browser: in the [playground](PLAYGROUND.md) a WOFF2
   font fails validation, with a message to convert it to `.ttf`, `.otf` or `.woff`. The library and `netpdf` read it
   everywhere else. The font's own embedding flags (OS/2 `fsType`) are honoured: a font marked
   "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
@@ -1274,7 +1274,7 @@ template's folder (`../assets/logo.png`, `../fonts/Lato-Regular.ttf`); only path
 inside the asset root (`--assets`, by default the template's folder). With the library, every path must stay inside the
 root of the asset provider: `DocumentTemplate.Load` uses the template's folder as root, so for templates that refer to
 `../assets` pass a `DirectoryAssetProvider` rooted at the parent folder (see [library
-usage](library-usage.md#assets)).
+usage](LIBRARY_USAGE.md#assets)).
 
 ## Page breaks
 
@@ -1337,7 +1337,7 @@ does it for every chapter. For one heading that differs, write [`:::heading`](#h
   (`theme.pageNumberText`, by default "page / pages", e.g. `2 / 3`) at the bottom.
 - Output is byte-deterministic: rendering the same template, data and assets twice gives identical files (fixed
   creation date, document ID derived from the content), on any operating system with Microsoft's .NET builds (see
-  the compression note in [library usage](library-usage.md#output)).
+  the compression note in [library usage](LIBRARY_USAGE.md#output)).
 
 ## Accessibility
 
@@ -1390,9 +1390,9 @@ and `accessibility` the PDF is exactly as before, byte for byte.
 ## Checks
 
 The `checks` section states what must be true of every document the template renders: the number of pages, a field
-on the first or last page, fields that must be shown, no overflow. `netpdf template check` (see the
-[CLI reference](../CLI.md#template-check)) and `DocumentTemplate.CheckAsync` (see
-[library usage](library-usage.md#checks)) verify them on the layout of each record, without writing a PDF; a person
+on the first or last page, fields that must be shown, no overflow. `netpdf template check` (see
+[The netpdf command](CLI.md#template-check)) and `DocumentTemplate.CheckAsync` (see
+[library usage](LIBRARY_USAGE.md#checks)) verify them on the layout of each record, without writing a PDF; a person
 reviews a short list of checks instead of every PDF. Checks never change the rendered PDF, and `template render` only
 runs them with `--check`.
 
@@ -1438,7 +1438,7 @@ Each check starts with `- ` and has exactly one kind, from a fixed list (not an 
 | `pages: { exactly: n }` | the record lays out on exactly `n` pages |
 | `onPage: { field: path, page: first }` | the field's value is printed on that page: `first`, `last` or a page number |
 | `shown: [path, ...]` | every field's value is printed somewhere in the document |
-| `noEvents: [OVERFLOW, ...]` | the layout has none of these [layout events](layout-report.md#events): `OVERFLOW`, `PAGE_BREAK`, `HEADER_REPEATED`, `WIDOW`, `ORPHAN`; `noEvents: all` means every event but `PAGE_BREAK` and `HEADER_REPEATED` |
+| `noEvents: [OVERFLOW, ...]` | the layout has none of these [layout events](LAYOUT_REPORT.md#events): `OVERFLOW`, `PAGE_BREAK`, `HEADER_REPEATED`, `WIDOW`, `ORPHAN`; `noEvents: all` means every event but `PAGE_BREAK` and `HEADER_REPEATED` |
 | `allFieldsShown: true` | every field of the data shape is used by a placeholder, a `:::if` condition or a `rowsFrom` |
 
 A check may also have:
@@ -1483,12 +1483,12 @@ field path the data declaration doesn't have fail parsing, naming the line and s
 long or unbroken name, an empty array, 200 items, a missing optional field, a large amount, a leap day, non-ASCII
 or CJK text) and checks each one, naming the case in every failure: `case "unbroken customer.name", check "no layout
 problems": OVERFLOW ...`. A case that can't be rendered at all (a character the font can't write) is reported as a
-failure of that case. See [Template cases](../CLI.md#template-cases). A failure that reflects what the template is for
+failure of that case. See [Template cases](CLI.md#template-cases). A failure that reflects what the template is for
 (an invoice's few total lines don't fit one page when there are 200) is better stated with `when:` than ignored.
 
 ## Full Examples
 
-The [examples](../EXAMPLES.md) show complete templates and the PDFs they render: an invoice (culture, formatting
+The [examples](EXAMPLES.md) show complete templates and the PDFs they render: an invoice (culture, formatting
 filters, a totals table, Dutch page numbering), a letter with positioned blocks, conditionals and embedded fonts, a
 PDF/A invoice with an XML attachment, and a text in four fonts flowing over pages.
 
@@ -1561,7 +1561,7 @@ Total due
 
 Every warning and error has a range (start and end line and column) and zero or more fixes: edits of the template
 text that resolve it. The playground offers them on the marker, `template validate --format json` lists them, and
-`template fix` applies them (see the [CLI reference](../CLI.md)). A fix is *safe* only when it is a did-you-mean
+`template fix` applies them (see [The netpdf command](CLI.md)). A fix is *safe* only when it is a did-you-mean
 with a single candidate (`currncy` becomes `currency`); a tool may apply it without asking. Every other fix is
 unsafe and is for a person or agent to choose: one fix per candidate when several names are equally close, and every
 warning fix, because a warning means the author probably meant something else:

@@ -37,9 +37,9 @@ It reads only files under `--root`, and writes only with `--allow-write`.
 
 ## Documentation
 
-- [CLI reference](https://co-creative.github.io/netdocs/CLI.html)
-- [Agents (MCP server)](https://co-creative.github.io/netdocs/agents.html)
-- [Template format](https://co-creative.github.io/netdocs/templating/template-format.html)
+- [The netpdf command](https://co-creative.github.io/netdocs/CLI.html)
+- [The netpdf MCP server](https://co-creative.github.io/netdocs/MCP.html)
+- [Template format](https://co-creative.github.io/netdocs/TEMPLATE_FORMAT.html)
 
 To render from .NET code, use the library
 [Net.Code.Pdf.Templating](https://www.nuget.org/packages/Net.Code.Pdf.Templating). MIT licensed; the licences of the

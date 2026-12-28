@@ -6,7 +6,7 @@ namespace Net.Code.Pdf.Templating.Checks;
 /// <summary>
 /// Writes check results as JSON by hand over <see cref="Utf8JsonWriter"/>: a fixed order of properties and items,
 /// camelCase names, indented with <c>\n</c> line ends whatever the OS. No reflection, so it trims and runs in
-/// WebAssembly. The shape is documented in <c>docs/templating/template-format.md</c> (Checks) and <c>docs/CLI.md</c>;
+/// WebAssembly. The shape is documented in <c>docs/TEMPLATE_FORMAT.md</c> (Checks) and <c>docs/CLI.md</c>;
 /// <see cref="CheckReport.JsonVersion"/> rises with every breaking change.
 /// </summary>
 internal static class CheckReportJson

@@ -139,8 +139,8 @@ public sealed class McpServerTests
 
         async Task<string> Read(string uri) => (await client.RequestAsync("resources/read", new JsonObject { ["uri"] = uri }))
             .GetProperty("contents")[0].GetProperty("text").GetString()!;
-        var docs = Path.Combine(RepositoryRoot(), "docs", "templating");
-        await Assert.That((await Read("netpdf://docs/template-format")).ReplaceLineEndings("\n")).IsEqualTo(File.ReadAllText(Path.Combine(docs, "template-format.md")).ReplaceLineEndings("\n"));
+        var docs = Path.Combine(RepositoryRoot(), "docs");
+        await Assert.That((await Read("netpdf://docs/template-format")).ReplaceLineEndings("\n")).IsEqualTo(File.ReadAllText(Path.Combine(docs, "TEMPLATE_FORMAT.md")).ReplaceLineEndings("\n"));
         var checks = await Read("netpdf://docs/checks");
         await Assert.That(checks).StartsWith("## Checks\n", StringComparison.Ordinal);
         await Assert.That(checks).Contains("checks:", StringComparison.Ordinal);

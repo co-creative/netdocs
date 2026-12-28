@@ -40,9 +40,9 @@
 
   <!-- The documentation the MCP server offers as resources and its prompt, embedded from docs/ (one source). -->
   <ItemGroup>
-    <EmbeddedResource Include="..\docs\templating\template-format.md" LogicalName="Net.Code.Pdf.Docs.template-format.md" />
-    <EmbeddedResource Include="..\docs\templating\layout-report.md" LogicalName="Net.Code.Pdf.Docs.layout-report.md" />
-    <EmbeddedResource Include="..\docs\agents.md" LogicalName="Net.Code.Pdf.Docs.agents.md" />
+    <EmbeddedResource Include="..\docs\TEMPLATE_FORMAT.md" LogicalName="Net.Code.Pdf.Docs.TEMPLATE_FORMAT.md" />
+    <EmbeddedResource Include="..\docs\LAYOUT_REPORT.md" LogicalName="Net.Code.Pdf.Docs.LAYOUT_REPORT.md" />
+    <EmbeddedResource Include="..\docs\MCP.md" LogicalName="Net.Code.Pdf.Docs.MCP.md" />
   </ItemGroup>
 
   <ItemGroup>

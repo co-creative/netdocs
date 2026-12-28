@@ -1,4 +1,4 @@
-# Quick start
+# Quickstart
 
 Render a quote from a template and a .NET object.
 
@@ -80,11 +80,11 @@ netpdf template render --template templates/quote.md --data quote.json --output 
 ```
 
 Install `netpdf` with `dotnet tool install --global Net.Code.Pdf.Cli` (see
-[install](INSTALL.md#the-command-line-tool)).
+[install](INSTALL.md#the-netpdf-command)).
 
-## Next
+## Where to go next
 
-- Add your own font: [fonts](templating/template-format.md#fonts).
+- Add your own font: [fonts](TEMPLATE_FORMAT.md#fonts).
 - Archive as PDF/A-3b with an XML attachment: [archiving and
-  attachments](templating/library-usage.md#archiving-and-attachments).
+  attachments](LIBRARY_USAGE.md#archiving-and-attachments).
 - See complete templates in the [examples](EXAMPLES.md).

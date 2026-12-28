@@ -20,7 +20,7 @@ distributed); the program checks that the whole font program was embedded.
 
 The library has no knowledge of UBL: the XML is just a file with a MIME type, a relationship and a description. The
 same API attaches a JSON or CSV export, or the CII XML and XMP extension schema of a Factur-X/ZUGFeRD profile (see
-[library usage](../../docs/templating/library-usage.md#archiving-and-attachments)).
+[library usage](../../docs/LIBRARY_USAGE.md#archiving-and-attachments)).
 
 CI runs this program and validates the PDF/A files with [veraPDF](https://verapdf.org) (the `conformance` job in
 `.github/workflows/ci.yml`), and uploads all samples as the `pdfa-samples` artifact.

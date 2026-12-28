@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+- The documentation has the same structure as the other co-creative libraries, with a Tools tab for the `netpdf` command, the
+  MCP server and the playground. Pages moved: `templating/template-format` is now `TEMPLATE_FORMAT`, the other pages of
+  `templating/` likewise, and `agents` is now `MCP`. Links to the old addresses no longer work.
+
 ## 1.2.0-preview.1
 
 Released 2026-12-28.
@@ -18,7 +24,7 @@ Released 2026-12-27.
   the top of a page. A document with headings gets longer. For the old look: `styles.heading.spaceBefore: 0`.
 - **Changed:** text in Hebrew, Arabic, the Indic scripts, Thai and similar scripts fails with an error that names the script. With a font
   that has the letters it printed in the wrong order or form until now. See
-  [Scripts that aren't supported](templating/template-format.md#scripts-that-arent-supported).
+  [Scripts that aren't supported](TEMPLATE_FORMAT.md#scripts-that-arent-supported).
 - An empty page is written without compression, in the same bytes on every .NET version.
 - New: [Why Net.Code.Pdf](WHY.md), a fuller [page for agents](FOR_AGENTS.md) and a
   [roadmap](https://github.com/co-creative/netdocs/blob/master/ROADMAP.md).
@@ -235,10 +241,10 @@ Released 2026-12-22.
 - The `netpdf` CLI is on nuget.org as a .NET tool, `Net.Code.Pdf.Cli`:
   `dotnet tool install --global Net.Code.Pdf.Cli --prerelease`. It is released with the library, under the same version,
   and makes `netpdf mcp` available to agents without a clone of the repository. See
-  [install](INSTALL.md#the-command-line-tool).
+  [install](INSTALL.md#the-netpdf-command).
 - MCP: the new `review` tool reads a review from the playground (`review.json`) and returns each comment with the text
   of its template lines and the index of the reviewed record; the `author-template` prompt says how to work through
-  it. See [Agents](agents.md#tools).
+  it. See [Agents](MCP.md#tools).
 - The repository moved and was renamed: `jhgbrt/netpdf` is now [co-creative/netdocs](https://github.com/co-creative/netdocs),
   one of the co-creative .NET libraries; GitHub redirects the old address. The package ID `Net.Code.Pdf.Templating`,
   the namespaces and the `netpdf` command don't change.
@@ -285,7 +291,7 @@ Released 2026-12-22.
   checks" panel lists the layout events and failed checks, each linked to its box and line. Comments pinned to a box
   on a page record the page, box, template lines and data paths, travel in the share link and go to an agent with
   "Copy for agent" (Markdown) or "Download review.json" (`reviewVersion` 1). See
-  [Using the playground](templating/playground.md).
+  [Using the playground](PLAYGROUND.md).
 - Examples: four fictional companies, each with a brand file shared by two documents, rendered on the site and
   available in the playground: Aurora Studio (a proposal with a cover, and an invoice; Source Sans 3 with DM Serif
   Display as the bold face), Helix Labs (release notes as PDF/A-2b and PDF/UA-1, validated by veraPDF in CI, and a
@@ -304,7 +310,7 @@ Released 2026-12-22.
   warning. `:::image` takes an `alt` attribute, and Markdown image alt text (placeholders included) becomes the
   figure's alternative text. Untagged output is byte-identical to before. A new example, `example/accessible`, is
   validated by veraPDF against PDF/UA-1 and PDF/A-2b in CI. See
-  [Accessibility](templating/template-format.md#accessibility).
+  [Accessibility](TEMPLATE_FORMAT.md#accessibility).
 - Brand files: the look (`page.*`, `fonts.*`, `theme.*`, `defaults.*`, `culture`) can live in a YAML brand file that
   templates name with the new front matter key `brand: <path>`, read through the template's asset provider (a
   folder, embedded resources, in-memory assets, the playground and the MCP server's root). Font paths in a brand
@@ -316,7 +322,7 @@ Released 2026-12-22.
   `template validate` names the brand; the MCP `explain` tool returns both. The playground completes `brand:` paths
   from its assets (the editor language service also completes the keys of a brand file, for editors that open one). The typography samples and Northwind Atelier's letter and release note now
   share their look through brand files, with byte-identical output. Templates without `brand:` are unchanged. See
-  [Brand files](templating/template-format.md#brand-files).
+  [Brand files](TEMPLATE_FORMAT.md#brand-files).
 - Agent tools: the new `netpdf mcp [--root <dir>] [--allow-write]` runs a Model Context Protocol server over stdio
   for agents (Claude Code, VS Code and other MCP clients). Its tools mirror the template commands with JSON in and
   out: `validate` (diagnostics with ranges and fixes), `explain`, `fix` (returns the fixed text; writes nothing),
@@ -327,7 +333,7 @@ Released 2026-12-22.
   layout report as resources, and a prompt `author-template` with the authoring loop. Every path, including a
   template's fonts and images, is confined to `--root`; the server writes nothing without `--allow-write`, and
   `render` never overwrites without `force`. The CLI depends on the official MCP C# SDK (`ModelContextProtocol.Core`
-  2.5.0, Apache-2.0); the templating package is unchanged and has no dependency. See [Agents](agents.md).
+  2.5.0, Apache-2.0); the templating package is unchanged and has no dependency. See [Agents](MCP.md).
 - Diagnostic fixes: errors and warnings name a range in the template (line and column to end line and column) and
   carry fixes as text edits. A fix is safe only when it is a did-you-mean with one candidate; equally close
   candidates and every warning fix are unsafe (`SETEXT_HEADING`: an `##` heading or a blank line before the
@@ -338,8 +344,8 @@ Released 2026-12-22.
   --format json` prints every error and warning with its range and fixes; the new `template fix --template <t>
   [--unsafe] [--dry-run]` applies the safe fixes in place (with `--unsafe` also the first fix of each diagnostic that
   has only unsafe ones), in rounds, printing each change, or prints a unified diff. The playground marks the exact
-  range and offers the fixes as quick actions. See [Warnings](templating/template-format.md#warnings) and the
-  [CLI reference](CLI.md).
+  range and offers the fixes as quick actions. See [Warnings](TEMPLATE_FORMAT.md#warnings) and
+  [The netpdf command](CLI.md).
 - Edge-case records: the engine generates the records that break documents, from the template's data shape
   (declared, or inferred), each varying one field of a sample or of the minimal record and named in a `$case` field:
   long, unbroken, empty and non-ASCII strings; empty, single and many-item arrays; missing and `null` optional
@@ -363,7 +369,7 @@ Released 2026-12-22.
   when anything differs), and writes the received pages (`*.received.svg`) and `review.html` (side by side, a
   difference overlay, the layout events per changed page; no network needed). `--approve` makes the current pages the
   approved ones. These working files and approval are the only exceptions to "no overwrite without `--force`". The
-  examples have approved snapshots, and CI compares them. See [Reviewing changes](templating/reviewing.md).
+  examples have approved snapshots, and CI compares them. See [Reviewing changes](REVIEWING.md).
 - Template checks: a `checks:` section in the front matter states what must be true of every rendered document,
   from a fixed vocabulary: `pages: { max: n }` or `{ exactly: n }`, `onPage: { field: total, page: last }`,
   `shown: [customer.name, "lines[].amount"]`, `noEvents: [OVERFLOW, WIDOW, ORPHAN]` (or `all`) and
@@ -374,7 +380,7 @@ Released 2026-12-22.
   new `template check --template <t> --data <d> [--format text|json]` prints one line per failed check and a summary
   (exit code 1 when one fails), and `template render --check` runs the checks first and renders nothing when one
   fails. Templates without `checks:` and the PDFs are unchanged. The invoice and letterhead examples have checks,
-  and CI runs them. See [Checks](templating/template-format.md#checks).
+  and CI runs them. See [Checks](TEMPLATE_FORMAT.md#checks).
 - Layout report: a JSON description of the laid-out pages of a record, for agents and reviewers to read instead of
   the PDF. Per page the blocks with their kind, box, template line, data paths and text; every text run with the
   ranges that came from a placeholder and their data paths (`lines[2].description`); and the layout events
@@ -384,17 +390,17 @@ Released 2026-12-22.
   returns it next to the PDF; `LayoutReport.ToJson()` writes the stable JSON form (`reportVersion: 1`). CLI:
   `template render --report <file|dir>` writes `<name>.layout.json` next to each PDF (with the `--force` rule), and
   the new `template layout --template <t> --data <d> [--index <n>]` prints the report of one record. The PDF bytes
-  don't change. See [Layout report](templating/layout-report.md).
+  don't change. See [Layout report](LAYOUT_REPORT.md).
 - **Breaking:** the body prints the way it is typed. A newline inside a paragraph, heading, list item, quote or
   `:::paragraph` is a line break (it was a space), and each blank line beyond the first between two blocks adds a
   line of space (they collapsed into one gap). A line made only of placeholders that bind to empty text is left out
   with its line break, so an empty optional address line leaves no gap. Templates with prose wrapped over several
   lines join it, or restore the CommonMark behaviour with `markdown: breaks: false` and `blankLines: collapse` in
-  the front matter. See [Line breaks and blank lines](templating/template-format.md#line-breaks-and-blank-lines).
+  the front matter. See [Line breaks and blank lines](TEMPLATE_FORMAT.md#line-breaks-and-blank-lines).
 - Template warnings: text that parses but probably doesn't mean what it looks like (a `---` line under text, a
   single list item numbered like a year, text indented into a code block, a `[note]` without a definition, extra
   blank lines with `blankLines: collapse`) is listed in `DocumentTemplate.Warnings` (`TemplateWarning`: code, line,
-  message). Warnings never fail parsing or rendering. See [Warnings](templating/template-format.md#warnings).
+  message). Warnings never fail parsing or rendering. See [Warnings](TEMPLATE_FORMAT.md#warnings).
 - Errors about an unknown directive, directive attribute, filter, front matter key or record field suggest the
   closest known name (`Did you mean 'rowsFrom'?`).
 - **Breaking:** directive attribute names are case-sensitive: `:::table rowsfrom=lines` fails, suggesting
@@ -406,7 +412,7 @@ Released 2026-12-22.
   suit its type, errors suggest the closest field), and every record is checked before it is bound, with all its
   problems and their paths (`items[1].amount`) in one error. Without it, the shape is inferred from the template.
   `DocumentTemplate.DataSchema` exports either as JSON Schema 2020-12. See
-  [Data declaration](templating/template-format.md#data-declaration).
+  [Data declaration](TEMPLATE_FORMAT.md#data-declaration).
 - Data declaration: a field declared optional (`note: string?`, `items[]?:`) that is missing or `null` binds as
   `null`: its placeholder prints nothing (`default` prints its text), a `:::if` on it is false and a table over it
   has no rows. It failed with "could not be resolved" when it was missing. Templates without a declaration keep that
@@ -417,12 +423,12 @@ Released 2026-12-22.
   fails when the template is parsed, with its line and the fields to print instead (`'customer.name'`); it could
   never render.
 - A data-driven table (`:::table rowsFrom=...`) over an empty array renders its header row only (nothing with
-  `header=false`); it failed with "rows must contain at least one row". See [Table](templating/template-format.md#table).
+  `header=false`); it failed with "rows must contain at least one row". See [Table](TEMPLATE_FORMAT.md#table).
 - CLI: the new `template schema --template <file> [--output <file>] [--force] [--record]` writes the JSON Schema of
-  the data file (or of one record). See the [CLI reference](CLI.md).
+  the data file (or of one record). See [The netpdf command](CLI.md).
 - CLI: `template validate` lists the warnings after its result, and `--warnings-as-errors` makes them fail it;
   `template render` prints them on stderr once per run; the new `template explain --template <file>` shows how the
-  body was read, one line per block, with the warnings. See the [CLI reference](CLI.md).
+  body was read, one line per block, with the warnings. See [The netpdf command](CLI.md).
 - Playground: the template and data editors are code editors (CodeMirror 6, MIT, served from the site, no CDN).
   The template editor highlights placeholders, directives and the front matter, and completes (Ctrl+Space, and
   while typing) front matter keys and values, directive names, attributes and their values, field paths (from the
@@ -441,32 +447,32 @@ Released 2026-12-22.
   clickable and drawn in the accent colour. Placeholders work inside all of them, and record values are never
   Markdown. Text that printed literally before can now have a meaning (`*`, `_`, `` ` ``, `[`, `<`, `&`, `\`, a line
   starting with `-` or `1.`, a line of `---` under a paragraph line), and `a\\b` now prints `a\b`. HTML, images in
-  text, and links other than http, https and mailto fail validation. See [Markdown](templating/template-format.md#markdown).
+  text, and links other than http, https and mailto fail validation. See [Markdown](TEMPLATE_FORMAT.md#markdown).
 - Bullet and ordered lists (nested, tight or loose, with a start number) and block quotes, split across pages. See
-  [Lists and block quotes](templating/template-format.md#lists-and-block-quotes).
+  [Lists and block quotes](TEMPLATE_FORMAT.md#lists-and-block-quotes).
 - Fenced and indented code blocks in the code font, on a grey background, with their spaces kept. See
-  [Code blocks](templating/template-format.md#code-blocks).
+  [Code blocks](TEMPLATE_FORMAT.md#code-blocks).
 - Pipe tables as static tables: alignment from the delimiter row, inline Markdown and placeholders in the cells. See
-  [Pipe tables](templating/template-format.md#pipe-tables).
+  [Pipe tables](TEMPLATE_FORMAT.md#pipe-tables).
 - **Breaking:** `:::divider` and the YAML table body (`columns:`, `cells:`) are gone. They fail parsing, naming
   what to write instead: a thematic break (`---`), or a pipe table in `:::table` with `widths`.
 - `:::table` wraps a pipe table: `rowsFrom` repeats its one body row for each item, and `zebra`, `borders`,
   `header=false` and `widths` (cm, `*` for a share of the rest) apply to it. See
-  [Table](templating/template-format.md#table).
+  [Table](TEMPLATE_FORMAT.md#table).
 - Thematic breaks (`---`, `***`, `___`) as dividers, and an image alone in its paragraph (`![alt](path)`) as a flow
-  image at its natural size. See [Thematic breaks and images](templating/template-format.md#thematic-breaks-and-images).
+  image at its natural size. See [Thematic breaks and images](TEMPLATE_FORMAT.md#thematic-breaks-and-images).
 - A [Markdown example](EXAMPLES.md#markdown): a release note with lists, a quote, code in a declared monospace
   font (JetBrains Mono) and links, validated as PDF/A-2b. It is also a playground sample.
 - SVG images, drawn as vectors: paths and basic shapes, transforms, `use`, solid colours, opacity, and linear and
   radial gradients, from files or `data:image/svg+xml` URIs. Unsupported SVG content (text, style sheets, filters,
   clipping, ...) fails validation naming the element and its line. See
-  [SVG images](templating/template-format.md#svg-images) and the [letterhead example](EXAMPLES.md#letterhead).
+  [SVG images](TEMPLATE_FORMAT.md#svg-images) and the [letterhead example](EXAMPLES.md#letterhead).
 
 ## 0.1.0-preview.4 (2026-12-15)
 
 - Runs in the browser with Blazor WebAssembly. Before, every render failed there: the PDF file identifier was hashed
   with .NET's MD5, which the browser doesn't support. The library now has its own MD5, and PDFs keep the same bytes.
-  See [library usage](templating/library-usage.md#blazor-webassembly) for culture data, assets and downloads.
+  See [library usage](LIBRARY_USAGE.md#blazor-webassembly) for culture data, assets and downloads.
 - The site has a [playground](https://jhgbrt.github.io/netpdf/playground/): edit a template and its data, and see
   the PDF that the library renders in your browser.
 
@@ -476,7 +482,7 @@ The first version published on nuget.org, under the MIT licence. Versions `0.1.0
 were only built as CI artifacts.
 
 - `DocumentTemplate`: parse a Markdown template once (from a string, file or embedded resource) and render records
-  from JSON or .NET objects to a `byte[]` or a `Stream`. See [library usage](templating/library-usage.md).
+  from JSON or .NET objects to a `byte[]` or a `Stream`. See [library usage](LIBRARY_USAGE.md).
 - Own layout engine and PDF writer, with no package dependencies: paragraphs, headings that stay with the next
   block, tables with repeated header rows, positioned blocks, images, dividers, page breaks, conditionals.
 - Fonts: declared TrueType fonts embedded as subsets (any script the font covers, no character limit), or the PDF

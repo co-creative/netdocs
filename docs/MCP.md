@@ -1,4 +1,4 @@
-# Agents (MCP server)
+# The netpdf MCP server
 
 `netpdf mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server over stdin and stdout. An agent
 (Claude Code, GitHub Copilot in VS Code, Codex and other MCP clients) connects to it and calls the engine directly:
@@ -8,7 +8,7 @@ same JSON the CLI prints. A person still approves the pages and decides what to 
 
 ## Connect
 
-Install the CLI, a .NET tool (see [install](INSTALL.md#the-command-line-tool)):
+Install the CLI, a .NET tool (see [install](INSTALL.md#the-netpdf-command)):
 
 ```bash
 dotnet tool install --global Net.Code.Pdf.Cli
@@ -69,21 +69,21 @@ folder) work as on the CLI; `render` also takes `tagged` (`true` for a tagged PD
 | `fix` | template, `includeUnsafe` | The fixed `text`, the fixes `applied` (with their edits), and the `diagnostics` left. Writes no file. |
 | `schema` | template, `record` | The JSON Schema of the data file, or of one record. |
 | `cases` | template, `sample` or `samplePath`, `many`, `case` | The edge-case records, as `template cases` writes them; with `case` only the one of that name. |
-| `layout` | template, data, `record` or `case`, `pages`, `eventsOnly` | The [layout report](templating/layout-report.md) of one record (counted from 1), or of the edge case named `case`; its `record` is the number and its `case` the name; `pages` keeps only those pages (and their events), `eventsOnly` drops the pages. |
+| `layout` | template, data, `record` or `case`, `pages`, `eventsOnly` | The [layout report](LAYOUT_REPORT.md) of one record (counted from 1), or of the edge case named `case`; its `record` is the number and its `case` the name; `pages` keeps only those pages (and their events), `eventsOnly` drops the pages. |
 | `check` | template, data, `cases`, `failuresOnly` | As `template check --format json`. With `cases: true`, data is optional (the base of the cases). `failuresOnly` keeps only the records or cases that fail and their failed checks; the summary counts all. |
 | `render` | template, data, `output`, `name`, `force`, `check` | The files written. Only with `--allow-write`. `name` is a pattern such as `invoice-{invoiceNo}.pdf`. |
 | `snapshot` | template, data, `approved`, `name`, `cases`, `statesOnly` | Every page's state (`unchanged`, `changed`, `added`, `removed`) and the received SVG of each changed or added page (not with `statesOnly`). |
 | `snippets` | none | The snippet catalogue. |
 | `complete` | template, `line` and `column` (or `offset`), `data` | The completions at that position. For a brand file (`templatePath` ending in `.yml` or `.yaml`), the keys a brand takes and their values. |
-| `review` | `review` or `reviewPath`, template (optional) | A person's [review from the playground](templating/playground.md#comments-for-an-agent) (`review.json`): its fields; `layout` takes its `record`. With a template, each comment's `source` holds the `text` of each of its lines (`null` past the end). A review that can't be read completely is an error naming the field. |
+| `review` | `review` or `reviewPath`, template (optional) | A person's [review from the playground](PLAYGROUND.md#comments-for-an-agent) (`review.json`): its fields; `layout` takes its `record`. With a template, each comment's `source` holds the `text` of each of its lines (`null` past the end). A review that can't be read completely is an error naming the field. |
 
 A problem with the template, the data, an argument or a path is a tool result marked as an error, with the message
 and, for a template, its diagnostics in the shape of `validate`.
 
 The server also offers four resources, read from this documentation: `netpdf://docs/template-format` (the
-[template format](templating/template-format.md)), `netpdf://docs/checks` (its
-[checks section](templating/template-format.md#checks)), `netpdf://docs/layout-report` (the
-[layout report](templating/layout-report.md)) and `netpdf://docs/author-template`; and one prompt, `author-template`,
+[template format](TEMPLATE_FORMAT.md)), `netpdf://docs/checks` (its
+[checks section](TEMPLATE_FORMAT.md#checks)), `netpdf://docs/layout-report` (the
+[layout report](LAYOUT_REPORT.md)) and `netpdf://docs/author-template`; and one prompt, `author-template`,
 the loop below. The last resource is the prompt's text, for clients that don't give an agent the prompts of a server.
 
 Records are counted from 1 everywhere: in `layout`, in the results of `check`, `snapshot` and `review`, and in messages. The
@@ -144,4 +144,4 @@ Paths are relative to the server's root. The server writes nothing unless a pers
   [`template snapshot --approve`](CLI.md#template-snapshot).
 - **Logs on stderr.** stdout carries the protocol only.
 
-See the [CLI reference](CLI.md#mcp) for the command's options.
+See [The netpdf command](CLI.md#mcp) for the command's options.

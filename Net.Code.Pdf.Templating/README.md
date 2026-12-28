@@ -101,9 +101,9 @@ await template.RenderAsync(quote, file, new RenderSettings { RecordId = "Q-1" })
 
 ## Documentation
 
-- [Documentation site](https://co-creative.github.io/netdocs/): install, quick start, guide
-- [Library usage](https://co-creative.github.io/netdocs/templating/library-usage.html)
-- [Template format](https://co-creative.github.io/netdocs/templating/template-format.html)
+- [Documentation site](https://co-creative.github.io/netdocs/): install, quickstart, guide
+- [Library usage](https://co-creative.github.io/netdocs/LIBRARY_USAGE.html)
+- [Template format](https://co-creative.github.io/netdocs/TEMPLATE_FORMAT.html)
 - [Examples](https://co-creative.github.io/netdocs/EXAMPLES.html), with the PDFs they render
 - [Playground](https://co-creative.github.io/netdocs/playground/): edit a template and see the PDF, in the browser
 

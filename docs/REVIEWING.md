@@ -7,7 +7,7 @@ snapshot` shows what changed, page by page, and lets you approve it.
 ## How it works
 
 Every page is rendered as an SVG file from the same layout as the PDF (see
-[SVG pages](library-usage.md#svg-pages)). Rendering is deterministic, so a page that didn't change has exactly the
+[SVG pages](LIBRARY_USAGE.md#svg-pages)). Rendering is deterministic, so a page that didn't change has exactly the
 same bytes as before. The approved pages live in a folder in your repository, one file per page
 (`<name>.page-<n>.svg`), and `template snapshot` compares the current pages with them:
 
@@ -39,7 +39,7 @@ same bytes as before. The approved pages live in a folder in your repository, on
 
 3. Open `review.html` in a browser. Per changed page it shows the approved and the received page side by side, and an
    overlay of the two in which identical parts are black and differences light up (click it to see one page on the
-   other). It lists the [layout events](layout-report.md) of each changed page (an overflow, a page break, a widow),
+   other). It lists the [layout events](LAYOUT_REPORT.md) of each changed page (an overflow, a page break, a widow),
    and the added and removed pages. Unchanged pages are listed, folded. The page needs no network.
 
 4. If the change is what you meant, approve it and commit the new pages with the template change:
@@ -53,7 +53,7 @@ same bytes as before. The approved pages live in a folder in your repository, on
 
 Because the approved pages are committed, an approval is a reviewed commit: the pull request shows the SVG change
 next to the template change. Run the comparison in CI so that an unreviewed visual change fails the build; CI never
-approves. This repository does that for its own [examples](../EXAMPLES.md) (`tools/snapshot-examples.sh`).
+approves. This repository does that for its own [examples](EXAMPLES.md) (`tools/snapshot-examples.sh`).
 
 ## Good to know
 
@@ -66,7 +66,7 @@ approves. This repository does that for its own [examples](../EXAMPLES.md) (`too
   ```
 
   Give the cases their own folder. `template check --cases` finds the same records' layout problems without looking
-  at a page; see [Template cases](../CLI.md#template-cases).
+  at a page; see [Template cases](CLI.md#template-cases).
 - **One folder per template and data file.** The folder belongs to one run: the pages of a record that left the data
   are reported as removed and deleted on approval, so another run's pages in the same folder would be too.
 - **Line endings.** The comparison is byte for byte. Make Git check the pages out unchanged on every OS, for example
@@ -77,6 +77,6 @@ approves. This repository does that for its own [examples](../EXAMPLES.md) (`too
 - **Not a pixel comparison.** The comparison is of the SVG, not of an image: a change that moves text by a hundredth
   of a point is a change. The PDF itself isn't compared; it is painted from the same layout.
 - **Size.** Each page embeds the declared fonts it uses, subset to its characters: a typical page is 20 to 80 KB.
-- **In the playground.** The [playground](playground.md) shows the same SVG pages as you type, with each text linked to
+- **In the playground.** The [playground](PLAYGROUND.md) shows the same SVG pages as you type, with each text linked to
   its template line and data path, and lets you pin comments to a region of a page and hand them to an agent as a
   Markdown list or `review.json`.

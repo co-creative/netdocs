@@ -3,7 +3,7 @@
 `Net.Code.Pdf.Templating` renders the same Markdown templates as the `netpdf` CLI, in-process: parse a template
 once, then render one record at a time to a `byte[]` or a `Stream`. Use it to generate quotes, invoices or letters
 in a web application, a worker or a container. The template format is described in
-[template-format.md](template-format.md).
+[template-format.md](TEMPLATE_FORMAT.md).
 
 ```csharp
 using Net.Code.Pdf.Templating;
@@ -101,7 +101,7 @@ artifacts and the document language from the culture. `Accessibility = PdfAccess
 follows PDF/UA-1: tagged (whatever `Tagged` says), with the PDF/UA identification in the XMP metadata, and it fails
 validation unless every font is embedded, `documentTitle` is set and the headings start at level 1 without skipping
 a level. It combines with `Conformance` (PDF/A-2b and PDF/UA-1 in one file). Without these settings the template's
-`tagged` and `accessibility` apply (see [Accessibility](template-format.md#accessibility));
+`tagged` and `accessibility` apply (see [Accessibility](TEMPLATE_FORMAT.md#accessibility));
 `DocumentTemplate.Tagged` and `DocumentTemplate.Accessibility` tell what the template declares, and with PDF/UA
 `DocumentTemplate.Warnings` includes a `DECORATIVE_IMAGE` warning for each image without alternative text. Untagged
 output is unchanged.
@@ -130,7 +130,7 @@ and `Cause` for page breaks). Boxes (`LayoutBox`) are in points from the top-lef
 `RenderDocument` renders as `Render` does and, with `RenderSettings.IncludeLayoutReport`, returns the report of the
 same layout next to the PDF (`RenderedDocument.Pdf`, `RenderedDocument.LayoutReport`). The PDF bytes are the same
 with or without the report. `ToJson()` (or `ToJsonUtf8()`) writes the report in its stable, versioned JSON form; the
-[layout report](layout-report.md) page describes the format and every event. Errors are the same
+[layout report](LAYOUT_REPORT.md) page describes the format and every event. Errors are the same
 `DocumentTemplateException`s as for rendering.
 
 ## Checks
@@ -147,14 +147,14 @@ if (!checks.Passed)
 ```
 
 `CheckAsync` lays out one record as `LayoutAsync` does and evaluates the template's
-[checks](template-format.md#checks) (its `checks:` front matter) on that layout. The `CheckReport` has the template
+[checks](TEMPLATE_FORMAT.md#checks) (its `checks:` front matter) on that layout. The `CheckReport` has the template
 name, the `Record` identifier (`RenderSettings.RecordId`), the `PageCount` and one `CheckResult` per check in
 template order: `Name` (its `name:` or its kind), `Kind` (`CheckKind.Pages`, `OnPage`, `Shown`, `NoEvents`,
 `AllFieldsShown`), `Line`, `Outcome` (`CheckOutcome.Passed`, `Failed` or `Skipped`), `Message` (the first failure with
 its page, line and data path, or why the check was skipped) and `Failures` (`CheckFailure`: `Page`, `Line`,
 `DataPath`, `Message`; each may be `null` where it doesn't apply). `Passed` is true when no check failed; `Failures`
 lists the failed checks. `ToJson()` writes the report as JSON (`checkVersion: 2`), in the shape of one record of
-[`template check --format json`](../CLI.md#template-check), but with the identifier as `record`. `HasChecks` tells whether the template declares any; a
+[`template check --format json`](CLI.md#template-check), but with the identifier as `record`. `HasChecks` tells whether the template declares any; a
 template without checks gives a report without results.
 
 Check errors in the template (an unknown kind, a field the data declaration doesn't have) fail `Parse` and `Load`
@@ -182,7 +182,7 @@ foreach (var record in JsonDocument.Parse(cases).RootElement.EnumerateArray())
 
 `GenerateEdgeCases` returns records generated from the template's data shape (declared, or inferred) as a JSON array,
 each varying one field of the sample (or, with `null`, of the minimal record) and named in a `$case` field; the
-variations are listed under [Template cases](../CLI.md#template-cases). The same template and sample give the same
+variations are listed under [Template cases](CLI.md#template-cases). The same template and sample give the same
 text. `EdgeCaseOptions.ManyItems` (default 200, at least 2) is the item count of the `many` cases. `CheckAsync`
 throws for a case that doesn't bind; `template check --cases` reports it in `CheckReport.Error` instead.
 
@@ -200,12 +200,12 @@ meaningful. The page is its size in points; every text run is a `<text>` at its 
 embedded as data URIs; lines and rectangles are shapes and links `<a>` elements. The PDF standard fonts are named by
 a generic family (`sans-serif`, `serif`, `monospace`), so their glyphs differ from a PDF viewer's while positions and
 widths stay exact. The output is byte-deterministic: the same record gives the same strings on every platform. It is
-a review format; the PDF stays the product. [Reviewing changes](reviewing.md) shows how `template snapshot` compares
+a review format; the PDF stays the product. [Reviewing changes](REVIEWING.md) shows how `template snapshot` compares
 these pages with approved ones. Errors are the same `DocumentTemplateException`s as for rendering.
 
 ## Assets
 
-Images, fonts and the template's brand file (`brand:`, see [Brand files](template-format.md#brand-files)) are read
+Images, fonts and the template's brand file (`brand:`, see [Brand files](TEMPLATE_FORMAT.md#brand-files)) are read
 through an `IAssetProvider`, chosen when the template is parsed; the fonts a brand file names resolve relative to it
 and are read through the same provider:
 
@@ -325,7 +325,7 @@ ValidationResult archival = template.Validate(sampleRecords, new RenderSettings 
 
 `Validate` binds sample records without writing PDFs and reports every failing record, as text in `Errors` and with its
 template line in `Diagnostics`: missing fields, values that
-don't match the template's [data section](template-format.md#data-declaration), values of the wrong type for a filter, invalid blocks and missing or unsupported images. With render settings it also reports what
+don't match the template's [data section](TEMPLATE_FORMAT.md#data-declaration), values of the wrong type for a filter, invalid blocks and missing or unsupported images. With render settings it also reports what
 prevents rendering with their conformance level, attachments and XMP metadata, and binds with their culture.
 Template errors were already reported by parsing.
 
@@ -345,7 +345,7 @@ without a link definition, extra blank lines with `markdown.blankLines: collapse
 stable `Code` (`SETEXT_HEADING`, `ORDERED_LIST_START`, `INDENTED_CODE`, `UNDEFINED_REFERENCE`,
 `COLLAPSED_BLANK_LINES`, `BRAND_OVERRIDE`), the template `Line` and a `Message` that says what to write instead. Warnings never fail
 parsing or rendering; they are computed once when the template is parsed, not per record. See
-[Warnings](template-format.md#warnings).
+[Warnings](TEMPLATE_FORMAT.md#warnings).
 
 Each warning also has a range, `Line` and `Column` to `EndLine` and `EndColumn` (1-based, columns in UTF-16 code
 units, the end exclusive), and `Fixes`: `TemplateFix` records with a `Title`, `Edits` (`TextEdit`: a range and its
@@ -377,7 +377,7 @@ File.WriteAllText("invoice.schema.json", template.DataSchema);
 ```
 
 `DataSchema` is the JSON Schema (draft 2020-12) of one record, as JSON text, computed once when the template is
-parsed. With a [data section](template-format.md#data-declaration) it describes the declared fields; the template was
+parsed. With a [data section](TEMPLATE_FORMAT.md#data-declaration) it describes the declared fields; the template was
 checked against it when parsed, and every record is checked against it before it is bound (`Render`, `RenderAsync`
 and `Validate`), with all problems of a record in one `DocumentTemplateException`, one entry per problem in
 `Errors`. Without a data section it is inferred from the fields the template uses and describes them, but nothing is

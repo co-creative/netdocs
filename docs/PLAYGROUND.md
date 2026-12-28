@@ -1,4 +1,4 @@
-# Playground
+# The playground
 
 The [playground](https://co-creative.github.io/netdocs/playground/) runs the library in your browser: edit a template and its JSON data on the left,
 see the pages on the right. Nothing is sent to a server.
@@ -28,11 +28,11 @@ it is open, it says the PDF is out of date and offers to render it again; it isn
 
 Each text in the preview carries its template line (`data-line`) and the placeholder ranges with their data paths
 (`data-segments`, a JSON array of `[offset, length, "data path"]`). They are only written for the preview: the
-approved snapshots of [Reviewing changes](reviewing.md) stay without them.
+approved snapshots of [Reviewing changes](REVIEWING.md) stay without them.
 
 ## Layout and checks
 
-Under the preview, **Layout and checks** lists the record's [layout events](layout-report.md) (`OVERFLOW`,
+Under the preview, **Layout and checks** lists the record's [layout events](LAYOUT_REPORT.md) (`OVERFLOW`,
 `PAGE_BREAK`, `HEADER_REPEATED`, `WIDOW`, `ORPHAN`) and, when the template has `checks:`, the failed checks. Click an
 item to scroll to its box on its page and move the editor to its line. The preview, the events and the checks come
 from one layout.
@@ -75,6 +75,6 @@ To hand them to an agent:
 
   `sample` is `null` when you edited the sample; `record` counts from 1.
 
-  Save it in the folder an agent's [`netpdf mcp`](../agents.md) server reads, with the template, and ask the agent to
+  Save it in the folder an agent's [`netpdf mcp`](MCP.md) server reads, with the template, and ask the agent to
   work through it: its `review` tool returns each comment with the text of its template lines. The file doesn't hold
   the template, so hand over the template you reviewed (**Copy link** keeps both).

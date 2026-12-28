@@ -1,11 +1,11 @@
-# CLI reference
+# The netpdf command
 
 `netpdf` renders templates from JSON files, and splits and merges PDFs. Every command returns exit code 0 on
 success and 1 on failure, with the message on stderr. `--help` on any command lists its options. For worked
-commands, see the [CLI examples](templating/cli-examples.md).
+commands, see the [command examples](CLI_EXAMPLES.md).
 
 Install it with `dotnet tool install --global Net.Code.Pdf.Cli` (see
-[install](INSTALL.md#the-command-line-tool)).
+[install](INSTALL.md#the-netpdf-command)).
 
 ## Template render, validate, fix, explain, schema, cases, layout, check and snapshot
 
@@ -19,17 +19,17 @@ Install it with `dotnet tool install --global Net.Code.Pdf.Cli` (see
 | `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"` (or `"{{ invoiceNo }}.pdf"`, as in a template), or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records. |
 | `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
-| `--tagged` | Write tagged PDFs, with a structure tree from the template (see [Accessibility](templating/template-format.md#accessibility)). Without it the template's `tagged` applies. |
+| `--tagged` | Write tagged PDFs, with a structure tree from the template (see [Accessibility](TEMPLATE_FORMAT.md#accessibility)). Without it the template's `tagged` applies. |
 | `--accessibility <standard>` | `pdfua-1` or `none`, for every output; overrides the template's `accessibility`. `pdfua-1` tags the PDF, adds the PDF/UA-1 identification and checks the PDF/UA rules first. |
 | `--force` | Replace output files that already exist. |
-| `--report <path>` | Also write each PDF's [layout report](templating/layout-report.md) (JSON): the report file for one record, or a directory for several, with one `<name>.layout.json` per PDF (`INV-1.pdf` gives `INV-1.layout.json`). |
-| `--check` | First run the template's [checks](templating/template-format.md#checks) on every record (see [Template check](#template-check)); when one fails, render nothing and return 1 with the failures on stderr. |
+| `--report <path>` | Also write each PDF's [layout report](LAYOUT_REPORT.md) (JSON): the report file for one record, or a directory for several, with one `<name>.layout.json` per PDF (`INV-1.pdf` gives `INV-1.layout.json`). |
+| `--check` | First run the template's [checks](TEMPLATE_FORMAT.md#checks) on every record (see [Template check](#template-check)); when one fails, render nothing and return 1 with the failures on stderr. |
 
 The reports are outputs like the PDFs: an existing report is replaced only with `--force` (otherwise nothing is
 written), and they are written all or nothing together with the PDFs. The PDFs are the same with or without
 `--report`.
 
-When the template has [warnings](templating/template-format.md#warnings) (text that parses but probably doesn't mean
+When the template has [warnings](TEMPLATE_FORMAT.md#warnings) (text that parses but probably doesn't mean
 what it looks like), `render` prints them on stderr once, however many records it renders, and renders as usual:
 `Warning: quote.md line 4: SETEXT_HEADING ...`.
 
@@ -77,7 +77,7 @@ With `--format json` the exit code follows the same rules, and stdout is one doc
 ```
 
 `valid` is false when the template or a record has an error (warnings never make it false). Each diagnostic has a
-`severity` (`error` or `warning`), a `code` (a [warning code](templating/template-format.md#warnings), `TEMPLATE`
+`severity` (`error` or `warning`), a `code` (a [warning code](TEMPLATE_FORMAT.md#warnings), `TEMPLATE`
 for a template error, `DATA` for an error in a record of `--data`, whose message names the record), a `message`
 without the file name and line, a `range` and its `fixes`. Ranges are 1-based lines and columns, columns counted in
 UTF-16 code units, the end exclusive; an error that names no line (a missing file, a bad data file) has
@@ -141,7 +141,7 @@ Warnings (2):
 With `--effective`, `explain` first prints the brand file the template uses (`none` without one) and every look key
 in effect, with its value and its source: `template`, `brand <path>` (the path as written in `brand:`) or `default`.
 The look keys come in a fixed order (`culture`, `page.*`, `theme.*`), then the `styles.*` the template or brand
-sets, then the declared fonts (see [Brand files](templating/template-format.md#brand-files)):
+sets, then the declared fonts (see [Brand files](TEMPLATE_FORMAT.md#brand-files)):
 
 ```text
 Brand: ../brand/acme.yml
@@ -163,7 +163,7 @@ fonts.Lato.regular = ../brand/fonts/Lato-Regular.ttf (brand ../brand/acme.yml)
 the brand's is a `BRAND_OVERRIDE` warning.
 
 `netpdf template schema` writes the JSON Schema (draft 2020-12) of the template's data, for whoever produces the
-JSON: declared in the template's [data section](templating/template-format.md#data-declaration), or, without one,
+JSON: declared in the template's [data section](TEMPLATE_FORMAT.md#data-declaration), or, without one,
 inferred from the fields the template uses.
 
 | Option | Meaning |
@@ -196,7 +196,7 @@ can't read arbitrary files. `data:` URIs are unaffected.
 ### Template cases
 
 `netpdf template cases` writes edge-case records for a template: records generated from its data shape (its
-[`data:` section](templating/template-format.md#data-declaration), or the shape inferred from the template) that each vary one
+[`data:` section](TEMPLATE_FORMAT.md#data-declaration), or the shape inferred from the template) that each vary one
 field of a base record, so the template can be checked, rendered and reviewed on the records nobody thought to write.
 
 | Option | Meaning |
@@ -234,7 +234,7 @@ item). The same template and sample always give the same file.
 
 ### Template layout
 
-`netpdf template layout` prints the [layout report](templating/layout-report.md) of one record to standard output,
+`netpdf template layout` prints the [layout report](LAYOUT_REPORT.md) of one record to standard output,
 without writing a PDF or any file: per page the blocks with their kind, box, template line, data paths and text, and
 the layout events (overflow, page breaks, repeated table headers, widows and orphans).
 
@@ -254,7 +254,7 @@ A record outside the data, or a record that doesn't render, returns 1 with the m
 
 ### Template check
 
-`netpdf template check` runs the template's [checks](templating/template-format.md#checks) (its `checks:` front
+`netpdf template check` runs the template's [checks](TEMPLATE_FORMAT.md#checks) (its `checks:` front
 matter) on every record of the data, on the record's layout, without writing a PDF or any file.
 
 | Option | Meaning |
@@ -338,7 +338,7 @@ case "many totals", check "fits one page": 6 pages, max 1 (page 2, line 69)
 ### Template snapshot
 
 `netpdf template snapshot` renders every record's pages as SVG and compares them, byte for byte, with the approved
-pages in a folder (see [Reviewing changes](templating/reviewing.md)). Each page is a file
+pages in a folder (see [Reviewing changes](REVIEWING.md)). Each page is a file
 `<name>.page-<n>.svg`, with the record's name from `--name` as `render` names its PDFs (without `.pdf`).
 
 | Option | Meaning |
@@ -390,7 +390,7 @@ makes the command return 1, also with `--approve` (which still approves the othe
 over stdin and stdout, until stdin closes, for agents such as Claude Code and VS Code. Stdout carries the protocol
 only; messages go to stderr. Its tools mirror the template commands with JSON in and out: `validate`, `explain`,
 `fix`, `schema`, `cases`, `layout`, `check`, `render`, `snapshot`, `snippets` and `complete`. See
-[Agents](agents.md) for the tools' arguments, the resources, the `author-template` prompt and how to connect.
+[Agents](MCP.md) for the tools' arguments, the resources, the `author-template` prompt and how to connect.
 
 | Option | Meaning |
 |---|---|

@@ -7,7 +7,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Reporting;
 /// <summary>
 /// Writes a <see cref="LayoutReport"/> as JSON by hand over <see cref="Utf8JsonWriter"/>: a fixed order of properties
 /// and items, camelCase names, numbers rounded to two decimals, indented with <c>\n</c> line ends whatever the OS. No
-/// reflection, so it trims and runs in WebAssembly. The shape is documented in <c>docs/templating/layout-report.md</c>;
+/// reflection, so it trims and runs in WebAssembly. The shape is documented in <c>docs/LAYOUT_REPORT.md</c>;
 /// <see cref="LayoutReport.JsonVersion"/> rises with every breaking change.
 /// </summary>
 internal static class LayoutReportJson

@@ -1,8 +1,8 @@
-# CLI Examples
+# Command examples
 
 The commands run from a folder with `templates/` and `data/` next to each other, as in the
-[examples](../EXAMPLES.md). `netpdf` is a .NET tool: see [install](../INSTALL.md#the-command-line-tool).
-Every option is described in the [CLI reference](../CLI.md).
+[examples](EXAMPLES.md). `netpdf` is a .NET tool: see [install](INSTALL.md#the-netpdf-command).
+Every option is described in [The netpdf command](CLI.md).
 
 ## Validate Template
 
@@ -16,7 +16,7 @@ Validate with sample data:
 netpdf template validate --template .\templates\invoice.md --data .\data\invoices.single.json
 ```
 
-Fail on [warnings](template-format.md#warnings) too, for example in CI:
+Fail on [warnings](TEMPLATE_FORMAT.md#warnings) too, for example in CI:
 
 ```powershell
 netpdf template validate --template .\templates\invoice.md --warnings-as-errors
@@ -45,7 +45,7 @@ netpdf template explain --template .\templates\invoice.md
 ## Export The Data Schema
 
 Write the JSON Schema of the data file (an array of records), declared in the template's
-[data section](template-format.md#data-declaration) or inferred from it, for whoever produces the JSON:
+[data section](TEMPLATE_FORMAT.md#data-declaration) or inferred from it, for whoever produces the JSON:
 
 ```powershell
 netpdf template schema --template .\templates\invoice.md --output .\data\invoices.schema.json
@@ -55,7 +55,7 @@ netpdf template schema --template .\templates\invoice.md --output .\data\invoice
 
 ## Run The Template's Checks
 
-Verify the template's [checks](template-format.md#checks) on every record, without writing a PDF (exit code 1 when
+Verify the template's [checks](TEMPLATE_FORMAT.md#checks) on every record, without writing a PDF (exit code 1 when
 one fails, for example in CI):
 
 ```powershell
@@ -78,7 +78,7 @@ netpdf template snapshot --template .\templates\invoice.md --data .\data\invoice
 ```
 
 When the change is what you meant, approve it with the same command and `--approve`. See
-[Reviewing changes](reviewing.md).
+[Reviewing changes](REVIEWING.md).
 
 ## Render Single PDF
 
@@ -110,7 +110,7 @@ batch portable and keeps a case-insensitive file system from silently losing an 
 `--conformance pdfa-2b` or `--conformance pdfa-3b` renders every record as an archival PDF/A file (overriding the
 template's `conformance`; `--conformance none` turns it off). The template needs a declared TrueType font; with a
 standard font the command fails with exit code 1 before writing anything. Attachments are library-only (see
-[library-usage.md](library-usage.md#archiving-and-attachments)).
+[library-usage.md](LIBRARY_USAGE.md#archiving-and-attachments)).
 
 ```powershell
 netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output --name "{invoiceNo}.pdf" --conformance pdfa-3b
@@ -145,8 +145,8 @@ Get-Content .\data\invoices.batch.json -Raw | netpdf template render --template 
 
 ## Split And Merge
 
-The options (`--ranges` syntax, `--suffixes`, default output names, `--force`) are described in the
-[CLI reference](../CLI.md#split-and-merge).
+The options (`--ranges` syntax, `--suffixes`, default output names, `--force`) are described in
+[The netpdf command](CLI.md#split-and-merge).
 
 ```powershell
 # report.1.pdf (pages 1-2) and report.2.pdf (page 3 to the end), next to report.pdf
@@ -161,4 +161,4 @@ netpdf merge .\cover.pdf .\report.pdf --output .\combined.pdf
 `invoice.md` is just an example name.
 
 The CLI is a thin client of the templating library: applications can render the same templates in-process, one
-record at a time, to a byte array or a stream (see [library-usage.md](library-usage.md)).
+record at a time, to a byte array or a stream (see [library-usage.md](LIBRARY_USAGE.md)).

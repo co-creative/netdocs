@@ -28,11 +28,11 @@ case "unbroken customer.name", check "no layout problems": OVERFLOW ...
 ```
 
 One command, `netpdf template check --cases`, runs them all; the library does the same in a unit test. See
-[Checks](templating/template-format.md#checks) and [Edge cases](templating/library-usage.md#edge-cases).
+[Checks](TEMPLATE_FORMAT.md#checks) and [Edge cases](LIBRARY_USAGE.md#edge-cases).
 
 ### 2. It can tell you where every text landed, and why
 
-The [layout report](templating/layout-report.md) lists, as JSON, each page, block and piece of text with its position, **the
+The [layout report](LAYOUT_REPORT.md) lists, as JSON, each page, block and piece of text with its position, **the
 template line it comes from and the data field that filled it**, and every overflow, page break and line left alone. No need to parse
 the PDF to test it.
 
@@ -40,13 +40,13 @@ the PDF to test it.
 
 Each page is also available as SVG that is byte-identical when nothing changed. `netpdf template snapshot` compares the pages
 with the approved ones in your repository and builds a side-by-side review page; in CI, a change that nobody approved fails
-the build. See [Reviewing changes](templating/reviewing.md).
+the build. See [Reviewing changes](REVIEWING.md).
 
 ### 4. Made for coding agents
 
 `netpdf mcp` gives an agent the same tools: validate with fixes, run the edge cases, read the layout, compare pages. It is
 confined to one folder, reads only unless you allow writing, and can't approve pages: a person does. See
-[Agents (MCP)](agents.md).
+[The netpdf MCP server](MCP.md).
 
 ### 5. Errors instead of wrong documents
 
@@ -78,7 +78,7 @@ figures.
 |---|---|
 | To print an existing web page, or a design made in HTML and CSS | A headless browser (Playwright, Puppeteer). There is no HTML or CSS here. |
 | Full control over every element, in C# | A library with a layout API in code. Here the layout lives in a template with a fixed set of blocks. |
-| Arabic, Hebrew, Thai or Indic text | Another library: these scripts [fail with an error](templating/template-format.md#scripts-that-arent-supported) here. |
+| Arabic, Hebrew, Thai or Indic text | Another library: these scripts [fail with an error](TEMPLATE_FORMAT.md#scripts-that-arent-supported) here. |
 | To fill in, sign, encrypt or edit existing PDFs | A PDF toolkit. The `netpdf` tool splits and merges PDFs, and that is all. |
 | Charts drawn from data | Draw the chart as SVG first; the template can print it, sharp at every size. |
 | Very long reports (tens of thousands of rows) in little memory | A library that streams pages. A render here is held in memory until it is complete. |
@@ -86,6 +86,6 @@ figures.
 
 The [roadmap](https://github.com/co-creative/netdocs/blob/master/ROADMAP.md) says which of these may change.
 
-## Next
+## Where to go next
 
-[Try it in the playground](https://co-creative.github.io/netdocs/playground/), or follow the [quick start](QUICKSTART.md).
+[Try it in the playground](https://co-creative.github.io/netdocs/playground/), or follow the [quickstart](QUICKSTART.md).

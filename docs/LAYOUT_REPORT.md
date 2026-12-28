@@ -10,7 +10,7 @@ never embedded in the PDF: asking for it doesn't change the PDF's bytes.
 
 ## Getting a report
 
-From the library ([Library usage](library-usage.md#layout-report)):
+From the library ([Library usage](LIBRARY_USAGE.md#layout-report)):
 
 ```csharp
 LayoutReport report = await template.LayoutAsync(record);               // no PDF is written
@@ -21,7 +21,7 @@ byte[] pdf = rendered.Pdf;                                               // the 
 LayoutReport? sameReport = rendered.LayoutReport;
 ```
 
-From the command line ([CLI reference](../CLI.md#template-layout)):
+From the command line ([The netpdf command](CLI.md#template-layout)):
 
 ```text
 netpdf template render --template invoice.md --data one.json --output invoice.pdf --report invoice.layout.json
@@ -89,7 +89,7 @@ band. A block that continues on the next page appears on both pages, each part w
 
 | Property | Meaning |
 | --- | --- |
-| `kind` | `heading`, `paragraph`, `listItem`, `quote`, `code`, `table`, `tableRow`, `image`, `caption` (of an image), `divider`, `header`, `footer`, `footnote` (a note at the bottom of a page, `page.footnotes`) or `tableOfContents` (a [`:::toc`](template-format.md#table-of-contents); its text holds the entries). Endnotes are a `divider` and `listItem`s. |
+| `kind` | `heading`, `paragraph`, `listItem`, `quote`, `code`, `table`, `tableRow`, `image`, `caption` (of an image), `divider`, `header`, `footer`, `footnote` (a note at the bottom of a page, `page.footnotes`) or `tableOfContents` (a [`:::toc`](TEMPLATE_FORMAT.md#table-of-contents); its text holds the entries). Endnotes are a `divider` and `listItem`s. |
 | `line` | The template line the block comes from, counted from the top of the file (front matter included), as in error messages; `null` for `header` and `footer`. |
 | `row` | Only on `tableRow`: the body row, counted from 0, or `null` for the header row. |
 | `box` | The block's part on this page: `x`, `y` (the top-left corner, from the top-left corner of the page, y downwards), `width` and `height`, in points. |
@@ -142,7 +142,7 @@ Types:
   edge of the page. A code block wrapping a long line at a character is how code blocks work, not an overflow, and
   a flow image wider than the text is scaled down, not overflowing.
 - `PAGE_BREAK`: a page ended. `content`: the next line, row, image or block didn't fit. `explicit`: a
-  `:::pageBreak`. `keepWithNext`: a heading, or another block that [stays with the next](template-format.md#page-breaks),
+  `:::pageBreak`. `keepWithNext`: a heading, or another block that [stays with the next](TEMPLATE_FORMAT.md#page-breaks),
   would have fit but moved to stay with the start of the block after it.
 - `HEADER_REPEATED`: a table's header row is repeated at the top of a page; `box` is the repeated row.
 - `ORPHAN`: the first line of a paragraph of several lines is alone at the bottom of a page; `box` is that line. The layout

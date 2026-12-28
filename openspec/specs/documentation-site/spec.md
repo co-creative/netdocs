@@ -19,7 +19,7 @@ The site build MUST fail when a Markdown page in `docs/` is neither listed in `d
 `unlisted` pattern, or when a page links to a missing page, file or anchor.
 
 #### Scenario: Unlisted page
-- **WHEN** `docs/templating/new-page.md` exists and `docs/site.json` doesn't list it
+- **WHEN** `docs/NEW_PAGE.md` exists and `docs/site.json` doesn't list it
 - **THEN** the site build fails naming the page
 
 #### Scenario: Broken link

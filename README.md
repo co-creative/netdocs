@@ -1,4 +1,9 @@
-# netdocs
+# Net.Code.Pdf
+
+[![CI](https://github.com/co-creative/netdocs/actions/workflows/ci.yml/badge.svg)](https://github.com/co-creative/netdocs/actions/workflows/ci.yml)
+[![Docs](https://github.com/co-creative/netdocs/actions/workflows/pages.yml/badge.svg)](https://co-creative.github.io/netdocs/)
+[![NuGet](https://img.shields.io/nuget/v/Net.Code.Pdf.Templating.svg)](https://www.nuget.org/packages/Net.Code.Pdf.Templating)
+[![Downloads](https://img.shields.io/nuget/dt/Net.Code.Pdf.Templating.svg)](https://www.nuget.org/packages/Net.Code.Pdf.Templating)
 
 PDF templates you can test. Write a document as Markdown, render it in-process from JSON or .NET objects, and check it like
 code before anyone receives it: quotes, invoices, letters, reports, books.
@@ -14,8 +19,7 @@ code before anyone receives it: quotes, invoices, letters, reports, books.
   browser.
 - **PDF/A and PDF/UA**, validated with veraPDF in CI.
 
-[Why Net.Code.Pdf](https://co-creative.github.io/netdocs/WHY.html) shows each of these and says when to choose something else; the [roadmap](ROADMAP.md) says what is
-next. The repository was formerly called netpdf. It holds:
+[Why Net.Code.Pdf](https://co-creative.github.io/netdocs/WHY.html) shows each of these and says when to choose something else. The repository was formerly called netpdf. It holds:
 
 - **CLI** (`Net.Code.Pdf/`, .NET tool `netpdf`, package `Net.Code.Pdf.Cli`): `split`, `merge`, `template validate` (`--format json` for agents), `template fix` (apply the safe fixes), `template render`, `template explain`, `template schema`, `template cases` (edge-case records), `template layout` (layout report),
   `template check` (checks declared in the template, `--cases` for edge cases), `template snapshot` (compare pages with approved ones)
@@ -27,26 +31,51 @@ next. The repository was formerly called netpdf. It holds:
 
 The library targets .NET 10 and .NET 11 and has no dependencies; the CLI needs .NET 11 and uses System.CommandLine, PdfPig (split and merge)
 and the MCP C# SDK.
-MIT licensed.
 
-**Documentation: [co-creative.github.io/netdocs](https://co-creative.github.io/netdocs/)**, with the [examples](https://co-creative.github.io/netdocs/EXAMPLES.html)
-rendered as PDFs and a [playground](https://co-creative.github.io/netdocs/playground/) that renders your template in the
-browser.
+## Install
 
-```shell
+```sh
 dotnet add package Net.Code.Pdf.Templating      # the library
-dotnet tool install --global Net.Code.Pdf.Cli   # the CLI
+dotnet tool install -g Net.Code.Pdf.Cli         # the netpdf command
 ```
 
-## Build, test, run
+## Example
 
-Requires the .NET SDK pinned in `global.json`.
+```csharp
+using Net.Code.Pdf.Templating;
 
-```shell
-dotnet build Net.Code.Pdf.slnx -c Release
-dotnet test Net.Code.Pdf.slnx -c Release
-dotnet pack Net.Code.Pdf.slnx -c Release -o artifacts   # the two packages
+var template = DocumentTemplate.Load("templates/invoice.md");
+byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
 ```
+
+## Documentation
+
+The documentation is at **[co-creative.github.io/netdocs](https://co-creative.github.io/netdocs/)**, with a [playground](https://co-creative.github.io/netdocs/playground/) that runs in the browser.
+
+- [Quickstart](https://co-creative.github.io/netdocs/QUICKSTART.html): render a quote from a template and a .NET object
+- [Template format](https://co-creative.github.io/netdocs/TEMPLATE_FORMAT.html): front matter, Markdown, directives, tables, fonts, formatting filters
+- [Library usage](https://co-creative.github.io/netdocs/LIBRARY_USAGE.html): the in-process API, asset providers, settings and errors
+- [The netpdf command](https://co-creative.github.io/netdocs/CLI.html) and [command examples](https://co-creative.github.io/netdocs/CLI_EXAMPLES.html)
+- [Release notes](https://co-creative.github.io/netdocs/RELEASE_NOTES.html)
+- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers),
+  the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), a notice as tagged PDF/UA-1
+  (`example/accessible`), and a lorem ipsum text in four fonts
+  showing paragraphs, headings and page breaks (`example/typography`); four fictional companies, each with a brand file
+  shared by two documents: Aurora Studio's proposal and invoice, Helix Labs' release notes (PDF/A-2b and PDF/UA-1) and
+  quote, Maison Verte's menu and invitations (fr-BE) and Van Dam Advocaten's letter and fee note (a locked brand)
+
+The [roadmap](ROADMAP.md) says what is next.
+
+## For coding agents
+
+The [agent guide](https://co-creative.github.io/netdocs/FOR_AGENTS.html) gives the call for each task and the rules to follow. [llms.txt](https://co-creative.github.io/netdocs/llms.txt) lists every page of the documentation as Markdown. [`netpdf mcp`](https://co-creative.github.io/netdocs/MCP.html) is an MCP server that validates, fixes, lays out and checks templates.
+
+## Build
+
+You need the .NET SDK that `global.json` names, and the co-creative package feed in `nuget.config` (see `RELEASING.md`, "Setup"). The shared build, site builder, workflows and release come from the co-creative library kit (`kit.json`).
+
+- Build and test: `dotnet test --solution Net.Code.Pdf.slnx -c Release`.
+- Documentation site with the playground: `dotnet dnx CoCreative.LibraryKit --yes -- site _site`. The build fails on broken links and on pages missing from `docs/site.json`.
 
 Run the CLI from source:
 
@@ -59,38 +88,10 @@ dotnet run --project Net.Code.Pdf -- split --help
 ```
 
 The `template render` data is always a JSON array: one record gives one file, several give a directory of files
-named with `--name`. Commands never replace a file without `--force`, and write their outputs all or nothing. The
-[CLI reference](docs/CLI.md) has the details: asset roots, output guarantees, PDF/A, and the `split` and `merge`
+named with `--name`. Commands never replace a file without `--force`, and write their outputs all or nothing.
+[The netpdf command](https://co-creative.github.io/netdocs/CLI.html) has the details: asset roots, output guarantees, PDF/A, and the `split` and `merge`
 options.
 
-## Library
+## Licence
 
-```csharp
-using Net.Code.Pdf.Templating;
-
-var template = DocumentTemplate.Load("templates/invoice.md");
-byte[] pdf = template.Render(new { InvoiceNo = "INV-1", Total = 1234.5m });
-```
-
-## Documentation
-
-The Markdown sources of the [site](https://co-creative.github.io/netdocs/) are in [docs/](docs/README.md). The shared
-build, site builder, workflows and release come from the co-creative library kit (`kit.json`; `RELEASING.md`);
-restoring needs the co-creative package feed in `nuget.config` (see `RELEASING.md`, "Setup"). Build the site locally
-with `dotnet dnx CoCreative.LibraryKit --yes -- site _site`, which publishes the Blazor WebAssembly playground
-(`Net.Code.Pdf.Playground`), renders the examples (`tools/site-extras.sh`) and writes `_site/` (the pages alone:
-`dotnet run --project Net.Code.Pdf.Site -c Release -- docs _site`). The build fails on broken links and on pages
-missing from `docs/site.json`.
-
-- [Template format](docs/templating/template-format.md): front matter, Markdown, directives, tables, fonts, formatting filters
-- [Library usage](docs/templating/library-usage.md): the in-process API, asset providers, settings and errors
-- [CLI reference](docs/CLI.md) and [CLI examples](docs/templating/cli-examples.md)
-- [Examples](example/): an invoice (nl-BE formatting, totals, Dutch page numbers),
-  the invoice as PDF/A-3b with its UBL XML attached (`example/archiving`), a notice as tagged PDF/UA-1
-  (`example/accessible`), and a lorem ipsum text in four fonts
-  showing paragraphs, headings and page breaks (`example/typography`); four fictional companies, each with a brand file
-  shared by two documents: Aurora Studio's proposal and invoice, Helix Labs' release notes (PDF/A-2b and PDF/UA-1) and
-  quote, Maison Verte's menu and invitations (fr-BE) and Van Dam Advocaten's letter and fee note (a locked brand)
-- [Roadmap](ROADMAP.md): more scripts, memory use, the layout engine
-- [OpenSpec changes](openspec/): current proposals and specs
-- [Releasing](RELEASING.md): publishing a version to nuget.org with `kit release <version>`
+MIT.
