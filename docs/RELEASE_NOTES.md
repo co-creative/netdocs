@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.2.0
+
+Released 2026-12-28.
 
 - An agent skill, `netdocs`, teaches a coding agent to use the library. See [The agent skill](AGENT_SKILL.md).
 - The documentation has the same structure as the other co-creative libraries, with a Tools tab for the `netpdf` command, the
