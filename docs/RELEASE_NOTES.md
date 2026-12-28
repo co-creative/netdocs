@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.5.0
+
+Released 2026-12-28.
 
 - An image can be a link: `:::image path="qr.svg" alt="The shop" link="https://shop.example"`, or `[![The shop](qr.svg)](https://shop.example)`
   for an image on its own line. All of the image is clickable, also in a float, a column or a group, and a caption keeps its
