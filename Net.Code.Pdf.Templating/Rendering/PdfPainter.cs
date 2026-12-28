@@ -478,6 +478,12 @@ internal static class PdfPainter
 
         public void Show(PdfContentBuilder content, string text)
         {
+            if (_metrics is StandardFontMetrics { Kerned: false })
+            {
+                content.ShowText(_standard!.Encode(text));
+                return;
+            }
+
             _glyphs.Clear();
             _metrics.Shape(text, _glyphs);
             if (_trueType is not null)

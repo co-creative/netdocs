@@ -200,6 +200,21 @@ internal enum TableBorders
     None
 }
 
+/// <summary>
+/// The rows of a table, each made when it is asked for: a long table's rows are laid out one by one, so they needn't all be in
+/// memory at once.
+/// </summary>
+internal sealed class TableRows(int count, Func<int, IReadOnlyList<IReadOnlyList<StyledText>>> row) : IReadOnlyList<IReadOnlyList<IReadOnlyList<StyledText>>>
+{
+    public int Count => count;
+
+    public IReadOnlyList<IReadOnlyList<StyledText>> this[int index] => row(index);
+
+    public IEnumerator<IReadOnlyList<IReadOnlyList<StyledText>>> GetEnumerator() => Enumerable.Range(0, count).Select(row).GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
 internal sealed record TableBlock(
     int Index,
     IReadOnlyList<TableColumn> Columns,
@@ -763,14 +778,13 @@ internal static class LayoutBlockMapper
                     column.WidthCm is > 0 ? column.WidthCm.Value * PointsPerCentimeter : null,
                     ParseAlignment(column.Align)))
                 .ToArray();
-            var rows = (block.Rows ?? throw new InvalidOperationException($"blocks[{index}].rows are required."))
-                .Select((row, rowIndex) => (IReadOnlyList<IReadOnlyList<StyledText>>)row
-                    .Select((cell, cellIndex) => MapSpans(
-                        block.CellSpans is { } cells && rowIndex < cells.Count && cellIndex < cells[rowIndex].Count ? cells[rowIndex][cellIndex] : null,
-                        cell,
-                        body))
-                    .ToArray())
-                .ToArray();
+            var source = block.Rows ?? throw new InvalidOperationException($"blocks[{index}].rows are required.");
+            var rows = new TableRows(source.Count, rowIndex => source[rowIndex]
+                .Select((cell, cellIndex) => MapSpans(
+                    block.CellSpans is { } cells && rowIndex < cells.Count && cellIndex < cells[rowIndex].Count ? cells[rowIndex][cellIndex] : null,
+                    cell,
+                    body))
+                .ToArray());
             var borders = block.Borders?.ToLowerInvariant() switch
             {
                 "rows" => TableBorders.Rows,

@@ -39,7 +39,8 @@ internal enum StructureRole
 /// </summary>
 internal sealed class StructureNode
 {
-    private readonly List<object> _kids = [];
+    // Null, the only kid, or a list of them: most elements (a table's cells) have one.
+    private object? _kids;
 
     public StructureNode(StructureRole role, StructureNode? parent)
         : this(role, parent, first: false)
@@ -50,14 +51,7 @@ internal sealed class StructureNode
     {
         Role = role;
         Parent = parent;
-        if (first)
-        {
-            parent?._kids.Insert(0, this);
-        }
-        else
-        {
-            parent?._kids.Add(this);
-        }
+        parent?.Add(this, first);
     }
 
     public StructureRole Role { get; }
@@ -65,7 +59,12 @@ internal sealed class StructureNode
     public StructureNode? Parent { get; }
 
     /// <summary>The kids in reading order: <see cref="StructureNode"/>s and <see cref="LaidOutItem"/>s.</summary>
-    public IReadOnlyList<object> Kids => _kids;
+    public IReadOnlyList<object> Kids => _kids switch
+    {
+        null => [],
+        List<object> list => list,
+        var only => [only]
+    };
 
     /// <summary>The alternative text of a figure, or the description of a link.</summary>
     public string? Alt { get; init; }
@@ -84,7 +83,23 @@ internal sealed class StructureNode
     /// <summary>Creates a child that comes before every other kid (a list item's label, placed after its body).</summary>
     public StructureNode AddFirst(StructureRole role) => new(role, this, first: true);
 
-    internal void Add(LaidOutItem item) => _kids.Add(item);
+    internal void Add(LaidOutItem item) => Add(item, first: false);
+
+    private void Add(object kid, bool first)
+    {
+        if (_kids is null)
+        {
+            _kids = kid;
+            return;
+        }
+
+        if (_kids is not List<object> list)
+        {
+            _kids = list = [_kids];
+        }
+
+        list.Insert(first ? 0 : list.Count, kid);
+    }
 }
 
 /// <summary>
@@ -95,16 +110,14 @@ internal sealed class StructureNode
 /// </summary>
 internal sealed class DocumentStructure
 {
-    private readonly Dictionary<LaidOutItem, StructureNode> _nodes = new(ReferenceEqualityComparer.Instance);
-
     public StructureNode Root { get; } = new(StructureRole.Document, null);
 
     /// <summary>The element <paramref name="item"/> belongs to, or <see langword="null"/> for page furniture.</summary>
-    public StructureNode? NodeOf(LaidOutItem item) => _nodes.GetValueOrDefault(item);
+    public StructureNode? NodeOf(LaidOutItem item) => item.Element;
 
     internal void Add(LaidOutItem item, StructureNode node)
     {
-        _nodes[item] = node;
+        item.Element = node;
         node.Add(item);
     }
 }

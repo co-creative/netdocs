@@ -11,14 +11,12 @@ internal sealed class StandardFontMetrics : IFontMetrics
 {
     private const double Thousand = 1000d;
 
-    private readonly bool _kerned;
-
     /// <param name="font">The font.</param>
     /// <param name="kerned">Whether <see cref="Shape"/> kerns with Adobe's pairs (<c>theme.kernStandardFonts</c>).</param>
     public StandardFontMetrics(StandardFont font, bool kerned = false)
     {
         Font = font;
-        _kerned = kerned;
+        Kerned = kerned;
         Data = Standard14Metrics.Get(font);
         DisplayName = Data.PostScriptName;
         Ascent = Data.FontBBox[3] / Thousand;
@@ -26,6 +24,9 @@ internal sealed class StandardFontMetrics : IFontMetrics
     }
 
     public StandardFont Font { get; }
+
+    /// <summary>Whether <see cref="Shape"/> kerns.</summary>
+    public bool Kerned { get; }
 
     public Standard14FontData Data { get; }
 
@@ -54,7 +55,7 @@ internal sealed class StandardFontMetrics : IFontMetrics
     public void Shape(ReadOnlySpan<char> text, List<ShapedGlyph> glyphs)
     {
         ArgumentNullException.ThrowIfNull(glyphs);
-        var pairs = _kerned ? Standard14Kerning.Get(Font) : default;
+        var pairs = Kerned ? Standard14Kerning.Get(Font) : default;
         var start = 0;
         byte previous = 0;
         foreach (var rune in text.EnumerateRunes())

@@ -54,6 +54,13 @@ internal abstract record LaidOutItem
 {
     /// <summary>The template line of the block that placed the item; <see langword="null"/> for bands and quote rules.</summary>
     public int? Line { get; init; }
+
+    /// <summary>The structure element the item belongs to (<see cref="DocumentStructure.NodeOf"/>); not part of its value.</summary>
+    internal StructureNode? Element { get; set; }
+
+    public virtual bool Equals(LaidOutItem? other) => other is not null && EqualityContract == other.EqualityContract && Line == other.Line;
+
+    public override int GetHashCode() => HashCode.Combine(EqualityContract, Line);
 }
 
 /// <summary>

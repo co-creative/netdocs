@@ -24,7 +24,7 @@ internal static class SourceSegments
             offset += length;
         }
 
-        return result is null ? [] : result;
+        return Compact(result);
     }
 
     /// <summary>The segments of the characters <paramref name="start"/> (inclusive) to <paramref name="end"/> (exclusive).</summary>
@@ -48,7 +48,7 @@ internal static class SourceSegments
             }
         }
 
-        return result is null ? [] : result;
+        return Compact(result);
     }
 
     /// <summary>
@@ -74,7 +74,7 @@ internal static class SourceSegments
             builder.Append(replacement);
         }
 
-        return (builder.ToString(), result is null ? [] : result);
+        return (builder.ToString(), Compact(result));
     }
 
     /// <summary>The data path of the character at <paramref name="index"/>, or <see langword="null"/> for fixed text.</summary>
@@ -91,6 +91,14 @@ internal static class SourceSegments
 
         return null;
     }
+
+    // Kept with every run of text, and one segment is by far the most common: that needs no list with room to grow.
+    private static IReadOnlyList<SourceSegment> Compact(List<SourceSegment>? segments) => segments switch
+    {
+        null => [],
+        [var only] => [only],
+        _ => segments
+    };
 
     private static void Add(List<SourceSegment> result, int offset, int length, string path)
     {

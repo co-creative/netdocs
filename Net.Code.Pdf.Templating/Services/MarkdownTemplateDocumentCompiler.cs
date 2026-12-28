@@ -1003,7 +1003,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             DropEmptyPlaceholderLines(spans, bound);
         }
 
-        var result = new List<DocumentSpanSpec>();
+        var result = new List<DocumentSpanSpec>(spans.Count);
         Dictionary<TemplateLink, string>? links = null;
         for (var index = 0; index < spans.Count; index++)
         {
