@@ -15,13 +15,16 @@ This installs the skill for you, in every project.
 
 ## In a project, for any agent
 
-[APM](https://microsoft.github.io/apm/) installs the skill in a repository, for everyone who works there and for Claude Code, Codex, GitHub Copilot and OpenCode. Run it at the root of the repository and name the agents you use:
+[APM](https://microsoft.github.io/apm/) installs the skill in a repository, for everyone who works there and for Claude Code, Codex, GitHub Copilot and OpenCode. It uses the same marketplace. Run it at the root of the repository:
 
 ```bash
-apm install co-creative/netdocs/plugins/netdocs/skills/netdocs --target claude,codex,copilot,opencode
+apm marketplace add co-creative/plugins
+apm install netdocs@co-creative --skill netdocs
 ```
 
-Commit the files it writes. `apm.lock.yaml` records the version; `apm update` gets a newer one.
+`--skill` writes the skill as plain files, which every agent reads; without it, APM installs the whole plugin, which not every agent loads. APM installs for the agents it finds in the repository, such as Claude Code when there is a `.claude` folder. Add `--target claude,codex,copilot,opencode` to name them yourself.
+
+Commit the files it writes, with `apm.yml` and `apm.lock.yaml`, which records the version. Your colleagues then need only `apm install`; `apm update` gets a newer version.
 
 ## By hand
 
