@@ -401,7 +401,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "markdown.blanklines" => BlankLines,
             "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
             "theme.fallbackfonts" => DeclaredFontFamilies(template),
-            "theme.evenspacing" => Booleans,
+            "theme.evenspacing" or "theme.ligatures" or "theme.kernstandardfonts" => Booleans,
             "theme.hyphenate" => [.. Booleans, .. HyphenationLanguages.Names],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".fontname", StringComparison.Ordinal) =>
                 [.. DeclaredFontFamilies(template), .. StandardFonts],

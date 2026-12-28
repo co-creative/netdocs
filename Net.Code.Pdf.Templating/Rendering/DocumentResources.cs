@@ -22,7 +22,9 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
     private readonly PdfConformance _conformance;
     private readonly Dictionary<FontStyle, IFontMetrics> _fontsByStyle = [];
     private readonly Dictionary<StandardFont, IFontMetrics> _standardFonts = [];
-    private readonly Dictionary<string, IFontMetrics> _fontsByPath = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (TrueTypeFontMetrics Plain, TrueTypeFontMetrics WithLigatures)> _fontsByPath = new(StringComparer.Ordinal);
+    private readonly bool _ligatures;
+    private readonly bool _kernStandardFonts;
     private readonly Dictionary<string, LoadedImage> _images = new(StringComparer.Ordinal);
 
     public DocumentResources(DocumentTemplateSpec spec, AssetLoader assets, PdfConformance conformance)
@@ -37,6 +39,8 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
         _fallbacks = [.. (spec.Theme?.FallbackFonts ?? []).Select(name => FontRegistry.Resolve(name, spec.Fonts))];
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
         _conformance = conformance;
+        _ligatures = spec.Theme?.Ligatures == true;
+        _kernStandardFonts = spec.Theme?.KernStandardFonts == true;
     }
 
     public IFontMetrics GetFont(FontStyle style)
@@ -118,7 +122,7 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
     {
         if (!_standardFonts.TryGetValue(font, out var metrics))
         {
-            metrics = new StandardFontMetrics(font);
+            metrics = new StandardFontMetrics(font, _kernStandardFonts);
             _standardFonts[font] = metrics;
         }
 
@@ -133,11 +137,13 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
         if (!_fontsByPath.TryGetValue(rawPath, out var metrics))
         {
             var bytes = _assets.ReadFont(rawPath, $"fonts.{family.Name}");
-            metrics = new TrueTypeFontMetrics(bytes, $"{family.Name} ({Path.GetFileName(rawPath)})");
+            var plain = new TrueTypeFontMetrics(bytes, $"{family.Name} ({Path.GetFileName(rawPath)})");
+            metrics = (plain, _ligatures ? plain.WithLigatures() : plain);
             _fontsByPath[rawPath] = metrics;
         }
 
-        return metrics;
+        // Code shows every character by itself.
+        return style.Code ? metrics.Plain : metrics.WithLigatures;
     }
 
     private LoadedImage LoadImage(string imagePath)

@@ -37,6 +37,8 @@ internal static class EffectiveLook
         ("theme.fallbackFonts", "(none)"),
         ("theme.hyphenate", "false"),
         ("theme.evenSpacing", "false"),
+        ("theme.ligatures", "false"),
+        ("theme.kernStandardFonts", "false"),
     ];
 
     /// <summary>

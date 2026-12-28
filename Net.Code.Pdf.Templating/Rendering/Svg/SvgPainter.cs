@@ -375,7 +375,7 @@ internal static class SvgPainter
             {
                 // A font whose licence forbids subsetting is embedded whole, as in the PDF.
                 program = metrics.Font.AllowsSubsetting
-                    ? WebFontSubsetter.Subset(metrics.Font, codePoints, family)
+                    ? WebFontSubsetter.Subset(metrics.Font, codePoints, family, metrics.Ligatures)
                     : metrics.Font.Data.ToArray();
             }
             catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException)
@@ -389,10 +389,10 @@ internal static class SvgPainter
         }
 
         // "np-" and 8 hex digits of the MD5 of the font's display name (family and file name): the same font gets the
-        // same family in every render.
+        // same family in every render. With its ligatures a face is another one: the subset holds them.
         internal static string StableFamily(TrueTypeFontMetrics metrics)
         {
-            var hash = Pdf.Md5.HashData(Encoding.UTF8.GetBytes(metrics.DisplayName));
+            var hash = Pdf.Md5.HashData(Encoding.UTF8.GetBytes(metrics.Ligatures is null ? metrics.DisplayName : metrics.DisplayName + " liga"));
             return "np-" + Convert.ToHexStringLower(hash.AsSpan(0, 4));
         }
 

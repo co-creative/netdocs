@@ -130,7 +130,7 @@ internal sealed class PdfContentBuilder
     /// <summary>Shows glyphs of a Type 0 font with Identity-H: two bytes per glyph id, as a hex string.</summary>
     public PdfContentBuilder ShowGlyphs(ReadOnlySpan<ushort> glyphIds)
     {
-        WriteGlyphs(glyphIds);
+        PdfSyntax.WriteHexString(_buffer, Bytes(glyphIds));
         Space();
         return Operator("Tj");
     }
@@ -146,18 +146,41 @@ internal sealed class PdfContentBuilder
             return ShowGlyphs(glyphIds);
         }
 
+        return ShowAdjusted(Bytes(glyphIds), 2, adjustments);
+    }
+
+    /// <summary>
+    /// Shows codes as <see cref="ShowText(ReadOnlySpan{byte})"/>, each followed by its adjustment, as
+    /// <see cref="ShowGlyphs(ReadOnlySpan{ushort}, ReadOnlySpan{double})"/>.
+    /// </summary>
+    public PdfContentBuilder ShowText(ReadOnlySpan<byte> codes, ReadOnlySpan<double> adjustments) =>
+        adjustments.ContainsAnyExcept(0d) ? ShowAdjusted(codes, 1, adjustments) : ShowText(codes);
+
+    // One-byte codes as literal strings, two-byte glyph ids as hex strings.
+    private PdfContentBuilder ShowAdjusted(ReadOnlySpan<byte> bytes, int size, ReadOnlySpan<double> adjustments)
+    {
         _buffer.Write("["u8);
         var start = 0;
-        for (var i = 0; i < glyphIds.Length; i++)
+        var count = bytes.Length / size;
+        for (var i = 0; i < count; i++)
         {
-            if (i < glyphIds.Length - 1 && adjustments[i] == 0)
+            if (i < count - 1 && adjustments[i] == 0)
             {
                 continue;
             }
 
-            WriteGlyphs(glyphIds[start..(i + 1)]);
+            var part = bytes[(start * size)..((i + 1) * size)];
+            if (size == 1)
+            {
+                PdfSyntax.WriteLiteralString(_buffer, part);
+            }
+            else
+            {
+                PdfSyntax.WriteHexString(_buffer, part);
+            }
+
             start = i + 1;
-            if (i < glyphIds.Length - 1)
+            if (i < count - 1)
             {
                 // TJ subtracts its numbers.
                 Numbers(-adjustments[i]);
@@ -168,7 +191,7 @@ internal sealed class PdfContentBuilder
         return Operator("TJ");
     }
 
-    private void WriteGlyphs(ReadOnlySpan<ushort> glyphIds)
+    private static byte[] Bytes(ReadOnlySpan<ushort> glyphIds)
     {
         var bytes = new byte[glyphIds.Length * 2];
         for (var i = 0; i < glyphIds.Length; i++)
@@ -177,7 +200,7 @@ internal sealed class PdfContentBuilder
             bytes[(2 * i) + 1] = (byte)glyphIds[i];
         }
 
-        PdfSyntax.WriteHexString(_buffer, bytes);
+        return bytes;
     }
 
     /// <summary>Shows text of a simple font as one-byte codes (e.g. WinAnsi), as a literal string.</summary>

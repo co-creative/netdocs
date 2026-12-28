@@ -21,7 +21,7 @@ internal static partial class MarkdownTemplateParser
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
         ["page"] = ["size", "width", "height", "margins", "marginTop", "marginRight", "marginBottom", "marginLeft", "marginInner", "marginOuter", "facingPages", "footnotes"],
-        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate", "evenSpacing"],
+        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate", "evenSpacing", "ligatures", "kernStandardFonts"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "image", "caption", "footnote", "code", "divider", "table"],
         ["styles.table"] = ["header", "body"],
@@ -1088,6 +1088,16 @@ internal static partial class MarkdownTemplateParser
                 theme.EvenSpacing = ParseBoolean(rawValue, lineNumber, templateName, "theme.evenSpacing");
                 return;
 
+            case "theme.ligatures":
+                theme ??= new ThemeDraft();
+                theme.Ligatures = ParseBoolean(rawValue, lineNumber, templateName, "theme.ligatures");
+                return;
+
+            case "theme.kernstandardfonts":
+                theme ??= new ThemeDraft();
+                theme.KernStandardFonts = ParseBoolean(rawValue, lineNumber, templateName, "theme.kernStandardFonts");
+                return;
+
             case "theme.textcolor":
                 theme ??= new ThemeDraft();
                 theme.TextColor = ParseYamlScalar(rawValue);
@@ -1653,6 +1663,10 @@ internal static partial class MarkdownTemplateParser
 
         public bool? EvenSpacing { get; set; }
 
+        public bool? Ligatures { get; set; }
+
+        public bool? KernStandardFonts { get; set; }
+
         public DocumentThemeSpec ToSpec()
         {
             return new DocumentThemeSpec
@@ -1671,6 +1685,8 @@ internal static partial class MarkdownTemplateParser
                 FallbackFonts = FallbackFonts,
                 Hyphenate = Hyphenate,
                 EvenSpacing = EvenSpacing,
+                Ligatures = Ligatures,
+                KernStandardFonts = KernStandardFonts,
             };
         }
     }

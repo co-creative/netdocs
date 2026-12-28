@@ -8,7 +8,8 @@ using Net.Code.Pdf.Templating;
 
 // Renders many documents and writes one line for each: its name and the hashes of its PDF, layout report and SVG pages,
 // or its error. compare.sh runs it with two versions of the library and compares the lines.
-// Arguments: the repository root, the stress template, the output file.
+// Arguments: the repository root, the stress template, the output file and, when both versions know its syntax, the second
+// stress template.
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 Directory.SetCurrentDirectory(args[0]);
@@ -42,6 +43,16 @@ for (var step = 60; step <= 300; step++)
             var text = stress.Replace("HEIGHT", height).Replace("NOTES", notes).Replace("KEEP", keep);
             jobs.Add(() => Render($"stress|notes={notes}|keep={keep}|height={height}", text, "example/booklet/templates", noData, tagged: true));
         }
+    }
+}
+
+if (args.Length > 3)
+{
+    var recent = File.ReadAllText(args[3]).ReplaceLineEndings("\n");
+    for (var step = 60; step <= 300; step += 2)
+    {
+        var height = Number(step / 10d);
+        jobs.Add(() => Render($"stress-new|height={height}", recent.Replace("HEIGHT", height), "example/booklet/templates", noData, tagged: true));
     }
 }
 

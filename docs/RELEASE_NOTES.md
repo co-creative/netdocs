@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `theme.ligatures: true` sets the ligatures of declared fonts (`fi`, `fl`, `ffi`), and `theme.kernStandardFonts: true` kerns
+  Helvetica and Times. Both are off by default. See [Fonts](TEMPLATE_FORMAT.md#fonts).
 - `evenSpacing: true`, in the theme or in a style, chooses the line breaks of a justified paragraph together, so that the spaces
   between the words are more alike. See [Even spacing](TEMPLATE_FORMAT.md#even-spacing).
 - A table row taller than a page is split over the pages instead of failing the render. `splitRows=true` on `:::table` also splits

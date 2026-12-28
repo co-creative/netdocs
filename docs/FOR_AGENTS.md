@@ -97,6 +97,7 @@ Over MCP the same steps are the tools `validate`, `fix`, `check`, `layout` and `
 | Another size, colour or space for an element | `styles:`, not a directive per block. See [Styles](TEMPLATE_FORMAT.md#styles). |
 | A chapter on a new page | `styles.h1.pageBreakBefore`. See [Page breaks](TEMPLATE_FORMAT.md#page-breaks). |
 | Header, footer, page numbers | `theme.headerText`, `theme.footerText`, `theme.pageNumberText: "Page {page} of {pages}"`. See [Front matter](TEMPLATE_FORMAT.md#front-matter). |
+| Finer typesetting, for a book or a report | `styles.paragraph.alignment: justify` with `theme.hyphenate` and `theme.evenSpacing`; `theme.ligatures: true`; `splitRows=true` on a table with tall rows. See [Even spacing](TEMPLATE_FORMAT.md#even-spacing). |
 | A note for the next author | `<!-- a comment -->`: it isn't printed. |
 
 ## Rules

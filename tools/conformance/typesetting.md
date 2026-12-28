@@ -14,6 +14,7 @@ fonts:
 theme:
   fontName: Lato
   evenSpacing: true
+  ligatures: true
 styles:
   paragraph: { alignment: justify }
 ---

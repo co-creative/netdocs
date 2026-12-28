@@ -1,3 +1,4 @@
+using System.Text;
 using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
 namespace Net.Code.Pdf.Templating.Rendering.Fonts;
@@ -32,6 +33,25 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
         LineGap = Font.LineGap / _unitsPerEm;
     }
 
+    // The same face with its ligatures.
+    private TrueTypeFontMetrics(TrueTypeFontMetrics face)
+    {
+        FontBytes = face.FontBytes;
+        Font = face.Font;
+        DisplayName = face.DisplayName;
+        _unitsPerEm = face._unitsPerEm;
+        Ascent = face.Ascent;
+        Descent = face.Descent;
+        LineGap = face.LineGap;
+        Ligatures = face.Font.Ligatures;
+    }
+
+    /// <summary>The ligatures text is set with; null for none.</summary>
+    public Ligatures? Ligatures { get; }
+
+    /// <summary>This face (the same <see cref="Font"/>) with its ligatures, or itself when the font has none.</summary>
+    public TrueTypeFontMetrics WithLigatures() => Font.Ligatures.Lookups.Count == 0 ? this : new TrueTypeFontMetrics(this);
+
     public byte[] FontBytes { get; }
 
     /// <summary>The parsed font, for embedding.</summary>
@@ -49,10 +69,16 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
 
     public double GetAdvanceWidth(int codePoint) => Font.GetAdvanceWidth(GlyphOf(codePoint)) / _unitsPerEm;
 
-    /// <summary>One glyph per character, with the font's pair kerning.</summary>
+    /// <summary>One glyph per character or ligature, with the font's pair kerning.</summary>
     public void Shape(ReadOnlySpan<char> text, List<ShapedGlyph> glyphs)
     {
         ArgumentNullException.ThrowIfNull(glyphs);
+        if (Ligatures is not null)
+        {
+            ShapeWithLigatures(Ligatures, text, glyphs);
+            return;
+        }
+
         var start = 0;
         ushort previous = 0;
         var previousCodePoint = 0;
@@ -70,6 +96,36 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
             previousCodePoint = rune.Value;
         }
     }
+
+    private void ShapeWithLigatures(Ligatures ligatures, ReadOnlySpan<char> text, List<ShapedGlyph> result)
+    {
+        var glyphs = new List<ShapedGlyph>(text.Length);
+        var start = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var glyph = GlyphOf(rune.Value);
+            glyphs.Add(new ShapedGlyph(glyph, start, rune.Utf16SequenceLength, Advance(glyph), 0));
+            start += rune.Utf16SequenceLength;
+        }
+
+        ligatures.Apply(text, glyphs, Advance);
+
+        // The kerning is between what is drawn: a ligature has pairs of its own.
+        for (var i = 0; i < glyphs.Count; i++)
+        {
+            var glyph = glyphs[i];
+            if (i < glyphs.Count - 1)
+            {
+                Rune.DecodeLastFromUtf16(text.Slice(glyph.Start, glyph.Length), out var left, out _);
+                Rune.DecodeFromUtf16(text[glyphs[i + 1].Start..], out var right, out _);
+                glyph = glyph with { Kerning = Font.GetKerning(glyph.Id, glyphs[i + 1].Id, left.Value, right.Value) / _unitsPerEm };
+            }
+
+            result.Add(glyph);
+        }
+    }
+
+    private double Advance(ushort glyph) => Font.GetAdvanceWidth(glyph) / _unitsPerEm;
 
     private ushort GlyphOf(int codePoint)
     {

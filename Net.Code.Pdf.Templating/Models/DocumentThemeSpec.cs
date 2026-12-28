@@ -41,6 +41,12 @@ internal sealed class DocumentThemeSpec
     /// <summary>Whether the lines of justified text are broken for even spaces, not filled one by one; null for no.</summary>
     public bool? EvenSpacing { get; init; }
 
+    /// <summary>Whether text in declared fonts uses their Latin ligatures (fi, fl); null for no.</summary>
+    public bool? Ligatures { get; init; }
+
+    /// <summary>Whether Helvetica and Times are kerned; null for no.</summary>
+    public bool? KernStandardFonts { get; init; }
+
     /// <summary>
     /// Declared font families searched, in order, for a character the face of its text has no glyph for
     /// (<c>theme.fallbackFonts</c>); <see langword="null"/> when not set.

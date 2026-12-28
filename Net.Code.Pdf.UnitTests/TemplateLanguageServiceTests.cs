@@ -377,7 +377,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(top).Contains(completion => completion is { Label: "data", Kind: CompletionKind.Key, Insert: "data:" });
         await Assert.That(top).Contains(completion => completion is { Label: "Data declaration", Kind: CompletionKind.Snippet });
 
-        await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate", "evenSpacing"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\ntheme:\n  |^|")).IsEquivalentTo(["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate", "evenSpacing", "ligatures", "kernStandardFonts"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  |^|")).IsEquivalentTo(["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "image", "caption", "footnote", "code", "divider", "table"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  table:\n    |^|")).IsEquivalentTo(["header", "body"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  h2:\n    |^|")).IsEquivalentTo(["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate", "evenSpacing", "pageBreakBefore", "header", "footer", "pageNumber"], CollectionOrdering.Matching);

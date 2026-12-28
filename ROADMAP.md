@@ -52,12 +52,5 @@ images, tables of contents, columns, floats, positioned blocks) and the keep rul
 is inside a line, and the direction itself, is still left to right. `tools/compare-output/compare.sh` shows that a
 refactoring leaves the output the same.
 
-Next is what the split makes affordable: table rows that split over pages, and line breaking over a whole paragraph for
-more even justified text.
-
-This comes before Hebrew and Arabic, which touch the same code.
-
-## Smaller items
-
-- Pair kerning for the PDF standard fonts (Helvetica, Times), which have no kerning today: declared fonts do.
-- Ligatures (`fi`, `fl`) for declared fonts, off by default.
+Table rows split over pages, justified text can be broken for even spaces, and declared fonts can use their ligatures. Nothing is
+left here before Hebrew and Arabic, which touch the same code.

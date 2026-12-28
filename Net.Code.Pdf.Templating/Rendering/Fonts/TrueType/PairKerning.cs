@@ -29,9 +29,9 @@ internal sealed class PairKerning
     {
         _gpos = gpos;
         _kern = kern;
-        _latin = Lookups("latn");
-        _greek = Lookups("grek");
-        _cyrillic = Lookups("cyrl");
+        _latin = OpenTypeLayout.Lookups(_gpos, "GPOS", "latn", "kern", PairAdjustment, Extension);
+        _greek = OpenTypeLayout.Lookups(_gpos, "GPOS", "grek", "kern", PairAdjustment, Extension);
+        _cyrillic = OpenTypeLayout.Lookups(_gpos, "GPOS", "cyrl", "kern", PairAdjustment, Extension);
     }
 
     /// <summary>The change of the space between two glyphs, in font units (negative: closer).</summary>
@@ -96,115 +96,10 @@ internal sealed class PairKerning
 
     // ---- GPOS ----
 
-    // The kern feature's lookups for a script, else for the default script, else for Latin (as HarfBuzz chooses).
-    private long[][] Lookups(string script)
-    {
-        if (_gpos.IsEmpty)
-        {
-            return [];
-        }
-
-        try
-        {
-            var gpos = new FontData(_gpos.Span, "GPOS");
-            long scripts = gpos.UInt16(4);
-            var language = LanguageSystem(gpos, scripts, script) ?? LanguageSystem(gpos, scripts, "DFLT") ?? LanguageSystem(gpos, scripts, "latn");
-            if (language is not { } system)
-            {
-                return [];
-            }
-
-            long features = gpos.UInt16(6);
-            var indexes = new SortedSet<int>();
-            int featureCount = gpos.UInt16(system + 4);
-            for (var i = 0; i < featureCount; i++)
-            {
-                var record = features + 2 + (gpos.UInt16(system + 6 + (i * 2L)) * 6L);
-                if (!gpos.Slice(record, 4).SequenceEqual("kern"u8))
-                {
-                    continue;
-                }
-
-                var feature = features + gpos.UInt16(record + 4);
-                int count = gpos.UInt16(feature + 2);
-                for (var j = 0; j < count; j++)
-                {
-                    indexes.Add(gpos.UInt16(feature + 4 + (j * 2L)));
-                }
-            }
-
-            var result = new List<long[]>();
-            foreach (var index in indexes)
-            {
-                if (PairSubtables(gpos, index) is { Length: > 0 } subtables)
-                {
-                    result.Add(subtables);
-                }
-            }
-
-            return [.. result];
-        }
-        catch (InvalidDataException)
-        {
-            return [];
-        }
-    }
-
-    // The default language system of a script; null when the font doesn't have the script (or no default for it).
-    private static long? LanguageSystem(FontData gpos, long scripts, string tag)
-    {
-        Span<byte> name = stackalloc byte[4];
-        Encoding.ASCII.GetBytes(tag, name);
-        int count = gpos.UInt16(scripts);
-        for (var i = 0; i < count; i++)
-        {
-            var record = scripts + 2 + (i * 6L);
-            if (gpos.Slice(record, 4).SequenceEqual(name))
-            {
-                var script = scripts + gpos.UInt16(record + 4);
-                var offset = gpos.UInt16(script);
-                return offset == 0 ? null : script + offset;
-            }
-        }
-
-        return null;
-    }
-
-    private static long[] PairSubtables(FontData gpos, int index)
-    {
-        long lookups = gpos.UInt16(8);
-        if (index >= gpos.UInt16(lookups))
-        {
-            return [];
-        }
-
-        var lookup = lookups + gpos.UInt16(lookups + 2 + (index * 2L));
-        int type = gpos.UInt16(lookup);
-        int count = gpos.UInt16(lookup + 4);
-        var result = new List<long>(count);
-        for (var i = 0; i < count; i++)
-        {
-            var subtable = lookup + gpos.UInt16(lookup + 6 + (i * 2L));
-            int subtableType = type;
-            if (type == Extension)
-            {
-                subtableType = gpos.UInt16(subtable + 2);
-                subtable += gpos.UInt32(subtable + 4);
-            }
-
-            if (subtableType == PairAdjustment)
-            {
-                result.Add(subtable);
-            }
-        }
-
-        return [.. result];
-    }
-
     // The pair's value, or null when the subtable doesn't have the pair.
     private static short? FromSubtable(FontData gpos, long subtable, ushort left, ushort right)
     {
-        var coverage = CoverageIndex(gpos, subtable + gpos.UInt16(subtable + 2), left);
+        var coverage = OpenTypeLayout.CoverageIndex(gpos, subtable + gpos.UInt16(subtable + 2), left);
         if (coverage < 0)
         {
             return null;
@@ -265,34 +160,6 @@ internal sealed class PairKerning
 
     private static short Advance(FontData gpos, long value, int format) =>
         (format & XAdvance) == 0 ? (short)0 : gpos.Int16(value + ValueSize(format & (XAdvance - 1)));
-
-    private static int CoverageIndex(FontData gpos, long coverage, ushort glyph)
-    {
-        var ranges = gpos.UInt16(coverage) == 2;
-        var size = ranges ? 6 : 2;
-        int low = 0, high = gpos.UInt16(coverage + 2) - 1;
-        while (low <= high)
-        {
-            var middle = (low + high) / 2;
-            var record = coverage + 4 + (middle * (long)size);
-            int start = gpos.UInt16(record);
-            int end = ranges ? gpos.UInt16(record + 2) : start;
-            if (glyph < start)
-            {
-                high = middle - 1;
-            }
-            else if (glyph > end)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                return ranges ? gpos.UInt16(record + 4) + glyph - start : middle;
-            }
-        }
-
-        return -1;
-    }
 
     // The class of a glyph; 0 for one the table doesn't name.
     private static int ClassOf(FontData gpos, long classes, ushort glyph)

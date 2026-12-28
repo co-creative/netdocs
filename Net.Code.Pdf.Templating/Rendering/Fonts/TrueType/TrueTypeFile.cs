@@ -33,6 +33,7 @@ internal sealed class TrueTypeFile
     private readonly uint[] _glyphOffsets;
     private readonly CharacterMap? _cmap;
     private readonly Lazy<PairKerning> _kerning;
+    private readonly Lazy<Ligatures> _ligatures;
 
     private TrueTypeFile(byte[] data, bool requireCharacterMap)
     {
@@ -155,6 +156,7 @@ internal sealed class TrueTypeFile
         }
 
         _kerning = new Lazy<PairKerning>(() => new PairKerning(TableOrEmpty("GPOS"), TableOrEmpty("kern")));
+        _ligatures = new Lazy<Ligatures>(() => new Ligatures(IsFixedPitch ? default : TableOrEmpty("GSUB"), NumGlyphs));
     }
 
     public int UnitsPerEm { get; }
@@ -300,6 +302,9 @@ internal sealed class TrueTypeFile
             ? (short)0
             : _kerning.Value.Get(left, right, leftCodePoint, rightCodePoint);
     }
+
+    /// <summary>The Latin ligatures of the font; none for a fixed-pitch font.</summary>
+    public Ligatures Ligatures => _ligatures.Value;
 
     private ReadOnlyMemory<byte> TableOrEmpty(string tag) => TryGetTable(tag, out var table) ? table : default;
 

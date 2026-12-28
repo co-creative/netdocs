@@ -39,8 +39,12 @@ COMPARE_LIBRARY="$work/old-library/Net.Code.Pdf.Templating.dll" dotnet build "$t
 cp -r "$work/old/." "$work/new/"
 cp "$work/new-library/Net.Code.Pdf.Templating.dll" "$work/new/"
 
-dotnet "$work/old/CompareOutput.dll" . "$tool/stress.md" "$work/old.txt" & old=$!
-dotnet "$work/new/CompareOutput.dll" . "$tool/stress.md" "$work/new.txt" & new=$!
+# What the baseline doesn't know can't be compared: stress-new.md counts once the baseline has it too.
+recent=()
+if [ -f "$work/source/$tool/stress-new.md" ]; then recent=("$tool/stress-new.md"); fi
+
+dotnet "$work/old/CompareOutput.dll" . "$tool/stress.md" "$work/old.txt" "${recent[@]}" & old=$!
+dotnet "$work/new/CompareOutput.dll" . "$tool/stress.md" "$work/new.txt" "${recent[@]}" & new=$!
 wait "$old"
 wait "$new"
 

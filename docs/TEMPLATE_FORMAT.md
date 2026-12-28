@@ -229,6 +229,9 @@ Supported keys:
   footer keep the font's spacing.
 - `page.footnotes`: `page` prints [footnotes](#footnotes) at the bottom of the page that refers to them; default `end`,
   as endnotes
+- `theme.ligatures`: `true` joins `fi`, `fl` and the like in declared fonts; default `false`. See [fonts](#fonts).
+- `theme.kernStandardFonts`: `true` kerns Helvetica and Times, as declared fonts always are; default `false`, because it moves
+  line breaks in existing documents.
 - `theme.evenSpacing`: `true` breaks the lines of justified text for even spaces; default `false`. See [Even spacing](#even-spacing).
 - `theme.hyphenate`: hyphenates body text: `true` in the language of `culture`, or a language (`nl`, `fr`, `de`,
   `en-US`, `en-GB`); default `false`; see [hyphenation](#hyphenation)
@@ -1180,7 +1183,12 @@ theme:
   "restricted licence" (and not also "preview & print" or "editable") or "bitmap embedding only" fails validation;
   a font marked "no subsetting" is embedded whole.
 - Pairs of letters are kerned (`AV`, `To`) with the pairs in the font's own `GPOS` or `kern` table; the line breaks count with
-  it. Fixed-pitch fonts and the standard fonts aren't kerned.
+  it. Fixed-pitch fonts aren't kerned, and Helvetica and Times only with `theme.kernStandardFonts: true`, by the pairs in
+  Adobe's metrics.
+- `theme.ligatures: true` sets the ligatures of declared fonts (`fi`, `fl`, `ffi` and what else the font's `liga` feature
+  has for Latin letters), for example in a book. Copied and searched text keeps its letters. Code, fixed-pitch fonts and
+  letters in two styles are never joined, and a word broken between the letters has them apart. A font without ligatures
+  prints as before. Leave it off for Turkish, where a joined `fi` can lose the dot of the `i`.
 - There is no limit on the number of distinct characters, and characters outside the Basic Multilingual Plane (for
   example `𝐀`, U+1D400) work when the font has them. Each face is embedded once, as a subset holding only
   the glyphs the document uses (or whole, when the font forbids subsetting).

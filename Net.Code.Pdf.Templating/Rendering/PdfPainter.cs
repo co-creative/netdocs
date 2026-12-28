@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 using Net.Code.Pdf.Templating.Rendering.Images;
 using Net.Code.Pdf.Templating.Rendering.Layout;
 using Net.Code.Pdf.Templating.Rendering.Pdf;
@@ -411,11 +412,17 @@ internal static class PdfPainter
         {
             if (!_fonts.TryGetValue(metrics, out var font))
             {
-                var name = $"F{_fonts.Count + 1}";
+                // A face with and without its ligatures is one font in the PDF.
+                if (metrics is TrueTypeFontMetrics other && _fontOrder.Find(painted => ReferenceEquals(painted.File, other.Font)) is { } same)
+                {
+                    return _fonts[metrics] = same.With(metrics);
+                }
+
+                var name = $"F{_fontOrder.Count + 1}";
                 font = metrics switch
                 {
                     TrueTypeFontMetrics trueType => PaintedFont.ForTrueType(trueType, new PdfType0Font(trueType.Font, writer.Allocate(), trueType.DisplayName), name),
-                    StandardFontMetrics standard => PaintedFont.ForStandard(new PdfStandardFont(standard.Font, writer.Allocate()), name),
+                    StandardFontMetrics standard => PaintedFont.ForStandard(standard, new PdfStandardFont(standard.Font, writer.Allocate()), name),
                     _ => throw new InvalidOperationException($"Unsupported font metrics {metrics.GetType().Name}.")
                 };
 
@@ -442,11 +449,11 @@ internal static class PdfPainter
     private sealed class PaintedFont
     {
         private readonly List<ShapedGlyph> _glyphs = [];
-        private readonly IFontMetrics? _metrics;
+        private readonly IFontMetrics _metrics;
         private readonly PdfType0Font? _trueType;
         private readonly PdfStandardFont? _standard;
 
-        private PaintedFont(string resourceName, PdfReference reference, IFontMetrics? metrics, PdfType0Font? trueType, PdfStandardFont? standard)
+        private PaintedFont(string resourceName, PdfReference reference, IFontMetrics metrics, PdfType0Font? trueType, PdfStandardFont? standard)
         {
             ResourceName = resourceName;
             Reference = reference;
@@ -461,20 +468,32 @@ internal static class PdfPainter
 
         public static PaintedFont ForTrueType(IFontMetrics metrics, PdfType0Font font, string resourceName) => new(resourceName, font.Reference, metrics, font, null);
 
-        public static PaintedFont ForStandard(PdfStandardFont font, string resourceName) => new(resourceName, font.Reference, null, null, font);
+        public static PaintedFont ForStandard(IFontMetrics metrics, PdfStandardFont font, string resourceName) => new(resourceName, font.Reference, metrics, null, font);
+
+        /// <summary>The parsed font of a declared face.</summary>
+        public TrueTypeFile? File => _trueType?.Font;
+
+        /// <summary>The same font in the PDF, with its text shaped by <paramref name="metrics"/>.</summary>
+        public PaintedFont With(IFontMetrics metrics) => new(ResourceName, Reference, metrics, _trueType, _standard);
 
         public void Show(PdfContentBuilder content, string text)
         {
+            _glyphs.Clear();
+            _metrics.Shape(text, _glyphs);
             if (_trueType is not null)
             {
-                _glyphs.Clear();
-                _metrics!.Shape(text, _glyphs);
                 var (ids, kerning) = _trueType.Encode(text, _glyphs);
                 content.ShowGlyphs(ids, kerning);
             }
             else
             {
-                content.ShowText(_standard!.Encode(text));
+                var kerning = new double[_glyphs.Count];
+                for (var i = 0; i < kerning.Length; i++)
+                {
+                    kerning[i] = _glyphs[i].Kerning * 1000d;
+                }
+
+                content.ShowText(_standard!.Encode(text), kerning);
             }
         }
 

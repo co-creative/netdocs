@@ -9,7 +9,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 /// are kept and renumbered in their original order; hinting is dropped (the instructions in the glyphs and the
 /// <c>cvt </c>, <c>fpgm</c> and <c>prep</c> tables) because a review page doesn't need it and it is most of a small
 /// subset. A browser needs what the PDF doesn't: a <c>cmap</c> (format 4, plus format 12 for characters outside the
-/// BMP), a <c>kern</c> table with the kerning between those characters (the layout measured with it), a <c>name</c> table with the given family name, a format 3 <c>post</c> and the original <c>OS/2</c>.
+/// BMP), a <c>kern</c> table with the kerning between those characters (the layout measured with it), the given <c>ligatures</c> of those characters (<c>GSUB</c>), a <c>name</c> table with the given family name, a format 3 <c>post</c> and the original <c>OS/2</c>.
 /// A font with CFF outlines keeps its glyph ids. The output depends only on the font, the set of code points and the family name.
 /// </summary>
 internal static class WebFontSubsetter
@@ -21,7 +21,7 @@ internal static class WebFontSubsetter
     private const ushort WeHaveATwoByTwo = 0x0080;
     private const ushort WeHaveInstructions = 0x0100;
 
-    public static byte[] Subset(TrueTypeFile font, IEnumerable<int> codePoints, string familyName)
+    public static byte[] Subset(TrueTypeFile font, IEnumerable<int> codePoints, string familyName, Ligatures? ligatures = null)
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(codePoints);
@@ -37,12 +37,14 @@ internal static class WebFontSubsetter
             }
         }
 
+        var joined = Joined(glyphByCodePoint, ligatures);
+        var used = glyphByCodePoint.Values.Concat(joined.SelectMany(lookup => lookup).Select(entry => entry.Ligature.Glyph));
         if (font.IsCff)
         {
-            return SubsetCff(font, glyphByCodePoint, familyName);
+            return SubsetCff(font, glyphByCodePoint, joined, used, familyName);
         }
 
-        var kept = TrueTypeSubsetter.Closure(font, glyphByCodePoint.Values);
+        var kept = TrueTypeSubsetter.Closure(font, used);
         var newIds = new Dictionary<ushort, ushort>();
         foreach (var glyph in kept)
         {
@@ -113,14 +115,15 @@ internal static class WebFontSubsetter
             tables["OS/2"] = os2.ToArray();
         }
 
-        AddKerning(tables, font, glyphByCodePoint, newIds);
+        AddKerning(tables, font, glyphByCodePoint, joined, newIds);
+        AddLigatures(tables, joined, newIds);
         return TrueTypeSubsetter.Finish(tables);
     }
 
     // CFF outlines keep their glyph ids, as in the PDF (CffSubsetter); the whole font when it can't be subset.
-    private static byte[] SubsetCff(TrueTypeFile font, SortedDictionary<int, ushort> glyphByCodePoint, string familyName)
+    private static byte[] SubsetCff(TrueTypeFile font, SortedDictionary<int, ushort> glyphByCodePoint, List<List<(ushort First, Ligature Ligature)>> joined, IEnumerable<ushort> used, string familyName)
     {
-        var kept = new SortedSet<ushort>(glyphByCodePoint.Values) { 0 };
+        var kept = new SortedSet<ushort>(used) { 0 };
         if (CffSubsetter.Tables(font, kept) is not { } tables)
         {
             return font.Data.ToArray();
@@ -128,7 +131,8 @@ internal static class WebFontSubsetter
 
         var sameIds = kept.ToDictionary(glyph => glyph);
         tables["cmap"] = CharacterMap(glyphByCodePoint, sameIds);
-        AddKerning(tables, font, glyphByCodePoint, sameIds);
+        AddKerning(tables, font, glyphByCodePoint, joined, sameIds);
+        AddLigatures(tables, joined, sameIds);
         tables["name"] = Names(familyName);
         tables["post"] = PostScript(font);
         if (font.TryGetTable("OS/2", out var os2))
@@ -312,14 +316,19 @@ internal static class WebFontSubsetter
         IDictionary<string, byte[]> tables,
         TrueTypeFile font,
         SortedDictionary<int, ushort> glyphByCodePoint,
+        List<List<(ushort First, Ligature Ligature)>> joined,
         Dictionary<ushort, ushort> newIds)
     {
+        // A ligature is kerned as a Latin letter.
+        var drawn = glyphByCodePoint.Select(pair => (CodePoint: pair.Key, Glyph: pair.Value))
+            .Concat(joined.SelectMany(lookup => lookup).Select(entry => (CodePoint: (int)'f', entry.Ligature.Glyph)))
+            .ToArray();
         var pairs = new SortedDictionary<uint, short>();
-        foreach (var (left, leftGlyph) in glyphByCodePoint)
+        foreach (var (left, leftGlyph) in drawn)
         {
-            foreach (var (right, rightGlyph) in glyphByCodePoint)
+            foreach (var (right, rightGlyph) in drawn)
             {
-                if (font.GetKerning(left, right) is var value and not 0)
+                if (font.GetKerning(leftGlyph, rightGlyph, left, right) is var value and not 0)
                 {
                     pairs.TryAdd(((uint)newIds[leftGlyph] << 16) | newIds[rightGlyph], value);
                 }
@@ -353,6 +362,107 @@ internal static class WebFontSubsetter
         }
 
         tables["kern"] = result;
+    }
+
+    // The ligatures of the characters, by lookup: those whose parts are all letters of the subset (or ligatures of them).
+    private static List<List<(ushort First, Ligature Ligature)>> Joined(SortedDictionary<int, ushort> glyphByCodePoint, Ligatures? ligatures)
+    {
+        var result = new List<List<(ushort, Ligature)>>();
+        var letters = glyphByCodePoint.Where(pair => Ligatures.IsLatinLetter(pair.Key)).Select(pair => pair.Value).ToHashSet();
+        foreach (var lookup in ligatures?.Lookups ?? [])
+        {
+            var kept = lookup
+                .Where(pair => letters.Contains(pair.Key))
+                .OrderBy(pair => pair.Key)
+                .SelectMany(pair => pair.Value.Where(ligature => ligature.Rest.All(letters.Contains)).Select(ligature => (pair.Key, ligature)))
+                .ToList();
+            if (kept.Count > 0)
+            {
+                result.Add(kept);
+                letters.UnionWith(kept.Select(entry => entry.ligature.Glyph));
+            }
+        }
+
+        return result;
+    }
+
+    // A GSUB table with the feature liga for every script: one ligature lookup (type 4) for each of the font's.
+    private static void AddLigatures(
+        IDictionary<string, byte[]> tables,
+        List<List<(ushort First, Ligature Ligature)>> joined,
+        Dictionary<ushort, ushort> newIds)
+    {
+        if (joined.Count == 0)
+        {
+            return;
+        }
+
+        var lookups = joined.Select(lookup => LigatureLookup(lookup, newIds)).ToArray();
+        ushort count = (ushort)lookups.Length;
+        var scripts = Words(1, Tag("DF"), Tag("LT"), 8, 4, 0, 0, 0xFFFF, 1, 0);
+        var features = Words([1, Tag("li"), Tag("ga"), 8, 0, count, .. Enumerable.Range(0, count).Select(index => (ushort)index)]);
+        var offsets = new ushort[count];
+        var offset = 2 + (2 * count);
+        for (var i = 0; i < count; i++)
+        {
+            offsets[i] = (ushort)Math.Min(offset, ushort.MaxValue);
+            offset += lookups[i].Length;
+        }
+
+        // The offsets are 16-bit numbers. Without the table a browser draws the letters, at the same width.
+        if (offset > ushort.MaxValue)
+        {
+            return;
+        }
+
+        const int header = 10;
+        tables["GSUB"] =
+        [
+            .. Words(1, 0, header, (ushort)(header + scripts.Length), (ushort)(header + scripts.Length + features.Length)),
+            .. scripts,
+            .. features,
+            .. Words([count, .. offsets]),
+            .. lookups.SelectMany(lookup => lookup),
+        ];
+
+        static ushort Tag(string two) => (ushort)((two[0] << 8) | two[1]);
+    }
+
+    // One subtable (format 1): the ligature sets by first glyph, in the order of the new ids, and the coverage after them.
+    private static byte[] LigatureLookup(List<(ushort First, Ligature Ligature)> ligatures, Dictionary<ushort, ushort> newIds)
+    {
+        var sets = ligatures.GroupBy(entry => newIds[entry.First], entry => entry.Ligature).OrderBy(set => set.Key).ToArray();
+        var body = new List<ushort>();
+        var setOffsets = new List<ushort>();
+        var start = 3 + sets.Length;
+        foreach (var set in sets)
+        {
+            setOffsets.Add((ushort)(2 * (start + body.Count)));
+            var records = set.Select(ligature => (ushort[])[newIds[ligature.Glyph], (ushort)(ligature.Rest.Count + 1), .. ligature.Rest.Select(glyph => newIds[glyph])]).ToArray();
+            body.Add((ushort)records.Length);
+            var at = 1 + records.Length;
+            foreach (var record in records)
+            {
+                body.Add((ushort)(2 * at));
+                at += record.Length;
+            }
+
+            body.AddRange(records.SelectMany(record => record));
+        }
+
+        var coverage = (ushort)(2 * (start + body.Count));
+        return Words([4, 0, 1, 8, 1, coverage, (ushort)sets.Length, .. setOffsets, .. body, 1, (ushort)sets.Length, .. sets.Select(set => set.Key)]);
+    }
+
+    private static byte[] Words(params ReadOnlySpan<ushort> words)
+    {
+        var result = new byte[words.Length * 2];
+        for (var i = 0; i < words.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(i * 2), words[i]);
+        }
+
+        return result;
     }
 
     // Family, subfamily, full name and PostScript name, for Windows (UTF-16BE, en-US).

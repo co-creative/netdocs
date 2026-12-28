@@ -11,9 +11,14 @@ internal sealed class StandardFontMetrics : IFontMetrics
 {
     private const double Thousand = 1000d;
 
-    public StandardFontMetrics(StandardFont font)
+    private readonly bool _kerned;
+
+    /// <param name="font">The font.</param>
+    /// <param name="kerned">Whether <see cref="Shape"/> kerns with Adobe's pairs (<c>theme.kernStandardFonts</c>).</param>
+    public StandardFontMetrics(StandardFont font, bool kerned = false)
     {
         Font = font;
+        _kerned = kerned;
         Data = Standard14Metrics.Get(font);
         DisplayName = Data.PostScriptName;
         Ascent = Data.FontBBox[3] / Thousand;
@@ -43,6 +48,32 @@ internal sealed class StandardFontMetrics : IFontMetrics
         }
 
         return width / Thousand;
+    }
+
+    /// <summary>One glyph per character, with Adobe's pair kerning when it was asked for.</summary>
+    public void Shape(ReadOnlySpan<char> text, List<ShapedGlyph> glyphs)
+    {
+        ArgumentNullException.ThrowIfNull(glyphs);
+        var pairs = _kerned ? Standard14Kerning.Get(Font) : default;
+        var start = 0;
+        byte previous = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var advance = GetAdvanceWidth(rune.Value);
+            if (!pairs.IsEmpty)
+            {
+                TryGetCode(rune.Value, out var code);
+                if (previous != 0 && Standard14Kerning.Find(pairs, previous, code) is var kerning and not 0)
+                {
+                    glyphs[^1] = glyphs[^1] with { Kerning = kerning / Thousand };
+                }
+
+                previous = code;
+            }
+
+            glyphs.Add(new ShapedGlyph(0, start, rune.Utf16SequenceLength, advance, 0));
+            start += rune.Utf16SequenceLength;
+        }
     }
 
     // The text is written with WinAnsiEncoding (PdfStandardFont), so the widths are looked up by WinAnsi code.

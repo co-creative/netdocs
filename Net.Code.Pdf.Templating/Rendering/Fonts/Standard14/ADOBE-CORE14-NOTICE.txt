@@ -1,12 +1,13 @@
 Adobe Core 14 AFM files - notice
 
-Standard14Metrics.g.cs in this directory holds font metrics data derived from Adobe's Core 14 AFM files
+Standard14Metrics.g.cs and Standard14Kerning.g.cs in this directory hold font metrics data derived from Adobe's Core 14 AFM files
 (Core14_AFMs: Courier, Courier-Bold, Courier-Oblique, Courier-BoldOblique, Helvetica, Helvetica-Bold,
 Helvetica-Oblique, Helvetica-BoldOblique, Times-Roman, Times-Bold, Times-Italic, Times-BoldItalic, Symbol and
 ZapfDingbats). Modification: the data was reduced by tools/standard14/generate.cs to advance widths by character
 code (WinAnsiEncoding; the built-in encoding for Symbol and ZapfDingbats) and the font-wide values FontBBox,
-Ascender, Descender, CapHeight, ItalicAngle, IsFixedPitch and StdVW. Each font's copyright and notice lines are kept
-in the generated file. The AFM files were taken unmodified from the embedded resources of PdfPig 0.1.16
+Ascender, Descender, CapHeight, ItalicAngle, IsFixedPitch and StdVW, and to the kerning pairs (KPX) of the Helvetica
+and Times fonts between characters of WinAnsiEncoding, without those beside a space. Each font's copyright and notice lines are kept
+in the generated files. The AFM files were taken unmodified from the embedded resources of PdfPig 0.1.16
 (Apache-2.0), which ships them with Adobe's ReadMe; the ReadMe paragraph follows unmodified.
 
 -------------------------------------------------------------------------------------------------------------------

@@ -390,6 +390,8 @@ internal static partial class MarkdownTemplateParser
             FallbackFonts = template.FallbackFonts ?? brand.FallbackFonts,
             Hyphenate = template.Hyphenate ?? brand.Hyphenate,
             EvenSpacing = template.EvenSpacing ?? brand.EvenSpacing,
+            Ligatures = template.Ligatures ?? brand.Ligatures,
+            KernStandardFonts = template.KernStandardFonts ?? brand.KernStandardFonts,
         };
 
     // The brand's families first, in its order, each style from the template when it sets one; then the template's own.
@@ -460,6 +462,8 @@ internal static partial class MarkdownTemplateParser
         Add("theme.fallbackFonts", theme?.FallbackFonts is { } fallbacks ? "[" + string.Join(", ", fallbacks) + "]" : null);
         Add("theme.hyphenate", theme?.Hyphenate);
         Add("theme.evenSpacing", Flag(theme?.EvenSpacing));
+        Add("theme.ligatures", Flag(theme?.Ligatures));
+        Add("theme.kernStandardFonts", Flag(theme?.KernStandardFonts));
         foreach (var (element, _) in DocumentStyles.Elements)
         {
             foreach (var (property, value) in frontMatter.Styles.GetValueOrDefault(element)?.SetProperties() ?? [])
