@@ -206,6 +206,7 @@ public sealed class PageFootnoteTests
         // An asterisk is small and raised by itself; a number is made so.
         var runs = Body(report.Pages[0]).First().Runs;
         await Assert.That(runs.Single(run => run.Text == "*").FontSize).IsEqualTo(10).Within(Tolerance);
+        await Assert.That(runs.Single(run => run.Text == "**").FontSize).IsEqualTo(10).Within(Tolerance).Because("it follows a number and a comma");
         await Assert.That(runs.Single(run => run.Text == "1").FontSize).IsEqualTo(6.5).Within(Tolerance);
     }
 
@@ -230,6 +231,19 @@ public sealed class PageFootnoteTests
 
         await Assert.That(string.Join('|', report.Pages.SelectMany(Notes).Select(note => note.Text))).IsEqualTo(onThePage);
         await Assert.That(Body(report.Pages[0]).First().Text).IsEqualTo("One1, two2.");
+    }
+
+    [Test]
+    public async Task ALongMarkedNote_ContinuesOnTheNextPage_AndTheEndnoteStaysInTheText()
+    {
+        string[] words = [.. Enumerable.Range(1, 110).Select(number => "w" + number.ToString(CultureInfo.InvariantCulture))];
+        var report = await Layout(FrontMatter(4).Replace("footnotes: page", "footnotes: marked", StringComparison.Ordinal) +
+            "One[^*a], two[^b].\n\n[^*a]: " + string.Join(' ', words) + "\n[^b]: source\n");
+
+        var parts = report.Pages.SelectMany(Notes).Select(note => note.Text).ToArray();
+        await Assert.That(report.Pages.Count(page => Notes(page).Any())).IsGreaterThan(1);
+        await Assert.That(string.Join(' ', parts).Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries)).IsEquivalentTo(["*", .. words], CollectionOrdering.Matching);
+        await Assert.That(EndNotes(report)).IsEquivalentTo(["1. source"], CollectionOrdering.Matching);
     }
 
     [Test]

@@ -1,5 +1,15 @@
 # Release Notes
 
+## Unreleased
+
+Everything from the two previews below; nothing else changed since 1.3.0-preview.2. New since 1.2.0:
+
+- Notes at the bottom of the page and endnotes in one document, with `page.footnotes: marked`.
+- Finer typesetting, off by default: `evenSpacing`, `theme.ligatures` and `theme.kernStandardFonts`.
+- **Changed:** a table row taller than a page is split over the pages; it failed the render before. `splitRows=true` splits more rows.
+- **Changed:** a footnote reference straight after an exclamation mark is a reference; it was printed as written before.
+- Less memory for long tables and long texts.
+
 ## 1.3.0-preview.2
 
 Released 2026-12-28.
