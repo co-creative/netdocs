@@ -32,6 +32,16 @@ keep their glyphs where shaping looks across a change of style, and "start" and 
 
 Steps 1 to 3 are realistic. Step 4 is possible, but large for the documents it opens up.
 
+## Accessibility: links on repeated content
+
+**Today.** A text or an image with a link and `pages=all` or `pages=following` gets its link on every page, but on the later pages
+the link has no `Link` element in the structure tree: the copies are page furniture. Links in the repeated header row of a table
+are probably the same. PDF/UA-1 wants every link annotation in a `Link` element, so a `pdfua-1` document with such a link
+probably doesn't comply. That was read from the code and isn't confirmed with veraPDF yet.
+
+Next would be a failing test and a sample in `tools/conformance/typesetting.md`, then the choice: tag the copies, which a screen
+reader then reads on every page, or leave the link out of them in a PDF/UA document.
+
 ## Memory
 
 **Today.** A render holds the bound record, the laid-out document and then the PDF in memory before it writes a byte to the
