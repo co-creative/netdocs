@@ -13,6 +13,9 @@ fonts:
     bold: ../../example/fonts/Lato-Bold.ttf
 theme:
   fontName: Lato
+  evenSpacing: true
+styles:
+  paragraph: { alignment: justify }
 ---
 # What the layout splits and joins
 

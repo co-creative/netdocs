@@ -32,7 +32,7 @@ object Rows(int count) => new
     rows = Enumerable.Range(1, count).Select(i => new { date = "2026-12-28", text = $"Consulting and support, item {i}", quantity = i % 9 + 1, amount = i * 1.25m }).ToArray()
 };
 
-var prose = (int count) => DocumentTemplate.Parse(string.Join("\n\n", Enumerable.Range(1, count).Select(i => $"{i}: " + string.Concat(Enumerable.Repeat(sentence, 6)))));
+var prose = (string frontMatter, int count) => DocumentTemplate.Parse(frontMatter + string.Join("\n\n", Enumerable.Range(1, count).Select(i => $"{i}: " + string.Concat(Enumerable.Repeat(sentence, 6)))));
 
 Run("warm-up", table, Rows(50), 50, print: false);
 Console.WriteLine($"{"document",-18}{"ms",8}{"PDF KB",9}{"alloc MB",10}{"layout MB",11}{"KB/unit",9}{"peak MB",9}");
@@ -41,9 +41,9 @@ foreach (var count in new[] { 1_000, 10_000 })
     Run($"table {count} rows", table, Rows(count), count, print: true);
 }
 
-foreach (var count in new[] { 200, 2_000 })
+foreach (var even in new[] { "", "---\ntheme:\n  evenSpacing: true\nstyles:\n  paragraph: { alignment: justify }\n---\n" })
 {
-    Run($"prose {count} par.", prose(count), new { }, count, print: true);
+    Run(even.Length == 0 ? "prose 2000 par." : "same, even", prose(even, 2_000), new { }, 2_000, print: true);
 }
 
 static void Run(string name, DocumentTemplate template, object record, int units, bool print)

@@ -389,6 +389,7 @@ internal static partial class MarkdownTemplateParser
             LineHeight = template.LineHeight ?? brand.LineHeight,
             FallbackFonts = template.FallbackFonts ?? brand.FallbackFonts,
             Hyphenate = template.Hyphenate ?? brand.Hyphenate,
+            EvenSpacing = template.EvenSpacing ?? brand.EvenSpacing,
         };
 
     // The brand's families first, in its order, each style from the template when it sets one; then the template's own.
@@ -431,6 +432,8 @@ internal static partial class MarkdownTemplateParser
             entries.Add(new LookEntry(key, value, line));
         }
 
+        static string? Flag(bool? value) => value is { } set ? (set ? "true" : "false") : null;
+
         Add("culture", frontMatter.Culture?.Name);
         var page = frontMatter.Page;
         Add("page.size", page?.Size);
@@ -456,6 +459,7 @@ internal static partial class MarkdownTemplateParser
         Add("theme.lineHeight", Format(theme?.LineHeight));
         Add("theme.fallbackFonts", theme?.FallbackFonts is { } fallbacks ? "[" + string.Join(", ", fallbacks) + "]" : null);
         Add("theme.hyphenate", theme?.Hyphenate);
+        Add("theme.evenSpacing", Flag(theme?.EvenSpacing));
         foreach (var (element, _) in DocumentStyles.Elements)
         {
             foreach (var (property, value) in frontMatter.Styles.GetValueOrDefault(element)?.SetProperties() ?? [])

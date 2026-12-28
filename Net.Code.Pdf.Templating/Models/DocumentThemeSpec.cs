@@ -38,6 +38,9 @@ internal sealed class DocumentThemeSpec
     /// <summary>Automatic hyphenation of body text: <c>true</c> (the culture's language), <c>false</c> or a language; null for none.</summary>
     public string? Hyphenate { get; init; }
 
+    /// <summary>Whether the lines of justified text are broken for even spaces, not filled one by one; null for no.</summary>
+    public bool? EvenSpacing { get; init; }
+
     /// <summary>
     /// Declared font families searched, in order, for a character the face of its text has no glyph for
     /// (<c>theme.fallbackFonts</c>); <see langword="null"/> when not set.

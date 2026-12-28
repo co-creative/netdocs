@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `evenSpacing: true`, in the theme or in a style, chooses the line breaks of a justified paragraph together, so that the spaces
+  between the words are more alike. See [Even spacing](TEMPLATE_FORMAT.md#even-spacing).
 - A table row taller than a page is split over the pages instead of failing the render. `splitRows=true` on `:::table` also splits
   the rows that would move to the next page whole. See [Table](TEMPLATE_FORMAT.md#table).
 - Rendering allocates less memory: about 30% less for long tables and half for long texts. The output is the same.

@@ -34,6 +34,9 @@ internal sealed class DocumentStyleSpec
     /// <summary>Automatic hyphenation: <c>true</c> (the culture's language), <c>false</c> or a language; null for the theme's.</summary>
     public string? Hyphenate { get; init; }
 
+    /// <summary>Whether the lines of justified text are broken for even spaces; null for the theme's.</summary>
+    public bool? EvenSpacing { get; init; }
+
     /// <summary>The indent of a paragraph's first line after another paragraph (cm).</summary>
     public double? FirstLineIndentCm { get; init; }
 
@@ -96,6 +99,7 @@ internal sealed class DocumentStyleSpec
         Background = Background ?? below.Background,
         LineHeight = LineHeight ?? below.LineHeight,
         Hyphenate = Hyphenate ?? below.Hyphenate,
+        EvenSpacing = EvenSpacing ?? below.EvenSpacing,
         FirstLineIndentCm = FirstLineIndentCm ?? below.FirstLineIndentCm,
         Border = Border ?? below.Border,
         BorderColor = BorderColor ?? below.BorderColor,
@@ -129,6 +133,7 @@ internal sealed class DocumentStyleSpec
             ("background", Background),
             ("lineHeight", LineHeight),
             ("hyphenate", Hyphenate),
+            ("evenSpacing", EvenSpacing),
             ("firstLineIndent", FirstLineIndentCm),
             ("border", Border),
             ("borderColor", BorderColor),
@@ -153,7 +158,7 @@ internal sealed class DocumentStyleSpec
 /// <summary>The elements of the <c>styles</c> section and the properties each one takes.</summary>
 internal static class DocumentStyles
 {
-    private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate"];
+    private static readonly string[] Text = ["fontName", "fontSize", "bold", "italic", "color", "alignment", "spaceBefore", "spaceAfter", "lineHeight", "hyphenate", "evenSpacing"];
 
     /// <summary>The properties of text, which a <c>:::paragraph</c> takes as attributes as well.</summary>
     public static IReadOnlyList<string> TextProperties => Text;

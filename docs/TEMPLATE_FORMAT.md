@@ -229,6 +229,7 @@ Supported keys:
   footer keep the font's spacing.
 - `page.footnotes`: `page` prints [footnotes](#footnotes) at the bottom of the page that refers to them; default `end`,
   as endnotes
+- `theme.evenSpacing`: `true` breaks the lines of justified text for even spaces; default `false`. See [Even spacing](#even-spacing).
 - `theme.hyphenate`: hyphenates body text: `true` in the language of `culture`, or a language (`nl`, `fr`, `de`,
   `en-US`, `en-GB`); default `false`; see [hyphenation](#hyphenation)
 - `theme.pageNumberText`: the page number line in the footer, with the tokens `{page}` and `{pages}`; default
@@ -301,6 +302,7 @@ The text properties:
   font's own line spacing. The extra space goes half above and half below the text.
 - `hyphenate`: `true`, `false` or a language, as `theme.hyphenate`, which is the default except for headings; see
   [hyphenation](#hyphenation).
+- `evenSpacing`: `true` or `false`, as `theme.evenSpacing`, which is the default; see [Even spacing](#even-spacing).
 - `keepTogether`, `keepWithNext`, `pageBreakBefore`: see [page breaks](#page-breaks).
 - `header`, `footer`, `pageNumber`: `false` leaves that band out on every page such a heading is on, as
   [`:::page`](#page) does for one page: `h1: { pageBreakBefore: right, header: false }` for chapter openings.
@@ -1270,6 +1272,28 @@ De verantwoordelijkheid van de onderneming voor duurzame verpakkingen.
   patterns are good, not perfect, and a soft hyphen also corrects a wrong break. A word of another language follows the
   text's rules, so an English word in Dutch text can break wrongly; a soft hyphen at its end (`spillover&shy;`) keeps it
   whole.
+
+### Even spacing
+
+Lines are filled one by one: a line takes every word that fits, even when the next line then gets wide gaps. In justified text
+`evenSpacing: true` looks at all lines of a paragraph together and chooses the breaks that keep the spaces most alike:
+
+```md
+---
+theme:
+  evenSpacing: true
+styles:
+  paragraph: { alignment: justify }
+  quote: { evenSpacing: false }
+---
+Paper is a mat of plant fibres. Rags were beaten to a pulp in water, a mould with a fine mesh was dipped into the vat.
+```
+
+- It holds for justified headings, paragraphs, list items, quotes, captions and notes, and changes nothing in other text. A
+  [style](#styles) can set its own `evenSpacing`. Tables and code aren't affected.
+- It is off by default, because it moves line breaks: a paragraph can take a line more or less.
+- It works with and without [hyphenation](#hyphenation), by the same rules. Together they give the most even text.
+- A paragraph with a word wider than the line is filled line by line.
 
 ### Asset paths
 

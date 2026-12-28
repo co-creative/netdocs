@@ -16,7 +16,8 @@ internal sealed class BlockMeasurer(
     FlowArea body,
     double baseFontSize,
     string? hyphenate,
-    CultureInfo culture)
+    CultureInfo culture,
+    bool evenSpacing = false)
 {
     private readonly Func<FontStyle, IFontMetrics> _fonts = resources.GetFont;
 
@@ -47,7 +48,7 @@ internal sealed class BlockMeasurer(
 
     public (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
     {
-        var lines = TextLayouter.Layout(block.Spans, _fonts, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks, HyphenatorOf(block));
+        var lines = TextLayouter.Layout(block.Spans, _fonts, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks, HyphenatorOf(block), block.EvenSpacing ?? evenSpacing);
         return (lines, LineMetrics.Of(block, resources));
     }
 

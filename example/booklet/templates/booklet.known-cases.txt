@@ -28,7 +28,8 @@ empty title | cover complete
 # A time of 250 characters doesn't fit on a page in its narrow column.
 long ingredients[].name | two sheets, eight pages
 long schedule[].step | two sheets, eight pages
-long schedule[].time | invalid
+long schedule[].time | no layout problems
+long schedule[].time | two sheets, eight pages
 many ingredients | two sheets, eight pages
 
 # Amounts from a billion up don't fit the narrow number columns.

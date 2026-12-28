@@ -21,7 +21,7 @@ internal static partial class MarkdownTemplateParser
     {
         [""] = ["documentTitle", "brand", "culture", "conformance", "tagged", "accessibility", "outline", "page", "theme", "fonts", "styles", "markdown", "data", "checks"],
         ["page"] = ["size", "width", "height", "margins", "marginTop", "marginRight", "marginBottom", "marginLeft", "marginInner", "marginOuter", "facingPages", "footnotes"],
-        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate"],
+        ["theme"] = ["fontName", "codeFontName", "fontSize", "textColor", "accentColor", "headerText", "footerText", "firstPageHeaderText", "firstPageFooterText", "pageNumberText", "lineHeight", "fallbackFonts", "hyphenate", "evenSpacing"],
         ["markdown"] = ["breaks", "blankLines"],
         ["styles"] = ["heading", "h1", "h2", "h3", "h4", "h5", "h6", "paragraph", "list", "quote", "image", "caption", "footnote", "code", "divider", "table"],
         ["styles.table"] = ["header", "body"],
@@ -1083,6 +1083,11 @@ internal static partial class MarkdownTemplateParser
                 theme.Hyphenate = ParseHyphenate(rawValue, lineNumber, templateName, "theme.hyphenate");
                 return;
 
+            case "theme.evenspacing":
+                theme ??= new ThemeDraft();
+                theme.EvenSpacing = ParseBoolean(rawValue, lineNumber, templateName, "theme.evenSpacing");
+                return;
+
             case "theme.textcolor":
                 theme ??= new ThemeDraft();
                 theme.TextColor = ParseYamlScalar(rawValue);
@@ -1308,6 +1313,7 @@ internal static partial class MarkdownTemplateParser
         "spaceAfter" => new DocumentStyleSpec { SpaceAfterCm = ParseYamlDouble(rawValue, lineNumber, templateName, key) },
         "lineHeight" => new DocumentStyleSpec { LineHeight = ParseLineHeight(rawValue, lineNumber, templateName, key) },
         "hyphenate" => new DocumentStyleSpec { Hyphenate = ParseHyphenate(rawValue, lineNumber, templateName, key) },
+        "evenSpacing" => new DocumentStyleSpec { EvenSpacing = ParseBoolean(rawValue, lineNumber, templateName, key) },
         "firstLineIndent" => new DocumentStyleSpec { FirstLineIndentCm = ParseLength(rawValue, lineNumber, templateName, key) },
         "padding" => new DocumentStyleSpec { PaddingCm = ParseLength(rawValue, lineNumber, templateName, key) },
         "boxSpaceBefore" => new DocumentStyleSpec { BoxSpaceBeforeCm = ParseLength(rawValue, lineNumber, templateName, key) },
@@ -1645,6 +1651,8 @@ internal static partial class MarkdownTemplateParser
 
         public string? Hyphenate { get; set; }
 
+        public bool? EvenSpacing { get; set; }
+
         public DocumentThemeSpec ToSpec()
         {
             return new DocumentThemeSpec
@@ -1662,6 +1670,7 @@ internal static partial class MarkdownTemplateParser
                 LineHeight = LineHeight,
                 FallbackFonts = FallbackFonts,
                 Hyphenate = Hyphenate,
+                EvenSpacing = EvenSpacing,
             };
         }
     }

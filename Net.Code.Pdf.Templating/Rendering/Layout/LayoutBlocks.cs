@@ -182,6 +182,9 @@ internal sealed record TextBlock(
     /// <summary>The element style's <c>hyphenate</c> (<c>true</c>, <c>false</c> or a language); null for the theme's.</summary>
     public string? Hyphenate { get; init; }
 
+    /// <summary>The element style's <c>evenSpacing</c>; null for the theme's.</summary>
+    public bool? EvenSpacing { get; init; }
+
     /// <summary>The indent of the first line (points): set on a paragraph that follows another paragraph.</summary>
     public double FirstLineIndent { get; init; }
 }
@@ -711,6 +714,7 @@ internal static class LayoutBlockMapper
             SpaceBefore = Points(element.SpaceBeforeCm),
             LineHeight = element.LineHeight ?? lineHeight,
             Hyphenate = element.Hyphenate,
+            EvenSpacing = element.EvenSpacing,
             KeepWhole = !heading && (block.KeepTogether ?? element.KeepTogether) == true,
             KeepWithNext = !heading && (block.KeepWithNext ?? element.KeepWithNext ?? (block.Text ?? string.Empty).TrimEnd().EndsWith(':')),
             PageBreakBefore = heading && element.PageBreakBefore is { } side and not "false" ? side : null,

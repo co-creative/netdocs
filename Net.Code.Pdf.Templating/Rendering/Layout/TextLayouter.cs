@@ -72,7 +72,7 @@ internal sealed record TextLine(IReadOnlyList<TextSegment> Segments)
 /// (and of each explicit line) stays left-aligned when justified.
 /// </para>
 /// </summary>
-internal static class TextLayouter
+internal static partial class TextLayouter
 {
     /// <summary>The size of superscript text, relative to the text around it.</summary>
     public const double SuperscriptScale = 0.65;
@@ -109,6 +109,7 @@ internal static class TextLayouter
     /// <paramref name="firstLineIndent"/> narrower and its segments start that far in (a book paragraph's indent).
     /// With <paramref name="fallback"/>, a character its face has no glyph for is set in the face it returns
     /// (<see cref="SplitByFace"/>). With <paramref name="hyphenator"/>, words that don't fit break where it allows.
+    /// With <paramref name="evenSpacing"/>, the breaks of justified text are chosen together, for even spaces.
     /// </summary>
     public static IReadOnlyList<TextLine> Layout(
         IReadOnlyList<StyledText> spans,
@@ -118,7 +119,8 @@ internal static class TextLayouter
         TextAlignment alignment,
         double firstLineIndent = 0,
         Func<FontStyle, int, FontStyle?>? fallback = null,
-        Hyphenator? hyphenator = null)
+        Hyphenator? hyphenator = null,
+        bool evenSpacing = false)
     {
         ArgumentNullException.ThrowIfNull(spans);
         ArgumentNullException.ThrowIfNull(fonts);
@@ -143,7 +145,8 @@ internal static class TextLayouter
             }
 
             broken.Clear();
-            var brokenLines = BreakIntoLines(words, measure, width, broken, first ? indent : 0, hyphenator);
+            var brokenLines = (evenSpacing && alignment == TextAlignment.Justify ? BreakEvenly(words, measure, width, first ? indent : 0, hyphenator) : null) ??
+                BreakIntoLines(words, measure, width, broken, first ? indent : 0, hyphenator);
             for (var i = 0; i < brokenLines.Count; i++)
             {
                 var isLast = i == brokenLines.Count - 1;
@@ -519,29 +522,36 @@ internal static class TextLayouter
         var raw = word.Text();
         for (var index = raw.LastIndexOf(SoftHyphen); index > 0; index = raw.LastIndexOf(SoftHyphen, index - 1))
         {
-            var head = word.Slice(0, index).Visible();
-            var tail = word.Slice(index + 1, raw.Length) with { Gap = word.Gap };
-            if (head.Pieces.Count == 0 || tail.Visible().Pieces.Count == 0)
+            if (SplitAt(word, index, measure) is { } split && measure.Width(split.Head.Pieces) <= available + Tolerance)
             {
-                continue;
-            }
-
-            var last = head.Pieces[^1];
-            var font = measure.Font(last.Style);
-            if (!font.CanRender('-'))
-            {
-                continue;
-            }
-
-            // The hyphen is added text: the segments of the piece before it stay as they are.
-            var hyphenated = new Word([.. head.Pieces.SkipLast(1), last with { Text = last.Text + Hyphen }], null);
-            if (measure.Width(hyphenated.Pieces) <= available + Tolerance)
-            {
-                return (hyphenated, tail);
+                return split;
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The word broken at its soft hyphen at <paramref name="index"/>: the visible part before it with a hyphen, and the
+    /// word after it; null when a side has no text or the face has no hyphen.
+    /// </summary>
+    private static (Word Head, Word Tail)? SplitAt(Word word, int index, Measure measure)
+    {
+        var head = word.Slice(0, index).Visible();
+        var tail = word.Slice(index + 1, word.Text().Length) with { Gap = word.Gap };
+        if (head.Pieces.Count == 0 || tail.Visible().Pieces.Count == 0)
+        {
+            return null;
+        }
+
+        var last = head.Pieces[^1];
+        if (!measure.Font(last.Style).CanRender('-'))
+        {
+            return null;
+        }
+
+        // The hyphen is added text: the segments of the piece before it stay as they are.
+        return (new Word([.. head.Pieces.SkipLast(1), last with { Text = last.Text + Hyphen }], null), tail);
     }
 
     private static List<Word> BreakWord(Word word, Measure measure, double width)

@@ -401,6 +401,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             "markdown.blanklines" => BlankLines,
             "theme.fontname" or "theme.codefontname" => [.. DeclaredFontFamilies(template), .. StandardFonts],
             "theme.fallbackfonts" => DeclaredFontFamilies(template),
+            "theme.evenspacing" => Booleans,
             "theme.hyphenate" => [.. Booleans, .. HyphenationLanguages.Names],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".fontname", StringComparison.Ordinal) =>
                 [.. DeclaredFontFamilies(template), .. StandardFonts],
@@ -408,7 +409,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".hyphenate", StringComparison.Ordinal) =>
                 [.. Booleans, .. HyphenationLanguages.Names],
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && key.EndsWith(".pagebreakbefore", StringComparison.Ordinal) => MarkdownTemplateParser.PageBreakBeforeValues,
-            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key[(key.LastIndexOf('.') + 1)..] is "keeptogether" or "keepwithnext" or "header" or "footer" or "pagenumber" => Booleans,
+            _ when key.StartsWith("styles.", StringComparison.Ordinal) && key[(key.LastIndexOf('.') + 1)..] is "keeptogether" or "keepwithnext" or "evenspacing" or "header" or "footer" or "pagenumber" => Booleans,
             "styles.quote.border" => MarkdownTemplateParser.QuoteBorders,
             _ when key.StartsWith("styles.", StringComparison.Ordinal) && (key.EndsWith(".bold", StringComparison.Ordinal) || key.EndsWith(".italic", StringComparison.Ordinal)) => Booleans,
             _ => [],
@@ -450,7 +451,7 @@ internal sealed partial class TemplateLanguageService(TemplateOptions? options =
     private IEnumerable<string> AttributeValues(string directive, string attribute) => attribute switch
     {
         "borders" when directive == "table" => MarkdownTemplateParser.TableBorderValues,
-        "zebra" or "splitRows" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" or "keepTogether" or "keepWithNext" or "atPageTop" => Booleans,
+        "zebra" or "splitRows" or "evenSpacing" or "header" or "border" or "bold" or "italic" or "keepAspectRatio" or "footer" or "pageNumber" or "keepTogether" or "keepWithNext" or "atPageTop" => Booleans,
         "float" => MarkdownTemplateParser.FloatValues,
         "pageBreakBefore" => MarkdownTemplateParser.PageBreakBeforeValues,
         "level" => ["1", "2", "3", "4", "5", "6"],

@@ -44,7 +44,7 @@ internal sealed class LayoutState
         var body = new FlowArea(marginLeft, Math.Max(1, _pageWidth - marginLeft - marginRight));
 
         _canvas = new PageCanvas(_structure.Document, spec.Page?.FacingPages == true ? marginRight - marginLeft : 0);
-        _measurer = new BlockMeasurer(resources, body, BaseFontSize, spec.Theme?.Hyphenate, spec.Culture);
+        _measurer = new BlockMeasurer(resources, body, BaseFontSize, spec.Theme?.Hyphenate, spec.Culture, spec.Theme?.EvenSpacing == true);
         _furniture = new PageFurniture(spec, resources, _canvas, _measurer, body.Left, body.Width, _pageHeight);
         var (top, bottom) = (_furniture.BodyTop, _furniture.BodyBottom);
         if (bottom - top < 1)
