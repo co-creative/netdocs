@@ -53,7 +53,7 @@ share its cursor, so each new feature costs more than the last.
 
 1. Go on with the split, without changing a byte of the output: the cursor and the page breaks as one part, which places
    blocks from the start side instead of the left, so right-to-left text needs no second rewrite; then tables, the
-   table of contents, columns, floats and the keep rules on top of it, each with its own state and tests.
+   table of contents, columns, floats and the keep rules on top of it, each with its own state and tests. `tools/compare-output/compare.sh` shows that the output stays the same.
 2. Then what the split makes affordable: table rows that split over pages, and line breaking over a whole paragraph
    for more even justified text.
 
