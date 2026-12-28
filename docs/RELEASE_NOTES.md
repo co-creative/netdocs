@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.4.0-preview.1
+
+Released 2026-12-28.
 
 - **Changed:** with `page.footnotes: marked` the asterisks start again on every page, instead of at every heading that starts a page.
   A page with one note always has `*`. See [Footnotes](TEMPLATE_FORMAT.md#footnotes).
