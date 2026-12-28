@@ -7,13 +7,17 @@ applyTo: "**"
 
 This repository is a .NET library published to nuget.org. The shared parts (workflows, build properties, the
 documentation site builder, release) come from the **library kit** (`co-creative/library-kit`), run as
-`dnx CoCreative.LibraryKit -- <command>` (the `kit` tool; the co-creative feed is in `nuget.config`). The rules
-below hold in every library; the repository's own rules add to them.
+`dnx CoCreative.LibraryKit -- <command>` (the `kit` tool; the co-creative feed is in `nuget.config`). These
+rules come from the same repository (`packages/co-creative-library`) and hold in every library; the repository's own
+rules add to them.
 
 ## Delivery
 
-- `.co-creative.yml` says `delivery: push`: no branches and no pull requests. Commit on the default branch and push
-  it. Run the tests before every push; a red CI run is yours to fix first, with a new commit.
+- No branches and no pull requests (`delivery: push` in `.co-creative.yml`): commit on the default branch and push it.
+- Run the tests before every push, and don't push while they fail; if a failure isn't yours, say so and stop.
+- Watch the CI run after the push (`gh run watch`). A red run is yours to fix first, with a new commit; never rewrite
+  pushed history.
+- Conventional Commit messages, one logical change per commit.
 - The one exception: **Dependabot** opens pull requests for NuGet updates, and `dependabot-merge.yml`
   merges the minor and patch ones once CI is green. A major update waits for the user: never merge it without their
   approval. Don't open other pull requests.
@@ -49,10 +53,11 @@ below hold in every library; the repository's own rules add to them.
   `tools/ci-extra.sh` (extra CI and release checks), `tools/site-extras.sh <output>` (extra site output, with the
   folders it writes under `site.keep` in `kit.json`), other workflows of its own, and its lines after the kit's
   block in `.gitattributes`.
-- `AGENTS.md` and `CLAUDE.md` are compiled by `apm compile`: edit `.apm/instructions/<repo>.instructions.md`, or the
-  harness for shared rules.
-- `kit check` runs in CI with the latest kit and fails on drift: a managed file that differs, an older harness tag,
-  a missing site page or a leftover old URL. The fix is `kit update` (sync, harness update, `apm install`,
+- `AGENTS.md` and `CLAUDE.md` are compiled by `apm compile`: edit `.apm/instructions/<repo>.instructions.md`. A
+  rule for every library changes in `co-creative/library-kit`, one for every co-creative repository in
+  `co-creative/agent-harness`.
+- `kit check` runs in CI with the latest kit and fails on drift: a managed file that differs, older library rules,
+  a missing site page or a leftover old URL. The fix is `kit update` (sync, the library rules, `apm install`,
   `apm compile`), then the tests, then a push.
 
 ## Documentation site
@@ -63,8 +68,8 @@ below hold in every library; the repository's own rules add to them.
 - Tabs: Get started, Guide, Tools, Reference, Playground (a repository may add one for its own topic). Get started
   holds `index.md`, `INSTALL.md`, `QUICKSTART.md` and `FOR_AGENTS.md`; Guide has a page per task or concept of the
   library; Tools has what is outside the library's API: `CLI.md` ("The X command"), `MCP.md` ("The X MCP server"),
-  `AGENT_SKILL.md` ("The agent skill") and `PLAYGROUND.md` ("The playground"); Reference has migration, performance and the like, and ends
-  with `RELEASE_NOTES.md` and `README.md` ("All pages", with the sections of the navigation). The site also publishes
+  `AGENT_SKILL.md` ("The agent skill") and `PLAYGROUND.md` ("The playground"); Reference has migration, performance
+  and the like, and ends with `RELEASE_NOTES.md` and `README.md` ("All pages", with the sections of the navigation). The site also publishes
   `llms.txt`.
 - Page files are directly in `docs/`, named in capitals (`TYPED_READING.md`); only a course or an archive has a folder.
 - Never write the package version by hand in `docs/`: write `{{version}}`, which the site build replaces with the
@@ -87,7 +92,7 @@ below hold in every library; the repository's own rules add to them.
 ## This repository's own rules
 
 - `.apm/instructions/<repo>.instructions.md` has what is true only here: an introduction, `## Repository` (projects,
-  tests, tools) and `## Rules`. What holds for every library belongs in the harness, not in a copy.
+  tests, tools) and `## Rules`. What holds for every library belongs in the library kit, not in a copy.
 
 ## Code and tests
 
@@ -96,3 +101,5 @@ below hold in every library; the repository's own rules add to them.
   only with a justification next to it.
 - Tests use **TUnit** on Microsoft.Testing.Platform; package versions are central (`Directory.Packages.props`).
   Every behaviour change gets a test.
+- Designing or changing public API, targets, dependencies or hot paths: use the skill `co-creative-library-coding`.
+- New or changed behaviour that users notice starts as an OpenSpec change: use the skill `co-creative-library-specs`.

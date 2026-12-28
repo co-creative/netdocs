@@ -6,46 +6,51 @@ manifest_targets:
 - copilot
 - opencode
 dependencies:
-- repo_url: co-creative/agent-harness
+- repo_url: co-creative/library-kit
   name: co-creative-library
   host: github.com
-  resolved_commit: 33af58a9597c86773236f9d9085275cc02df4666
-  resolved_ref: v0.7.4
-  version: 0.7.4
+  resolved_commit: 40471f9915e0c383b10750df37f11ae97d1b8867
+  resolved_ref: v1.0.16
+  version: 1.0.16
   virtual_path: packages/co-creative-library
   is_virtual: true
   package_type: apm_package
   deployed_files:
+  - .agents/skills/co-creative-library-coding
+  - .agents/skills/co-creative-library-coding/LICENSE
+  - .agents/skills/co-creative-library-coding/SKILL.md
+  - .agents/skills/co-creative-library-specs
+  - .agents/skills/co-creative-library-specs/LICENSE
+  - .agents/skills/co-creative-library-specs/SKILL.md
+  - .claude/skills/co-creative-library-coding
+  - .claude/skills/co-creative-library-coding/LICENSE
+  - .claude/skills/co-creative-library-coding/SKILL.md
+  - .claude/skills/co-creative-library-specs
+  - .claude/skills/co-creative-library-specs/LICENSE
+  - .claude/skills/co-creative-library-specs/SKILL.md
   - .github/instructions/co-creative-library.instructions.md
   deployed_file_hashes:
-    .github/instructions/co-creative-library.instructions.md: sha256:0a0f985041bc537492d69e327a86f277a3eefc32e2f2406ce174e7063800d0d7
-  content_hash: sha256:fcf7616d3e1431a14d2c374e4a27bc41e5198a96f44af51e02691f943f1034a3
+    .agents/skills/co-creative-library-coding/LICENSE: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
+    .agents/skills/co-creative-library-coding/SKILL.md: sha256:db30eeed9fed667397e89ef6e37971028b60b936c7c5b262f50ae125f68df10d
+    .agents/skills/co-creative-library-specs/LICENSE: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
+    .agents/skills/co-creative-library-specs/SKILL.md: sha256:78bdf7d378c1d363353e85fd22953c747ac79497af69f38348d685dd68e0e269
+    .claude/skills/co-creative-library-coding/LICENSE: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
+    .claude/skills/co-creative-library-coding/SKILL.md: sha256:db30eeed9fed667397e89ef6e37971028b60b936c7c5b262f50ae125f68df10d
+    .claude/skills/co-creative-library-specs/LICENSE: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
+    .claude/skills/co-creative-library-specs/SKILL.md: sha256:78bdf7d378c1d363353e85fd22953c747ac79497af69f38348d685dd68e0e269
+    .github/instructions/co-creative-library.instructions.md: sha256:3429c0aa71506fd1c35394055a6ad2b9b8b976906eaf756008a94e84a6c694c3
+  content_hash: sha256:80f1de50b07a913ff5bc166bf9177d1631138f8d309ac6d8b41081790399fac3
   declared_license: MIT
   carried_licenses:
+  - path: .apm/skills/co-creative-library-coding/LICENSE
+    source: LICENSE
+    hash: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
+  - path: .apm/skills/co-creative-library-specs/LICENSE
+    source: LICENSE
+    hash: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
   - path: LICENSE
     source: LICENSE
-    hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
-- repo_url: co-creative/agent-harness
-  name: co-creative-delivery
-  host: github.com
-  resolved_commit: 33af58a9597c86773236f9d9085275cc02df4666
-  resolved_ref: v0.7.4
-  version: 0.4.0
-  virtual_path: packages/delivery
-  is_virtual: true
-  depth: 2
-  resolved_by: co-creative/agent-harness
-  package_type: apm_package
-  deployed_files:
-  - .github/instructions/co-creative-delivery.instructions.md
-  deployed_file_hashes:
-    .github/instructions/co-creative-delivery.instructions.md: sha256:c43e9d7a494ff6938b069b9779c7ebc42a91ed69fe904f7f294125b347dc3929
-  content_hash: sha256:759520b48d2bbcc8eb5bb23b402c7a74db3ba43158b12fc74721479282dfad71
-  declared_license: MIT
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
+    hash: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
 - repo_url: co-creative/agent-harness
   name: co-creative-context
   host: github.com
@@ -55,7 +60,7 @@ dependencies:
   virtual_path: packages/context
   is_virtual: true
   depth: 2
-  resolved_by: co-creative/agent-harness
+  resolved_by: co-creative/library-kit
   package_type: apm_package
   deployed_files:
   - .github/instructions/co-creative-context.instructions.md
@@ -63,82 +68,6 @@ dependencies:
     .github/instructions/co-creative-context.instructions.md: sha256:f86af413b32bb37edf5ee79172265bc875a47b1d29a560f50df045a06bb3703f
   content_hash: sha256:e9a8b6fbf575ff2a35794c2844636f0dd1c784e9816bfb1ac301ec1cba6c16e3
   declared_license: MIT
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
-- repo_url: co-creative/agent-harness
-  name: co-creative-coding
-  host: github.com
-  resolved_commit: 33af58a9597c86773236f9d9085275cc02df4666
-  resolved_ref: v0.7.4
-  version: unknown
-  virtual_path: .apm/skills/co-creative-coding
-  is_virtual: true
-  depth: 2
-  resolved_by: co-creative/agent-harness
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/co-creative-coding
-  - .agents/skills/co-creative-coding/LICENSE
-  - .agents/skills/co-creative-coding/SKILL.md
-  - .agents/skills/co-creative-coding/references/architecture.md
-  - .agents/skills/co-creative-coding/references/csharp.md
-  - .agents/skills/co-creative-coding/references/frontend.md
-  - .agents/skills/co-creative-coding/references/sources.md
-  - .agents/skills/co-creative-coding/references/testing.md
-  - .claude/skills/co-creative-coding
-  - .claude/skills/co-creative-coding/LICENSE
-  - .claude/skills/co-creative-coding/SKILL.md
-  - .claude/skills/co-creative-coding/references/architecture.md
-  - .claude/skills/co-creative-coding/references/csharp.md
-  - .claude/skills/co-creative-coding/references/frontend.md
-  - .claude/skills/co-creative-coding/references/sources.md
-  - .claude/skills/co-creative-coding/references/testing.md
-  deployed_file_hashes:
-    .agents/skills/co-creative-coding/LICENSE: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
-    .agents/skills/co-creative-coding/SKILL.md: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
-    .agents/skills/co-creative-coding/references/architecture.md: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
-    .agents/skills/co-creative-coding/references/csharp.md: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
-    .agents/skills/co-creative-coding/references/frontend.md: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
-    .agents/skills/co-creative-coding/references/sources.md: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
-    .agents/skills/co-creative-coding/references/testing.md: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
-    .claude/skills/co-creative-coding/LICENSE: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
-    .claude/skills/co-creative-coding/SKILL.md: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
-    .claude/skills/co-creative-coding/references/architecture.md: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
-    .claude/skills/co-creative-coding/references/csharp.md: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
-    .claude/skills/co-creative-coding/references/frontend.md: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
-    .claude/skills/co-creative-coding/references/sources.md: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
-    .claude/skills/co-creative-coding/references/testing.md: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
-  content_hash: sha256:cf37972b83fd3e19f4549806341e4ae3c878002bc9a5fb29e721809b3cb9e733
-  carried_licenses:
-  - path: LICENSE
-    source: LICENSE
-    hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
-- repo_url: co-creative/agent-harness
-  name: co-creative-specs
-  host: github.com
-  resolved_commit: 33af58a9597c86773236f9d9085275cc02df4666
-  resolved_ref: v0.7.4
-  version: unknown
-  virtual_path: .apm/skills/co-creative-specs
-  is_virtual: true
-  depth: 2
-  resolved_by: co-creative/agent-harness
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/co-creative-specs
-  - .agents/skills/co-creative-specs/LICENSE
-  - .agents/skills/co-creative-specs/SKILL.md
-  - .claude/skills/co-creative-specs
-  - .claude/skills/co-creative-specs/LICENSE
-  - .claude/skills/co-creative-specs/SKILL.md
-  deployed_file_hashes:
-    .agents/skills/co-creative-specs/LICENSE: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
-    .agents/skills/co-creative-specs/SKILL.md: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
-    .claude/skills/co-creative-specs/LICENSE: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
-    .claude/skills/co-creative-specs/SKILL.md: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
-  content_hash: sha256:9daea64347829b9548656a7c2f63ad068f6237a033a1b7465ab7ac30c7a980ce
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -152,7 +81,7 @@ dependencies:
   virtual_path: plugins/dotnet/skills/csharp-expert
   is_virtual: true
   depth: 2
-  resolved_by: co-creative/agent-harness
+  resolved_by: co-creative/library-kit
   package_type: claude_skill
   deployed_files:
   - .agents/skills/csharp-expert
@@ -184,7 +113,7 @@ dependencies:
   virtual_path: plugins/dotnet/skills/csharp-refactoring
   is_virtual: true
   depth: 2
-  resolved_by: co-creative/agent-harness
+  resolved_by: co-creative/library-kit
   package_type: claude_skill
   deployed_files:
   - .agents/skills/csharp-refactoring
@@ -216,7 +145,7 @@ dependencies:
   virtual_path: plugins/dotnet-test
   is_virtual: true
   depth: 2
-  resolved_by: co-creative/agent-harness
+  resolved_by: co-creative/library-kit
   package_type: marketplace_plugin
   deployed_files:
   - .agents/skills/assertion-quality
@@ -643,7 +572,7 @@ dependencies:
   virtual_path: skills/roslynk
   is_virtual: true
   depth: 2
-  resolved_by: co-creative/agent-harness
+  resolved_by: co-creative/library-kit
   package_type: claude_skill
   deployed_files:
   - .agents/skills/roslynk
@@ -661,103 +590,58 @@ dependencies:
 deployments:
 - kind: project-relative
   target: claude
-  value: .claude/skills/co-creative-coding
+  value: .claude/skills/co-creative-library-coding
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
   content_hash: null
 - kind: project-relative
   target: claude
-  value: .claude/skills/co-creative-coding/LICENSE
+  value: .claude/skills/co-creative-library-coding/LICENSE
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
 - kind: project-relative
   target: claude
-  value: .claude/skills/co-creative-coding/SKILL.md
+  value: .claude/skills/co-creative-library-coding/SKILL.md
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:db30eeed9fed667397e89ef6e37971028b60b936c7c5b262f50ae125f68df10d
 - kind: project-relative
   target: claude
-  value: .claude/skills/co-creative-coding/references/architecture.md
+  value: .claude/skills/co-creative-library-specs
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
-- kind: project-relative
-  target: claude
-  value: .claude/skills/co-creative-coding/references/csharp.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
-- kind: project-relative
-  target: claude
-  value: .claude/skills/co-creative-coding/references/frontend.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
-- kind: project-relative
-  target: claude
-  value: .claude/skills/co-creative-coding/references/sources.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
-- kind: project-relative
-  target: claude
-  value: .claude/skills/co-creative-coding/references/testing.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
-- kind: project-relative
-  target: claude
-  value: .claude/skills/co-creative-specs
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-specs
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
   content_hash: null
 - kind: project-relative
   target: claude
-  value: .claude/skills/co-creative-specs/LICENSE
+  value: .claude/skills/co-creative-library-specs/LICENSE
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-specs
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
-  content_hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
 - kind: project-relative
   target: claude
-  value: .claude/skills/co-creative-specs/SKILL.md
+  value: .claude/skills/co-creative-library-specs/SKILL.md
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-specs
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
-  content_hash: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:78bdf7d378c1d363353e85fd22953c747ac79497af69f38348d685dd68e0e269
 - kind: project-relative
   target: claude
   value: .claude/skills/csharp-expert
@@ -886,103 +770,58 @@ deployments:
   content_hash: sha256:6c6cc5d4646a8b1eeaae7bf3db18ea5418fce35e48cc4f84a9493d3890a5a107
 - kind: project-relative
   target: codex
-  value: .agents/skills/co-creative-coding
+  value: .agents/skills/co-creative-library-coding
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
   content_hash: null
 - kind: project-relative
   target: codex
-  value: .agents/skills/co-creative-coding/LICENSE
+  value: .agents/skills/co-creative-library-coding/LICENSE
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
 - kind: project-relative
   target: codex
-  value: .agents/skills/co-creative-coding/SKILL.md
+  value: .agents/skills/co-creative-library-coding/SKILL.md
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:5c8f75400997300c9b6a30a84f911ea6bd58f1367ff85f3c809b5080dcf4ac09
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:db30eeed9fed667397e89ef6e37971028b60b936c7c5b262f50ae125f68df10d
 - kind: project-relative
   target: codex
-  value: .agents/skills/co-creative-coding/references/architecture.md
+  value: .agents/skills/co-creative-library-specs
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:b9d8137b44e16281e2ec8dec3b15bd75d581366fb6ded8f1978524e504cb0a32
-- kind: project-relative
-  target: codex
-  value: .agents/skills/co-creative-coding/references/csharp.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:611a7ca259d2f61458d196f68ab72e5492cfe5d6001e3bb741b92ac5e35a486a
-- kind: project-relative
-  target: codex
-  value: .agents/skills/co-creative-coding/references/frontend.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:a57dde98ef5f26ca173977e954adb55d3c4b66896575863f0666486b7e95cf8d
-- kind: project-relative
-  target: codex
-  value: .agents/skills/co-creative-coding/references/sources.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:5cf07e2cbc85ef8f1702d2e571ab6248d6280cb98461eb1bc895844a8c668d63
-- kind: project-relative
-  target: codex
-  value: .agents/skills/co-creative-coding/references/testing.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-coding
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-coding
-  content_hash: sha256:72109d71e81ed61bf857ba8c68ff818795895766e4392b5a8f0b2e28cbdf7cb3
-- kind: project-relative
-  target: codex
-  value: .agents/skills/co-creative-specs
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-specs
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
   content_hash: null
 - kind: project-relative
   target: codex
-  value: .agents/skills/co-creative-specs/LICENSE
+  value: .agents/skills/co-creative-library-specs/LICENSE
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-specs
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
-  content_hash: sha256:063e798deb2455b55d3b506e2e8297bc376793046454f1ae18ec5b2ed610f4ee
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
 - kind: project-relative
   target: codex
-  value: .agents/skills/co-creative-specs/SKILL.md
+  value: .agents/skills/co-creative-library-specs/SKILL.md
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/.apm/skills/co-creative-specs
-  active_owner: co-creative/agent-harness/.apm/skills/co-creative-specs
-  content_hash: sha256:03e8770a5f11bc153564999bd879a1bb8318757e42249ff41f7fb4f23a27b4c5
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:78bdf7d378c1d363353e85fd22953c747ac79497af69f38348d685dd68e0e269
 - kind: project-relative
   target: codex
   value: .agents/skills/code-testing
@@ -2227,22 +2066,13 @@ deployments:
   content_hash: sha256:f86af413b32bb37edf5ee79172265bc875a47b1d29a560f50df045a06bb3703f
 - kind: project-relative
   target: copilot
-  value: .github/instructions/co-creative-delivery.instructions.md
-  runtime: null
-  scope: project
-  owners:
-  - co-creative/agent-harness/packages/delivery
-  active_owner: co-creative/agent-harness/packages/delivery
-  content_hash: sha256:c43e9d7a494ff6938b069b9779c7ebc42a91ed69fe904f7f294125b347dc3929
-- kind: project-relative
-  target: copilot
   value: .github/instructions/co-creative-library.instructions.md
   runtime: null
   scope: project
   owners:
-  - co-creative/agent-harness/packages/co-creative-library
-  active_owner: co-creative/agent-harness/packages/co-creative-library
-  content_hash: sha256:0a0f985041bc537492d69e327a86f277a3eefc32e2f2406ce174e7063800d0d7
+  - co-creative/library-kit/packages/co-creative-library
+  active_owner: co-creative/library-kit/packages/co-creative-library
+  content_hash: sha256:3429c0aa71506fd1c35394055a6ad2b9b8b976906eaf756008a94e84a6c694c3
 - kind: project-relative
   target: copilot
   value: .github/instructions/netdocs.instructions.md
@@ -2251,7 +2081,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:c0b6c8d33e6210a8eb4d8347b62a24c258ea650d835405d73ef6f05a664c0c00
+  content_hash: sha256:a776dc9c2e203788ccd923c9e9663f78fdac45b14125079687a04446f3316b49
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -2449,4 +2279,4 @@ mcp_target_servers:
 local_deployed_files:
 - .github/instructions/netdocs.instructions.md
 local_deployed_file_hashes:
-  .github/instructions/netdocs.instructions.md: sha256:c0b6c8d33e6210a8eb4d8347b62a24c258ea650d835405d73ef6f05a664c0c00
+  .github/instructions/netdocs.instructions.md: sha256:a776dc9c2e203788ccd923c9e9663f78fdac45b14125079687a04446f3316b49

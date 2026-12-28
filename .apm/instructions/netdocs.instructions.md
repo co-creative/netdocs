@@ -122,7 +122,7 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
   you change, to see that it is covered; if it isn't, extend `tools/compare-output/stress.md` or add a test.
 - C#: file-scoped namespaces, classes `sealed` (or `static`) by default. Options and results are
   immutable `sealed record`s (`Abstractions/`); the `Document*Spec` models are mutable classes because they're
-  built by the parser. New I/O APIs are async and take a `CancellationToken`. Follow the `co-creative-coding` skill.
+  built by the parser. New I/O APIs are async and take a `CancellationToken`. Follow the `co-creative-library-coding` skill.
 - The library API is public and versioned semantically (1.0 and later: a breaking change needs a new major version): keep parsed templates immutable and thread-safe, keep
   `RenderAsync` from closing the caller's stream, and make every error a `DocumentTemplateException` naming
   template, line and record.
@@ -130,6 +130,6 @@ A .NET library, `Net.Code.Pdf.Templating` on nuget.org, that renders PDFs from M
   without `culture` the invariant culture keeps the old output. Culture glyphs vary between ICU versions: tests
   assert with the culture's own `NumberFormatInfo` (or plain spaces for no-break spaces) where they could differ.
 - Integration tests write to a `TempDirectory`. Tests that redirect `Console` run alone (`[NotInParallel]`).
-- New material decisions are OpenSpec changes in `openspec/` (skill `co-creative-specs`), not new ADRs.
+- New material decisions are OpenSpec changes in `openspec/` (skill `co-creative-library-specs`), not new ADRs.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`), one logical change
   per commit.
