@@ -186,6 +186,71 @@ public sealed class PageFootnoteTests
         await Assert.That(template.Render(new { }).AsSpan().SequenceEqual(template.Render(new { }))).IsTrue();
     }
 
+    // --- Page notes beside endnotes (openspec marked-footnotes) ----------------------------------------------------
+
+    private static string Marked(string more = "", string value = "marked") => FrontMatter(more: more).Replace("footnotes: page", $"footnotes: {value}", StringComparison.Ordinal);
+
+    private static string[] EndNotes(LayoutReport report) =>
+        [.. report.Pages.SelectMany(page => page.Blocks).Where(block => block.Kind == LayoutBlockKind.ListItem).Select(block => block.Text)];
+
+    [Test]
+    public async Task MarkedNotes_PrintOnTheirPage_AndTheOthersAreNumberedEndnotes()
+    {
+        var report = await Layout(Marked() + "One[^a], wow![^*b] and two[^c][^*d].\n\n:::footnotes\n:::\n\nThree[^e], one[^*b].\n\n" +
+            "[^a]: note a\n[^*b]: note b\n[^c]: note c\n[^*d]: note d\n[^e]: note e\n[^*f]: never\n");
+
+        await Assert.That(Body(report.Pages[0]).First().Text).IsEqualTo("One1, wow!* and two2,**.");
+        await Assert.That(Notes(report.Pages.Single()).Select(note => note.Text)).IsEquivalentTo(["* note b", "** note d"], CollectionOrdering.Matching);
+        await Assert.That(EndNotes(report)).IsEquivalentTo(["1. note a", "2. note c", "3. note e"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("styles:\n  h2: { pageBreakBefore: right }\n", "* a|* b|** a")]
+    [Arguments("styles:\n  heading: { pageBreakBefore: true }\n", "* a|* b|** a")]
+    [Arguments("styles:\n  heading: { pageBreakBefore: true }\n  h2: { pageBreakBefore: false }\n", "* a|** b")]
+    [Arguments("", "* a|** b")]
+    public async Task Marks_StartAgain_AtAHeadingThatStartsAPage(string style, string expected)
+    {
+        var report = await Layout(Marked(style) + "## One\n\nText[^*a].\n\n## Two\n\nText[^*b], text[^*A].\n\n[^*a]: a\n[^*b]: b\n");
+
+        await Assert.That(string.Join('|', report.Pages.SelectMany(Notes).Select(note => note.Text))).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("page", "1. a|2. b")]
+    [Arguments("end", "")]
+    public async Task ALabelWithAnAsterisk_IsAnOrdinaryNote_WithTheOtherValues(string value, string onThePage)
+    {
+        var report = await Layout(Marked(value: value) + "One[^*a], two[^b].\n\n[^*a]: a\n[^b]: b\n");
+
+        await Assert.That(string.Join('|', report.Pages.SelectMany(Notes).Select(note => note.Text))).IsEqualTo(onThePage);
+        await Assert.That(Body(report.Pages[0]).First().Text).IsEqualTo("One1, two2.");
+    }
+
+    [Test]
+    public async Task MarkedNotes_LinkToTheNoteOnTheirPage_AndLinksInThemWork()
+    {
+        var template = Marked("styles:\n  h2: { pageBreakBefore: true }\n") +
+            "## One\n\nText[^*a].\n\n## Two\n\nAgain[^*a].\n\n[^*a]: see [two](#two)\n";
+        using var document = PdfDocument.Open(DocumentTemplate.Parse(template).Render(new { }));
+
+        foreach (var page in document.GetPages())
+        {
+            var targets = page.GetAnnotations().Select(link => ((GoToAction)link.Action!).Destination.PageNumber).Order();
+            await Assert.That(targets).IsEquivalentTo(new[] { page.Number, 2 }.Order(), CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task AnExclamationMark_BeforeAReference_IsText_ButAnImageStaysOne()
+    {
+        var report = await Layout("Wow![^a] and ![^b].\n\n[^a]: note\n");
+        var image = await Assert.That(async () => await Layout("![^a](missing.png)\n\nText[^a].\n\n[^a]: note\n")).ThrowsExactly<DocumentTemplateException>();
+
+        await Assert.That(report.Pages[0].Blocks[0].Text).IsEqualTo("Wow!1 and ![^b].");
+        await Assert.That(image!.Message).Contains("missing.png");
+    }
+
     // --- Settings ------------------------------------------------------------------------------------------------
 
     [Test]

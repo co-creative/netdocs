@@ -446,7 +446,7 @@ internal static partial class MarkdownTemplateParser
         Add("page.marginLeft", Format(page?.MarginLeftCm), "page.margins", "page.marginInner");
         Add("page.marginRight", Format(page?.MarginRightCm), "page.margins", "page.marginOuter");
         Add("page.facingPages", page?.FacingPages is { } facing ? (facing ? "true" : "false") : null);
-        Add("page.footnotes", page?.Footnotes is { } footnotes ? (footnotes ? "page" : "end") : null);
+        Add("page.footnotes", page?.Footnotes is { } footnotes ? footnotes.ToString().ToLowerInvariant() : null);
         var theme = frontMatter.Theme;
         Add("theme.fontName", theme?.FontName);
         Add("theme.codeFontName", theme?.CodeFontName);

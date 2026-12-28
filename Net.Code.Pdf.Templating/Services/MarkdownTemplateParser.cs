@@ -1344,23 +1344,22 @@ internal static partial class MarkdownTemplateParser
     };
 
     /// <summary>The values of <c>page.footnotes</c>.</summary>
-    internal static readonly string[] FootnotePlaces = ["page", "end"];
+    internal static readonly string[] FootnotePlaces = ["page", "marked", "end"];
 
-    // Whether notes go at the bottom of their page. 'true' and 'false' are the values from before.
-    private static bool ParseFootnotePlace(string rawValue, int lineNumber, string? templateName)
+    // 'true' and 'false' are the values from before.
+    private static DocumentFootnotes ParseFootnotePlace(string rawValue, int lineNumber, string? templateName)
     {
         var value = ParseYamlScalar(rawValue);
-        var place = FootnotePlaces.FirstOrDefault(known => known.Equals(value, StringComparison.OrdinalIgnoreCase));
-        if (place is not null)
+        if (FootnotePlaces.Contains(value, StringComparer.OrdinalIgnoreCase))
         {
-            return place == FootnotePlaces[0];
+            return Enum.Parse<DocumentFootnotes>(value, ignoreCase: true);
         }
 
         throw CreateParseException(
             templateName,
             lineNumber,
             KnownNames.OldFootnotesMessage(value) ??
-            $"page.footnotes takes {string.Join(" or ", FootnotePlaces)} (at the bottom of the page, or at the end), not '{value}'.");
+            $"page.footnotes takes page (at the bottom of the page), marked (there for labels that start with '*') or end, not '{value}'.");
     }
 
     /// <summary>The values of <c>pageBreakBefore</c> in a heading style.</summary>
@@ -1583,7 +1582,7 @@ internal static partial class MarkdownTemplateParser
 
         public bool? FacingPages { get; set; }
 
-        public bool? Footnotes { get; set; }
+        public DocumentFootnotes? Footnotes { get; set; }
 
         public string? SidesKey { get; set; }
 

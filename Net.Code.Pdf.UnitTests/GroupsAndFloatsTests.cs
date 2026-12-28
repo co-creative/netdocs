@@ -71,7 +71,7 @@ public sealed class GroupsAndFloatsTests
     public async Task InnerMargins_NeedFacingPages_AndFootnotesAPlace()
     {
         await Assert.That(Fails("---\npage:\n  marginInner: 3\n---\nText\n").Message).Contains("page.marginInner is for facing pages: set page.facingPages: true, or write page.marginLeft.");
-        await Assert.That(Fails("---\npage:\n  footnotes: bottom\n---\nText\n").Message).Contains("page.footnotes takes page or end");
+        await Assert.That(Fails("---\npage:\n  footnotes: bottom\n---\nText\n").Message).Contains("page.footnotes takes page (at the bottom of the page), marked");
     }
 
     [Test]

@@ -389,7 +389,7 @@ public sealed class TemplateLanguageServiceTests
         await Assert.That(Labels("---\nfonts:\n  Lato:\n    regular: a.ttf\ntheme:\n  fallbackFonts: |^|")).IsEquivalentTo(["Lato"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\ntheme:\n  hyphenate: |^|")).IsEquivalentTo(["true", "false", "nl", "fr", "de", "en-US", "en-GB"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  quote:\n    hyphenate: |^|")).Contains("nl");
-        await Assert.That(Labels("---\npage:\n  footnotes: |^|")).IsEquivalentTo(["page", "end"], CollectionOrdering.Matching);
+        await Assert.That(Labels("---\npage:\n  footnotes: |^|")).IsEquivalentTo(["page", "marked", "end"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\nstyles:\n  footnote:\n    |^|")).Contains("fontSize");
         await Assert.That(Labels("---\nconformance: |^|")).IsEquivalentTo(["none", "pdfa-2b", "pdfa-3b"], CollectionOrdering.Matching);
         await Assert.That(Labels("---\naccessibility: |^|")).IsEquivalentTo(["none", "pdfua-1"], CollectionOrdering.Matching);

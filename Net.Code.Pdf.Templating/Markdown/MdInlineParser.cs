@@ -125,26 +125,32 @@ internal sealed partial class MdInlineParser
     // [^label] with a defined label (an extension, as on GitHub): the label is anything up to ']' without spaces.
     private bool ParseFootnoteReference(MdNode block)
     {
-        if (_footnotes.Count == 0 || _position + 2 >= _subject.Length || _subject[_position + 1] != '^')
+        if (FootnoteLabel() is not { } label)
         {
             return false;
+        }
+
+        _position += label.Length + 3;
+        Append(block, new MdNode(MdKind.FootnoteReference, _line) { Literal = label });
+        return true;
+    }
+
+    // The label of the footnote reference at the position, or null when there is none.
+    private string? FootnoteLabel()
+    {
+        if (_footnotes.Count == 0 || _position + 2 >= _subject.Length || _subject[_position] != '[' || _subject[_position + 1] != '^')
+        {
+            return null;
         }
 
         var close = _subject.IndexOf(']', _position + 2);
         if (close < 0)
         {
-            return false;
+            return null;
         }
 
         var label = _subject[(_position + 2)..close];
-        if (label.Length == 0 || label.Any(char.IsWhiteSpace) || !_footnotes.Contains(label))
-        {
-            return false;
-        }
-
-        _position = close + 1;
-        Append(block, new MdNode(MdKind.FootnoteReference, _line) { Literal = label });
-        return true;
+        return label.Length == 0 || label.Any(char.IsWhiteSpace) || !_footnotes.Contains(label) ? null : label;
     }
 
     private static void Append(MdNode block, MdNode node) => block.AppendChild(node);
@@ -544,7 +550,10 @@ internal sealed partial class MdInlineParser
     {
         var start = _position;
         _position++;
-        if (Peek() == '[')
+
+        // "wonderful![^note]" ends in an exclamation mark and a footnote (as on GitHub), unless an address makes it an image.
+        var isNote = FootnoteLabel() is { } label && _subject.ElementAtOrDefault(_position + label.Length + 3) != '(';
+        if (Peek() == '[' && !isNote)
         {
             _position++;
             var node = Text("![");

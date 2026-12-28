@@ -121,7 +121,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             blocks[index].Line = blockLines[index];
         }
 
-        var noteIds = BookBlocks.ResolveFootnotes(blocks, _definition.Footnotes, note => BindSpans(note.Spans, context), _definition.Page?.Footnotes == true);
+        var noteIds = BookBlocks.ResolveFootnotes(blocks, _definition.Footnotes, note => BindSpans(note.Spans, context), _definition.Page?.Footnotes ?? DocumentFootnotes.End, _definition.Styles);
         HeadingAnchors.Resolve(blocks, (line, message) => CreateBindingException(line, recordReference, message), noteIds);
         BookBlocks.FillTablesOfContents(blocks);
         blockLines = blocks.Select(block => block.Line).ToList();
@@ -620,7 +620,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
                 throw CreateBindingException(node.LineNumber, "Directive 'footnotes' does not accept body content: it prints the notes referenced before it.");
             }
 
-            if (_definition.Page?.Footnotes == true)
+            if (_definition.Page?.Footnotes == DocumentFootnotes.Page)
             {
                 throw CreateBindingException(node.LineNumber, "Directive 'footnotes' has no notes to print: page.footnotes: page prints them at the bottom of the pages. Remove the directive, or set page.footnotes: end.");
             }

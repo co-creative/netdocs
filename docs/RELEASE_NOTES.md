@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `page.footnotes: marked` prints notes at the bottom of the page and endnotes in one document: a note whose label starts with `*`
+  (`[^*remark]`) is on the page, marked `*`, and the others are numbered endnotes. See [Footnotes](TEMPLATE_FORMAT.md#footnotes).
+- A footnote reference straight after an exclamation mark (`Wow![^note]`) is a reference. Before, it was read as an image and
+  printed as written, with a warning.
 - `theme.ligatures: true` sets the ligatures of declared fonts (`fi`, `fl`, `ffi`), and `theme.kernStandardFonts: true` kerns
   Helvetica and Times. Both are off by default. See [Fonts](TEMPLATE_FORMAT.md#fonts).
 - `evenSpacing: true`, in the theme or in a style, chooses the line breaks of a justified paragraph together, so that the spaces

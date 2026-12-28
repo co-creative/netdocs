@@ -43,6 +43,19 @@ internal sealed class DocumentColumnsSpec(double gapCm, string alignment)
     public List<DocumentContainerSpec> Columns { get; } = [];
 }
 
+/// <summary>The values of <c>page.footnotes</c>.</summary>
+internal enum DocumentFootnotes
+{
+    /// <summary>Every note is an endnote.</summary>
+    End,
+
+    /// <summary>Every note is at the bottom of the page that refers to it.</summary>
+    Page,
+
+    /// <summary>Notes whose label starts with <c>*</c> are at the bottom of the page, the others are endnotes.</summary>
+    Marked
+}
+
 /// <summary>Where notes print: in the flow (endnotes) or at the bottom of the page that refers to them.</summary>
 internal enum DocumentNotePlace
 {

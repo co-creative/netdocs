@@ -7,6 +7,7 @@ page:
   width: 12
   height: 10
   margins: 1.5
+  footnotes: marked
 fonts:
   Lato:
     regular: ../../example/fonts/Lato-Regular.ttf
@@ -20,7 +21,7 @@ styles:
 ---
 # What the layout splits and joins
 
-A row that goes on over the pages is one row in the structure.
+A row that goes on over the pages is one row in the structure[^*page]. Its notes are of two kinds[^end].
 
 :::table splitRows=true zebra=true
 | Subject | Remark |
@@ -30,3 +31,6 @@ A row that goes on over the pages is one row in the structure.
 :::
 
 The office staff find the first official file difficult, so the final figures of the fifth fiscal quarter flow into a different affidavit.
+
+[^*page]: At the bottom of the page.
+[^end]: At the end.

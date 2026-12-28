@@ -227,8 +227,8 @@ Supported keys:
   default the font's own line spacing. It applies to headings, paragraphs, list items, quotes, captions, the table
   of contents and notes; a [style](#styles) can set its own `lineHeight`. Tables, code blocks and the header and
   footer keep the font's spacing.
-- `page.footnotes`: `page` prints [footnotes](#footnotes) at the bottom of the page that refers to them; default `end`,
-  as endnotes
+- `page.footnotes`: `page` prints [footnotes](#footnotes) at the bottom of the page that refers to them; `marked`
+  only those whose label starts with `*`; default `end`, as endnotes
 - `theme.ligatures`: `true` joins `fi`, `fl` and the like in declared fonts; default `false`. See [fonts](#fonts).
 - `theme.kernStandardFonts`: `true` kerns Helvetica and Times, as declared fonts always are; default `false`, because it moves
   line breaks in existing documents.
@@ -618,6 +618,26 @@ Money is a promise to pay[^promise].
   at the bottom of the page. A note too long for the page it moves to continues at the bottom of the next one.
 - `:::footnotes` has nothing to print then, so it fails.
 
+With `page.footnotes: marked` a document has both: a note whose label starts with `*` prints at the bottom of the page, and all
+others print as numbered endnotes. That suits a book with a list of sources at the end and a few remarks on the page itself:
+
+```md
+---
+page:
+  footnotes: marked
+---
+Money is a promise to pay![^*magic] Banks create most of it[^banks].
+
+[^*magic]: Almost magic, but not perfect.
+[^banks]: [Money creation in the modern economy](https://example.com/money-creation)
+```
+
+- The notes on the page are marked `*`, `**`, `***` instead of numbered, so the numbers of the endnotes don't shift. The marks start
+  again at every heading that starts a page (`pageBreakBefore` in its [style](#styles)). For many notes in one chapter,
+  numbers read better.
+- For the rest they behave as with `page.footnotes: page`. `styles.footnote` sets the look of both kinds.
+- `:::footnotes` prints the numbered notes.
+
 ### Thematic breaks and images
 
 ```md
@@ -979,7 +999,7 @@ title, a title page) are not listed. Headings from `:::if` and `:::each` are lis
 
 Prints the [footnotes](#footnotes) referenced since the previous `:::footnotes` (or since the start). The notes
 not printed by one print at the end of the document. With `page.footnotes: page` the notes are at the bottom of the
-pages, and the directive fails.
+pages, and the directive fails; with `marked` it prints the numbered ones.
 
 ### Conditional
 

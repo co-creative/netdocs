@@ -5,6 +5,7 @@ page:
   width: 12
   height: HEIGHT
   margins: 1.5
+  footnotes: marked
 fonts:
   Fraunces:
     regular: ../../fonts/Fraunces/Fraunces9pt-Regular.ttf
@@ -23,7 +24,7 @@ styles:
 ---
 # Difficult final affairs
 
-The first office offers fifty different files, and the staff finds it difficult to classify the *official* figures without a fixed definition. Of course the affluent traffic officer shuffles off, satisfied that representation of international organisations is sufficiently efficient.
+The first office offers fifty different files, and the staff finds it difficult to classify the *official* figures without a fixed definition![^*remark] Of course the affluent traffic officer shuffles off, satisfied that representation of international organisations is sufficiently efficient.
 
 > AVATAR and Tomorrow are kerned in Times: "You", Wave, Yours, P. and Ty. Responsibility for the overflow lies with the office of international affairs, for a couple of lines.
 
@@ -34,8 +35,12 @@ The first office offers fifty different files, and the staff finds it difficult 
 | Office | Findings |
 |:--|:--|
 | First | The first finding is that the staff finds it difficult to classify the figures, which takes many lines in a narrow column of a small page, and so it is split when the page ends before the row does |
-| Second | The second finding offers a different definition of the official files, again with enough text to fill several lines and to meet the end of a page at some of the heights |
+| Second | The second finding offers a different definition of the official files, again with enough text to fill several lines[^source] and to meet the end of a page at some of the heights |
 | Third | Short |
 :::
 
-The last paragraph is there to follow the table, and confirms that the text after a split row starts in the right place on the page.
+The last paragraph is there to follow the table, and confirms that the text after a split row starts in the right place on the page[^*other].
+
+[^*remark]: A remark on the page, with enough text to take a second line in this narrow page of the sample.
+[^*other]: Another one.
+[^source]: The source of the finding.

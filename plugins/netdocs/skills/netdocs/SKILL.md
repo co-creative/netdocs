@@ -105,6 +105,7 @@ Over MCP the same steps are the tools `validate`, `fix`, `check`, `layout` and `
 | A chapter on a new page | `styles.h1.pageBreakBefore`. See [Page breaks](https://co-creative.github.io/netdocs/TEMPLATE_FORMAT.md#page-breaks). |
 | Header, footer, page numbers | `theme.headerText`, `theme.footerText`, `theme.pageNumberText: "Page {page} of {pages}"`. See [Front matter](https://co-creative.github.io/netdocs/TEMPLATE_FORMAT.md#front-matter). |
 | Finer typesetting, for a book or a report | `styles.paragraph.alignment: justify` with `theme.hyphenate` and `theme.evenSpacing`; `theme.ligatures: true`; `splitRows=true` on a table with tall rows. See [Even spacing](https://co-creative.github.io/netdocs/TEMPLATE_FORMAT.md#even-spacing). |
+| Notes at the bottom of the page, endnotes, or both | `[^label]` with `page.footnotes: page`, `end` or `marked`. See [Footnotes](https://co-creative.github.io/netdocs/TEMPLATE_FORMAT.md#footnotes). |
 | A note for the next author | `<!-- a comment -->`: it isn't printed. |
 
 ## Rules
