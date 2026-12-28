@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.3.0-preview.2
+
+Released 2026-12-28.
 
 - The asterisks of page notes (`page.footnotes: marked`) have the size of the text. In 1.3.0-preview.1 they were as small and high
   as the numbers, and easy to miss.
