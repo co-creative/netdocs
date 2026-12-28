@@ -18,6 +18,8 @@ internal sealed class BlockMeasurer(
     string? hyphenate,
     CultureInfo culture)
 {
+    private readonly Func<FontStyle, IFontMetrics> _fonts = resources.GetFont;
+
     /// <summary>
     /// The template line of the block being measured, for the message of a missing glyph: a heading measures the blocks it
     /// stays with as well.
@@ -45,7 +47,7 @@ internal sealed class BlockMeasurer(
 
     public (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
     {
-        var lines = TextLayouter.Layout(block.Spans, resources.GetFont, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks, HyphenatorOf(block));
+        var lines = TextLayouter.Layout(block.Spans, _fonts, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks, HyphenatorOf(block));
         return (lines, LineMetrics.Of(block, resources));
     }
 
@@ -125,7 +127,7 @@ internal sealed class BlockMeasurer(
         {
             var value = column < values.Count ? values[column] : [];
             var cellWidth = Math.Max(1, widths[column] - (2 * CellHorizontalPadding));
-            cells[column] = TextLayouter.Layout(value, resources.GetFont, text.FontSize, cellWidth, columns[column].Alignment, fallback: Fallbacks);
+            cells[column] = TextLayouter.Layout(value, _fonts, text.FontSize, cellWidth, columns[column].Alignment, fallback: Fallbacks);
             maxLines = Math.Max(maxLines, cells[column].Count);
         }
 
@@ -300,7 +302,7 @@ internal sealed class BlockMeasurer(
         HyphenationLanguages.For(block.Hyphenate, block.HeadingLevel > 0, hyphenate, culture);
 
     // The fallback lookup for TextLayouter: null without fallback fonts, so text is never split.
-    public Func<FontStyle, int, FontStyle?>? Fallbacks => resources.HasFallbacks ? resources.Fallback : null;
+    public Func<FontStyle, int, FontStyle?>? Fallbacks { get; } = resources.HasFallbacks ? resources.Fallback : null;
 
     // The baseline of a block's first line when it isn't text (an image, a divider, a table row).
     public double MarkerBaseline(double top) => top + (resources.GetFont(FontStyle.Regular).Ascent * baseFontSize);

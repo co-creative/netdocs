@@ -103,7 +103,12 @@ internal sealed class PageCanvas(DocumentStructure structure, double mirrorShift
     // Places an item on the current page, in the part of what is being placed.
     public void Emit(LaidOutItem item)
     {
-        item = Mirrored(item, CurrentPage) with { Line = Origin.Line };
+        item = Mirrored(item, CurrentPage);
+        if (item.Line != Origin.Line)
+        {
+            item = item with { Line = Origin.Line };
+        }
+
         _pages[CurrentPage].Add(item);
         Part()?.Items.Add(item);
 
@@ -168,7 +173,7 @@ internal sealed class PageCanvas(DocumentStructure structure, double mirrorShift
         // In the structure, each link is a Link element in the block's element: neighbouring segments with the
         // same link share it, and so does a link continued from the end of the previous line.
         var content = Node;
-        var links = new StructureNode?[line.Segments.Count];
+        var links = line.Segments.Count == 0 ? [] : new StructureNode?[line.Segments.Count];
         for (var index = 0; index < line.Segments.Count; index++)
         {
             var segment = line.Segments[index];
@@ -189,6 +194,7 @@ internal sealed class PageCanvas(DocumentStructure structure, double mirrorShift
                 segment.Width,
                 segment.Link is null ? color : linkColor)
             {
+                Line = Origin.Line,
                 Segments = segment.Sources,
                 LineTop = top,
                 LineHeight = metrics.LineHeight

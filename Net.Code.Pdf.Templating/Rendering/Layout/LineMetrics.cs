@@ -21,9 +21,23 @@ internal readonly record struct LineMetrics(double LineHeight, double Ascent)
 
     public static LineMetrics Of(IEnumerable<FontStyle> faces, double fontSize, ILayoutResources resources)
     {
-        var fonts = faces.Distinct().Select(resources.GetFont).ToArray();
-        return new LineMetrics(
-            fonts.Max(font => font.LineHeight(fontSize)),
-            fonts.Max(font => font.Ascent * fontSize));
+        // Every row of a table comes here, nearly always with one face.
+        var height = double.NegativeInfinity;
+        var ascent = double.NegativeInfinity;
+        FontStyle? last = null;
+        foreach (var face in faces)
+        {
+            if (face == last)
+            {
+                continue;
+            }
+
+            last = face;
+            var font = resources.GetFont(face);
+            height = Math.Max(height, font.LineHeight(fontSize));
+            ascent = Math.Max(ascent, font.Ascent * fontSize);
+        }
+
+        return new LineMetrics(height, ascent);
     }
 }

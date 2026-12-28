@@ -34,15 +34,15 @@ Steps 1 to 3 are realistic. Step 4 is possible, but large for the documents it o
 
 ## Memory
 
-**Today.** A render holds the laid-out document, then the whole PDF, in memory before it writes a byte to the stream. A
-table costs about 20 KB of allocations per row: about 200 MB in total, though not at once, for 10,000 rows. That
-doesn't matter for an invoice; it does for a server that renders long reports in parallel.
+**Today.** A render holds the bound record, the laid-out document and then the PDF in memory before it writes a byte to the
+stream. `tools/measure-memory/measure.cs` measures it: a table of 10,000 rows of four cells allocates about 265 MB in total
+(27 KB per row) and has at most about 85 MB in use. About 42 MB of that is really held: 28 MB for the layout and 14 MB for the
+record. The PDF itself is 0.7 MB. That doesn't matter for an invoice; it does for a server that renders long reports in parallel.
 
-1. Measure what lives and what is only allocated (per row, per run, per page), and keep that benchmark in the repository.
-2. Allocate less in the layout: share styles and font lookups between the cells of a column, and don't copy text per run.
-3. Write pages to the stream as they are finished, where the document allows it. `Page {page} of {pages}`, a table of contents and
-   the promise that nothing is written when a render fails all need the whole layout first, so this is a choice for
-   the caller, not a new default.
+1. Hold less per row and per text run: that is what remains in memory, whatever the garbage.
+2. Write pages to the stream as they are finished, where the document allows it. Only that takes the layout out of memory: writing
+   just the PDF's bytes earlier would save less than 1 MB. `Page {page} of {pages}`, a table of contents and the promise that
+   nothing is written when a render fails all need the whole layout first, so this is a choice for the caller, not a new default.
 
 ## Layout engine
 

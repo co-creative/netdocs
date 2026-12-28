@@ -14,8 +14,9 @@ internal static class SourceSegments
         var offset = 0;
         foreach (var (length, segments) in pieces)
         {
-            foreach (var segment in segments)
+            for (var i = 0; i < segments.Count; i++)
             {
+                var segment = segments[i];
                 result ??= [];
                 Add(result, segment.Offset + offset, segment.Length, segment.DataPath);
             }
@@ -35,8 +36,9 @@ internal static class SourceSegments
         }
 
         List<SourceSegment>? result = null;
-        foreach (var segment in segments)
+        for (var i = 0; i < segments.Count; i++)
         {
+            var segment = segments[i];
             var from = Math.Max(start, segment.Offset);
             var to = Math.Min(end, segment.Offset + segment.Length);
             if (from < to)
@@ -78,8 +80,9 @@ internal static class SourceSegments
     /// <summary>The data path of the character at <paramref name="index"/>, or <see langword="null"/> for fixed text.</summary>
     public static string? PathAt(IReadOnlyList<SourceSegment> segments, int index)
     {
-        foreach (var segment in segments)
+        for (var i = 0; i < segments.Count; i++)
         {
+            var segment = segments[i];
             if (index >= segment.Offset && index < segment.Offset + segment.Length)
             {
                 return segment.DataPath;

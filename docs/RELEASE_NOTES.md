@@ -1,5 +1,9 @@
 # Release Notes
 
+## Unreleased
+
+- Rendering allocates less memory: about 30% less for long tables and half for long texts. The output is the same.
+
 ## 1.2.0
 
 Released 2026-12-28.

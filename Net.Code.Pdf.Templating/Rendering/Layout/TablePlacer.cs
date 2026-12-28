@@ -201,7 +201,7 @@ internal sealed class TablePlacer(LayoutContext layout)
 
             if (borders == TableBorders.Grid)
             {
-                _canvas.Emit(new RectangleItem(x, _flow.Cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth));
+                _canvas.Emit(new RectangleItem(x, _flow.Cursor, widths[column], row.Height, null, RgbColor.Black, TableBorderWidth) { Line = tableLine });
             }
 
             cells = cells.Indent(widths[column], 0);

@@ -320,6 +320,12 @@ internal static partial class DocumentTemplateSpecValidator
         {
             for (var cell = 0; cell < block.Rows![row].Count; cell++)
             {
+                // Nearly every cell of a long table: nothing in it can be wrong, so it needs no label and no list.
+                if (IsStandardFontText(block.Rows[row][cell]))
+                {
+                    continue;
+                }
+
                 var spans = block.CellSpans is { } rows && row < rows.Count && cell < rows[row].Count
                     ? rows[row][cell]?.Where(span => span.Code == code).ToList()
                     : null;
@@ -330,6 +336,19 @@ internal static partial class DocumentTemplateSpecValidator
         static string? Select(List<DocumentSpanSpec>? spans, string? plain, bool code) => spans is null
             ? code ? null : plain
             : string.Concat(spans.Select(span => span.Text));
+    }
+
+    private static bool IsStandardFontText(string? text)
+    {
+        foreach (var rune in text.AsSpan().EnumerateRunes())
+        {
+            if (!(rune.Value is '\r' or '\n' or '\t' || FontRegistry.IsStandardFontCharacter(rune.Value)))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void CheckStandardFontText(

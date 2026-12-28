@@ -17,14 +17,26 @@ internal sealed class PdfContentBuilder
 
     public ReadOnlySpan<byte> WrittenSpan => _buffer.WrittenSpan;
 
-    public byte[] ToArray()
+    public byte[] ToArray() => Written().ToArray();
+
+    /// <summary>The finished stream, without a copy: valid until <see cref="Reset"/>.</summary>
+    public ReadOnlyMemory<byte> Written()
     {
         if (_stateDepth != 0 || _inText || _markedDepth != 0)
         {
             throw new InvalidOperationException("The content stream has an unbalanced q/Q, BT/ET or BDC/EMC.");
         }
 
-        return _buffer.WrittenSpan.ToArray();
+        return _buffer.WrittenMemory;
+    }
+
+    /// <summary>Starts an empty stream in the same buffer, so the pages of a document share one.</summary>
+    public void Reset()
+    {
+        _buffer.ResetWrittenCount();
+        _stateDepth = 0;
+        _inText = false;
+        _markedDepth = 0;
     }
 
     public PdfContentBuilder SaveState()

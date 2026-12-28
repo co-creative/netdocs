@@ -117,11 +117,13 @@ internal static class PdfPainter
     {
         private readonly Dictionary<IFontMetrics, PaintedFont> _fonts = new(ReferenceEqualityComparer.Instance);
         private readonly List<PaintedFont> _fontOrder = [];
+        private readonly PdfContentBuilder _content = new();
         private readonly Dictionary<string, (string Name, PdfReference Reference)> _images = new(StringComparer.Ordinal);
 
         public PdfReference PaintPage(LaidOutPage page, PdfReference parent, double pageWidth, double pageHeight, PdfReference? allocated)
         {
-            var content = new PdfContentBuilder();
+            var content = _content;
+            content.Reset();
             var pageFonts = new SortedDictionary<string, PdfReference>(StringComparer.Ordinal);
             var pageImages = new SortedDictionary<string, PdfReference>(StringComparer.Ordinal);
             var annotations = new PdfArray();
@@ -174,7 +176,7 @@ internal static class PdfPainter
             }
 
             marking.End(content);
-            var contents = writer.Add(new PdfStream(new PdfDictionary(), content.ToArray()));
+            var contents = writer.Add(new PdfStream(new PdfDictionary(), content.Written()));
             var pageDictionary = new PdfDictionary
             {
                 ["Type"] = PdfName.Of("Page"),

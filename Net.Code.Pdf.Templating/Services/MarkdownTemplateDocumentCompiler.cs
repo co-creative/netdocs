@@ -884,11 +884,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         var rowsPath = options?.RowsFrom is { } from ? DataPathOf(from, context) : null;
         var cells = options?.RowsFrom is { } rowsFrom
             ? ResolveArray(rowsFrom, context, directiveLine, "Table rows source").EnumerateArray()
-                .Select((item, row) => node.Rows[0].Cells
-                    .Select(cell => BindSpans(
-                        cell,
-                        context.Enter(item, itemFields, string.Create(CultureInfo.InvariantCulture, $"{rowsPath}[{row}]"))))
-                    .ToList())
+                .Select((item, row) =>
+                {
+                    var scope = context.Enter(item, itemFields, string.Create(CultureInfo.InvariantCulture, $"{rowsPath}[{row}]"));
+                    return node.Rows[0].Cells.Select(cell => BindSpans(cell, scope)).ToList();
+                })
                 .ToList()
             : node.Rows
                 .Select(row => row.Cells.Select(cell => BindSpans(cell, context)).ToList())
@@ -936,7 +936,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         return rowsSource;
     }
 
-    private static string PlainText(List<DocumentSpanSpec> spans) => string.Concat(spans.Select(span => span.Text));
+    private static string PlainText(List<DocumentSpanSpec> spans) =>
+        spans.Count == 1 ? spans[0].Text : string.Concat(spans.Select(span => span.Text));
 
     // Every item gets its marker; an item without content (or whose content binds to nothing) is an empty item, so its
     // marker still shows.
@@ -1002,7 +1003,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
 
         var result = new List<DocumentSpanSpec>();
-        var links = new Dictionary<TemplateLink, string>(ReferenceEqualityComparer.Instance);
+        Dictionary<TemplateLink, string>? links = null;
         for (var index = 0; index < spans.Count; index++)
         {
             var span = spans[index];
@@ -1026,9 +1027,10 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             }
 
             string? link = null;
-            if (span.Link is { } templateLink && !links.TryGetValue(templateLink, out link))
+            if (span.Link is { } templateLink && links?.TryGetValue(templateLink, out link) != true)
             {
                 link = BindLink(templateLink, context);
+                links ??= new(ReferenceEqualityComparer.Instance);
                 links[templateLink] = link;
             }
 

@@ -15,8 +15,17 @@ internal sealed record StyledText(string Text, FontStyle Style, string? Link = n
     public bool Superscript { get; init; }
 
     /// <summary>The characters <paramref name="start"/> to <paramref name="end"/>, with their segments.</summary>
-    public StyledText Slice(int start, int end) =>
-        this with { Text = Text[start..end], Segments = SourceSegments.Slice(Segments, start, end) };
+    public StyledText Slice(int start, int end)
+    {
+        if (start == 0 && end == Text.Length && Segments.Count == 0)
+        {
+            return this;
+        }
+
+        // Most slices of one character are the space between two words.
+        var text = end - start == 1 && Text[start] == ' ' ? " " : Text[start..end];
+        return this with { Text = text, Segments = SourceSegments.Slice(Segments, start, end) };
+    }
 }
 
 /// <summary>
@@ -122,6 +131,7 @@ internal static class TextLayouter
         var measure = new Measure(fonts, fontSize);
         var lines = new List<TextLine>();
         var indent = Math.Clamp(firstLineIndent, 0, width / 2);
+        var broken = new Dictionary<int, string?>();
         foreach (var explicitLine in SplitExplicitLines(spans))
         {
             var first = lines.Count == 0 && indent > 0;
@@ -132,7 +142,7 @@ internal static class TextLayouter
                 continue;
             }
 
-            var broken = new Dictionary<int, string?>();
+            broken.Clear();
             var brokenLines = BreakIntoLines(words, measure, width, broken, first ? indent : 0, hyphenator);
             for (var i = 0; i < brokenLines.Count; i++)
             {
@@ -334,7 +344,7 @@ internal static class TextLayouter
         void EndWord(StyledText? gap)
         {
             EndPiece();
-            if (pieces.Count != 0 && pieces.Any(p => Visible(p.Text).Length != 0))
+            if (pieces.Exists(p => p.Text.AsSpan().ContainsAnyExcept(SoftHyphen)))
             {
                 words.Add(new Word([.. pieces], gap));
             }
@@ -534,13 +544,6 @@ internal static class TextLayouter
         return null;
     }
 
-    private static string Visible(string text)
-    {
-        return text.Contains(SoftHyphen, StringComparison.Ordinal)
-            ? text.Replace(SoftHyphen.ToString(), string.Empty, StringComparison.Ordinal)
-            : text;
-    }
-
     private static List<Word> BreakWord(Word word, Measure measure, double width)
     {
         var lines = new List<Word>();
@@ -602,20 +605,17 @@ internal static class TextLayouter
         }
 
         // One segment per run of the same face and link, spaces included.
-        var runs = new List<StyledText>();
+        var pieces = new List<StyledText>(words.Count * 2);
         for (var i = 0; i < words.Count; i++)
         {
-            foreach (var piece in words[i].Pieces)
-            {
-                Append(runs, piece);
-            }
-
+            pieces.AddRange(words[i].Pieces);
             if (i < words.Count - 1)
             {
-                Append(runs, words[i].Gap!);
+                pieces.Add(words[i].Gap!);
             }
         }
 
+        var runs = JoinRuns(pieces);
         var textWidth = measure.Width(runs);
         var overflow = textWidth > width + Tolerance;
         var free = Math.Max(0, width - textWidth);
@@ -650,25 +650,22 @@ internal static class TextLayouter
         }
 
         var extra = Math.Max(0, width - textWidth) / (words.Count - 1);
-        var segments = new List<TextSegment>();
+        var segments = new List<TextSegment>(words.Count);
+        var pieces = new List<StyledText>();
         var offset = 0d;
 
         for (var i = 0; i < words.Count; i++)
         {
             // The word's runs, then its space: in its last run when the face and link match, else as a run of its own.
-            var runs = new List<StyledText>();
-            foreach (var piece in words[i].Pieces)
-            {
-                Append(runs, piece);
-            }
-
             var isLastWord = i == words.Count - 1;
+            pieces.Clear();
+            pieces.AddRange(words[i].Pieces);
             if (!isLastWord)
             {
-                Append(runs, words[i].Gap!);
+                pieces.Add(words[i].Gap!);
             }
 
-            foreach (var run in runs)
+            foreach (var run in JoinRuns(pieces))
             {
                 var runWidth = measure.Width(run);
                 segments.Add(TextSegment.Of(run, offset, runWidth));
@@ -681,34 +678,68 @@ internal static class TextLayouter
         return new TextLine(segments);
     }
 
-    private static void Append(List<StyledText> runs, StyledText piece)
+    // Neighbouring pieces with the same face and link as one run. The text of a run is made once, not piece by piece.
+    private static List<StyledText> JoinRuns(IReadOnlyList<StyledText> pieces)
     {
-        if (runs.Count != 0 && runs[^1].Style == piece.Style && runs[^1].Link == piece.Link &&
-            runs[^1].Superscript == piece.Superscript)
+        var runs = new List<StyledText>();
+        StringBuilder? text = null;
+        var start = 0;
+        for (var end = 1; end <= pieces.Count; end++)
         {
-            var last = runs[^1];
-            runs[^1] = last with
+            var first = pieces[start];
+            if (end < pieces.Count && pieces[end] is var piece &&
+                first.Style == piece.Style && first.Link == piece.Link && first.Superscript == piece.Superscript)
             {
-                Text = last.Text + piece.Text,
-                Segments = last.Segments.Count == 0 && piece.Segments.Count == 0
-                    ? []
-                    : SourceSegments.Concat([(last.Text.Length, last.Segments), (piece.Text.Length, piece.Segments)])
-            };
+                continue;
+            }
+
+            if (end - start == 1)
+            {
+                runs.Add(first);
+            }
+            else
+            {
+                text = (text ?? new StringBuilder()).Clear();
+                var hasSegments = false;
+                for (var i = start; i < end; i++)
+                {
+                    text.Append(pieces[i].Text);
+                    hasSegments |= pieces[i].Segments.Count != 0;
+                }
+
+                runs.Add(first with
+                {
+                    Text = text.ToString(),
+                    Segments = hasSegments
+                        ? SourceSegments.Concat(pieces.Skip(start).Take(end - start).Select(part => (part.Text.Length, part.Segments)))
+                        : []
+                });
+            }
+
+            start = end;
         }
-        else
-        {
-            runs.Add(piece);
-        }
+
+        return runs;
     }
 
     /// <summary>A word: pieces in their faces, and the space after it (null at the end of an explicit line).</summary>
     private sealed record Word(IReadOnlyList<StyledText> Pieces, StyledText? Gap)
     {
-        public string Text() => string.Concat(Pieces.Select(piece => piece.Text));
+        public string Text() => Pieces.Count == 1 ? Pieces[0].Text : string.Concat(Pieces.Select(piece => piece.Text));
 
         /// <summary>The word without soft hyphens (and without pieces that become empty).</summary>
-        public Word Visible() =>
-            this with { Pieces = Pieces.Select(VisiblePiece).Where(p => p.Text.Length != 0).ToArray() };
+        public Word Visible()
+        {
+            for (var i = 0; i < Pieces.Count; i++)
+            {
+                if (Pieces[i].Text.Length == 0 || Pieces[i].Text.Contains(SoftHyphen, StringComparison.Ordinal))
+                {
+                    return this with { Pieces = Pieces.Select(VisiblePiece).Where(p => p.Text.Length != 0).ToArray() };
+                }
+            }
+
+            return this;
+        }
 
         private static StyledText VisiblePiece(StyledText piece)
         {
@@ -747,19 +778,34 @@ internal static class TextLayouter
 
     private sealed class Measure(Func<FontStyle, IFontMetrics> fonts, double fontSize)
     {
-        private readonly Dictionary<FontStyle, IFontMetrics> _fonts = [];
+        // Most text is in one face, so the last one is at hand; the others wait in a dictionary.
+        private Dictionary<FontStyle, IFontMetrics>? _fonts;
+        private FontStyle? _lastStyle;
+        private IFontMetrics? _lastFont;
 
         public double FontSize { get; } = fontSize;
 
         public IFontMetrics Font(FontStyle style)
         {
-            if (!_fonts.TryGetValue(style, out var font))
+            if (_lastFont is not null && style == _lastStyle)
             {
-                font = fonts(style);
-                _fonts[style] = font;
+                return _lastFont;
             }
 
-            return font;
+            IFontMetrics? font = null;
+            if (_fonts?.TryGetValue(style, out font) != true)
+            {
+                font = fonts(style);
+                if (_lastFont is not null)
+                {
+                    _fonts ??= new() { [_lastStyle!.Value] = _lastFont };
+                    _fonts[style] = font;
+                }
+            }
+
+            _lastStyle = style;
+            _lastFont = font;
+            return font!;
         }
 
         public double Width(StyledText piece)
@@ -783,13 +829,7 @@ internal static class TextLayouter
                 return pieces.Count == 0 ? 0 : Width(pieces[0]);
             }
 
-            var runs = new List<StyledText>(pieces.Count);
-            foreach (var piece in pieces)
-            {
-                Append(runs, piece);
-            }
-
-            return runs.Sum(Width);
+            return JoinRuns(pieces).Sum(Width);
         }
 
         public double GapWidth(Word word) => word.Gap is { } gap ? Width(gap) : 0;
