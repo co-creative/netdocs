@@ -145,6 +145,7 @@ internal sealed class TablePlacer(LayoutContext layout)
                     tableOrigin.Line,
                     dataPath: null,
                     "The table's header row is repeated at the top of the page."));
+                _notes.Repeat(header.Lines);
                 PlaceRow(table, header, widths, _measurer.HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
                 partStart = false;
             }

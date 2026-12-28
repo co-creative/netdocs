@@ -42,5 +42,5 @@ The first office offers fifty different files, and the staff finds it difficult 
 The last paragraph is there to follow the table, and confirms that the text after a split row starts in the right place on the page[^*other].
 
 [^*remark]: A remark on the page, with enough text to take a second line in this narrow page of the sample.
-[^*other]: Another one.
+[^*other]: Another one, with a source[^source].
 [^source]: The source of the finding.

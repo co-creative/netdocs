@@ -242,6 +242,7 @@ internal sealed class LayoutState
             Events = _canvas.Events.ToArray(),
             Structure = _structure.Document,
             Anchors = _canvas.Anchors.ToArray(),
+            PageNotes = _notes.Marked,
         };
     }
 }

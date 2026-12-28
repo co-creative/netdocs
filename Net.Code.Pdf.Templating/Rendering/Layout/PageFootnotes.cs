@@ -17,11 +17,12 @@ internal sealed class PageFootnotes(
     RgbColor textColor,
     RgbColor accent)
 {
-    // Every note by its id, those placed on the current page, how often each was placed, each page's parts of notes and
+    // Every note by its id, the destinations of those placed on the current page by their key, the pages of those with marks, how often each was placed, each page's parts of notes and
     // the height they take, and what is left of the notes that didn't fit, for the next page.
     private readonly Dictionary<string, TextBlock> _notes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PageNote> _measuredNotes = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _placedNotes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _placedNotes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(int Page, string Id)> _marked = [];
     private readonly Dictionary<string, int> _copies = new(StringComparer.Ordinal);
     private readonly List<List<NotePart>> _pageNotes = [];
     private readonly List<double> _notesHeights = [];
@@ -29,6 +30,9 @@ internal sealed class PageFootnotes(
 
     /// <summary>Whether the current page has a note, or the rest of one.</summary>
     public bool OnPage => _pageNotes[^1].Count != 0;
+
+    /// <summary>The pages (from 1) of the references to notes with marks, and of the starts of these notes, in order.</summary>
+    public IReadOnlyList<(int Page, string Id)> Marked => _marked;
 
     /// <summary>Whether the rest of a note waits for the next page.</summary>
     public bool Waiting => _carriedNotes.Count != 0;
@@ -46,7 +50,7 @@ internal sealed class PageFootnotes(
         _placedNotes.Clear();
         foreach (var part in carried)
         {
-            _placedNotes.Add(part.Note.Block.Anchor!);
+            _placedNotes[KeyOf(part.Note.Block)] = part.Anchor;
             AddPart(part, bodyTop, boxPadding);
         }
     }
@@ -68,14 +72,22 @@ internal sealed class PageFootnotes(
             return [];
         }
 
-        return lines
+        return References(lines)
+            .DistinctBy(id => KeyOf(_notes[id]), StringComparer.OrdinalIgnoreCase)
+            .Where(id => !_placedNotes.ContainsKey(KeyOf(_notes[id])))
+            .Select(Measure);
+    }
+
+    // The ids of the notes the lines refer to.
+    private IEnumerable<string> References(IEnumerable<TextLine> lines) =>
+        lines
             .SelectMany(line => line.Segments)
             .Where(segment => segment is { Superscript: true, Link: ['#', ..] })
             .Select(segment => segment.Link![1..])
-            .Distinct(StringComparer.Ordinal)
-            .Where(id => _notes.ContainsKey(id) && !_placedNotes.Contains(id))
-            .Select(Measure);
-    }
+            .Where(_notes.ContainsKey);
+
+    // A note with a mark is made for one reference, and the references to one label on a page share a note.
+    private static string KeyOf(TextBlock note) => note.NoteLabel ?? note.Anchor!;
 
     private PageNote Measure(string id)
     {
@@ -106,6 +118,13 @@ internal sealed class PageFootnotes(
     /// </summary>
     public void Add(IEnumerable<TextLine> lines, double contentBottom, double boxPadding)
     {
+        if (_notes.Count == 0 || canvas.BandPage is not null)
+        {
+            return;
+        }
+
+        var ids = References(lines).ToArray();
+        Repeat(lines);
         foreach (var note in New(lines).ToArray())
         {
             // Every copy is a destination of its own, so a reference links to the note on its page.
@@ -114,10 +133,19 @@ internal sealed class PageFootnotes(
             var anchor = copy == 1 ? id : string.Create(CultureInfo.InvariantCulture, $"{id}.{copy}");
             _copies[id] = copy;
             canvas.LinkTargets[id] = anchor;
-            _placedNotes.Add(id);
+            _placedNotes[KeyOf(note.Block)] = anchor;
             AddPart(new NotePart(note, 0, note.Lines.Count, anchor), contentBottom + boxPadding, boxPadding);
         }
+
+        foreach (var id in ids.Where(id => _notes[id].NoteLabel is not null))
+        {
+            canvas.LinkTargets[id] = _placedNotes[KeyOf(_notes[id])];
+        }
     }
+
+    /// <summary>Lines that print again on this page without their notes (a table's header row): no other note there has their marks.</summary>
+    public void Repeat(IEnumerable<TextLine> lines) =>
+        _marked.AddRange(References(lines).Where(id => _notes[id].NoteLabel is not null).Select(id => (_pageNotes.Count, id)));
 
     private void AddPart(NotePart part, double contentBottom, double boxPadding)
     {
@@ -143,6 +171,10 @@ internal sealed class PageFootnotes(
         {
             _pageNotes[^1].Add(part with { Count = count });
             _notesHeights[^1] += overhead + (count * lineHeight);
+            if (part.First == 0 && part.Note.Block.NoteLabel is not null)
+            {
+                _marked.Add((_pageNotes.Count, part.Note.Block.Anchor!));
+            }
         }
 
         if (count < part.Count)

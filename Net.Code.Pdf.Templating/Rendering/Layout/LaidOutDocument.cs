@@ -21,6 +21,12 @@ internal sealed record LaidOutDocument(double PageWidth, double PageHeight, IRea
     /// <summary>The headings in document order, for the outline.</summary>
     public IReadOnlyList<LaidOutHeading> Headings { get; init; } = [];
 
+    /// <summary>
+    /// The page notes that have marks: the page of each reference and of the start of its note, by the note's id, in the order
+    /// they were placed.
+    /// </summary>
+    public IReadOnlyList<(int Page, string Id)> PageNotes { get; init; } = [];
+
     /// <summary>How many heading levels the outline holds; 0 for no outline.</summary>
     public int OutlineLevels { get; init; }
 }

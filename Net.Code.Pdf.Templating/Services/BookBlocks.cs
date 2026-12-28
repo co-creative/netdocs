@@ -1,6 +1,5 @@
 using System.Globalization;
 using Net.Code.Pdf.Templating.Models;
-using Net.Code.Pdf.Templating.Rendering.Layout;
 
 namespace Net.Code.Pdf.Templating.Services;
 
@@ -21,15 +20,14 @@ internal static class BookBlocks
     /// to its note, and puts the notes in place of each <c>:::footnotes</c> block (the notes first referenced since the
     /// previous one) and at the end (the rest), each after a divider, as a tight numbered list. Notes no reference
     /// names are left out. Notes for the bottom of the page (<paramref name="place"/>) go at the end without a divider: the
-    /// layout places them. Beside endnotes they have marks instead of numbers, which start again at every heading that starts
-    /// a page by its style. Returns the ids of the notes.
+    /// layout places them. Beside endnotes they have marks instead of numbers, and there is a note for every reference, since
+    /// its mark depends on the page (<see cref="WithMarks"/>). Returns the ids of the notes.
     /// </summary>
     public static IReadOnlyCollection<string> ResolveFootnotes(
         List<DocumentBlockSpec> blocks,
         IReadOnlyList<MarkdownFootnoteNode> definitions,
         Func<MarkdownFootnoteNode, List<DocumentSpanSpec>> bind,
-        DocumentFootnotes place = DocumentFootnotes.End,
-        IReadOnlyDictionary<string, DocumentStyleSpec>? styles = null)
+        DocumentFootnotes place = DocumentFootnotes.End)
     {
         var byLabel = new Dictionary<string, MarkdownFootnoteNode>(StringComparer.OrdinalIgnoreCase);
         foreach (var definition in definitions)
@@ -40,8 +38,8 @@ internal static class BookBlocks
         var numbers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var pending = new List<Note>();
 
-        // The page notes beside endnotes: those of the chapter by label, and all of them.
-        var marked = new Dictionary<string, Note>(StringComparer.OrdinalIgnoreCase);
+        // The page notes beside endnotes: the text of each, and a note for every reference.
+        var markedTexts = new Dictionary<string, List<DocumentSpanSpec>>(StringComparer.OrdinalIgnoreCase);
         var pageNotes = new List<Note>();
         var result = new List<DocumentBlockSpec>(blocks.Count);
         foreach (var block in blocks)
@@ -53,49 +51,9 @@ internal static class BookBlocks
                 continue;
             }
 
-            if (place == DocumentFootnotes.Marked && StartsPage(block, styles))
+            foreach (var spans in Texts(block).Where(spans => spans.Any(span => span.FootnoteLabel is not null)))
             {
-                marked.Clear();
-            }
-
-            // A block's own text, and a table's cells: its header row, then row by row.
-            var texts = (block.Spans is null ? [] : new[] { block.Spans })
-                .Concat((block.Columns ?? []).Select(column => column.HeaderSpans).OfType<List<DocumentSpanSpec>>())
-                .Concat((block.CellSpans ?? []).SelectMany(row => row));
-            foreach (var spans in texts.Where(spans => spans.Any(span => span.FootnoteLabel is not null)))
-            {
-                for (var index = 0; index < spans.Count; index++)
-                {
-                    if (spans[index].FootnoteLabel is not { } label || !byLabel.TryGetValue(label, out var note))
-                    {
-                        continue;
-                    }
-
-                    var reference = place == DocumentFootnotes.Marked && label[0] == Mark ? MarkOf(label, note) : NumberOf(label, note);
-                    spans[index] = new DocumentSpanSpec
-                    {
-                        Text = reference.Text,
-                        Bold = spans[index].Bold,
-                        Italic = spans[index].Italic,
-                        Superscript = true,
-                        FootnoteLabel = label,
-                        Link = "#" + reference.Id,
-                    };
-
-                    // Two references in a row read as one number without a comma between them.
-                    if (index > 0 && spans[index - 1].FootnoteLabel is not null)
-                    {
-                        spans.Insert(index, new DocumentSpanSpec
-                        {
-                            Text = ",",
-                            Bold = spans[index].Bold,
-                            Italic = spans[index].Italic,
-                            Superscript = true,
-                            FootnoteLabel = string.Empty,
-                        });
-                        index++;
-                    }
-                }
+                Resolve(spans);
 
                 // A heading's text names it in the table of contents, the running header and its id: without the number.
                 if (ReferenceEquals(spans, block.Spans))
@@ -114,6 +72,42 @@ internal static class BookBlocks
         blocks.Clear();
         blocks.AddRange(result);
         return [.. numbers.Values.Order().Select(NoteId), .. pageNotes.Select(note => note.Id)];
+
+        void Resolve(List<DocumentSpanSpec> spans)
+        {
+            for (var index = 0; index < spans.Count; index++)
+            {
+                if (spans[index].FootnoteLabel is not { } label || !byLabel.TryGetValue(label, out var note))
+                {
+                    continue;
+                }
+
+                var reference = place == DocumentFootnotes.Marked && IsMarked(label) ? MarkOf(label, note) : NumberOf(label, note);
+                spans[index] = new DocumentSpanSpec
+                {
+                    Text = reference.Text,
+                    Bold = spans[index].Bold,
+                    Italic = spans[index].Italic,
+                    Superscript = true,
+                    FootnoteLabel = label,
+                    Link = "#" + reference.Id,
+                };
+
+                // Two references in a row read as one number without a comma between them.
+                if (index > 0 && spans[index - 1].FootnoteLabel is not null)
+                {
+                    spans.Insert(index, new DocumentSpanSpec
+                    {
+                        Text = ",",
+                        Bold = spans[index].Bold,
+                        Italic = spans[index].Italic,
+                        Superscript = true,
+                        FootnoteLabel = string.Empty,
+                    });
+                    index++;
+                }
+            }
+        }
 
         Note NumberOf(string label, MarkdownFootnoteNode definition)
         {
@@ -136,28 +130,94 @@ internal static class BookBlocks
 
         Note MarkOf(string label, MarkdownFootnoteNode definition)
         {
-            if (!marked.TryGetValue(label, out var note))
+            // The endnotes a page note refers to are numbered where the text first refers to it.
+            if (!markedTexts.TryGetValue(label, out var text))
             {
-                var mark = new string(Mark, marked.Count + 1);
-                note = new Note(mark, mark, string.Create(CultureInfo.InvariantCulture, $"fn-mark-{pageNotes.Count + 1}"), definition);
-                marked[label] = note;
-                pageNotes.Add(note);
+                text = bind(definition);
+                markedTexts[label] = text;
+                Resolve(text);
             }
 
+            var id = string.Create(CultureInfo.InvariantCulture, $"fn-mark-{pageNotes.Count + 1}");
+            var note = new Note(MarkText(1), MarkText(1), id, definition) { Spans = text, Label = definition.Label };
+            pageNotes.Add(note);
             return note;
         }
     }
 
-    // Whether the block is a heading that starts a page by its style, as the layout decides it: not at a fixed position or in a column.
-    private static bool StartsPage(DocumentBlockSpec block, IReadOnlyDictionary<string, DocumentStyleSpec>? styles) =>
-        block.Type.Equals(DocumentBlockTypes.Heading, StringComparison.OrdinalIgnoreCase) &&
-        block.LeftCm is null &&
-        block.Containers?.Any(container => container.Kind == DocumentContainerKind.Column) != true &&
-        (block.Look?.PageBreakBefore ?? (styles is null ? null : ElementStyles.Heading(block.Level ?? 1, 0, styles).PageBreakBefore)) is { } side &&
-        side != "false";
+    /// <summary>Whether a note with this label is a page note with <c>page.footnotes: marked</c>.</summary>
+    public static bool IsMarked(string label) => label[0] == Mark;
+
+    private static string MarkText(int count) => new(Mark, count);
+
+    // The texts of a block that can refer to notes: its own, and a table's cells (its header row, then row by row).
+    private static IEnumerable<List<DocumentSpanSpec>> Texts(DocumentBlockSpec block) =>
+        (block.Spans is null ? [] : new[] { block.Spans })
+            .Concat((block.Columns ?? []).Select(column => column.HeaderSpans).OfType<List<DocumentSpanSpec>>())
+            .Concat((block.CellSpans ?? []).SelectMany(row => row));
+
+    /// <summary>
+    /// The blocks with the marks of <paramref name="marks"/> (numbers of asterisks by note id) on the page notes and their
+    /// references. The given blocks don't change, so one document can be laid out more than once.
+    /// </summary>
+    public static IReadOnlyList<DocumentBlockSpec> WithMarks(IReadOnlyList<DocumentBlockSpec> blocks, IReadOnlyDictionary<string, int> marks)
+    {
+        var list = NoteList(marks.Values.Distinct().Order().Select(MarkText), atPageBottom: true);
+        return blocks.Select(Marked).ToArray();
+
+        DocumentBlockSpec Marked(DocumentBlockSpec block)
+        {
+            if (block.FootnoteLabel is not null)
+            {
+                var note = block.Clone();
+                note.Containers = [NoteItem(MarkText(marks[block.Id!]), list)];
+                return note;
+            }
+
+            if (!Texts(block).Any(spans => spans.Any(span => MarkOf(span) is not null)))
+            {
+                return block;
+            }
+
+            var copy = block.Clone();
+            copy.Spans = block.Spans is null ? null : MarkedSpans(block.Spans);
+            copy.CellSpans = block.CellSpans?.Select(row => row.Select(MarkedSpans).ToList()).ToList();
+            copy.Columns = block.Columns?.Select(column =>
+            {
+                var header = column.Clone();
+                header.HeaderSpans = column.HeaderSpans is null ? null : MarkedSpans(column.HeaderSpans);
+                return header;
+            }).ToList();
+            return copy;
+        }
+
+        int? MarkOf(DocumentSpanSpec span) =>
+            span is { FootnoteLabel: not null, Link: ['#', ..] link } && marks.TryGetValue(link[1..], out var mark) ? mark : null;
+
+        List<DocumentSpanSpec> MarkedSpans(List<DocumentSpanSpec> spans) => spans.Select(span => MarkOf(span) is { } mark
+            ? new DocumentSpanSpec { Text = MarkText(mark), Bold = span.Bold, Italic = span.Italic, Superscript = true, FootnoteLabel = span.FootnoteLabel, Link = span.Link }
+            : span).ToList();
+    }
+
+    private static DocumentListSpec NoteList(IEnumerable<string> markers, bool atPageBottom) => new()
+    {
+        Tight = true,
+        Notes = atPageBottom ? DocumentNotePlace.PageBottom : DocumentNotePlace.Flow,
+        Markers = markers.ToArray(),
+    };
+
+    private static DocumentContainerSpec NoteItem(string marker, DocumentListSpec list) =>
+        new() { Kind = DocumentContainerKind.ListItem, Marker = marker, List = list };
 
     /// <summary>A note with the text of its references, the marker of its list item and its id.</summary>
-    private sealed record Note(string Text, string Marker, string Id, MarkdownFootnoteNode Definition);
+    private sealed record Note(string Text, string Marker, string Id, MarkdownFootnoteNode Definition)
+    {
+        /// <summary>For a page note beside endnotes: its text, shared by the notes of all references to it.</summary>
+        public List<DocumentSpanSpec>? Spans { get; init; }
+
+        /// <summary>For a page note beside endnotes: its label.</summary>
+        public string? Label { get; init; }
+    }
 
     private static IEnumerable<DocumentBlockSpec> Notes(
         IReadOnlyList<Note> notes,
@@ -175,24 +235,19 @@ internal static class BookBlocks
             yield return new DocumentBlockSpec { Type = DocumentBlockTypes.Divider, Line = line, Look = DocumentStyleSpec.Empty };
         }
 
-        var list = new DocumentListSpec
-        {
-            Tight = true,
-            Notes = atPageBottom ? DocumentNotePlace.PageBottom : DocumentNotePlace.Flow,
-            Markers = notes.Select(note => note.Marker).ToArray(),
-        };
+        var list = NoteList(notes.Select(note => note.Marker), atPageBottom);
         foreach (var note in notes)
         {
-            var spans = bind(note.Definition);
-            var item = new DocumentContainerSpec { Kind = DocumentContainerKind.ListItem, Marker = note.Marker, List = list };
+            var spans = note.Spans ?? bind(note.Definition);
             yield return new DocumentBlockSpec
             {
                 Type = DocumentBlockTypes.Paragraph,
                 Text = string.Concat(spans.Select(span => span.Text)),
                 Spans = spans,
-                Containers = [item],
+                Containers = [NoteItem(note.Marker, list)],
                 Id = note.Id,
                 Footnote = true,
+                FootnoteLabel = note.Label,
                 Line = note.Definition.LineNumber,
             };
         }

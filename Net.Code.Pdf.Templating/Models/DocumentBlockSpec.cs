@@ -10,7 +10,7 @@ internal sealed class DocumentBlockSpec
     /// Inline Markdown: <see cref="Text"/> as styled pieces (a hard line break is a <c>\n</c>), or <see langword="null"/>
     /// for plain text.
     /// </summary>
-    public List<DocumentSpanSpec>? Spans { get; init; }
+    public List<DocumentSpanSpec>? Spans { get; set; }
 
     public int? Level { get; init; }
 
@@ -56,6 +56,9 @@ internal sealed class DocumentBlockSpec
     /// <summary>Whether a paragraph is a footnote, set in the <c>footnote</c> style.</summary>
     public bool Footnote { get; init; }
 
+    /// <summary>For a page note beside endnotes, made for one reference: its label, the same for every reference to it.</summary>
+    public string? FootnoteLabel { get; init; }
+
     /// <summary>Whether a paragraph or table stays on one page when it fits on one; null for the style's.</summary>
     public bool? KeepTogether { get; init; }
 
@@ -82,7 +85,7 @@ internal sealed class DocumentBlockSpec
     /// </summary>
     public string? Pages { get; init; }
 
-    public List<DocumentTableColumnSpec>? Columns { get; init; }
+    public List<DocumentTableColumnSpec>? Columns { get; set; }
 
     public List<List<string>>? Rows { get; init; }
 
@@ -90,7 +93,7 @@ internal sealed class DocumentBlockSpec
     /// Inline Markdown of a pipe table's cells: <see cref="Rows"/> as styled pieces (row, cell, span), or
     /// <see langword="null"/> for plain text.
     /// </summary>
-    public List<List<List<DocumentSpanSpec>>>? CellSpans { get; init; }
+    public List<List<List<DocumentSpanSpec>>>? CellSpans { get; set; }
 
     public bool? Zebra { get; init; }
 
@@ -129,6 +132,8 @@ internal sealed class DocumentBlockSpec
 
     /// <summary>The ranges of a code block's <see cref="Text"/> bound from placeholders.</summary>
     public IReadOnlyList<SourceSegment> TextSegments { get; init; } = [];
+
+    public DocumentBlockSpec Clone() => (DocumentBlockSpec)MemberwiseClone();
 }
 
 /// <summary>

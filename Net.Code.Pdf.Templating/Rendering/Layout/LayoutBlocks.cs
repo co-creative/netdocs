@@ -167,6 +167,9 @@ internal sealed record TextBlock(
     /// <summary>Whether this is a note for the bottom of the page that refers to it, not part of the flow.</summary>
     public bool PageNote { get; init; }
 
+    /// <summary>For a page note made for one reference: its label. A page has one note for each label.</summary>
+    public string? NoteLabel { get; init; }
+
     /// <summary>The frame of a paragraph in the flow (<c>border</c>, <c>padding</c> without a position), or null.</summary>
     public FlowFrame? Frame { get; init; }
 
@@ -762,7 +765,8 @@ internal static class LayoutBlockMapper
                 : ElementStyles.Paragraph(block.Containers, baseFontSize, styles);
             return MapText(block, index, element, heading: false, lineHeight) with
             {
-                PageNote = block.Footnote && block.Containers is [.., { List.Notes: DocumentNotePlace.PageBottom }]
+                PageNote = block.Footnote && block.Containers is [.., { List.Notes: DocumentNotePlace.PageBottom }],
+                NoteLabel = block.FootnoteLabel
             };
         }
 

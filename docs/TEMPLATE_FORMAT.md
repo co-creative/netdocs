@@ -633,8 +633,9 @@ Money is a promise to pay![^*magic] Banks create most of it[^banks].
 ```
 
 - The notes on the page are marked `*`, `**`, `***` instead of numbered, so the numbers of the endnotes don't shift. The marks start
-  again at every heading that starts a page (`pageBreakBefore` in its [style](#styles)). For many notes in one chapter,
-  numbers read better.
+  again on every page: `**` is the second note of its page.
+- A note on the page can refer to a numbered one (`[^*magic]: Almost magic.[^banks]`), which gets its number where the text
+  refers to the note on the page. No other note can refer to a note.
 - For the rest they behave as with `page.footnotes: page`. `styles.footnote` sets the look of both kinds.
 - `:::footnotes` prints the numbered notes.
 

@@ -3,6 +3,7 @@ using Net.Code.Pdf.Templating.Models;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Hyphenation;
 using Net.Code.Pdf.Templating.Rendering.Reporting;
+using Net.Code.Pdf.Templating.Services;
 
 namespace Net.Code.Pdf.Templating.Rendering.Layout;
 
@@ -102,7 +103,13 @@ internal static class LayoutEngine
     // The page number used to measure the page number band before the page count is known.
     public const int WidestPageNumber = 99999;
 
-    /// <summary>Lays out every block; <paramref name="cancellationToken"/> is checked before every block.</summary>
+    /// <summary>The most times a document is laid out for the marks of its page notes; crowded pages take up to seven.</summary>
+    private const int MaximumLayouts = 50;
+
+    /// <summary>
+    /// Lays out every block; <paramref name="cancellationToken"/> is checked before every block. The marks of page notes beside
+    /// endnotes depend on the pages, and their width can change the pages: such a document is laid out until they agree.
+    /// </summary>
     public static LaidOutDocument Layout(
         DocumentTemplateSpec spec,
         ILayoutResources resources,
@@ -111,8 +118,39 @@ internal static class LayoutEngine
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(resources);
 
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var note in spec.Blocks.Where(block => block.FootnoteLabel is not null))
+        {
+            labels[note.Id!] = note.FootnoteLabel!;
+        }
+
+        if (labels.Count == 0)
+        {
+            return Layout(spec, spec.Blocks, resources, cancellationToken);
+        }
+
+        var marks = labels.Keys.ToDictionary(id => id, _ => 1, StringComparer.Ordinal);
+        for (var layout = 1; ; layout++)
+        {
+            var document = Layout(spec, BookBlocks.WithMarks(spec.Blocks, marks), resources, cancellationToken);
+            var next = NoteMarks.Next(document.PageNotes, labels, marks, keep: layout > 2);
+            if (layout == MaximumLayouts || next.All(note => marks[note.Key] == note.Value))
+            {
+                return document;
+            }
+
+            marks = next;
+        }
+    }
+
+    private static LaidOutDocument Layout(
+        DocumentTemplateSpec spec,
+        IReadOnlyList<DocumentBlockSpec> specs,
+        ILayoutResources resources,
+        CancellationToken cancellationToken)
+    {
         var state = new LayoutState(spec, resources);
-        var blocks = LayoutBlockMapper.Map(spec.Blocks, state.BaseFontSize, resources.GetFont(FontStyle.Regular), spec.Styles, spec.Theme?.LineHeight, resources);
+        var blocks = LayoutBlockMapper.Map(specs, state.BaseFontSize, resources.GetFont(FontStyle.Regular), spec.Styles, spec.Theme?.LineHeight, resources);
         if (blocks.Any(block => block is TextBlock { PageNote: true }))
         {
             state.SetNotes(blocks.OfType<TextBlock>().Where(block => block.PageNote));

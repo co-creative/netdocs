@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Rendering.Layout;
 using TUnit.Assertions.Enums;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Actions;
@@ -211,15 +212,105 @@ public sealed class PageFootnoteTests
     }
 
     [Test]
-    [Arguments("styles:\n  h2: { pageBreakBefore: right }\n", "* a|* b|** a")]
-    [Arguments("styles:\n  heading: { pageBreakBefore: true }\n", "* a|* b|** a")]
-    [Arguments("styles:\n  heading: { pageBreakBefore: true }\n  h2: { pageBreakBefore: false }\n", "* a|** b")]
-    [Arguments("", "* a|** b")]
-    public async Task Marks_StartAgain_AtAHeadingThatStartsAPage(string style, string expected)
+    public async Task Marks_StartAgainOnEveryPage_AndANoteHasOneMarkOnAPage()
     {
-        var report = await Layout(Marked(style) + "## One\n\nText[^*a].\n\n## Two\n\nText[^*b], text[^*A].\n\n[^*a]: a\n[^*b]: b\n");
+        const string Break = "\n\n:::pageBreak\n:::\n\n";
+        var report = await Layout(Marked() + "One[^*a], two[^*b], one[^*A]." + Break + "Two[^*b]." + Break + "Three[^*c], one[^*a].\n\n[^*a]: a\n[^*b]: b\n[^*c]: c\n");
 
-        await Assert.That(string.Join('|', report.Pages.SelectMany(Notes).Select(note => note.Text))).IsEqualTo(expected);
+        await Assert.That(report.Pages.Select(page => string.Join('|', Notes(page).Select(note => note.Text))))
+            .IsEquivalentTo(["* a|** b", "* b", "* c|** a"], CollectionOrdering.Matching);
+        await Assert.That(report.Pages.Select(page => Body(page).First().Text))
+            .IsEquivalentTo(["One*, two**, one*.", "Two*.", "Three*, one**."], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task TheMarkOfARepeatedHeaderRow_IsNotUsedForAnotherNote()
+    {
+        var rows = string.Concat(Enumerable.Range(1, 30).Select(row => $"| x{(row % 2 == 0 ? "[^*b]" : string.Empty)} |\n"));
+        var report = await Layout(Marked() + "| A[^*h] |\n|---|\n" + rows + "\n[^*h]: head\n[^*b]: b\n");
+
+        await Assert.That(report.Pages.Select(page => string.Join('|', Notes(page).Select(note => note.Text))))
+            .IsEquivalentTo(["* head|** b", "** b", "** b"], CollectionOrdering.Matching).Because("the header prints its * on every page");
+    }
+
+    [Test]
+    public async Task Marks_AlwaysMatchTheNotesOnTheirPage_WhereverTheLinesBreak()
+    {
+        // Notes with their name as text, so a reference names its note, on pages of many widths: a mark then often moves a line to another page.
+        string[] names = [.. Enumerable.Range(0, 24).Select(number => $"n{(char)('a' + number)}")];
+        var body = string.Join(' ', Enumerable.Range(0, 240).Select(number => number % 5 == 0 ? $"{names[number * 7 / 5 % 24]}[^*{names[number * 7 / 5 % 24]}]" : "word"));
+        var definitions = string.Concat(names.Select(name => $"[^*{name}]: {name}\n"));
+        var several = 0;
+        for (var width = 60; width < 100; width++)
+        {
+            var frontMatter = $"---\npage:\n  width: {(width / 10.0).ToString(CultureInfo.InvariantCulture)}\n  height: 7\n  margins: 1\n  footnotes: marked\n---\n";
+            var report = await Layout(frontMatter + body + "\n\n" + definitions);
+            foreach (var page in report.Pages)
+            {
+                var notes = Notes(page).Select(note => note.Text.Split(' ')).ToDictionary(parts => parts[1], parts => parts[0]);
+                await Assert.That(notes.Values.Distinct().Count()).IsEqualTo(notes.Count).Because($"width {width}, page {page.Number}");
+                foreach (var word in Body(page).SelectMany(block => block.Text.Split([' ', '\n'])).Where(word => word.Contains('*')))
+                {
+                    var name = word.TrimEnd('*');
+                    if (notes.TryGetValue(name, out var mark))
+                    {
+                        await Assert.That(word).IsEqualTo(name + mark).Because($"width {width}, page {page.Number}");
+                    }
+                }
+
+                several += notes.Count > 1 ? 1 : 0;
+            }
+        }
+
+        await Assert.That(several).IsGreaterThan(40);
+    }
+
+    [Test]
+    public async Task Next_WithKeep_NeverShortensAMark_AndKeepsMarksApart()
+    {
+        var labels = new Dictionary<string, string> { ["1"] = "a", ["2"] = "b", ["3"] = "c", ["4"] = "b" };
+        var current = new Dictionary<string, int> { ["1"] = 1, ["2"] = 2, ["3"] = 1, ["4"] = 1 };
+        (int, string)[] placed = [(1, "1"), (2, "2"), (2, "3"), (3, "4")];
+
+        var free = NoteMarks.Next(placed, labels, current, keep: false);
+        var kept = NoteMarks.Next(placed, labels, current, keep: true);
+
+        await Assert.That(free.OrderBy(mark => mark.Key).Select(mark => mark.Value)).IsEquivalentTo([1, 1, 2, 1], CollectionOrdering.Matching);
+        await Assert.That(kept.OrderBy(mark => mark.Key).Select(mark => mark.Value)).IsEquivalentTo([1, 2, 1, 1], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Next_ANoteThatStartsOnTheNextPage_KeepsItsMarkThere()
+    {
+        var labels = new Dictionary<string, string> { ["1"] = "a", ["2"] = "b" };
+        var next = NoteMarks.Next([(1, "1"), (2, "1"), (2, "2")], labels, new Dictionary<string, int> { ["1"] = 1, ["2"] = 1 }, keep: false);
+
+        await Assert.That(next["1"]).IsEqualTo(1);
+        await Assert.That(next["2"]).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task APageNote_CanReferToEndnotes_NumberedWhereTheTextRefersToIt()
+    {
+        var report = await Layout(Marked() + "One[^*a], two[^c], again[^*a].\n\n[^*a]: remark[^b][^c]\n[^b]: source b\n[^c]: source c\n");
+
+        await Assert.That(Body(report.Pages[0]).First().Text).IsEqualTo("One*, two2, again*.");
+        await Assert.That(Notes(report.Pages.Single()).Select(note => note.Text)).IsEquivalentTo(["* remark1,2"], CollectionOrdering.Matching);
+        await Assert.That(EndNotes(report)).IsEquivalentTo(["1. source b", "2. source c"], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("marked", "[^*a]: a[^*b]\n[^*b]: b\n")]
+    [Arguments("marked", "[^*a]: a\n[^*b]: b\n[^c]: c[^*a]\n")]
+    [Arguments("marked", "[^*a]: a\n[^*b]: b\n[^c]: c[^d]\n[^d]: d\n")]
+    [Arguments("page", "[^*a]: a[^c]\n[^c]: c\n")]
+    [Arguments("end", "[^*a]: a[^c]\n[^c]: c\n")]
+    public async Task AnyOtherReferenceFromANote_Fails(string value, string notes)
+    {
+        var error = Assert.ThrowsExactly<DocumentTemplateException>(() => DocumentTemplate.Parse(Marked(value: value) + "Text[^*a].\n\n" + notes));
+
+        await Assert.That(error.Message).Contains("A footnote can't refer to another footnote");
+        await Assert.That(error.Line).IsNotNull();
     }
 
     [Test]

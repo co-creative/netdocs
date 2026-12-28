@@ -32,5 +32,5 @@ A row that goes on over the pages is one row in the structure[^*page]. Its notes
 
 The office staff find the first official file difficult, so the final figures of the fifth fiscal quarter flow into a different affidavit.
 
-[^*page]: At the bottom of the page.
+[^*page]: At the bottom of the page, with a source[^end].
 [^end]: At the end.

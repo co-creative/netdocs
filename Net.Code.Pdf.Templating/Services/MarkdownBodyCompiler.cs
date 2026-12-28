@@ -94,13 +94,7 @@ internal static partial class MarkdownBodyCompiler
                 $"Footnote '[^{context.Placeholders.Restore(definition.Label)}]' must be one paragraph of text.");
         }
 
-        var spans = CompileInlines(paragraph, context);
-        if (spans.Any(span => span.Kind == TemplateSpanKind.FootnoteReference))
-        {
-            throw context.Error(definition.Line, "A footnote can't refer to another footnote.");
-        }
-
-        return new MarkdownFootnoteNode(context.Line(definition.Line), definition.Label, spans);
+        return new MarkdownFootnoteNode(context.Line(definition.Line), definition.Label, CompileInlines(paragraph, context));
     }
 
     // Brackets that print as text because no definition matches; not when a placeholder is inside ([{{ n }}]).

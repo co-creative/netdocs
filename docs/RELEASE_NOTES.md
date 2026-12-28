@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+- **Changed:** with `page.footnotes: marked` the asterisks start again on every page, instead of at every heading that starts a page.
+  A page with one note always has `*`. See [Footnotes](TEMPLATE_FORMAT.md#footnotes).
+- A note on the page can refer to a numbered endnote, for example to cite a source: `[^*remark]: As shown before.[^source]`.
+
 ## 1.3.0
 
 Released 2026-12-28.

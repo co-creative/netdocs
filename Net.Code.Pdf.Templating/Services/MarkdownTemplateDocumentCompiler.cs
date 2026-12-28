@@ -43,6 +43,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
 
         ValidateStaticNodes(_definition.Nodes);
+        ValidateFootnotes();
 
         // With a data declaration, every path the template uses must name a declared field of a suitable type;
         // without one, the shape is inferred from those paths.
@@ -64,6 +65,22 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         UnusedFields = _definition.Checks.Any(check => check is AllFieldsShownCheck)
             ? CheckShape.UnusedFields(DataShape, uses)
             : [];
+    }
+
+    // Only a page note can refer to a note, and only to an endnote.
+    private void ValidateFootnotes()
+    {
+        var marked = _definition.Page?.Footnotes == DocumentFootnotes.Marked;
+        foreach (var note in _definition.Footnotes)
+        {
+            var references = note.Spans.Where(span => span.Kind == TemplateSpanKind.FootnoteReference);
+            if (references.Any(reference => !marked || !BookBlocks.IsMarked(note.Label) || BookBlocks.IsMarked(reference.Text)))
+            {
+                throw CreateBindingException(
+                    note.LineNumber,
+                    "A footnote can't refer to another footnote, except with page.footnotes: marked: there a note whose label starts with '*' can refer to one whose label doesn't.");
+            }
+        }
     }
 
     /// <summary>Every data path the template uses, in template order (<see cref="DataUses"/>).</summary>
@@ -121,7 +138,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             blocks[index].Line = blockLines[index];
         }
 
-        var noteIds = BookBlocks.ResolveFootnotes(blocks, _definition.Footnotes, note => BindSpans(note.Spans, context), _definition.Page?.Footnotes ?? DocumentFootnotes.End, _definition.Styles);
+        var noteIds = BookBlocks.ResolveFootnotes(blocks, _definition.Footnotes, note => BindSpans(note.Spans, context), _definition.Page?.Footnotes ?? DocumentFootnotes.End);
         HeadingAnchors.Resolve(blocks, (line, message) => CreateBindingException(line, recordReference, message), noteIds);
         BookBlocks.FillTablesOfContents(blocks);
         blockLines = blocks.Select(block => block.Line).ToList();
