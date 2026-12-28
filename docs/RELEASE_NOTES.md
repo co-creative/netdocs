@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.3.0-preview.1
+
+Released 2026-12-28.
 
 - `page.footnotes: marked` prints notes at the bottom of the page and endnotes in one document: a note whose label starts with `*`
   (`[^*remark]`) is on the page, marked `*`, and the others are numbered endnotes. See [Footnotes](TEMPLATE_FORMAT.md#footnotes).

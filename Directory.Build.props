@@ -7,7 +7,7 @@
 
   <PropertyGroup>
     <!-- The package version: kit release sets it (RELEASING.md). SemVer. -->
-    <Version>1.2.0</Version>
-    <KitPackageValidationBaseline>1.2.0-preview.1</KitPackageValidationBaseline>
+    <Version>1.3.0-preview.1</Version>
+    <KitPackageValidationBaseline>1.2.0</KitPackageValidationBaseline>
   </PropertyGroup>
 </Project>
