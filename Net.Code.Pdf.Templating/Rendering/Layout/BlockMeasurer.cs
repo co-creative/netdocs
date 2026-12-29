@@ -20,6 +20,7 @@ internal sealed class BlockMeasurer(
     bool evenSpacing = false)
 {
     private readonly Func<FontStyle, IFontMetrics> _fonts = resources.GetFont;
+    private readonly TextLayouter.Workspace _workspace = new();
 
     /// <summary>
     /// The template line of the block being measured, for the message of a missing glyph: a heading measures the blocks it
@@ -48,7 +49,7 @@ internal sealed class BlockMeasurer(
 
     public (IReadOnlyList<TextLine> Lines, LineMetrics Metrics) MeasureText(TextBlock block, double width)
     {
-        var lines = TextLayouter.Layout(block.Spans, _fonts, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks, HyphenatorOf(block), block.EvenSpacing ?? evenSpacing);
+        var lines = TextLayouter.Layout(block.Spans, _fonts, block.Style.FontSize, width, block.Alignment, block.FirstLineIndent, Fallbacks, HyphenatorOf(block), block.EvenSpacing ?? evenSpacing, _workspace);
         return (lines, LineMetrics.Of(block, resources));
     }
 
@@ -128,7 +129,7 @@ internal sealed class BlockMeasurer(
         {
             var value = column < values.Count ? values[column] : [];
             var cellWidth = Math.Max(1, widths[column] - (2 * CellHorizontalPadding));
-            cells[column] = TextLayouter.Layout(value, _fonts, text.FontSize, cellWidth, columns[column].Alignment, fallback: Fallbacks);
+            cells[column] = TextLayouter.Layout(value, _fonts, text.FontSize, cellWidth, columns[column].Alignment, fallback: Fallbacks, workspace: _workspace);
             maxLines = Math.Max(maxLines, cells[column].Count);
         }
 

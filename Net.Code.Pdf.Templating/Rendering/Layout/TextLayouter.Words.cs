@@ -12,7 +12,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Layout;
 internal static partial class TextLayouter
 {
     /// <summary>The characters <paramref name="Start"/> to <paramref name="End"/> of a span; the default value is no text.</summary>
-    private readonly record struct TextRange(StyledText Source, int Start, int End)
+    internal readonly record struct TextRange(StyledText Source, int Start, int End)
     {
         public bool IsEmpty => End == Start;
 
@@ -39,7 +39,7 @@ internal static partial class TextLayouter
     /// A word: pieces in their faces, and the space after it (empty at the end of an explicit line). Nearly every word is one
     /// piece, which needs no array.
     /// </summary>
-    private readonly struct Word
+    internal readonly struct Word
     {
         private readonly TextRange _first;
         private readonly TextRange[]? _pieces;
@@ -195,9 +195,9 @@ internal static partial class TextLayouter
     }
 
     /// <summary>The lines of a paragraph: their words one after another, and where each line ends.</summary>
-    private sealed class BrokenLines(int words)
+    internal sealed class BrokenLines
     {
-        private readonly List<Word> _words = new(words);
+        private readonly List<Word> _words = [];
         private readonly List<int> _ends = [];
 
         /// <summary>The number of finished lines.</summary>
@@ -217,14 +217,47 @@ internal static partial class TextLayouter
 
         public void EndLine() => _ends.Add(_words.Count);
 
+        /// <summary>No lines, for the next paragraph.</summary>
+        public void Clear()
+        {
+            _words.Clear();
+            _ends.Clear();
+            Overflows = null;
+        }
+
         private int StartOf(int line) => line == 0 ? 0 : _ends[line - 1];
+    }
+
+    /// <summary>
+    /// The lists line breaking works in, used again for every paragraph and table cell of a document: they are filled and read
+    /// within one call of <c>Layout</c>,
+    /// and hold nothing between two. For one thread.
+    /// </summary>
+    internal sealed class Workspace
+    {
+        /// <summary>The spans of the explicit lines, one line after another, and where each ends.</summary>
+        public List<TextRange> Spans { get; } = [];
+
+        public List<int> SpanEnds { get; } = [];
+
+        public List<Word> Words { get; } = [];
+
+        public BrokenLines Broken { get; } = new();
+
+        public List<TextLine> Lines { get; } = [];
+
+        /// <summary>For the runs of the line being aligned.</summary>
+        public RunJoiner Runs { get; } = new();
+
+        /// <summary>For the runs of a word being measured, also while a line is aligned.</summary>
+        public RunJoiner WordRuns { get; } = new();
     }
 
     /// <summary>
     /// Joins neighbouring pieces with the same face and link to runs. Pieces next to each other in one span stay a range of it;
     /// the text of any other run is made once, not piece by piece.
     /// </summary>
-    private sealed class RunJoiner
+    internal sealed class RunJoiner
     {
         private readonly List<TextRange> _runs = [];
 

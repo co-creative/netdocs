@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Hyphenation;
@@ -110,6 +111,7 @@ internal static partial class TextLayouter
     /// With <paramref name="fallback"/>, a character its face has no glyph for is set in the face it returns
     /// (<see cref="SplitByFace"/>). With <paramref name="hyphenator"/>, words that don't fit break where it allows.
     /// With <paramref name="evenSpacing"/>, the breaks of justified text are chosen together, for even spaces.
+    /// A caller that lays out many texts gives the <paramref name="workspace"/>, so its lists are made once.
     /// </summary>
     public static IReadOnlyList<TextLine> Layout(
         IReadOnlyList<StyledText> spans,
@@ -120,7 +122,8 @@ internal static partial class TextLayouter
         double firstLineIndent = 0,
         Func<FontStyle, int, FontStyle?>? fallback = null,
         Hyphenator? hyphenator = null,
-        bool evenSpacing = false)
+        bool evenSpacing = false,
+        Workspace? workspace = null)
     {
         ArgumentNullException.ThrowIfNull(spans);
         ArgumentNullException.ThrowIfNull(fonts);
@@ -130,15 +133,19 @@ internal static partial class TextLayouter
             spans = SplitByFace(spans, fonts, fallback);
         }
 
-        var measure = new Measure(fonts, fontSize);
-        var lines = new List<TextLine>();
+        workspace ??= new Workspace();
+        var measure = new Measure(fonts, fontSize, workspace);
+        var lines = workspace.Lines;
+        lines.Clear();
         var indent = Math.Clamp(firstLineIndent, 0, width / 2);
-        var words = new List<Word>();
-        foreach (var explicitLine in SplitExplicitLines(spans))
+        var words = workspace.Words;
+        SplitExplicitLines(spans, workspace);
+        for (var explicitLine = 0; explicitLine < workspace.SpanEnds.Count; explicitLine++)
         {
             var first = lines.Count == 0 && indent > 0;
             words.Clear();
-            SplitWords(explicitLine, words);
+            var start = explicitLine == 0 ? 0 : workspace.SpanEnds[explicitLine - 1];
+            SplitWords(CollectionsMarshal.AsSpan(workspace.Spans)[start..workspace.SpanEnds[explicitLine]], words);
             if (words.Count == 0)
             {
                 lines.Add(new TextLine([]));
@@ -166,7 +173,9 @@ internal static partial class TextLayouter
             }
         }
 
-        return lines;
+        TextLine[] result = [.. lines];
+        lines.Clear();
+        return result;
     }
 
     /// <summary>
@@ -272,9 +281,10 @@ internal static partial class TextLayouter
         (Rune.IsValid(codePoint) && (Rune.IsWhiteSpace(new Rune(codePoint)) || Rune.IsControl(new Rune(codePoint))));
 
     // The spans of every explicit line (split at '\n'), tabs as spaces.
-    private static List<List<TextRange>> SplitExplicitLines(IReadOnlyList<StyledText> spans)
+    private static void SplitExplicitLines(IReadOnlyList<StyledText> spans, Workspace workspace)
     {
-        var lines = new List<List<TextRange>> { new(spans.Count) };
+        workspace.Spans.Clear();
+        workspace.SpanEnds.Clear();
         for (var i = 0; i < spans.Count; i++)
         {
             var span = Normalize(spans[i]);
@@ -285,7 +295,7 @@ internal static partial class TextLayouter
                 var end = length < 0 ? span.Text.Length : start + length;
                 if (end > start)
                 {
-                    lines[^1].Add(new TextRange(span, start, end));
+                    workspace.Spans.Add(new TextRange(span, start, end));
                 }
 
                 if (length < 0)
@@ -293,12 +303,12 @@ internal static partial class TextLayouter
                     break;
                 }
 
-                lines.Add([]);
+                workspace.SpanEnds.Add(workspace.Spans.Count);
                 start = end + 1;
             }
         }
 
-        return lines;
+        workspace.SpanEnds.Add(workspace.Spans.Count);
     }
 
     // Line ends as \n (\r\n and \r alike) and tabs as spaces, the segments kept in step.
@@ -325,7 +335,7 @@ internal static partial class TextLayouter
     }
 
     // The words of one explicit line, each with the face of the space after it; a word of soft hyphens only is no word.
-    private static void SplitWords(List<TextRange> spans, List<Word> words)
+    private static void SplitWords(ReadOnlySpan<TextRange> spans, List<Word> words)
     {
         var word = default(Word);
         foreach (var span in spans)
@@ -367,7 +377,8 @@ internal static partial class TextLayouter
 
     private static BrokenLines BreakIntoLines(List<Word> words, Measure measure, double fullWidth, double firstLineIndent, Hyphenator? hyphenator)
     {
-        var lines = new BrokenLines(words.Count);
+        var lines = measure.Workspace.Broken;
+        lines.Clear();
         var currentWidth = 0d;
         var hyphenatedLines = 0;
 
@@ -662,7 +673,7 @@ internal static partial class TextLayouter
         return new TextLine(segments);
     }
 
-    private sealed class Measure(Func<FontStyle, IFontMetrics> fonts, double fontSize)
+    private sealed class Measure(Func<FontStyle, IFontMetrics> fonts, double fontSize, Workspace workspace)
     {
         // Most text is in one face, so the last one is at hand; the others wait in a dictionary.
         private Dictionary<FontStyle, IFontMetrics>? _fonts;
@@ -694,8 +705,10 @@ internal static partial class TextLayouter
             return font!;
         }
 
+        public Workspace Workspace => workspace;
+
         /// <summary>For the runs of the line being aligned.</summary>
-        public RunJoiner Runs { get; } = new();
+        public RunJoiner Runs => workspace.Runs;
 
         public double Width(TextRange piece)
         {
@@ -719,12 +732,14 @@ internal static partial class TextLayouter
                 return word.Count == 0 ? 0 : Width(word[0]);
             }
 
-            var joiner = new RunJoiner();
+            var joiner = workspace.WordRuns;
+            joiner.Clear();
             joiner.Add(word);
             var width = 0d;
-            foreach (var run in joiner.Join())
+            var runs = joiner.Join();
+            for (var i = 0; i < runs.Count; i++)
             {
-                width += Width(run);
+                width += Width(runs[i]);
             }
 
             return width;

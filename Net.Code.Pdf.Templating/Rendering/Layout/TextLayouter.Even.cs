@@ -116,7 +116,8 @@ internal static partial class TextLayouter
             (end, hyphens) = (choice.Start, choice.Hyphens);
         }
 
-        var lines = new BrokenLines(words.Count);
+        var lines = measure.Workspace.Broken;
+        lines.Clear();
         for (var i = breaks.Count - 1; i >= 0; i--)
         {
             foreach (var word in WordsOf(starts[breaks[i].Start], starts[breaks[i].End]))

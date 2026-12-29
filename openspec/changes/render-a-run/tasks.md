@@ -4,7 +4,7 @@
 - [x] 1.3 Images kept for a run of `netpdf template render`, only those the template names; tests for the release, and for images from the record
 
 ## 2. Allocations (1.5.1), each step with `tools/compare-output` identical, measured, and a lower limit in the test
-- [ ] 2.1 Reused lists in line breaking
+- [x] 2.1 Reused lists in line breaking
 - [ ] 2.2 Table cells and rows without LINQ and closures
 
 ## 3. Finish 1.5.1
