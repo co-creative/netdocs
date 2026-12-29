@@ -879,8 +879,8 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         var items = ResolveArray(node.From, context, node.LineNumber, "Repeated blocks source");
         var fields = DeclaredItemFields(node.From, context);
-        var path = DataPathOf(node.From, context);
-        return [.. items.EnumerateArray().Select((item, index) => context.Enter(item, fields, string.Create(CultureInfo.InvariantCulture, $"{path}[{index}]")))];
+        var path = new BoundPath(PathOf(node.From), context.Root, context.Item);
+        return [.. items.EnumerateArray().Select((item, index) => context.Enter(item, fields, new ItemPath(path, index)))];
     }
 
     // A pipe table: its cells keep their plain text (Header, Rows) next to their styled spans. Its rows are static, or,
@@ -906,12 +906,12 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             })
             .ToList();
         var itemFields = options?.RowsFrom is { } source ? DeclaredItemFields(source, context) : null;
-        var rowsPath = options?.RowsFrom is { } from ? DataPathOf(from, context) : null;
+        var rowsPath = options?.RowsFrom is { } from ? new BoundPath(PathOf(from), context.Root, context.Item) : null;
         var cells = options?.RowsFrom is { } rowsFrom
             ? ResolveArray(rowsFrom, context, directiveLine, "Table rows source").EnumerateArray()
                 .Select((item, row) =>
                 {
-                    var scope = context.Enter(item, itemFields, string.Create(CultureInfo.InvariantCulture, $"{rowsPath}[{row}]"));
+                    var scope = context.Enter(item, itemFields, new ItemPath(rowsPath!, row));
                     return node.Rows[0].Cells.Select(cell => BindSpans(cell, scope)).ToList();
                 })
                 .ToList()
@@ -1005,24 +1005,27 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     /// </summary>
     private List<DocumentSpanSpec> BindSpans(IReadOnlyList<TemplateSpan> spans, BindingContext context)
     {
-        var paths = new string?[spans.Count];
-        var bound = spans
-            .Select((span, index) =>
+        var paths = new BoundPath?[spans.Count];
+        var bound = new string[spans.Count];
+        for (var index = 0; index < bound.Length; index++)
+        {
+            var span = spans[index];
+            switch (span.Kind)
             {
-                switch (span.Kind)
-                {
-                    case TemplateSpanKind.Placeholder:
-                        var found = new List<string>(1);
-                        var value = Interpolate(span.Text, context, span.LineNumber, found);
-                        paths[index] = found.Count == 0 ? null : found[0];
-                        return value;
-                    case TemplateSpanKind.LineBreak:
-                        return "\n";
-                    default:
-                        return span.Text;
-                }
-            })
-            .ToArray();
+                case TemplateSpanKind.Placeholder:
+                    var text = TextOf(span.Text);
+                    bound[index] = Interpolate(text, context, span.LineNumber);
+                    paths[index] = text.FirstPath is { } path ? new BoundPath(path, context.Root, context.Item) : null;
+                    break;
+                case TemplateSpanKind.LineBreak:
+                    bound[index] = "\n";
+                    break;
+                default:
+                    bound[index] = span.Text;
+                    break;
+            }
+        }
+
         if (_definition.Markdown.Breaks)
         {
             DropEmptyPlaceholderLines(spans, bound);
@@ -1063,7 +1066,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
             var bold = span.Style.HasFlag(TemplateSpanStyle.Bold);
             var italic = span.Style.HasFlag(TemplateSpanStyle.Italic);
             var code = span.Style.HasFlag(TemplateSpanStyle.Code);
-            IReadOnlyList<SourceSegment> segments = paths[index] is { } path ? [new SourceSegment(0, text.Length, path)] : [];
+            IReadOnlyList<SourceSegment> segments = paths[index] is { } source ? [new SourceSegment(0, text.Length, source)] : [];
             if (result is [.., { FootnoteLabel: null } last] && last.Bold == bold && last.Italic == italic && last.Code == code && last.Link == link)
             {
                 result[^1] = new DocumentSpanSpec
@@ -1614,55 +1617,75 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     /// </summary>
     private string Interpolate(string input, BindingContext context, int lineNumber, List<string>? dataPaths = null)
     {
-        // One pass over the template text: substituted values are never scanned again, so braces in data print as is.
-        return PlaceholderPattern().Replace(input, match =>
+        var text = TextOf(input);
+        foreach (var part in text.Parts)
         {
-            if (match.Groups["backslash"].Success)
+            if (part.Path is { } path)
             {
-                return "\\";
+                dataPaths?.Add(DataPathOf(path, context.Root, context.Item));
             }
+        }
 
-            if (match.Groups["escape"].Success)
-            {
-                return match.Groups["escape"].Value[1..];
-            }
+        return Interpolate(text, context, lineNumber);
+    }
 
-            var path = match.Groups["path"].Value;
-            dataPaths?.Add(DataPathOf(path, context));
-            var filter = match.Groups["filter"].Success ? GetFilter(match.Groups["filter"].Value) : null;
-            var found = TryResolvePath(path, context, out var resolved);
+    // Substituted values are never scanned for placeholders, so braces in data print as is.
+    private string Interpolate(TemplateText text, BindingContext context, int lineNumber)
+    {
+        if (text.Parts is [var only])
+        {
+            return BindPart(only, context, lineNumber);
+        }
 
-            if (filter?.Kind == PlaceholderFilterKind.Default)
-            {
-                // Missing, null and "" print the default; whitespace and every other value print as is.
-                var isEmpty = !found ||
-                    resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ||
-                    (resolved.ValueKind == JsonValueKind.String && resolved.GetString()!.Length == 0);
-                return isEmpty ? filter.Argument! : ConvertToString(resolved, lineNumber, context.Record, path);
-            }
+        var values = new string[text.Parts.Length];
+        for (var i = 0; i < values.Length; i++)
+        {
+            values[i] = BindPart(text.Parts[i], context, lineNumber);
+        }
 
-            if (!found)
-            {
-                throw CreateBindingException(
-                    lineNumber,
-                    context.Record,
-                    $"Field '{path}' could not be resolved." + SuggestField(path, context));
-            }
+        return string.Concat(values);
+    }
 
-            if (filter is null || resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
-            {
-                return ConvertToString(resolved, lineNumber, context.Record, path);
-            }
+    private string BindPart(TemplatePart part, BindingContext context, int lineNumber)
+    {
+        if (part.Path is not { } path)
+        {
+            return part.Literal;
+        }
 
-            try
-            {
-                return ValueFormatter.Format(filter, resolved, path, context.Culture, _asciiSpaces);
-            }
-            catch (FormatException ex)
-            {
-                throw CreateBindingException(lineNumber, context.Record, ex.Message);
-            }
-        });
+        var filter = part.Filter;
+        var found = TryResolvePath(path, context, out var resolved);
+
+        if (filter?.Kind == PlaceholderFilterKind.Default)
+        {
+            // Missing, null and "" print the default; whitespace and every other value print as is.
+            var isEmpty = !found ||
+                resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ||
+                (resolved.ValueKind == JsonValueKind.String && resolved.GetString()!.Length == 0);
+            return isEmpty ? filter.Argument! : ConvertToString(resolved, lineNumber, context.Record, path.Text);
+        }
+
+        if (!found)
+        {
+            throw CreateBindingException(
+                lineNumber,
+                context.Record,
+                $"Field '{path.Text}' could not be resolved." + SuggestField(path.Text, context));
+        }
+
+        if (filter is null || resolved.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return ConvertToString(resolved, lineNumber, context.Record, path.Text);
+        }
+
+        try
+        {
+            return ValueFormatter.Format(filter, resolved, path.Text, context.Culture, _asciiSpaces);
+        }
+        catch (FormatException ex)
+        {
+            throw CreateBindingException(lineNumber, context.Record, ex.Message);
+        }
     }
 
     /// <summary>Whether <paramref name="text"/> has a placeholder (escapes don't count).</summary>
@@ -1702,12 +1725,15 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         }
     }
 
-    private bool TryResolvePath(string path, BindingContext context, out JsonElement resolved)
+    private bool TryResolvePath(string path, BindingContext context, out JsonElement resolved) =>
+        TryResolvePath(PathOf(path), context, out resolved);
+
+    private bool TryResolvePath(FieldPath path, BindingContext context, out JsonElement resolved)
     {
         // A `record.` prefix always addresses the record, also inside a table row.
-        if (path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
+        if (path.FromRecord)
         {
-            if (TryResolveFromElement(context.Root, path["record.".Length..], out resolved))
+            if (TryResolveFromElement(context.Root, path.Segments, out resolved))
             {
                 return true;
             }
@@ -1716,20 +1742,20 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         {
             for (var scope = context.Item; scope is not null; scope = scope.Outer)
             {
-                if (TryResolveFromElement(scope.Value, path, out resolved))
+                if (TryResolveFromElement(scope.Value, path.Segments, out resolved))
                 {
                     return true;
                 }
             }
 
-            if (TryResolveFromElement(context.Root, path, out resolved))
+            if (TryResolveFromElement(context.Root, path.Segments, out resolved))
             {
                 return true;
             }
         }
 
         // A field declared optional that is missing (or an optional object on the way that is null) binds as null.
-        if (IsMissingOptional(path, context))
+        if (IsMissingOptional(path.Text, context))
         {
             resolved = default;
             return true;
@@ -1739,33 +1765,31 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     }
 
     /// <summary>
-    /// The data path a placeholder's path binds from, scoped as <see cref="TryResolvePath"/> scopes it (<c>record.</c>
+    /// The data path a placeholder's path binds from, scoped as resolving it (<c>record.</c>
     /// the record, else the row's item, then the record): the record's own JSON names, <c>.</c> for members and
     /// <c>[n]</c> for indexes, a row's item as <c>lines[2]</c>. Segments the data doesn't have are kept as written.
     /// </summary>
-    private static string DataPathOf(string path, BindingContext context)
+    private static string DataPathOf(FieldPath path, JsonElement root, ItemScope? item)
     {
-        if (path.StartsWith("record.", StringComparison.OrdinalIgnoreCase))
+        if (!path.FromRecord)
         {
-            return DataPathFrom(context.Root, path["record.".Length..], prefix: null);
-        }
-
-        for (var scope = context.Item; scope is not null; scope = scope.Outer)
-        {
-            if (TryResolveFromElement(scope.Value, path, out _))
+            for (var scope = item; scope is not null; scope = scope.Outer)
             {
-                return DataPathFrom(scope.Value, path, scope.Path);
+                if (TryResolveFromElement(scope.Value, path.Segments, out _))
+                {
+                    return DataPathFrom(scope.Value, path.Segments, scope.Path.Text);
+                }
             }
         }
 
-        return DataPathFrom(context.Root, path, prefix: null);
+        return DataPathFrom(root, path.Segments, prefix: null);
     }
 
-    private static string DataPathFrom(JsonElement source, string path, string? prefix)
+    private static string DataPathFrom(JsonElement source, string[] segments, string? prefix)
     {
         var result = new System.Text.StringBuilder(prefix);
         var current = (JsonElement?)source;
-        foreach (var segment in path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        foreach (var segment in segments)
         {
             var isIndex = int.TryParse(segment, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index);
             if (current is { ValueKind: JsonValueKind.Object } element && TryGetPropertyName(element, segment, out var name, out var value))
@@ -1810,8 +1834,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         foreach (var property in element.EnumerateObject())
         {
-            if (property.NameEquals(propertyName) ||
-                property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+            if (HasName(property, propertyName))
             {
                 name = property.Name;
                 value = property.Value;
@@ -1952,12 +1975,11 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
 
     private static bool TryResolveFromElement(
         JsonElement source,
-        string path,
+        string[] segments,
         out JsonElement resolved)
     {
         resolved = source;
 
-        var segments = path.Split('.', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (segments.Length == 0)
         {
             return false;
@@ -2034,8 +2056,7 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
     {
         foreach (var property in element.EnumerateObject())
         {
-            if (property.NameEquals(propertyName) ||
-                property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+            if (HasName(property, propertyName))
             {
                 value = property.Value;
                 return true;
@@ -2162,13 +2183,13 @@ internal sealed partial class MarkdownTemplateDocumentCompiler
         RecordReference Record,
         CultureInfo Culture)
     {
-        public BindingContext Enter(JsonElement value, IReadOnlyList<DataField>? fields, string path) =>
+        public BindingContext Enter(JsonElement value, IReadOnlyList<DataField>? fields, DeferredPath path) =>
             this with { Item = new ItemScope(value, fields, path, Item) };
     }
 
     // An item paths resolve in before the record: its value, its declared fields (with a data: section, to bind its
     // optional fields as null), its data path (lines[2]) and the item it is inside of.
-    private sealed record ItemScope(JsonElement Value, IReadOnlyList<DataField>? Fields, string Path, ItemScope? Outer);
+    private sealed record ItemScope(JsonElement Value, IReadOnlyList<DataField>? Fields, DeferredPath Path, ItemScope? Outer);
 
     private readonly record struct ParagraphDirectiveOptions(
         double? LeftCm,

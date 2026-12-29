@@ -6,7 +6,7 @@
 - [x] 2.2 Parsed fonts kept with the template, with a test that renders in parallel
 - [x] 2.3 Reused buffers for font subsets and streams
 - [x] 2.4 `PdfNumber` into the content buffer
-- [ ] 2.5 Placeholders parsed once, data paths only for the layout report
+- [x] 2.5 Placeholders parsed once, data paths only for the layout report
 
 ## 3. Afterwards
 - [ ] 3.1 The table of `throughput.cs` again, on both collectors, in the documentation with the machine it ran on

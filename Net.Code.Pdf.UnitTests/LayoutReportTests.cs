@@ -15,6 +15,36 @@ public sealed class LayoutReportTests
 
     // --- Source: template lines ---------------------------------------------------------------------------------
 
+    // Data paths are worked out when they are read, but a report doesn't need the record any more.
+    [Test]
+    public async Task ReportOutlivesTheJsonOfItsRecord()
+    {
+        var template = DocumentTemplate.Parse("{{ title }}\n\n:::table rowsFrom=\"lines\"\n| A |\n|---|\n| {{ text }} of {{ record.title }} |\n:::\n");
+        LayoutReport report;
+        using (var json = JsonDocument.Parse("""{ "title": "Order", "lines": [{ "text": "one" }, { "text": "two" }] }"""))
+        {
+            report = await template.LayoutAsync(json.RootElement);
+        }
+
+        var paths = report.Pages.SelectMany(page => page.Blocks).SelectMany(block => block.Runs).SelectMany(run => run.Segments).Select(segment => segment.DataPath);
+        await Assert.That(paths).IsEquivalentTo(["title", "lines[0].text", "title", "lines[1].text", "title"], CollectionOrdering.Matching);
+        await Assert.That(report.ToString()).IsNotNull();
+    }
+
+    [Test]
+    [Arguments("""{ "Größe": 1, "customer": "x" }""", "customer")]
+    [Arguments("""{ "other": 1, "CUSTOMER": "x" }""", "CUSTOMER")]
+    [Arguments("""{ "cust\u006Fmer": "x" }""", "customer")]
+    [Arguments("""{ "Customer": "x", "customer": "y" }""", "Customer")]
+    public async Task DataPathHasTheNameOfTheRecord(string json, string expected)
+    {
+        using var record = JsonDocument.Parse(json);
+        var report = await DocumentTemplate.Parse("{{ customer }}").LayoutAsync(record.RootElement);
+        var run = report.Pages[0].Blocks[0].Runs[0];
+        await Assert.That(run.Text).IsEqualTo("x");
+        await Assert.That(run.Segments[0].DataPath).IsEqualTo(expected);
+    }
+
     [Test]
     public async Task Report_GivesEveryBlockKindItsTemplateLine()
     {

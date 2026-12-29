@@ -18,7 +18,7 @@ internal static class SourceSegments
             {
                 var segment = segments[i];
                 result ??= [];
-                Add(result, segment.Offset + offset, segment.Length, segment.DataPath);
+                Add(result, segment.Offset + offset, segment.Length, segment);
             }
 
             offset += length;
@@ -44,7 +44,7 @@ internal static class SourceSegments
             if (from < to)
             {
                 result ??= [];
-                Add(result, from - start, to - from, segment.DataPath);
+                Add(result, from - start, to - from, segment);
             }
         }
 
@@ -65,10 +65,10 @@ internal static class SourceSegments
         for (var index = 0; index < text.Length; index++)
         {
             var replacement = rewrite(text, index);
-            if (replacement.Length != 0 && PathAt(segments, index) is { } path)
+            if (replacement.Length != 0 && SegmentAt(segments, index) is { } segment)
             {
                 result ??= [];
-                Add(result, builder.Length, replacement.Length, path);
+                Add(result, builder.Length, replacement.Length, segment);
             }
 
             builder.Append(replacement);
@@ -78,14 +78,22 @@ internal static class SourceSegments
     }
 
     /// <summary>The data path of the character at <paramref name="index"/>, or <see langword="null"/> for fixed text.</summary>
-    public static string? PathAt(IReadOnlyList<SourceSegment> segments, int index)
+    public static string? PathAt(IReadOnlyList<SourceSegment> segments, int index) => SegmentAt(segments, index)?.DataPath;
+
+    /// <summary>The segments with their data paths as text, for what outlives the render (<see cref="DeferredPath"/>).</summary>
+    public static IReadOnlyList<SourceSegment> Settle(IReadOnlyList<SourceSegment> segments) =>
+        segments.Any(segment => segment.IsDeferred)
+            ? [.. segments.Select(segment => new SourceSegment(segment.Offset, segment.Length, segment.DataPath))]
+            : segments;
+
+    private static SourceSegment? SegmentAt(IReadOnlyList<SourceSegment> segments, int index)
     {
         for (var i = 0; i < segments.Count; i++)
         {
             var segment = segments[i];
             if (index >= segment.Offset && index < segment.Offset + segment.Length)
             {
-                return segment.DataPath;
+                return segment;
             }
         }
 
@@ -100,14 +108,15 @@ internal static class SourceSegments
         _ => segments
     };
 
-    private static void Add(List<SourceSegment> result, int offset, int length, string path)
+    // A segment for the range, with the data path of source.
+    private static void Add(List<SourceSegment> result, int offset, int length, SourceSegment source)
     {
-        if (result is [.., var last] && last.DataPath == path && last.Offset + last.Length == offset)
+        if (result is [.., var last] && last.Offset + last.Length == offset && last.HasPathOf(source))
         {
             result[^1] = last with { Length = last.Length + length };
             return;
         }
 
-        result.Add(new SourceSegment(offset, length, path));
+        result.Add(source.Offset == offset && source.Length == length ? source : source with { Offset = offset, Length = length });
     }
 }

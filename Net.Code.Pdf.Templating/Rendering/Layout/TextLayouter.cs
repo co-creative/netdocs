@@ -17,7 +17,7 @@ internal sealed record StyledText(string Text, FontStyle Style, string? Link = n
     /// <summary>The characters <paramref name="start"/> to <paramref name="end"/>, with their segments.</summary>
     public StyledText Slice(int start, int end)
     {
-        if (start == 0 && end == Text.Length && Segments.Count == 0)
+        if (start == 0 && end == Text.Length)
         {
             return this;
         }

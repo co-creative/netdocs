@@ -165,11 +165,21 @@ public sealed record LayoutTextRun
 /// </summary>
 public sealed record SourceSegment
 {
+    // The text, or a DeferredPath until it is read: only a report reads it.
+    private readonly object _dataPath;
+
     internal SourceSegment(int offset, int length, string dataPath)
     {
         Offset = offset;
         Length = length;
-        DataPath = dataPath;
+        _dataPath = dataPath;
+    }
+
+    internal SourceSegment(int offset, int length, DeferredPath dataPath)
+    {
+        Offset = offset;
+        Length = length;
+        _dataPath = dataPath;
     }
 
     /// <summary>The first character of the range.</summary>
@@ -182,7 +192,24 @@ public sealed record SourceSegment
     /// The data path the value was bound from, with the record's JSON names and array indexes resolved
     /// (<c>lines[2].description</c>).
     /// </summary>
-    public string DataPath { get; init; }
+    public string DataPath
+    {
+        get => _dataPath as string ?? ((DeferredPath)_dataPath).Text;
+        init => _dataPath = value;
+    }
+
+    /// <summary>Whether the path still has to be worked out from the record.</summary>
+    internal bool IsDeferred => _dataPath is DeferredPath;
+
+    /// <summary>Whether two segments have the same range and data path.</summary>
+    public bool Equals(SourceSegment? other) =>
+        other is not null && Offset == other.Offset && Length == other.Length && HasPathOf(other);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Offset, Length, DataPath);
+
+    /// <summary>Whether both come from the same data path.</summary>
+    internal bool HasPathOf(SourceSegment other) => ReferenceEquals(_dataPath, other._dataPath) || DataPath == other.DataPath;
 }
 
 /// <summary>A box in points from the top-left corner of the page.</summary>

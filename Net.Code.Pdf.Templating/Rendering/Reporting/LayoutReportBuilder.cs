@@ -41,7 +41,7 @@ internal static class LayoutReportBuilder
                 run.Style.Bold,
                 run.Style.Italic,
                 run.Style.Code,
-                run.Segments)).ToArray())
+                SourceSegments.Settle(run.Segments))).ToArray())
         {
             Row = block.Row
         };
