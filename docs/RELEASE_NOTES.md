@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+- **Fixed:** in a tagged PDF, a link in a block with `pages=all` or `pages=following`, or in a table's repeated header row, had no `Link`
+  element on the later pages, so a document with `accessibility: pdfua-1` didn't comply with PDF/UA. All its annotations now
+  belong to one `Link` element. See [Accessibility](TEMPLATE_FORMAT.md#accessibility).
+
 ## 1.5.0
 
 Released 2026-12-28.

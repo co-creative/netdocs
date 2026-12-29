@@ -21,10 +21,24 @@ styles:
 ---
 # What the layout splits and joins
 
+:::paragraph left=1.5 top=0.3 width=2.5 fontSize=7 pages=all
+Text on every page with [a link that wraps over two lines](https://example.com/letterhead)
+:::
+
+:::paragraph left=4.5 top=0.3 width=2.5 fontSize=7 pages=following
+Continued, with [a link that is only on the following pages](https://example.com/continued)
+:::
+
+:::image path="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30pt' height='30pt'%3E%3Crect width='30' height='30' fill='teal'/%3E%3C/svg%3E" left=8 top=0.3 width=0.8 pages=all alt="The logo on every page" link="https://example.com/all"
+:::
+
+:::image path="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30pt' height='30pt'%3E%3Crect width='30' height='30' fill='navy'/%3E%3C/svg%3E" left=9.5 top=0.3 width=0.8 pages=following alt="The logo on the following pages" link="https://example.com/following"
+:::
+
 A row that goes on over the pages is one row in the structure[^*page]. Its notes are of two kinds[^end].
 
 :::table splitRows=true zebra=true
-| Subject | Remark |
+| [Subject](https://example.com/subject) | Remark |
 |---------|--------|
 | Short | One line. |
 | Long | One<br>two<br>three<br>four<br>five<br>six<br>seven<br>eight<br>nine<br>ten<br>eleven<br>twelve<br>thirteen<br>fourteen<br>fifteen<br>sixteen<br>seventeen<br>eighteen<br>nineteen<br>twenty |

@@ -22,16 +22,20 @@ internal sealed class PositionedPlacer(LayoutContext layout, double pageWidth, d
     /// <summary>Places a block on the current page and, with pages=all or following, on every later one once the pages are known.</summary>
     public void Add(LayoutBlock block, FramePosition position)
     {
-        if (position.Pages != PageRepeat.Following)
+        if (position.Pages == PageRepeat.This)
         {
             Place(block, position);
+            _flow.HasPositioned = true;
+            return;
         }
 
-        _flow.HasPositioned |= position.Pages == PageRepeat.This;
-        if (position.Pages != PageRepeat.This)
+        var links = new RepeatedLinks(position.Pages == PageRepeat.Following ? _canvas.Node : null);
+        if (position.Pages == PageRepeat.All)
         {
-            _repeated.Add(new RepeatedBlock(block, position, _canvas.Origin, _canvas.PageCount));
+            _canvas.PlaceOriginal(links, () => Place(block, position));
         }
+
+        _repeated.Add(new RepeatedBlock(block, position, _canvas.Origin, _canvas.PageCount, links));
     }
 
     /// <summary>Places the repeated blocks on page index <paramref name="page"/>; a blank page takes none.</summary>
@@ -40,7 +44,7 @@ internal sealed class PositionedPlacer(LayoutContext layout, double pageWidth, d
         foreach (var repeated in _repeated.Where(repeated => page >= repeated.FirstPage && !layout.Furniture.IsBlank(page)))
         {
             _canvas.Begin(repeated.Origin);
-            Place(repeated.Block, repeated.Position);
+            _canvas.PlaceCopy(repeated.Links, () => Place(repeated.Block, repeated.Position));
         }
     }
 
@@ -137,5 +141,5 @@ internal sealed class PositionedPlacer(LayoutContext layout, double pageWidth, d
     }
 
     // A positioned block with pages=all|following, placed again on every page from FirstPage (0-based) on.
-    private sealed record RepeatedBlock(LayoutBlock Block, FramePosition Position, Origin Origin, int FirstPage);
+    private sealed record RepeatedBlock(LayoutBlock Block, FramePosition Position, Origin Origin, int FirstPage, RepeatedLinks Links);
 }

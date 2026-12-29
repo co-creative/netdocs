@@ -66,8 +66,8 @@ internal sealed class StructureNode
         var only => [only]
     };
 
-    /// <summary>The alternative text of a figure, or the description of a link.</summary>
-    public string? Alt { get; init; }
+    /// <summary>The alternative text of a figure, or the text of a link that is only on artifacts.</summary>
+    public string? Alt { get; set; }
 
     /// <summary>The heading role of a level (1 to 6; other levels are clamped).</summary>
     public static StructureRole Heading(int level) => Math.Clamp(level, 1, 6) switch
@@ -103,10 +103,27 @@ internal sealed class StructureNode
 }
 
 /// <summary>
+/// The links of content that is placed again on later pages. Its copies are page furniture, but their clickable areas
+/// belong to the link elements of the original: a copy has the same areas in the same order.
+/// </summary>
+/// <param name="content">
+/// The element of content that is only placed as copies (<c>pages=following</c>): the first copy makes its link elements.
+/// Null when the original is placed too.
+/// </param>
+internal sealed class RepeatedLinks(StructureNode? content)
+{
+    public StructureNode? Content { get; } = content;
+
+    /// <summary>The link element of each clickable area, in the order they are placed.</summary>
+    public List<StructureNode> Elements { get; } = [];
+}
+
+/// <summary>
 /// The logical structure of a laid-out document: a <see cref="StructureRole.Document"/> root with one element per block
 /// in template order, and the element each content item belongs to. Items without an element (header and footer,
-/// page numbers, borders, fills, rules, dividers, repeated table headers, images without alternative text) are page
-/// furniture: artifacts in a tagged PDF.
+/// page numbers, borders, fills, rules, dividers, repeated table headers, copies of repeated blocks, images without
+/// alternative text) are page furniture: artifacts in a tagged PDF. Only the clickable areas of copies have one
+/// (<see cref="RepeatedLinks"/>).
 /// </summary>
 internal sealed class DocumentStructure
 {

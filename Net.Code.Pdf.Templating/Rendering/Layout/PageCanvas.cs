@@ -21,6 +21,11 @@ internal sealed class PageCanvas(DocumentStructure structure, double mirrorShift
     private readonly List<LayoutAnchor> _anchors = [];
     private readonly HashSet<string> _anchorIds = new(StringComparer.Ordinal);
 
+    // The links of the content being placed when it is on several pages, whether this is a copy, and its next clickable area.
+    private RepeatedLinks? _links;
+    private bool _isCopy;
+    private int _nextArea;
+
     /// <summary>What is being placed, for the report.</summary>
     public Origin Origin { get; private set; } = Origin.None;
 
@@ -113,9 +118,65 @@ internal sealed class PageCanvas(DocumentStructure structure, double mirrorShift
         Part()?.Items.Add(item);
 
         // Lines and rectangles (borders, fills, rules, dividers) are always page furniture.
-        if (Node is not null && item is TextRun or ImageItem or LinkItem)
+        if (item is not (TextRun or ImageItem or LinkItem))
+        {
+            return;
+        }
+
+        if (_isCopy)
+        {
+            AddCopy(item);
+        }
+        else if (Node is not null)
         {
             structure.Add(item, Node);
+            if (item is LinkItem)
+            {
+                _links?.Elements.Add(Node);
+            }
+        }
+    }
+
+    /// <summary>Places content that comes back on later pages, and remembers its link elements for the copies.</summary>
+    public void PlaceOriginal(RepeatedLinks links, Action place)
+    {
+        _links = links;
+        place();
+        _links = null;
+    }
+
+    /// <summary>Places a copy: page furniture, except that its clickable areas go to the link elements of the original.</summary>
+    public void PlaceCopy(RepeatedLinks links, Action place)
+    {
+        var node = Node;
+        (_links, _isCopy, _nextArea) = (links, true, 0);
+        Node = links.Elements.Count == 0 ? links.Content : null;
+        OpenLink = null;
+        place();
+        (_links, _isCopy) = (null, false);
+        Node = node;
+        OpenLink = null;
+    }
+
+    // Without an original the first copy has the block's element as its node: its link elements are made and remembered
+    // here, and described by the text that isn't in the structure.
+    private void AddCopy(LaidOutItem item)
+    {
+        if (item is LinkItem)
+        {
+            if (Node is not null)
+            {
+                _links!.Elements.Add(Node);
+            }
+
+            if (_nextArea < _links!.Elements.Count)
+            {
+                structure.Add(item, _links.Elements[_nextArea++]);
+            }
+        }
+        else if (item is TextRun run && Node is { Role: StructureRole.Link } link)
+        {
+            link.Alt += run.Text;
         }
     }
 

@@ -69,11 +69,12 @@ internal sealed class TablePlacer(LayoutContext layout)
         var tablePart = _canvas.Part();
         var partStart = true;
         var rowsOnPage = 0;
+        var headerLinks = new RepeatedLinks(content: null);
         if (header is not null)
         {
             _notes.Add(header.Lines, _flow.Cursor + header.Height + firstRowHeight, _flow.BoxPadding);
             var head = tableNode is null ? null : rowCount > 0 ? new StructureNode(StructureRole.THead, tableNode) : tableNode;
-            PlaceRow(table, header, widths, _measurer.HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, head);
+            _canvas.PlaceOriginal(headerLinks, () => PlaceHeader(header, head));
             partStart = false;
         }
 
@@ -146,10 +147,13 @@ internal sealed class TablePlacer(LayoutContext layout)
                     dataPath: null,
                     "The table's header row is repeated at the top of the page."));
                 _notes.Repeat(header.Lines);
-                PlaceRow(table, header, widths, _measurer.HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group: null);
+                _canvas.PlaceCopy(headerLinks, () => PlaceHeader(header, group: null));
                 partStart = false;
             }
         }
+
+        void PlaceHeader(RowLayout row, StructureNode? group) =>
+            PlaceRow(table, row, widths, _measurer.HeaderText(table), table.HeaderBackground ?? _accent, table.HeaderColor ?? RgbColor.White, table.HeaderColor ?? RgbColor.White, HeaderRowVerticalPadding, table.Borders, partStart, tablePart, rowIndex: null, group);
 
         void PlaceBodyRow(RowLayout row, int rowIndex, StructureNode? structureRow)
         {

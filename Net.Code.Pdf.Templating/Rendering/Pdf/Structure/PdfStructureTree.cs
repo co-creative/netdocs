@@ -59,7 +59,7 @@ internal sealed class PdfStructureTree(PdfWriter writer, DocumentStructure struc
     /// <summary>Records the annotation written for <paramref name="link"/>, for its element's <c>OBJR</c>.</summary>
     public void AddAnnotation(LinkItem link, PdfReference page, PdfReference annotation) => _annotations[link] = (page, annotation);
 
-    /// <summary>The text of a link element, or its figure's alternative text, as the description (<c>/Contents</c>) of its annotations.</summary>
+    /// <summary>The text of a link element (also when only its copies show it), or its figure's alternative text, as the description (<c>/Contents</c>) of its annotations.</summary>
     public string? DescriptionOf(LinkItem link)
     {
         if (NodeOf(link) is not { } node)
@@ -67,7 +67,7 @@ internal sealed class PdfStructureTree(PdfWriter writer, DocumentStructure struc
             return null;
         }
 
-        var text = string.Concat(node.Kids.OfType<TextRun>().Select(run => run.Text)).Trim();
+        var text = (node.Alt ?? string.Concat(node.Kids.OfType<TextRun>().Select(run => run.Text))).Trim();
         if (text.Length == 0 && node.Kids.OfType<StructureNode>().FirstOrDefault(kid => kid.Role == StructureRole.Figure) is { Alt: { } alt })
         {
             text = alt;

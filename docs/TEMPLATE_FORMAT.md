@@ -822,7 +822,8 @@ Northwind, invoice {{ invoiceNo }} (continued)
 - `following`: every later page, not the one it is placed on.
 
 `pages` without `left` and `top` fails parsing. The copies on later pages are page furniture (artifacts) in a tagged
-PDF; the block itself, on its own page, is read as usual. For a different header or footer on the first page, see
+PDF; the block itself, on its own page, is read as usual. A link in the block works on every page, and belongs to the
+one `Link` element of the block. For a different header or footer on the first page, see
 `theme.firstPageHeaderText` and `theme.firstPageFooterText` in [Front Matter](#front-matter).
 
 #### SVG images
@@ -1433,7 +1434,9 @@ the roles come from the Markdown and the directives:
 
 Everything else is an artifact, which assistive technology skips: the header, footer and page numbers, a table's
 header row repeated on the next pages, borders, zebra stripes, dividers, and images without alternative text
-(decorative images). A table that runs over several pages is one `Table`. The document language (`/Lang`) is
+(decorative images). The links in a repeated header row, and in the copies of a block with
+[`pages`](#repeated-on-later-pages), do belong to the structure: the `Link` element of the original has the annotations
+of all its pages, so a link works on every page and is read once. A table that runs over several pages is one `Table`. The document language (`/Lang`) is
 `culture` (`en` without one), and a viewer shows `documentTitle` in its title bar.
 
 `accessibility: pdfua-1` writes a tagged PDF that follows PDF/UA-1. It adds the PDF/UA identification to the XMP

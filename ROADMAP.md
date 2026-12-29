@@ -32,15 +32,6 @@ keep their glyphs where shaping looks across a change of style, and "start" and 
 
 Steps 1 to 3 are realistic. Step 4 is possible, but large for the documents it opens up.
 
-## Accessibility: links on repeated content
-
-**Today.** A text or an image with a link and `pages=all` or `pages=following`, and a link in a table header that is repeated, has a link on
-every page. On the later pages it has no `Link` element in the structure tree, so a `pdfua-1` document with such a link doesn't comply:
-veraPDF confirms it.
-
-**Proposed** in [tag-repeated-links](openspec/changes/tag-repeated-links/proposal.md): the links on the later pages belong to the element of the
-original, so the link works on every page and is read once.
-
 ## Memory and throughput on a server
 
 **Today.** A render holds the bound record, the laid-out document and then the PDF in memory before it writes a byte to the

@@ -214,6 +214,143 @@ public sealed class TaggedPdfTests
         await Assert.That(page2).DoesNotContain(content => content.Tag == "TH");
     }
 
+    // ---- Requirement: Links on repeated content ----
+
+    private const string ThreePages = "# One\n\n:::pageBreak\n:::\n\nTwo\n\n:::pageBreak\n:::\n\nThree";
+
+    [Test]
+    public async Task LinkInTextOnAllPages_IsOneLinkWithAnAnnotationPerPage_TheCopiesAreArtifacts()
+    {
+        var bytes = Render(
+            "documentTitle: T\ntagged: true",
+            ":::paragraph left=2 top=0.5 width=12 pages=all\nSee [our shop](https://shop.example) or [mail](mailto:a@shop.example)\n:::\n\n" + ThreePages);
+
+        using var pdf = new PdfArchiveReader(bytes);
+        var document = await StructureTree(pdf);
+        await Assert.That(document.ToString()).IsEqualTo("Document(P(Link,Link),H1,P,P)");
+        var links = document.Find("Link").ToArray();
+        await AssertAnnotations(pdf, links[0], "our shop", 1, 2, 3);
+        await AssertAnnotations(pdf, links[1], "mail", 1, 2, 3);
+        await AssertEveryAnnotationHasALink(pdf, 6);
+        await Assert.That(links[0].References).HasSingleItem();
+        for (var number = 2; number <= 3; number++)
+        {
+            await Assert.That(TextOf(pdf, number, artifacts: true)).Contains("our shop", StringComparison.Ordinal);
+            await Assert.That(TextOf(pdf, number, artifacts: false)).DoesNotContain("our shop", StringComparison.Ordinal);
+        }
+    }
+
+    [Test]
+    public async Task WrappedLinkOnTheFollowingPages_IsOneLinkWithOnlyAnnotations_DescribedByItsText()
+    {
+        const string text = "[The office staff of the shop](https://shop.example)";
+        var bytes = Render(
+            "documentTitle: T\ntagged: true",
+            $":::paragraph left=2 top=0.5 width=3 pages=following\n{text}\n:::\n\n" + ThreePages);
+        var original = Render("documentTitle: T\ntagged: true", $":::paragraph left=2 top=0.5 width=3\n{text}\n:::");
+
+        using var pdf = new PdfArchiveReader(bytes);
+        var document = await StructureTree(pdf);
+        await Assert.That(document.ToString()).IsEqualTo("Document(P(Link),H1,P,P)");
+        var link = document.Find("Link").Single();
+        await Assert.That(link.References).IsEmpty();
+
+        // The description is the one the link has where its text is in the structure.
+        using var once = new PdfArchiveReader(original);
+        var annotation = (DictionaryToken)once.Resolve((await StructureTree(once)).Find("Link").Single().ObjectReferences[0].Data["Obj"]);
+        var description = ((StringToken)annotation.Data["Contents"]).Data;
+        await Assert.That(description).StartsWith("The office", StringComparison.Ordinal);
+        await AssertAnnotations(pdf, link, description, 2, 2, 3, 3);
+        await AssertEveryAnnotationHasALink(pdf, 4);
+        await Assert.That(TextOf(pdf, 2, artifacts: true)).Contains("office", StringComparison.Ordinal);
+    }
+
+    [Test]
+    [Arguments("all", new[] { 1, 2, 3 })]
+    [Arguments("following", new[] { 2, 3 })]
+    public async Task RepeatedImageWithALink_IsOneLinkWithItsAnnotations_DescribedByTheAlternativeText(string repeat, int[] pages)
+    {
+        var bytes = Render(
+            "documentTitle: T\ntagged: true",
+            $":::image path=\"invoices/assets/logo.png\" left=16 top=1 width=2 pages={repeat} alt=\"Northwind\" link=\"https://northwind.example\"\n:::\n\n" + ThreePages);
+
+        using var pdf = new PdfArchiveReader(bytes);
+        var document = await StructureTree(pdf);
+        await Assert.That(document.ToString()).IsEqualTo("Document(Link(Figure),H1,P,P)");
+        await AssertAnnotations(pdf, document.Find("Link").Single(), "Northwind", pages);
+        await AssertEveryAnnotationHasALink(pdf, pages.Length);
+        await Assert.That(pdf.Document.GetPage(3).GetMarkedContents().Where(content => content.IsArtifact).SelectMany(content => content.Images)).HasSingleItem();
+    }
+
+    [Test]
+    public async Task LinksInARepeatedHeaderRow_HaveAnAnnotationOnEveryPageOfTheTable()
+    {
+        var rows = new StringBuilder("| [Item](https://shop.example/items) | [Price](https://shop.example/prices) |\n|---|---|\n");
+        for (var i = 0; i < 90; i++)
+        {
+            rows.Append(CultureInfo.InvariantCulture, $"| item {i} | [{i}](https://shop.example/{i}) |\n");
+        }
+
+        var bytes = Render("documentTitle: T\ntagged: true", rows.ToString());
+
+        using var pdf = new PdfArchiveReader(bytes);
+        var pages = Enumerable.Range(1, pdf.Document.NumberOfPages).ToArray();
+        await Assert.That(pages.Length).IsGreaterThan(1);
+        var head = (await StructureTree(pdf)).Find("THead").Single();
+        await Assert.That(head.ToString()).IsEqualTo("THead(TR(TH(Link),TH(Link)))");
+        var links = head.Find("Link").ToArray();
+        await AssertAnnotations(pdf, links[0], "Item", pages);
+        await AssertAnnotations(pdf, links[1], "Price", pages);
+        await AssertEveryAnnotationHasALink(pdf, 90 + (2 * pages.Length));
+        await Assert.That(TextOf(pdf, 2, artifacts: true)).Contains("Item", StringComparison.Ordinal);
+    }
+
+    // The annotations of a link element: on these pages, in this order, all with the same description.
+    private static async Task AssertAnnotations(PdfArchiveReader pdf, Element link, string description, params int[] pages)
+    {
+        var numbers = new List<int>();
+        foreach (var reference in link.ObjectReferences)
+        {
+            var annotation = (DictionaryToken)pdf.Resolve(reference.Data["Obj"]);
+            await Assert.That(((StringToken)annotation.Data["Contents"]).Data).IsEqualTo(description);
+            await Assert.That(ParentTreeEntry(pdf, ((NumericToken)annotation.Data["StructParent"]).Int)).IsSameReferenceAs(link.Dictionary);
+            var page = pdf.Resolve(reference.Data["Pg"]);
+            numbers.Add(Enumerable.Range(1, pdf.Document.NumberOfPages).Single(number =>
+                ReferenceEquals(pdf.Document.GetPage(number).Dictionary, page) ||
+                ((NumericToken)pdf.Document.GetPage(number).Dictionary.Data["StructParents"]).Int == ((NumericToken)((DictionaryToken)page).Data["StructParents"]).Int));
+        }
+
+        await Assert.That(numbers).IsEquivalentTo(pages, CollectionOrdering.Matching);
+    }
+
+    private static async Task AssertEveryAnnotationHasALink(PdfArchiveReader pdf, int count)
+    {
+        var found = 0;
+        for (var number = 1; number <= pdf.Document.NumberOfPages; number++)
+        {
+            if (!pdf.Document.GetPage(number).Dictionary.Data.TryGetValue("Annots", out var annotations))
+            {
+                continue;
+            }
+
+            foreach (var annotation in ((ArrayToken)pdf.Resolve(annotations)).Data.Select(token => (DictionaryToken)pdf.Resolve(token)))
+            {
+                found++;
+                await Assert.That(annotation.Data.ContainsKey("StructParent")).IsTrue();
+                var parent = ParentTreeEntry(pdf, ((NumericToken)annotation.Data["StructParent"]).Int);
+                await Assert.That(((NameToken)parent.Data["S"]).Data).IsEqualTo("Link");
+            }
+        }
+
+        await Assert.That(found).IsEqualTo(count);
+    }
+
+    private static string TextOf(PdfArchiveReader pdf, int page, bool artifacts) =>
+        string.Concat(pdf.Document.GetPage(page).GetMarkedContents()
+            .Where(content => content.IsArtifact == artifacts)
+            .SelectMany(content => content.Letters)
+            .Select(letter => letter.Value));
+
     // ---- Requirement: PDF/UA-1 ----
 
     [Test]
