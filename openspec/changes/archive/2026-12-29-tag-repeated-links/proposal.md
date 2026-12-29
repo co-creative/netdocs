@@ -27,7 +27,7 @@ same document without the link.
 
 ## Risks
 - Not known from the prototype: how screen readers present a link element with annotations on many pages. To try in NVDA with one sample
-  before the release.
+  before the release. Skipped: not tried.
 
 ## Impact
 - A bug fix, a patch version. Only tagged documents with a link on repeated content change; all others stay the same to the byte.

@@ -7,5 +7,5 @@
 ## 2. Verification and documentation
 - [x] 2.1 The four cases in `tools/conformance/typesetting.md`, which veraPDF checks in CI
 - [x] 2.2 `tools/compare-output` identical, except tagged documents with such links
-- [ ] 2.3 One sample read in NVDA
+- [ ] 2.3 One sample read in NVDA: skipped, not done (no Acrobat Reader at hand; the browser read nothing). How it sounds is not known
 - [x] 2.4 Template format (Accessibility, Repeated on later pages), release notes, the roadmap item removed
