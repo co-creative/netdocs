@@ -46,6 +46,26 @@ embedded as `MyApp.Templates.Quote.md`, the asset path `fonts/Lato-Regular.ttf` 
 </ItemGroup>
 ```
 
+### A mail merge
+
+`RenderAll` renders one document per record, in order. This renders and saves a list of invoices:
+
+```csharp
+foreach (var document in template.RenderAll(invoices, invoice => new RenderSettings { RecordId = invoice.Number }))
+{
+    await File.WriteAllBytesAsync($"{++count}.pdf", document.Pdf, cancellationToken);
+}
+```
+
+- **Each PDF is the same** as `Render` gives for that record.
+- **The images the template names are read once** for the whole run, so every document has the same logo. They are released when the loop
+  ends, and the next run reads them again. An image whose path has a placeholder (`path="{{ photo }}"`) is read for its document only.
+- **One document at a time:** a record is rendered when the loop asks for it. Leave the loop, and no more are rendered.
+- **Settings per record** are optional: its name in error messages, its culture or its attachments.
+- **The first record that fails ends the run** with a `DocumentTemplateException` that names it. To know that before the first document is
+  sent, call [`Validate`](#validation) with all records first.
+- To use several threads, give each its own part of the records and its own call to `RenderAll`.
+
 ## Records
 
 A record is one JSON object:
@@ -433,7 +453,8 @@ A server renders many documents at the same time. Four things decide how many:
 
 - **One template for all threads.** Keep each `DocumentTemplate` as a singleton: it holds the parsed template and its fonts, and
   every render shares them.
-- **Images in memory.** Every render reads its images from the asset provider, each once, so a new logo is used for the next document. With an
+- **Images in memory.** Every render reads its images from the asset provider, each once, so a new logo is used for the next document.
+  [`RenderAll`](#a-mail-merge) reads those of the template once for many records. With an
   `InMemoryAssetProvider`, a render reads nothing from disk; parse the template again when an image changes.
 - **The server garbage collector.** The collector stops every thread while it works, and the default one (workstation) does that much
   more often. ASP.NET Core uses the server collector by default. A worker service or a console program turns it on in its project

@@ -220,6 +220,58 @@ public sealed partial class DocumentTemplate
     }
 
     /// <summary>
+    /// Renders many records, such as the letters of a mail merge: one document per record, in order. An image that the template
+    /// names (a logo) is read and decoded once for all of them, and released when the enumeration ends. Each PDF is the same as
+    /// <see cref="Render"/> gives for its record.
+    /// </summary>
+    /// <remarks>
+    /// A record is rendered when its document is asked for, so only one document is in memory at a time and stopping early
+    /// renders no more. Enumerating the result again renders everything again, with the images as they are then. The
+    /// result is for one thread; several threads can each call this method with a part of the records.
+    /// </remarks>
+    /// <typeparam name="T">The type of a record: <see cref="JsonElement"/>, or any type (serialised with camelCase names).</typeparam>
+    /// <param name="records">The records, read one by one.</param>
+    /// <param name="settings">
+    /// The render settings of a record, such as its <see cref="RenderSettings.RecordId"/> and attachments; <see langword="null"/>
+    /// uses the defaults for every record.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the run; asking for a document then throws <see cref="OperationCanceledException"/>.</param>
+    /// <exception cref="DocumentTemplateException">
+    /// Thrown while enumerating, for the first record that fails, as <see cref="Render"/> does. It names the record by its
+    /// identifier, or by its number in the run. The run ends there.
+    /// </exception>
+    public IEnumerable<RenderedDocument> RenderAll<T>(
+        IEnumerable<T> records,
+        Func<T, RenderSettings>? settings = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        return Run();
+
+        IEnumerable<RenderedDocument> Run()
+        {
+            var images = StartRun();
+            var index = 0;
+            foreach (var record in records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var recordSettings = settings?.Invoke(record) ?? RenderSettings.Default;
+                var reference = new RecordReference(index++, recordSettings.RecordId);
+
+                // A missing record is an error of that record, not of the call.
+                var element = record is null ? JsonSerializer.SerializeToElement<object?>(null) : ToRecordElement(record, reference);
+                yield return RenderDocumentCore(
+                    element,
+                    recordSettings,
+                    reference,
+                    reference.ToString(),
+                    new ImageStore(_assets, keepsDataImages: true, images),
+                    cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
     /// Lays out one record without writing a PDF and returns its layout report: per page the blocks with their kind,
     /// box, template line, data paths and text, and the layout events. The layout is the one
     /// <see cref="Render"/> paints with the same settings.
@@ -885,8 +937,25 @@ public sealed partial class DocumentTemplate
     private RenderedDocument RenderDocumentCore(object record, RenderSettings settings, CancellationToken cancellationToken)
     {
         var recordReference = new RecordReference(0, settings.RecordId);
-        var archive = ResolveArchiving(settings, settings.RecordId is null ? null : recordReference.ToString());
-        var bound = Bind(ToRecordElement(record, recordReference), recordReference, settings.Culture, archive.Conformance, archive.Accessibility);
+        return RenderDocumentCore(
+            ToRecordElement(record, recordReference),
+            settings,
+            recordReference,
+            settings.RecordId is null ? null : recordReference.ToString(),
+            images: null,
+            cancellationToken);
+    }
+
+    private RenderedDocument RenderDocumentCore(
+        JsonElement record,
+        RenderSettings settings,
+        RecordReference recordReference,
+        string? settingsLabel,
+        ImageStore? images,
+        CancellationToken cancellationToken)
+    {
+        var archive = ResolveArchiving(settings, settingsLabel);
+        var bound = Bind(record, recordReference, settings.Culture, archive.Conformance, archive.Accessibility, images);
         return RenderBoundDocument(bound, settings, archive, recordReference, cancellationToken);
     }
 

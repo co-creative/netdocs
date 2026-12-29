@@ -58,7 +58,8 @@ tables before and 30 to 33 after on 12 threads.
   eviction to choose. A path with a placeholder (`{{ photo }}`, `logos/{{ brand }}.png`) usually differs per record: it is read once per
   document. The compiler already marks those (`ImagePathFromData`).
 - **`netpdf template render` still reads an image from the data twice.** It checks every record before it writes anything, so a bad record leaves no
-  partial batch. Holding those images from the check to the drawing would hold the photos of all records at once.
+  partial batch. Holding those images from the check to the drawing would hold the photos of all records at once. `RenderAll` checks and
+  draws one record after the other, so it reads them once.
 
 ## Not in this change
 - Keeping an image that several records name, such as one of five brands' logos. An application's own asset provider can keep those files.

@@ -13,5 +13,5 @@
 - [x] 3.3 Measure how often two documents of a run use the same characters of a font, and record whether keeping subsets is worth a change
 
 ## 4. `RenderAll` (1.6.0, after 1.5.1 is released)
-- [ ] 4.1 `RenderAll` with settings per record, with tests for the order, stopping early, a failing record and equal bytes
-- [ ] 4.2 `LIBRARY_USAGE.md` ("Parse Once, Render Many"), `FOR_AGENTS.md` and the skill made from it, release notes
+- [x] 4.1 `RenderAll` with settings per record, with tests for the order, stopping early, a failing record and equal bytes
+- [x] 4.2 `LIBRARY_USAGE.md` ("Parse Once, Render Many"), `FOR_AGENTS.md` and the skill made from it, release notes

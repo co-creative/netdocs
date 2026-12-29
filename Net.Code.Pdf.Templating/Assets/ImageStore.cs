@@ -13,7 +13,8 @@ namespace Net.Code.Pdf.Templating;
 /// Whether images named by the record are kept too: true for one document. A run keeps only those the template names, so what it
 /// holds doesn't grow with its records.
 /// </param>
-internal sealed class ImageStore(AssetLoader assets, bool keepsDataImages)
+/// <param name="run">The images of the run this document is part of: those the template names are read and kept there.</param>
+internal sealed class ImageStore(AssetLoader assets, bool keepsDataImages, ImageStore? run = null)
 {
     private readonly Dictionary<string, StoredImage> _images = new(StringComparer.Ordinal);
 
@@ -23,7 +24,7 @@ internal sealed class ImageStore(AssetLoader assets, bool keepsDataImages)
     /// <exception cref="InvalidOperationException">A path from data resolves outside the asset root.</exception>
     public StoredImage Read(string path, string label, bool fromData)
     {
-        if (_images.TryGetValue(path, out var kept))
+        if (Kept(path) is { } kept)
         {
             // The template may name a file that the record may not.
             if (fromData)
@@ -32,6 +33,11 @@ internal sealed class ImageStore(AssetLoader assets, bool keepsDataImages)
             }
 
             return kept;
+        }
+
+        if (run is not null && !fromData)
+        {
+            return run.Read(path, label, fromData);
         }
 
         var image = new StoredImage(assets.ReadImage(path, label, fromData));
@@ -45,7 +51,9 @@ internal sealed class ImageStore(AssetLoader assets, bool keepsDataImages)
 
     /// <summary>An image of a checked record, for the drawing: the kept one, or else read again.</summary>
     public StoredImage Get(string path) =>
-        _images.TryGetValue(path, out var kept) ? kept : new StoredImage(assets.ReadImage(path, "image"));
+        Kept(path) ?? new StoredImage(assets.ReadImage(path, "image"));
+
+    private StoredImage? Kept(string path) => _images.TryGetValue(path, out var kept) ? kept : run?.Kept(path);
 }
 
 /// <summary>
