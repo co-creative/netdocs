@@ -364,12 +364,19 @@ internal static partial class DocumentTemplateSpecValidator
             return;
         }
 
+        // A letter with its accent apart is written as one character.
+        var hasParts = Accents.TryFind(text, 0, out var parts);
         var next = 0;
         foreach (var rune in text.EnumerateRunes())
         {
             var offset = next;
             next += rune.Utf16SequenceLength;
-            if (rune.Value is '\r' or '\n' or '\t' || FontRegistry.IsStandardFontCharacter(rune.Value))
+            if (hasParts && offset >= parts.End)
+            {
+                hasParts = Accents.TryFind(text, offset, out parts);
+            }
+
+            if ((hasParts && offset >= parts.Start && IsStandardFontText(parts.Composed)) || rune.Value is '\r' or '\n' or '\t' || FontRegistry.IsStandardFontCharacter(rune.Value))
             {
                 continue;
             }

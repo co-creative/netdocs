@@ -1247,6 +1247,12 @@ Chinese and Japanese text without spaces is broken where the line is full, as on
 `OVERFLOW` event for it, and a line can start with a full stop. Support for more
 scripts is on the [roadmap](https://github.com/co-creative/netdocs/blob/master/ROADMAP.md).
 
+### Accents
+
+A letter and its accent can be stored as one character (`é`) or as two (`e` and U+0301, as macOS writes names). Both print the same: the two become one
+character when the font has it. An accent on a letter for which no such character exists needs a font with a glyph for the accent. An app with
+`InvariantGlobalization` doesn't combine them, as .NET doesn't there.
+
 ### Fallback fonts
 
 A character the font of its text has no glyph for (`₂` or `→` in a book font) fails rendering. `theme.fallbackFonts`

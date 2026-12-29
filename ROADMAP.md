@@ -17,8 +17,9 @@ own code, tested against HarfBuzz's output, as pair kerning already is.
 `IFontMetrics.Shape`, and a glyph knows the characters it stands for. Every step below adds to that. Still to do: runs that
 keep their glyphs where shaping looks across a change of style, and "start" and "end" instead of left and right.
 
-1. **Combining marks and line breaking for the scripts that print today.** Compose text to NFC and place marks with the
-   font's `mark` and `mkmk` positions (today `e` + U+0301 needs a glyph for the accent, which prints where the font puts it by default); break Chinese
+1. **Combining marks and line breaking for the scripts that print today.** A letter and its accent already become one
+   character where Unicode has one. Still to do: place other marks with the font's `mark` and `mkmk` positions (today `q` + U+0303 needs a
+   glyph for the accent, which prints where the font puts it by default); break Chinese
    and Japanese text between characters, by the rules of UAX #14 (today a line without spaces breaks only as a word that is
    too long).
 2. **Hebrew.** The bidirectional algorithm (UAX #9), a base direction per document and per block, and mirrored

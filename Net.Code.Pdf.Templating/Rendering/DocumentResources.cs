@@ -91,8 +91,8 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
             .Select(name => _declared.FirstOrDefault(declared => declared.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Name)
             .FirstOrDefault(name => name is not null);
         var style = new FontStyle(bold, italic, Family: family);
-        var span = new StyledText(text, style);
-        IReadOnlyList<StyledText> pieces = HasFallbacks ? TextLayouter.SplitByFace([span], GetFont, Fallback) : [span];
+        var composed = TextLayouter.Compose([new StyledText(text, style)], GetFont, HasFallbacks ? Fallback : null);
+        var pieces = HasFallbacks ? TextLayouter.SplitByFace(composed, GetFont, Fallback) : composed;
         return [.. pieces.Select(piece => (GetFont(piece.Style), piece.Text))];
     }
 

@@ -128,6 +128,7 @@ internal static partial class TextLayouter
         ArgumentNullException.ThrowIfNull(spans);
         ArgumentNullException.ThrowIfNull(fonts);
 
+        spans = Compose(spans, fonts, fallback);
         if (fallback is not null)
         {
             spans = SplitByFace(spans, fonts, fallback);
@@ -176,6 +177,95 @@ internal static partial class TextLayouter
         TextLine[] result = [.. lines];
         lines.Clear();
         return result;
+    }
+
+    /// <summary>
+    /// The spans with every character that is written in parts (<c>e</c> and an accent) as one character, where its face has
+    /// a glyph for that. A face that has only the parts keeps them; when it has neither, a fallback font may have the character.
+    /// </summary>
+    public static IReadOnlyList<StyledText> Compose(
+        IReadOnlyList<StyledText> spans,
+        Func<FontStyle, IFontMetrics> fonts,
+        Func<FontStyle, int, FontStyle?>? fallback)
+    {
+        ArgumentNullException.ThrowIfNull(spans);
+        ArgumentNullException.ThrowIfNull(fonts);
+
+        StyledText[]? result = null;
+        for (var i = 0; i < spans.Count; i++)
+        {
+            if (Accents.MayHaveParts(spans[i].Text))
+            {
+                result ??= [.. spans];
+                result[i] = Compose(spans[i], fonts(spans[i].Style), fallback);
+            }
+        }
+
+        return result ?? spans;
+    }
+
+    private static StyledText Compose(StyledText span, IFontMetrics font, Func<FontStyle, int, FontStyle?>? fallback)
+    {
+        var text = new StringBuilder(span.Text.Length);
+        var segments = new List<(int Length, IReadOnlyList<SourceSegment> Segments)>();
+        var copied = 0;
+        var position = 0;
+        while (Accents.TryFind(span.Text, position, out var found))
+        {
+            position = found.End;
+            if (!CanRenderAll(found.Composed) &&
+                (fallback is null || CanRenderAll(span.Text[found.Start..found.End]) || !FallbackRenders(found.Composed)))
+            {
+                continue;
+            }
+
+            Copy(copied, found.Start);
+            text.Append(found.Composed);
+
+            // The composed character is never longer than its parts, and comes from where the letter comes from.
+            segments.Add((found.Composed.Length, SourceSegments.Slice(span.Segments, found.Start, found.Start + found.Composed.Length)));
+            copied = found.End;
+        }
+
+        if (copied == 0)
+        {
+            return span;
+        }
+
+        Copy(copied, span.Text.Length);
+        return span with { Text = text.ToString(), Segments = SourceSegments.Concat(segments) };
+
+        void Copy(int start, int end)
+        {
+            text.Append(span.Text, start, end - start);
+            segments.Add((end - start, SourceSegments.Slice(span.Segments, start, end)));
+        }
+
+        bool CanRenderAll(string characters)
+        {
+            foreach (var rune in characters.EnumerateRunes())
+            {
+                if (!font.CanRender(rune.Value))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        bool FallbackRenders(string characters)
+        {
+            foreach (var rune in characters.EnumerateRunes())
+            {
+                if (!font.CanRender(rune.Value) && fallback(span.Style, rune.Value) is null)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     /// <summary>
@@ -259,7 +349,8 @@ internal static partial class TextLayouter
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(resources);
 
-        var pieces = resources.HasFallbacks ? SplitByFace([text], resources.GetFont, resources.Fallback) : [text];
+        var composed = Compose([text], resources.GetFont, resources.HasFallbacks ? resources.Fallback : null);
+        var pieces = resources.HasFallbacks ? SplitByFace(composed, resources.GetFont, resources.Fallback) : composed;
         var runs = new List<(StyledText, double, double)>(pieces.Count);
         var offset = 0d;
         foreach (var piece in pieces)

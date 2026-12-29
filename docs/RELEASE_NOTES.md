@@ -9,6 +9,10 @@
   [One PDF to print](LIBRARY_USAGE.md#one-pdf-to-print).
 - `netpdf merge` writes what the files share, such as a logo or the same font subset, once: 500 invoices of 10.1 MB become one file of 1.7 MB. The
   pages look the same.
+- **Fixed:** `netpdf merge` and `netpdf split` dropped links to a page, such as those of a table of contents. They now go to the same page in the new
+  file; a part of a split document leaves out links to pages it doesn't have.
+- **Fixed:** a name with its accents stored apart (`e` and U+0301 for `é`, as macOS writes it) failed with most fonts, or printed the accent beside its
+  letter. It now prints as the one character it is. See [Accents](TEMPLATE_FORMAT.md#accents).
 
 ## 1.5.1
 

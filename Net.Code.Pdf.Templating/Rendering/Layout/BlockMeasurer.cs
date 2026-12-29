@@ -168,7 +168,8 @@ internal sealed class BlockMeasurer(
     public List<(string Text, double Width, IReadOnlyList<SourceSegment> Segments)> CodeLines(CodeBlock block, double width)
     {
         var face = CodeFace(block);
-        return BreakCodeLines(block.Text, block.Segments, line => ShapeCode(face, line), block.FontSize, Math.Max(1, width - (2 * CodePadding)));
+        var code = TextLayouter.Compose([new StyledText(block.Text, face) { Segments = block.Segments }], resources.GetFont, Fallbacks)[0];
+        return BreakCodeLines(code.Text, code.Segments, line => ShapeCode(face, line), block.FontSize, Math.Max(1, width - (2 * CodePadding)));
     }
 
     // The lines of a code block with their widths and segments: one per source line (at least one; \r\n, \r and \n
