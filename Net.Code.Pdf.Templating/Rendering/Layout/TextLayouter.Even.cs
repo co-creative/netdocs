@@ -16,7 +16,7 @@ internal static partial class TextLayouter
     /// The lines with the most even spaces; null when no choice of breaks fits every line (a word wider than the line),
     /// so that filling line by line has to break a word anywhere.
     /// </summary>
-    private static List<List<Word>>? BreakEvenly(List<Word> words, Measure measure, double fullWidth, double firstLineIndent, Hyphenator? hyphenator)
+    private static BrokenLines? BreakEvenly(List<Word> words, Measure measure, double fullWidth, double firstLineIndent, Hyphenator? hyphenator)
     {
         // The last word stays whole, unless the template itself allows a break in it.
         var hyphenated = new Word[words.Count];
@@ -26,12 +26,17 @@ internal static partial class TextLayouter
             starts.Add(new LineStart(i, 0, false, 0, 0));
             var automatic = i < words.Count - 1 && hyphenator is not null ? Hyphenate(words[i], hyphenator) : null;
             hyphenated[i] = automatic ?? words[i];
+            if (!hyphenated[i].HasSoftHyphen())
+            {
+                continue;
+            }
+
             var raw = hyphenated[i].Text();
             for (var index = raw.IndexOf(SoftHyphen); index >= 0; index = raw.IndexOf(SoftHyphen, index + 1))
             {
                 if (index > 0 && SplitAt(hyphenated[i], index, measure) is var (head, tail))
                 {
-                    starts.Add(new LineStart(i, index + 1, automatic is not null, measure.Width(head.Pieces), measure.Width(tail.Visible().Pieces)));
+                    starts.Add(new LineStart(i, index + 1, automatic is not null, measure.Width(head), measure.Width(tail.Visible())));
                 }
             }
         }
@@ -43,7 +48,7 @@ internal static partial class TextLayouter
         var before = new double[words.Count + 1];
         for (var i = 0; i < words.Count; i++)
         {
-            wordWidths[i] = measure.Width(words[i].Visible().Pieces);
+            wordWidths[i] = measure.Width(words[i].Visible());
             before[i + 1] = before[i] + wordWidths[i] + measure.GapWidth(words[i]);
         }
 
@@ -102,15 +107,26 @@ internal static partial class TextLayouter
             return null;
         }
 
-        var lines = new List<List<Word>>();
+        // From the last line to the first.
+        var breaks = new List<(int Start, int End)>();
         for (var (end, hyphens) = (last, 0); end > 0;)
         {
             var choice = best[end, hyphens];
-            lines.Add(WordsOf(starts[choice.Start], starts[end]));
+            breaks.Add((choice.Start, end));
             (end, hyphens) = (choice.Start, choice.Hyphens);
         }
 
-        lines.Reverse();
+        var lines = new BrokenLines(words.Count);
+        for (var i = breaks.Count - 1; i >= 0; i--)
+        {
+            foreach (var word in WordsOf(starts[breaks[i].Start], starts[breaks[i].End]))
+            {
+                lines.Add(word);
+            }
+
+            lines.EndLine();
+        }
+
         return lines;
 
         // The width of the line between two places, and its spaces.
@@ -119,7 +135,7 @@ internal static partial class TextLayouter
             var lastWord = end.Offset > 0 ? end.Word : end.Word - 1;
             if (start.Word == lastWord && end.Offset > 0 && start.Offset > 0)
             {
-                return (measure.Width(WordsOf(start, end)[0].Pieces), 0);
+                return (measure.Width(WordsOf(start, end)[0]), 0);
             }
 
             var lastWidth = end.Offset > 0 ? end.HeadWidth : wordWidths[lastWord];
@@ -135,7 +151,7 @@ internal static partial class TextLayouter
             for (var i = start.Word; i < end.Word || (i == end.Word && end.Offset > 0); i++)
             {
                 var from = i == start.Word ? start.Offset : 0;
-                var word = from > 0 ? hyphenated[i].Slice(from, hyphenated[i].Text().Length) with { Gap = words[i].Gap } : hyphenated[i];
+                var word = from > 0 ? hyphenated[i].Slice(from, hyphenated[i].Length) with { Gap = words[i].Gap } : hyphenated[i];
                 line.Add(i == end.Word ? SplitAt(word, end.Offset - 1 - from, measure)!.Value.Head : word.Visible());
             }
 

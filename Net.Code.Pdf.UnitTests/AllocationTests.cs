@@ -16,7 +16,7 @@ public sealed class AllocationTests
     public async Task InvoiceStaysWithinItsLimit()
     {
         using var data = JsonDocument.Parse(await File.ReadAllTextAsync(ExamplePath("invoices", "data", "invoices.batch.json")));
-        await AssertAllocatesAtMost(942_000, Invoice(), data.RootElement[0]);
+        await AssertAllocatesAtMost(920_000, Invoice(), data.RootElement[0]);
     }
 
     [Test]
@@ -28,7 +28,7 @@ public sealed class AllocationTests
                 $"# Chapter {chapter}\n\n" + string.Concat(Enumerable.Range(1, 5).Select(i => $"{i}: {string.Concat(Enumerable.Repeat(Sentence, 5))}\n\n")) +
                 "- one\n- two\n- three\n\n| Subject | Value |\n|---|---:|\n" + string.Concat(Enumerable.Range(1, 10).Select(i => $"| Row {i} | {i * chapter} |\n")) + "\n")));
         using var data = JsonDocument.Parse("{}");
-        await AssertAllocatesAtMost(11_100_000, template, data.RootElement);
+        await AssertAllocatesAtMost(8_170_000, template, data.RootElement);
     }
 
     [Test]
@@ -41,7 +41,7 @@ public sealed class AllocationTests
         {
             rows = Enumerable.Range(1, 10_000).Select(i => new { date = "2026-12-28", text = $"Consulting and support, item {i}", quantity = (i % 9) + 1, amount = i * 1.25m })
         });
-        await AssertAllocatesAtMost(313_000_000, template, rows);
+        await AssertAllocatesAtMost(253_000_000, template, rows);
     }
 
     private static DocumentTemplate Invoice() => DocumentTemplate.Load(
