@@ -490,8 +490,8 @@ internal static class PdfPainter
             _metrics.Shape(text, _glyphs);
             if (_trueType is not null)
             {
-                var (ids, kerning) = _trueType.Encode(text, _glyphs);
-                content.ShowGlyphs(ids, kerning);
+                var encoded = _trueType.Encode(text, _glyphs);
+                content.ShowGlyphs(encoded.Ids, encoded.Kerning);
             }
             else
             {

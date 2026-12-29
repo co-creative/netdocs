@@ -5,7 +5,7 @@
 - [x] 2.1 Words as ranges in `TextLayouter`
 - [x] 2.2 Parsed fonts kept with the template, with a test that renders in parallel
 - [x] 2.3 Reused buffers for font subsets and streams
-- [ ] 2.4 `PdfNumber` into the content buffer
+- [x] 2.4 `PdfNumber` into the content buffer
 - [ ] 2.5 Placeholders parsed once, data paths only for the layout report
 
 ## 3. Afterwards

@@ -27,6 +27,8 @@ internal sealed class PdfType0Font
     private const int SubsetTagLength = 7;
 
     private readonly Dictionary<ushort, string> _textByGlyph = [];
+    private ushort[] _ids = [];
+    private double[] _kerning = [];
     private bool _written;
 
     public PdfType0Font(TrueTypeFile font, PdfReference reference, string displayName)
@@ -48,9 +50,10 @@ internal sealed class PdfType0Font
 
     /// <summary>
     /// The glyph ids of shaped <paramref name="text"/>, and the kerning after each in thousandths of the font size
-    /// (negative: the next glyph comes closer); records the glyphs for the subset, <c>/W</c> and ToUnicode.
+    /// (negative: the next glyph comes closer); records the glyphs for the subset, <c>/W</c> and ToUnicode. The result is
+    /// valid until the next call.
     /// </summary>
-    public (ushort[] Ids, double[] Kerning) Encode(string text, IReadOnlyList<ShapedGlyph> glyphs)
+    public EncodedGlyphs Encode(string text, IReadOnlyList<ShapedGlyph> glyphs)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(glyphs);
@@ -59,13 +62,17 @@ internal sealed class PdfType0Font
             throw new InvalidOperationException("The font has already been written.");
         }
 
-        var ids = new ushort[glyphs.Count];
-        var kerning = new double[glyphs.Count];
-        for (var i = 0; i < ids.Length; i++)
+        if (_ids.Length < glyphs.Count)
+        {
+            _ids = new ushort[glyphs.Count * 2];
+            _kerning = new double[glyphs.Count * 2];
+        }
+
+        for (var i = 0; i < glyphs.Count; i++)
         {
             var glyph = glyphs[i];
-            ids[i] = glyph.Id;
-            kerning[i] = glyph.Kerning * 1000d;
+            _ids[i] = glyph.Id;
+            _kerning[i] = glyph.Kerning * 1000d;
 
             // A glyph several characters share (a space and a no-break space) maps back to the lowest of them, so
             // the ToUnicode CMap doesn't depend on the order the text was encoded in.
@@ -76,7 +83,14 @@ internal sealed class PdfType0Font
             }
         }
 
-        return (ids, kerning);
+        return new EncodedGlyphs(_ids.AsSpan(0, glyphs.Count), _kerning.AsSpan(0, glyphs.Count));
+    }
+
+    internal readonly ref struct EncodedGlyphs(ReadOnlySpan<ushort> ids, ReadOnlySpan<double> kerning)
+    {
+        public ReadOnlySpan<ushort> Ids { get; } = ids;
+
+        public ReadOnlySpan<double> Kerning { get; } = kerning;
     }
 
     // By code point, not by UTF-16 unit: a character outside the BMP comes after every other.
@@ -272,12 +286,12 @@ internal sealed class PdfType0Font
         for (var start = 0; start < sortedGlyphs.Length; start += BfCharsPerBlock)
         {
             var block = sortedGlyphs.AsSpan(start, Math.Min(BfCharsPerBlock, sortedGlyphs.Length - start));
-            cmap.Write(Encoding.ASCII.GetBytes(PdfNumber.Format(block.Length)));
+            PdfNumber.Write(cmap, block.Length);
             cmap.Write(" beginbfchar\n"u8);
             foreach (var glyph in block)
             {
                 cmap.Write("<"u8);
-                WriteHex(cmap, glyph);
+                PdfSyntax.WriteHex(cmap, glyph);
                 cmap.Write("> <"u8);
 
                 // UTF-16BE; by rune, so half of a surrogate pair is written as U+FFFD.
@@ -285,7 +299,7 @@ internal sealed class PdfType0Font
                 {
                     foreach (var character in characters[..rune.EncodeToUtf16(characters)])
                     {
-                        WriteHex(cmap, character);
+                        PdfSyntax.WriteHex(cmap, character);
                     }
                 }
 
@@ -297,17 +311,6 @@ internal sealed class PdfType0Font
 
         cmap.Write("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"u8);
         return writer.Add(new PdfStream(new PdfDictionary(), cmap.WrittenMemory));
-    }
-
-    private static void WriteHex(ReusedBuffer output, ushort value)
-    {
-        var digits = output.GetSpan(4);
-        for (var i = 0; i < 4; i++)
-        {
-            digits[i] = PdfSyntax.HexDigit((value >> (12 - (4 * i))) & 0xF);
-        }
-
-        output.Advance(4);
     }
 
     private double Scale(int fontUnits) => fontUnits * 1000d / Font.UnitsPerEm;

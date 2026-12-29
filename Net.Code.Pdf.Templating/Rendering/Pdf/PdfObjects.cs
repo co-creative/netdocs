@@ -76,7 +76,7 @@ internal sealed class PdfInteger(long value) : PdfObject
 {
     public long Value { get; } = value;
 
-    public override void WriteTo(IBufferWriter<byte> output) => WriteAscii(output, PdfNumber.Format(Value));
+    public override void WriteTo(IBufferWriter<byte> output) => PdfNumber.Write(output, Value);
 }
 
 /// <summary>A real number, written with at most <see cref="PdfNumber.MaxDecimals"/> decimals and no exponent.</summary>
@@ -84,7 +84,7 @@ internal sealed class PdfReal(double value) : PdfObject
 {
     public double Value { get; } = value;
 
-    public override void WriteTo(IBufferWriter<byte> output) => WriteAscii(output, PdfNumber.Format(Value));
+    public override void WriteTo(IBufferWriter<byte> output) => PdfNumber.Write(output, Value);
 }
 
 /// <summary>
@@ -103,12 +103,21 @@ internal sealed class PdfName : PdfObject, IEquatable<PdfName>
 
     public static PdfName Of(string value) => new(value);
 
-    public override void WriteTo(IBufferWriter<byte> output)
+    public override void WriteTo(IBufferWriter<byte> output) => Write(output, Value);
+
+    /// <summary>Writes the name <paramref name="value"/>, as <see cref="WriteTo"/> does.</summary>
+    public static void Write(IBufferWriter<byte> output, string value)
     {
         WriteByte(output, (byte)'/');
-        foreach (var b in Encoding.UTF8.GetBytes(Value))
+        if (!NeedsEscape(value))
         {
-            if (b is < 0x21 or > 0x7E || b == (byte)'#' || PdfSyntax.IsDelimiter(b))
+            WriteAscii(output, value);
+            return;
+        }
+
+        foreach (var b in Encoding.UTF8.GetBytes(value))
+        {
+            if (NeedsEscape(b))
             {
                 WriteByte(output, (byte)'#');
                 WriteByte(output, PdfSyntax.HexDigit(b >> 4));
@@ -120,6 +129,21 @@ internal sealed class PdfName : PdfObject, IEquatable<PdfName>
             }
         }
     }
+
+    private static bool NeedsEscape(string value)
+    {
+        foreach (var c in value)
+        {
+            if (c > 0x7E || NeedsEscape((byte)c))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool NeedsEscape(byte value) => value is < 0x21 or > 0x7E or (byte)'#' || PdfSyntax.IsDelimiter(value);
 
     public bool Equals(PdfName? other) => other is not null && string.Equals(Value, other.Value, StringComparison.Ordinal);
 
@@ -332,7 +356,7 @@ internal sealed class PdfDictionary : PdfObject, IEnumerable<KeyValuePair<string
         WriteAscii(output, "<<");
         foreach (var (key, value) in _entries)
         {
-            new PdfName(key).WriteTo(output);
+            PdfName.Write(output, key);
             WriteByte(output, (byte)' ');
             value.WriteTo(output);
         }
@@ -365,7 +389,11 @@ internal sealed class PdfReference : PdfObject, IEquatable<PdfReference>
 
     public int Number { get; }
 
-    public override void WriteTo(IBufferWriter<byte> output) => WriteAscii(output, $"{PdfNumber.Format(Number)} 0 R");
+    public override void WriteTo(IBufferWriter<byte> output)
+    {
+        PdfNumber.Write(output, Number);
+        WriteAscii(output, " 0 R");
+    }
 
     public bool Equals(PdfReference? other) => other is not null && other.Number == Number;
 

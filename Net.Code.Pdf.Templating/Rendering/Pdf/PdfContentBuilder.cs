@@ -117,7 +117,7 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
     /// <summary>Selects a font resource and size (<c>Tf</c>).</summary>
     public PdfContentBuilder SetFont(string resourceName, double size)
     {
-        PdfName.Of(resourceName).WriteTo(_buffer);
+        PdfName.Write(_buffer, resourceName);
         Space();
         return Numbers(size).Operator("Tf");
     }
@@ -137,7 +137,7 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
     /// <summary>Shows glyphs of a Type 0 font with Identity-H: two bytes per glyph id, as a hex string.</summary>
     public PdfContentBuilder ShowGlyphs(ReadOnlySpan<ushort> glyphIds)
     {
-        PdfSyntax.WriteHexString(_buffer, Bytes(glyphIds));
+        PdfSyntax.WriteHexString(_buffer, glyphIds);
         Space();
         return Operator("Tj");
     }
@@ -153,7 +153,7 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
             return ShowGlyphs(glyphIds);
         }
 
-        return ShowAdjusted(Bytes(glyphIds), 2, adjustments);
+        return ShowAdjusted([], glyphIds, adjustments);
     }
 
     /// <summary>
@@ -161,14 +161,14 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
     /// <see cref="ShowGlyphs(ReadOnlySpan{ushort}, ReadOnlySpan{double})"/>.
     /// </summary>
     public PdfContentBuilder ShowText(ReadOnlySpan<byte> codes, ReadOnlySpan<double> adjustments) =>
-        adjustments.ContainsAnyExcept(0d) ? ShowAdjusted(codes, 1, adjustments) : ShowText(codes);
+        adjustments.ContainsAnyExcept(0d) ? ShowAdjusted(codes, [], adjustments) : ShowText(codes);
 
-    // One-byte codes as literal strings, two-byte glyph ids as hex strings.
-    private PdfContentBuilder ShowAdjusted(ReadOnlySpan<byte> bytes, int size, ReadOnlySpan<double> adjustments)
+    // One-byte codes as literal strings or two-byte glyph ids as hex strings; the other is empty.
+    private PdfContentBuilder ShowAdjusted(ReadOnlySpan<byte> codes, ReadOnlySpan<ushort> glyphIds, ReadOnlySpan<double> adjustments)
     {
         _buffer.Write("["u8);
         var start = 0;
-        var count = bytes.Length / size;
+        var count = codes.Length + glyphIds.Length;
         for (var i = 0; i < count; i++)
         {
             if (i < count - 1 && adjustments[i] == 0)
@@ -176,14 +176,13 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
                 continue;
             }
 
-            var part = bytes[(start * size)..((i + 1) * size)];
-            if (size == 1)
+            if (glyphIds.IsEmpty)
             {
-                PdfSyntax.WriteLiteralString(_buffer, part);
+                PdfSyntax.WriteLiteralString(_buffer, codes[start..(i + 1)]);
             }
             else
             {
-                PdfSyntax.WriteHexString(_buffer, part);
+                PdfSyntax.WriteHexString(_buffer, glyphIds[start..(i + 1)]);
             }
 
             start = i + 1;
@@ -196,18 +195,6 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
 
         _buffer.Write("] "u8);
         return Operator("TJ");
-    }
-
-    private static byte[] Bytes(ReadOnlySpan<ushort> glyphIds)
-    {
-        var bytes = new byte[glyphIds.Length * 2];
-        for (var i = 0; i < glyphIds.Length; i++)
-        {
-            bytes[2 * i] = (byte)(glyphIds[i] >> 8);
-            bytes[(2 * i) + 1] = (byte)glyphIds[i];
-        }
-
-        return bytes;
     }
 
     /// <summary>Shows text of a simple font as one-byte codes (e.g. WinAnsi), as a literal string.</summary>
@@ -226,7 +213,7 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
     {
         SaveState();
         Transform(scaleX, 0, 0, scaleY, x, y);
-        PdfName.Of(resourceName).WriteTo(_buffer);
+        PdfName.Write(_buffer, resourceName);
         Space();
         Operator("Do");
         return RestoreState();
@@ -287,7 +274,7 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
         _markedDepth++;
         Name(tag);
         Ascii("<</MCID ");
-        Ascii(PdfNumber.Format(markedContentId));
+        PdfNumber.Write(_buffer, markedContentId);
         Ascii(">> ");
         return Operator("BDC");
     }
@@ -316,7 +303,7 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
 
     private PdfContentBuilder Name(string name)
     {
-        PdfName.Of(name).WriteTo(_buffer);
+        PdfName.Write(_buffer, name);
         Space();
         return this;
     }
@@ -327,7 +314,7 @@ internal sealed class PdfContentBuilder(ReusedBuffer buffer)
     {
         foreach (var value in values)
         {
-            Ascii(PdfNumber.Format(value));
+            PdfNumber.Write(_buffer, value);
             Space();
         }
 

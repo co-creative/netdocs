@@ -11,6 +11,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Pdf;
 /// </summary>
 internal sealed class PdfStandardFont
 {
+    private byte[] _codes = [];
     private bool _written;
 
     public PdfStandardFont(StandardFont font, PdfReference reference)
@@ -26,8 +27,8 @@ internal sealed class PdfStandardFont
 
     public PdfReference Reference { get; }
 
-    /// <summary>The WinAnsi codes for <paramref name="text"/>; throws for a character the font cannot show.</summary>
-    public byte[] Encode(string text)
+    /// <summary>The WinAnsi codes for <paramref name="text"/>; throws for a character the font cannot show. Valid until the next call.</summary>
+    public ReadOnlySpan<byte> Encode(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (Data.Encoding != Standard14Encoding.WinAnsi)
@@ -35,7 +36,11 @@ internal sealed class PdfStandardFont
             throw new NotSupportedException($"{Data.PostScriptName} has a built-in encoding; text is not encoded to it.");
         }
 
-        var codes = new byte[text.Length];
+        if (_codes.Length < text.Length)
+        {
+            _codes = new byte[text.Length * 2];
+        }
+
         var count = 0;
         foreach (var rune in text.EnumerateRunes())
         {
@@ -45,10 +50,10 @@ internal sealed class PdfStandardFont
                     $"The standard font {Data.PostScriptName} cannot write {FontMetricsExtensions.DescribeCodePoint(rune.Value)}.");
             }
 
-            codes[count++] = code;
+            _codes[count++] = code;
         }
 
-        return codes[..count];
+        return _codes.AsSpan(0, count);
     }
 
     public void Write(PdfWriter writer)

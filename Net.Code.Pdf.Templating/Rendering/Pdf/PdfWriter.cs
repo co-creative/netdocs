@@ -84,7 +84,8 @@ internal sealed class PdfWriter
         // Serialized completely before anything is emitted: an object that fails to serialize is not marked written.
         var offset = _position;
         _buffer.Reset();
-        Ascii(_buffer, $"{PdfNumber.Format(reference.Number)} 0 obj\n");
+        PdfNumber.Write(_buffer, reference.Number);
+        Ascii(_buffer, " 0 obj\n");
 
         if (value is PdfStream stream)
         {
@@ -119,7 +120,9 @@ internal sealed class PdfWriter
         Ascii(_buffer, $"xref\n0 {_offsets.Count + 1}\n0000000000 65535 f \n");
         foreach (var offset in _offsets)
         {
-            Ascii(_buffer, $"{offset.ToString("D10", CultureInfo.InvariantCulture)} 00000 n \n");
+            offset.TryFormat(_buffer.GetSpan(20), out var length, "D10", CultureInfo.InvariantCulture);
+            _buffer.Advance(length);
+            _buffer.Write(" 00000 n \n"u8);
         }
 
         Emit(_buffer.WrittenSpan);
