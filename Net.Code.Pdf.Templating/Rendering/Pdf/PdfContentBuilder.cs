@@ -1,4 +1,5 @@
 using System.Buffers;
+using Net.Code.Pdf.Templating.IO;
 
 namespace Net.Code.Pdf.Templating.Rendering.Pdf;
 
@@ -8,12 +9,18 @@ namespace Net.Code.Pdf.Templating.Rendering.Pdf;
 /// name, e.g. <c>F1</c> or <c>Im1</c>; the caller adds them to the page's resource dictionary. Each operator ends
 /// with a newline, so the stream is easy to read in tests.
 /// </summary>
-internal sealed class PdfContentBuilder
+internal sealed class PdfContentBuilder(ReusedBuffer buffer)
 {
-    private readonly ArrayBufferWriter<byte> _buffer = new();
+    private readonly ReusedBuffer _buffer = buffer;
     private int _stateDepth;
     private bool _inText;
     private int _markedDepth;
+
+    /// <summary>A stream in a buffer of its own.</summary>
+    public PdfContentBuilder()
+        : this(new ReusedBuffer())
+    {
+    }
 
     public ReadOnlySpan<byte> WrittenSpan => _buffer.WrittenSpan;
 
@@ -33,7 +40,7 @@ internal sealed class PdfContentBuilder
     /// <summary>Starts an empty stream in the same buffer, so the pages of a document share one.</summary>
     public void Reset()
     {
-        _buffer.ResetWrittenCount();
+        _buffer.Reset();
         _stateDepth = 0;
         _inText = false;
         _markedDepth = 0;

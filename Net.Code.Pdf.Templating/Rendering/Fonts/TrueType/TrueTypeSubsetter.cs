@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using Net.Code.Pdf.Templating.IO;
 
 namespace Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
@@ -17,7 +18,7 @@ internal static class TrueTypeSubsetter
 {
     private const uint TrueTypeVersion = 0x00010000;
 
-    private static readonly string[] CopiedTables = ["cvt ", "fpgm", "hhea", "maxp", "prep"];
+    private static readonly string[] CopiedTables = ["cvt ", "fpgm", "head", "hhea", "hmtx", "maxp", "prep"];
 
     /// <summary>The glyphs to keep: glyph 0, <paramref name="glyphIds"/> and their composite components, sorted.</summary>
     public static SortedSet<ushort> Closure(TrueTypeFile font, IEnumerable<ushort> glyphIds)
@@ -55,7 +56,7 @@ internal static class TrueTypeSubsetter
     }
 
     /// <summary>
-    /// Six upper-case letters derived from the subset font program (<see cref="Subset"/>), e.g. <c>QWERTY</c> in
+    /// Six upper-case letters derived from the subset font program (<see cref="Subset(TrueTypeFile, IEnumerable{ushort})"/>), e.g. <c>QWERTY</c> in
     /// <c>QWERTY+Lato-Regular</c>. The program depends on the font and the glyph set, so two faces with the same glyph
     /// set (regular and bold) get different tags, and the same font and glyphs always get the same tag.
     /// </summary>
@@ -71,70 +72,123 @@ internal static class TrueTypeSubsetter
         return new string(tag);
     }
 
-    /// <summary>Writes the subset font holding <paramref name="glyphIds"/> (see <see cref="Closure"/>).</summary>
+    /// <summary>The subset font holding <paramref name="glyphIds"/> (see <see cref="Closure"/>).</summary>
     public static byte[] Subset(TrueTypeFile font, IEnumerable<ushort> glyphIds)
     {
+        using var output = new ReusedBuffer();
+        Subset(font, glyphIds, output);
+        return output.WrittenSpan.ToArray();
+    }
+
+    /// <summary>Writes the subset font to <paramref name="output"/>: every table straight to its place, without a copy.</summary>
+    public static void Subset(TrueTypeFile font, IEnumerable<ushort> glyphIds, ReusedBuffer output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
         var kept = Closure(font, glyphIds);
 
-        var glyf = new MemoryStream();
-        var offsets = new uint[font.NumGlyphs + 1];
-        for (var glyph = 0; glyph < font.NumGlyphs; glyph++)
+        var glyfLength = 0;
+        foreach (var glyph in kept)
         {
-            offsets[glyph] = (uint)glyf.Length;
-            if (kept.Contains((ushort)glyph))
-            {
-                glyf.Write(font.GetGlyph(glyph));
-                while (glyf.Length % 4 != 0)
-                {
-                    glyf.WriteByte(0);
-                }
-            }
+            glyfLength += Padded(font.GetGlyph(glyph).Length);
         }
 
-        offsets[font.NumGlyphs] = (uint)glyf.Length;
-        var shortLoca = glyf.Length <= 0x1FFFE;
-        var loca = new byte[(font.NumGlyphs + 1) * (shortLoca ? 2 : 4)];
-        for (var i = 0; i < offsets.Length; i++)
+        var shortLoca = glyfLength <= 0x1FFFE;
+        var tables = new List<(string Tag, int Length)>
         {
-            if (shortLoca)
-            {
-                BinaryPrimitives.WriteUInt16BigEndian(loca.AsSpan(i * 2), (ushort)(offsets[i] / 2));
-            }
-            else
-            {
-                BinaryPrimitives.WriteUInt32BigEndian(loca.AsSpan(i * 4), offsets[i]);
-            }
-        }
-
-        font.TryGetTable("head", out var originalHead);
-        var head = originalHead.ToArray();
-        BinaryPrimitives.WriteInt16BigEndian(head.AsSpan(50), (short)(shortLoca ? 0 : 1));
-
-        var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
-        {
-            ["glyf"] = glyf.ToArray(),
-            ["head"] = head,
-            ["hmtx"] = HorizontalMetrics(font, kept),
-            ["loca"] = loca,
+            ("glyf", glyfLength),
+            ("loca", (font.NumGlyphs + 1) * (shortLoca ? 2 : 4)),
         };
         foreach (var tag in CopiedTables)
         {
             if (font.TryGetTable(tag, out var table))
             {
-                tables[tag] = table.ToArray();
+                tables.Add((tag, table.Length));
             }
         }
 
-        return Finish(tables);
+        tables.Sort((left, right) => string.CompareOrdinal(left.Tag, right.Tag));
+
+        var size = SizeOf(tables);
+        var data = output.GetSpan(size)[..size];
+        data.Clear();
+        var position = HeaderSize(tables.Count);
+        foreach (var (tag, length) in tables)
+        {
+            var target = data.Slice(position, length);
+            position += Padded(length);
+            if (tag == "glyf")
+            {
+                WriteGlyphs(font, kept, target);
+                continue;
+            }
+
+            if (tag == "loca")
+            {
+                WriteGlyphOffsets(font, kept, target, shortLoca);
+                continue;
+            }
+
+            font.TryGetTable(tag, out var original);
+            original.Span.CopyTo(target);
+            if (tag == "head")
+            {
+                BinaryPrimitives.WriteInt16BigEndian(target[50..], (short)(shortLoca ? 0 : 1));
+            }
+            else if (tag == "hmtx")
+            {
+                ClearMetrics(font, kept, target);
+            }
+        }
+
+        WriteDirectory(data, tables, TrueTypeVersion);
+        output.Advance(size);
+    }
+
+    private static void WriteGlyphs(TrueTypeFile font, SortedSet<ushort> kept, Span<byte> glyf)
+    {
+        var offset = 0;
+        foreach (var glyph in kept)
+        {
+            var outline = font.GetGlyph(glyph);
+            outline.CopyTo(glyf[offset..]);
+            offset += Padded(outline.Length);
+        }
+    }
+
+    private static void WriteGlyphOffsets(TrueTypeFile font, SortedSet<ushort> kept, Span<byte> loca, bool isShort)
+    {
+        var offset = 0;
+        for (var glyph = 0; glyph <= font.NumGlyphs; glyph++)
+        {
+            if (isShort)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(loca[(glyph * 2)..], (ushort)(offset / 2));
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(loca[(glyph * 4)..], (uint)offset);
+            }
+
+            if (glyph < font.NumGlyphs && kept.Contains((ushort)glyph))
+            {
+                offset += Padded(font.GetGlyph(glyph).Length);
+            }
+        }
     }
 
     /// <summary>Writes the font and sets the checksum in its <c>head</c> table.</summary>
     internal static byte[] Finish(SortedDictionary<string, byte[]> tables, uint version = TrueTypeVersion)
     {
-        BinaryPrimitives.WriteUInt32BigEndian(tables["head"].AsSpan(8), 0);
-        var output = WriteFont(tables, version);
-        var headOffset = TableOffset(output, "head");
-        BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(headOffset + 8), unchecked(0xB1B0AFBA - Checksum(output)));
+        var directory = tables.Select(table => (table.Key, table.Value.Length)).ToList();
+        var output = new byte[SizeOf(directory)];
+        var position = HeaderSize(directory.Count);
+        foreach (var data in tables.Values)
+        {
+            data.CopyTo(output, position);
+            position += Padded(data.Length);
+        }
+
+        WriteDirectory(output, directory, version);
         return output;
     }
 
@@ -146,6 +200,12 @@ internal static class TrueTypeSubsetter
     {
         font.TryGetTable("hmtx", out var original);
         var hmtx = original.ToArray();
+        ClearMetrics(font, kept, hmtx);
+        return hmtx;
+    }
+
+    private static void ClearMetrics(TrueTypeFile font, SortedSet<ushort> kept, Span<byte> hmtx)
+    {
         var lastLongMetric = font.NumberOfHMetrics - 1;
         for (var glyph = 0; glyph < font.NumGlyphs; glyph++)
         {
@@ -159,11 +219,9 @@ internal static class TrueTypeSubsetter
                 : ((font.NumberOfHMetrics * 4) + ((glyph - font.NumberOfHMetrics) * 2), 2);
             if (offset + length <= hmtx.Length)
             {
-                hmtx.AsSpan(offset, length).Clear();
+                hmtx.Slice(offset, length).Clear();
             }
         }
-
-        return hmtx;
     }
 
     /// <summary>The TrueType checksum: the sum of big-endian 32-bit words, the last one zero-padded.</summary>
@@ -187,49 +245,47 @@ internal static class TrueTypeSubsetter
         return sum;
     }
 
-    private static byte[] WriteFont(SortedDictionary<string, byte[]> tables, uint version)
+    // Every table starts at a multiple of four bytes.
+    private static int Padded(int length) => (length + 3) & ~3;
+
+    private static int HeaderSize(int tables) => 12 + (16 * tables);
+
+    private static int SizeOf(List<(string Tag, int Length)> tables) => HeaderSize(tables.Count) + tables.Sum(table => Padded(table.Length));
+
+    /// <summary>
+    /// Writes the header and the table directory of a font whose tables are in place, in this order, and the checksums: of
+    /// every table, with <c>checkSumAdjustment</c> in <c>head</c> as 0, and there of the whole font.
+    /// </summary>
+    private static void WriteDirectory(Span<byte> font, List<(string Tag, int Length)> tables, uint version)
     {
-        var count = tables.Count;
-        var header = 12 + (16 * count);
-        var size = header + tables.Values.Sum(table => (table.Length + 3) & ~3);
-        var output = new byte[size];
-
-        var entrySelector = (int)Math.Floor(Math.Log2(count));
+        var entrySelector = (int)Math.Floor(Math.Log2(tables.Count));
         var searchRange = (1 << entrySelector) * 16;
-        BinaryPrimitives.WriteUInt32BigEndian(output, version);
-        BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(4), (ushort)count);
-        BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(6), (ushort)searchRange);
-        BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(8), (ushort)entrySelector);
-        BinaryPrimitives.WriteUInt16BigEndian(output.AsSpan(10), (ushort)((count * 16) - searchRange));
+        BinaryPrimitives.WriteUInt32BigEndian(font, version);
+        BinaryPrimitives.WriteUInt16BigEndian(font[4..], (ushort)tables.Count);
+        BinaryPrimitives.WriteUInt16BigEndian(font[6..], (ushort)searchRange);
+        BinaryPrimitives.WriteUInt16BigEndian(font[8..], (ushort)entrySelector);
+        BinaryPrimitives.WriteUInt16BigEndian(font[10..], (ushort)((tables.Count * 16) - searchRange));
 
-        var position = header;
+        var position = HeaderSize(tables.Count);
         var record = 12;
-        foreach (var (tag, data) in tables)
+        var head = 0;
+        foreach (var (tag, length) in tables)
         {
-            Encoding.ASCII.GetBytes(tag, output.AsSpan(record, 4));
-            BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(record + 4), Checksum(data));
-            BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(record + 8), (uint)position);
-            BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(record + 12), (uint)data.Length);
-            data.CopyTo(output, position);
-            position += (data.Length + 3) & ~3;
+            var table = font.Slice(position, length);
+            if (tag == "head")
+            {
+                head = position;
+                BinaryPrimitives.WriteUInt32BigEndian(table[8..], 0);
+            }
+
+            Encoding.ASCII.GetBytes(tag, font.Slice(record, 4));
+            BinaryPrimitives.WriteUInt32BigEndian(font[(record + 4)..], Checksum(table));
+            BinaryPrimitives.WriteUInt32BigEndian(font[(record + 8)..], (uint)position);
+            BinaryPrimitives.WriteUInt32BigEndian(font[(record + 12)..], (uint)length);
+            position += Padded(length);
             record += 16;
         }
 
-        return output;
-    }
-
-    private static int TableOffset(byte[] font, string tag)
-    {
-        var count = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
-        for (var i = 0; i < count; i++)
-        {
-            var record = 12 + (16 * i);
-            if (font.AsSpan(record, 4).SequenceEqual(Encoding.ASCII.GetBytes(tag)))
-            {
-                return (int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(record + 8));
-            }
-        }
-
-        throw new InvalidOperationException($"The subset has no '{tag}' table.");
+        BinaryPrimitives.WriteUInt32BigEndian(font[(head + 8)..], unchecked(0xB1B0AFBA - Checksum(font)));
     }
 }

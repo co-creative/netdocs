@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Rendering.Archiving;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
@@ -40,7 +41,8 @@ internal static class PdfPainter
         // PDF/A caps strings at 32767 bytes; the XMP title must match the information dictionary's.
         title = PdfString.TruncateText(title);
 
-        using var output = new MemoryStream();
+        using var output = new ReusedBuffer();
+        using var content = new ReusedBuffer();
         var writer = new PdfWriter(output);
         var catalogReference = writer.Allocate();
         var pagesReference = writer.Allocate();
@@ -55,7 +57,7 @@ internal static class PdfPainter
             ? document.Pages.Select(_ => writer.Allocate()).ToArray()
             : null;
         var destinations = new Destinations(document, pageReferences);
-        var painter = new DocumentPainter(writer, resources, structure, destinations);
+        var painter = new DocumentPainter(writer, content, resources, structure, destinations);
         var kids = new PdfArray();
         for (var index = 0; index < document.Pages.Count; index++)
         {
@@ -110,15 +112,15 @@ internal static class PdfPainter
         writer.Write(catalogReference, catalog);
         var information = writer.Add(PdfArchiveObjects.Information(title, creationDate));
         writer.Finish(catalogReference, information);
-        return output.ToArray();
+        return output.WrittenSpan.ToArray();
     }
 
-    private sealed class DocumentPainter(PdfWriter writer, DocumentResources resources, PdfStructureTree? structure, Destinations destinations)
+    private sealed class DocumentPainter(PdfWriter writer, ReusedBuffer contentBuffer, DocumentResources resources, PdfStructureTree? structure, Destinations destinations)
         : Images.Svg.ISvgFontWriter
     {
         private readonly Dictionary<IFontMetrics, PaintedFont> _fonts = new(ReferenceEqualityComparer.Instance);
         private readonly List<PaintedFont> _fontOrder = [];
-        private readonly PdfContentBuilder _content = new();
+        private readonly PdfContentBuilder _content = new(contentBuffer);
         private readonly Dictionary<string, (string Name, PdfReference Reference)> _images = new(StringComparer.Ordinal);
 
         public PdfReference PaintPage(LaidOutPage page, PdfReference parent, double pageWidth, double pageHeight, PdfReference? allocated)

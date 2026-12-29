@@ -4,7 +4,7 @@
 ## 2. Steps, each with `tools/compare-output` identical, `throughput.cs` run before and after, and a lower limit in the test
 - [x] 2.1 Words as ranges in `TextLayouter`
 - [x] 2.2 Parsed fonts kept with the template, with a test that renders in parallel
-- [ ] 2.3 Reused buffers for font subsets and streams
+- [x] 2.3 Reused buffers for font subsets and streams
 - [ ] 2.4 `PdfNumber` into the content buffer
 - [ ] 2.5 Placeholders parsed once, data paths only for the layout report
 

@@ -183,7 +183,9 @@ public sealed partial class PdfWriterTests
         writer.Finish(writer.Add(new PdfDictionary { ["Type"] = PdfName.Of("Catalog") }));
         var text = Encoding.Latin1.GetString(output.ToArray());
 
-        var compressed = PdfWriter.Deflate(data);
+        using var deflated = new MemoryStream();
+        PdfWriter.Deflate(data, deflated);
+        var compressed = deflated.ToArray();
         await Assert.That(text).Contains($"1 0 obj\n<</Filter /FlateDecode/Length {compressed.Length}>>\nstream\n", StringComparison.Ordinal);
         using (var inflate = new ZLibStream(new MemoryStream(compressed), CompressionMode.Decompress))
         using (var inflated = new MemoryStream())

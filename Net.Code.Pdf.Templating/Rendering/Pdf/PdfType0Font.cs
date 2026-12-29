@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
+using Net.Code.Pdf.Templating.IO;
 using Net.Code.Pdf.Templating.Rendering.Fonts;
 using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
 
@@ -102,6 +104,7 @@ internal sealed class PdfType0Font
         _written = true;
         var used = _textByGlyph.Keys.Order().ToArray();
         // A font whose licence forbids subsetting (OS/2 fsType 0x0100) is embedded whole, without a subset tag.
+        using var subset = new ReusedBuffer();
         ReadOnlyMemory<byte> program;
         string baseFont;
         if (Font.IsCff)
@@ -113,9 +116,9 @@ internal sealed class PdfType0Font
 
         if (Font.AllowsSubsetting)
         {
-            var subset = TrueTypeSubsetter.Subset(Font, used);
-            program = subset;
-            baseFont = $"{TrueTypeSubsetter.SubsetTag(subset)}+{PostScriptName(MaxNameLength - SubsetTagLength)}";
+            TrueTypeSubsetter.Subset(Font, used, subset);
+            program = subset.WrittenMemory;
+            baseFont = $"{TrueTypeSubsetter.SubsetTag(program.Span)}+{PostScriptName(MaxNameLength - SubsetTagLength)}";
         }
         else
         {
@@ -125,7 +128,7 @@ internal sealed class PdfType0Font
 
         var fontFile = writer.Add(new PdfStream(new PdfDictionary { ["Length1"] = program.Length }, program));
         var descriptor = writer.Add(Descriptor(baseFont, fontFile));
-        var toUnicode = writer.Add(new PdfStream(new PdfDictionary(), ToUnicode(used)));
+        var toUnicode = WriteToUnicode(writer, used);
         var descendant = writer.Add(new PdfDictionary
         {
             ["Type"] = PdfName.Of("Font"),
@@ -167,7 +170,7 @@ internal sealed class PdfType0Font
         descriptor.Remove("FontFile2");
         descriptor["FontFile3"] = fontFile;
         var descriptorReference = writer.Add(descriptor);
-        var toUnicode = writer.Add(new PdfStream(new PdfDictionary(), ToUnicode(used)));
+        var toUnicode = WriteToUnicode(writer, used);
         var descendant = writer.Add(new PdfDictionary
         {
             ["Type"] = PdfName.Of("Font"),
@@ -257,33 +260,54 @@ internal sealed class PdfType0Font
         return widths;
     }
 
-    private byte[] ToUnicode(ushort[] sortedGlyphs)
+    private PdfReference WriteToUnicode(PdfWriter writer, ushort[] sortedGlyphs)
     {
-        var cmap = new StringBuilder();
-        cmap.Append("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n");
-        cmap.Append("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n");
-        cmap.Append("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n");
-        cmap.Append("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
+        using var cmap = new ReusedBuffer();
+        cmap.Write("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"u8);
+        cmap.Write("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n"u8);
+        cmap.Write("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"u8);
+        cmap.Write("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"u8);
 
-        foreach (var block in sortedGlyphs.Chunk(BfCharsPerBlock))
+        Span<char> characters = stackalloc char[2];
+        for (var start = 0; start < sortedGlyphs.Length; start += BfCharsPerBlock)
         {
-            cmap.Append(CultureInfo.InvariantCulture, $"{block.Length} beginbfchar\n");
+            var block = sortedGlyphs.AsSpan(start, Math.Min(BfCharsPerBlock, sortedGlyphs.Length - start));
+            cmap.Write(Encoding.ASCII.GetBytes(PdfNumber.Format(block.Length)));
+            cmap.Write(" beginbfchar\n"u8);
             foreach (var glyph in block)
             {
-                cmap.Append(CultureInfo.InvariantCulture, $"<{glyph:X4}> <");
-                foreach (var b in Encoding.BigEndianUnicode.GetBytes(_textByGlyph[glyph]))
+                cmap.Write("<"u8);
+                WriteHex(cmap, glyph);
+                cmap.Write("> <"u8);
+
+                // UTF-16BE; by rune, so half of a surrogate pair is written as U+FFFD.
+                foreach (var rune in _textByGlyph[glyph].EnumerateRunes())
                 {
-                    cmap.Append(CultureInfo.InvariantCulture, $"{b:X2}");
+                    foreach (var character in characters[..rune.EncodeToUtf16(characters)])
+                    {
+                        WriteHex(cmap, character);
+                    }
                 }
 
-                cmap.Append(">\n");
+                cmap.Write(">\n"u8);
             }
 
-            cmap.Append("endbfchar\n");
+            cmap.Write("endbfchar\n"u8);
         }
 
-        cmap.Append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
-        return Encoding.ASCII.GetBytes(cmap.ToString());
+        cmap.Write("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"u8);
+        return writer.Add(new PdfStream(new PdfDictionary(), cmap.WrittenMemory));
+    }
+
+    private static void WriteHex(ReusedBuffer output, ushort value)
+    {
+        var digits = output.GetSpan(4);
+        for (var i = 0; i < 4; i++)
+        {
+            digits[i] = PdfSyntax.HexDigit((value >> (12 - (4 * i))) & 0xF);
+        }
+
+        output.Advance(4);
     }
 
     private double Scale(int fontUnits) => fontUnits * 1000d / Font.UnitsPerEm;

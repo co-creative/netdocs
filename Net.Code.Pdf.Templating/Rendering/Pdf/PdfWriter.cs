@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
+using Net.Code.Pdf.Templating.IO;
 
 namespace Net.Code.Pdf.Templating.Rendering.Pdf;
 
@@ -20,7 +21,10 @@ internal sealed class PdfWriter
     private readonly Stream _output;
     private readonly Md5 _hash = new();
     private readonly List<long> _offsets = [];
-    private readonly ArrayBufferWriter<byte> _buffer = new();
+
+    // Given back by Finish; a document that fails leaves them to the garbage collector.
+    private readonly ReusedBuffer _buffer = new();
+    private readonly ReusedBuffer _compressed = new();
     private long _position;
     private bool _finished;
 
@@ -79,7 +83,7 @@ internal sealed class PdfWriter
 
         // Serialized completely before anything is emitted: an object that fails to serialize is not marked written.
         var offset = _position;
-        _buffer.Clear();
+        _buffer.Reset();
         Ascii(_buffer, $"{PdfNumber.Format(reference.Number)} 0 obj\n");
 
         if (value is PdfStream stream)
@@ -111,7 +115,7 @@ internal sealed class PdfWriter
         }
 
         var xrefOffset = _position;
-        _buffer.Clear();
+        _buffer.Reset();
         Ascii(_buffer, $"xref\n0 {_offsets.Count + 1}\n0000000000 65535 f \n");
         foreach (var offset in _offsets)
         {
@@ -133,24 +137,21 @@ internal sealed class PdfWriter
 
         trailer["ID"] = PdfArray.Of(id, id);
 
-        _buffer.Clear();
+        _buffer.Reset();
         Ascii(_buffer, "trailer\n");
         trailer.WriteTo(_buffer);
         Ascii(_buffer, $"\nstartxref\n{PdfNumber.Format(xrefOffset)}\n%%EOF\n");
         Emit(_buffer.WrittenSpan);
+        _buffer.Dispose();
+        _compressed.Dispose();
         _finished = true;
     }
 
-    /// <summary>Deflates <paramref name="data"/> the way the writer compresses streams.</summary>
-    public static byte[] Deflate(ReadOnlySpan<byte> data)
+    /// <summary>Deflates <paramref name="data"/> into <paramref name="output"/> the way the writer compresses streams.</summary>
+    public static void Deflate(ReadOnlySpan<byte> data, Stream output)
     {
-        using var compressed = new MemoryStream();
-        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
-        {
-            zlib.Write(data);
-        }
-
-        return compressed.ToArray();
+        using var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true);
+        zlib.Write(data);
     }
 
     private void WriteStream(PdfStream stream)
@@ -168,16 +169,18 @@ internal sealed class PdfWriter
         // An empty stream (a blank page) stays as it is: .NET 10 deflates nothing to nothing, which isn't Flate data.
         if (stream.Compress && !data.IsEmpty)
         {
-            data = Deflate(stream.Data.Span);
+            _compressed.Reset();
+            Deflate(data.Span, _compressed);
+            data = _compressed.WrittenMemory;
             dictionary["Filter"] = PdfName.Of("FlateDecode");
         }
 
         dictionary["Length"] = data.Length;
         dictionary.WriteTo(_buffer);
         Ascii(_buffer, "\nstream\n");
-        _buffer.Write(data.Span);
-        Ascii(_buffer, "\nendstream\nendobj\n");
         Emit(_buffer.WrittenSpan);
+        Emit(data.Span);
+        Emit("\nendstream\nendobj\n"u8);
     }
 
     private void Emit(ReadOnlySpan<byte> bytes)
