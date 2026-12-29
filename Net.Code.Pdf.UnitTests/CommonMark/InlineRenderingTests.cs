@@ -25,7 +25,7 @@ public sealed class InlineRenderingTests
     private static byte[] Render(DocumentTemplateSpec spec, IAssetProvider? assets = null) =>
         DocumentTemplateRenderer.RenderToBytes(
             spec,
-            new AssetLoader(assets ?? new InMemoryAssetProvider([])),
+            new ImageStore(new AssetLoader(assets ?? new InMemoryAssetProvider([])), keepsDataImages: true),
             null,
             PdfArchiveOptions.None,
             CancellationToken.None);

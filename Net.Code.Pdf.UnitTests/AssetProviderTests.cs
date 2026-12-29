@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.IO;
 using UglyToad.PdfPig;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -222,7 +223,54 @@ public sealed class AssetProviderTests
         using var pdf = PdfDocument.Open(template.Render(new { qrImage = "anything" }));
 
         await Assert.That(pdf.GetPage(1).GetImages()).HasSingleItem();
-        await Assert.That(provider.Calls > 0).IsTrue();
+        await Assert.That(provider.Calls).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ReplacedImage_IsUsedForTheNextDocument()
+    {
+        var provider = new CountingProvider { Image = Png };
+        var template = DocumentTemplate.Parse(":::image path=\"logo.png\" width=2\n:::\n\n:::image path=\"logo.png\" width=3\n:::\n", new TemplateOptions { Assets = provider });
+
+        var before = template.Render(new { });
+        await Assert.That(provider.Calls).IsEqualTo(1);
+        provider.Image = TestPng.Build(4, 4, 8, 0, (x, y) => x * 60);
+        var after = template.Render(new { });
+
+        await Assert.That(provider.Calls).IsEqualTo(2);
+        await Assert.That(after.AsSpan().SequenceEqual(before)).IsFalse();
+        await Assert.That(after.AsSpan().SequenceEqual(template.Render(new { }))).IsTrue();
+    }
+
+    [Test]
+    public async Task Run_KeepsOnlyTheImagesTheTemplateNames()
+    {
+        var provider = new CountingProvider { Image = Png };
+        var images = DocumentTemplate.Parse("Intro", new TemplateOptions { Assets = provider }).StartRun();
+
+        var logo = images.Read("logo.png", "logo", fromData: false);
+        var photo = images.Read("photo.png", "photo", fromData: true);
+
+        await Assert.That(images.Get("logo.png")).IsSameReferenceAs(logo);
+        await Assert.That(images.Get("photo.png")).IsNotSameReferenceAs(photo);
+        await Assert.That(provider.Calls).IsEqualTo(3);
+    }
+
+    // The template may name a file outside the asset root of the data; a record can't reach it through the kept image.
+    [Test]
+    public async Task KeptImage_IsStillCheckedForAPathFromTheRecord()
+    {
+        using var directory = new TempDirectory();
+        var templates = Directory.CreateDirectory(Path.Combine(directory.Path, "templates")).FullName;
+        await File.WriteAllBytesAsync(Path.Combine(directory.Path, "logo.png"), Png);
+        var template = DocumentTemplate.Create(
+            ":::image path=\"../logo.png\" width=2\n:::\n\n:::image path=\"{{ logo }}\" width=2\n:::\n",
+            "doc.md",
+            new FileSystemAssetProvider(new TemplateFileSystem(), templates, assetRoot: null));
+
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { logo = "../logo.png" }));
+
+        await Assert.That(exception.Message).Contains("comes from the record and resolves outside the asset root");
     }
 
     private static byte[] LatoRegular()
@@ -238,7 +286,7 @@ public sealed class AssetProviderTests
     {
         private int _calls;
 
-        public byte[]? Image { get; init; }
+        public byte[]? Image { get; set; }
 
         public int Calls => Volatile.Read(ref _calls);
 

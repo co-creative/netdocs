@@ -247,7 +247,7 @@ public sealed class BlockRenderingTests
     {
         var bytes = DocumentTemplateRenderer.RenderToBytes(
             Bind("1. **First** item\n2. Second item\n   - nested *one*\n   - nested two\n\n> quoted"),
-            new AssetLoader(new InMemoryAssetProvider([])),
+            new ImageStore(new AssetLoader(new InMemoryAssetProvider([])), keepsDataImages: true),
             null,
             PdfArchiveOptions.None,
             CancellationToken.None);
@@ -341,7 +341,7 @@ public sealed class BlockRenderingTests
     {
         var bytes = DocumentTemplateRenderer.RenderToBytes(
             Bind("```\na   b\n```"),
-            new AssetLoader(new InMemoryAssetProvider([])),
+            new ImageStore(new AssetLoader(new InMemoryAssetProvider([])), keepsDataImages: true),
             null,
             PdfArchiveOptions.None,
             CancellationToken.None);
@@ -564,7 +564,7 @@ public sealed class BlockRenderingTests
     {
         var bytes = DocumentTemplateRenderer.RenderToBytes(
             Bind("| Item | Amount |\n|---|---:|\n| **Coffee** | 3 |\n| Tea *green* | 2 |"),
-            new AssetLoader(new InMemoryAssetProvider([])),
+            new ImageStore(new AssetLoader(new InMemoryAssetProvider([])), keepsDataImages: true),
             null,
             PdfArchiveOptions.None,
             CancellationToken.None);

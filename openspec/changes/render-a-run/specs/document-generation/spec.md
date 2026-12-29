@@ -1,6 +1,6 @@
 ## ADDED Requirements
 ### Requirement: Images read once per run
-A render SHALL read each image from its asset provider at most once. A run, which is one `netpdf template render` command or one enumeration of
+Rendering one record with `DocumentTemplate` SHALL read each image from its asset provider at most once. A run, which is one `netpdf template render` command or one enumeration of
 `DocumentTemplate.RenderAll`, SHALL read an image whose path is fixed in the template at most once for all its documents, and SHALL release it when
 the run ends, also after an error or when the caller stops early. An image whose path has a placeholder SHALL NOT be kept after its document. The
 PDFs SHALL have the same bytes as when each record is rendered alone.
@@ -15,7 +15,7 @@ PDFs SHALL have the same bytes as when each record is rendered alone.
 
 #### Scenario: Image from the record
 - **WHEN** a run renders 1,000 records with `:::image path="{{ photo }}"`
-- **THEN** the photo is read once per document, and no photo is kept after its document
+- **THEN** no photo is kept for the next document
 
 ### Requirement: Render all records
 `DocumentTemplate.RenderAll` SHALL render a sequence of records one by one, in order and only when the caller asks for the next document, with

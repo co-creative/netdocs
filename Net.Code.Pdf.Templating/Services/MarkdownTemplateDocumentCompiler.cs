@@ -2260,4 +2260,8 @@ internal sealed partial record TemplateBlock(DocumentBlockSpec Block, string Lab
     private static partial Regex ColumnReference();
 }
 
-internal sealed record BoundDocument(DocumentTemplateSpec Spec, IReadOnlyList<int> BlockLines);
+internal sealed record BoundDocument(DocumentTemplateSpec Spec, IReadOnlyList<int> BlockLines)
+{
+    /// <summary>The images read when the record was checked, set by <see cref="DocumentTemplate"/>.</summary>
+    public ImageStore Images { get; init; } = null!;
+}

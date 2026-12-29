@@ -1,6 +1,8 @@
+using Net.Code.Pdf.Templating.Rendering.Archiving;
 using System.Globalization;
 using System.Text.Json;
 using Net.Code.Pdf.Templating;
+using Net.Code.Pdf.Templating.Services;
 using UglyToad.PdfPig;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -600,10 +602,14 @@ public sealed class DocumentTemplateTests
     public async Task Render_UnexpectedRendererException_FailsNamingTemplateAndRecord()
     {
         var template = DocumentTemplate.Parse(
-            "Intro\n\n:::image path=\"logo.png\" width=2\n:::\n",
+            "Intro\n\n:::image path=\"{{ logo }}\" width=2\n:::\n",
             new TemplateOptions { Name = "doc.md", Assets = new ThrowingAssetProvider(failingOpen: 2) });
 
-        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() => template.Render(new { }));
+        // A run doesn't keep an image from the record, so drawing opens it a second time.
+        var record = new RecordReference(0, null);
+        var bound = template.Bind(JsonSerializer.SerializeToElement(new { logo = "logo.png" }), record, culture: null, PdfConformance.None, images: template.StartRun());
+        var exception = Assert.ThrowsExactly<DocumentTemplateException>(() =>
+            template.RenderBound(bound, RenderSettings.Default, PdfArchiveOptions.None, record, CancellationToken.None));
 
         await Assert.That(exception.TemplateName).IsEqualTo("doc.md");
         await Assert.That(exception.Record).IsEqualTo("1");

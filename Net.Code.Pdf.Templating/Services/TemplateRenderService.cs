@@ -123,11 +123,12 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         EnsureOutputPathsWritable([.. outputPaths, .. reportPaths ?? []], options.Force, _fileSystem);
 
         // Bind and validate every record before writing anything, so a bad record never leaves a partial batch.
+        var images = template.StartRun();
         var bound = new BoundDocument[records.Count];
         for (var i = 0; i < records.Count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            bound[i] = template.Bind(records[i], new RecordReference(i, null), culture: null, archive.Conformance, archive.Accessibility);
+            bound[i] = template.Bind(records[i], new RecordReference(i, null), culture: null, archive.Conformance, archive.Accessibility, images);
         }
 
         // With --check, every record must pass the template's checks before anything is written.

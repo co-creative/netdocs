@@ -570,13 +570,15 @@ public sealed partial class DocumentTemplate
     /// <summary>
     /// Binds one record and validates the result, including that every image exists, is a PNG or JPEG within the
     /// pixel limit and suits <paramref name="conformance"/>, so a batch can check all records before writing anything.
+    /// <paramref name="images"/> are those of the run (<see cref="StartRun"/>); without it the document has its own.
     /// </summary>
     internal BoundDocument Bind(
         JsonElement record,
         RecordReference recordReference,
         CultureInfo? culture,
         PdfConformance conformance,
-        PdfAccessibility accessibility = PdfAccessibility.None)
+        PdfAccessibility accessibility = PdfAccessibility.None,
+        ImageStore? images = null)
     {
         var recordLabel = recordReference.ToString();
         if (record.ValueKind != JsonValueKind.Object)
@@ -606,6 +608,7 @@ public sealed partial class DocumentTemplate
                 located);
         }
 
+        bound = bound with { Images = images ?? new ImageStore(_assets, keepsDataImages: true) };
         ValidateImages(bound, recordLabel, conformance);
         return bound;
     }
@@ -704,6 +707,9 @@ public sealed partial class DocumentTemplate
         };
     }
 
+    /// <summary>The images shared by a run of documents, for <see cref="Bind"/>.</summary>
+    internal ImageStore StartRun() => new(_assets, keepsDataImages: false);
+
     // The document language (/Lang) of a culture: its BCP 47 name, English for the invariant culture.
     private static string LanguageOf(CultureInfo culture) => string.IsNullOrEmpty(culture.Name) ? "en" : culture.Name;
 
@@ -731,7 +737,7 @@ public sealed partial class DocumentTemplate
     {
         return Located(bound, recordReference, () =>
         {
-            var (pdf, layout) = DocumentTemplateRenderer.Render(bound.Spec, _assets, settings.CreationDate, archive, cancellationToken);
+            var (pdf, layout) = DocumentTemplateRenderer.Render(bound.Spec, bound.Images, settings.CreationDate, archive, cancellationToken);
             return new RenderedDocument(pdf, settings.IncludeLayoutReport ? LayoutReportBuilder.Build(layout, ReportName, settings.RecordId) : null);
         });
     }
@@ -746,7 +752,7 @@ public sealed partial class DocumentTemplate
     {
         return Located(bound, recordReference, () =>
             LayoutReportBuilder.Build(
-                DocumentTemplateRenderer.Layout(bound.Spec, _assets, conformance, cancellationToken),
+                DocumentTemplateRenderer.Layout(bound.Spec, bound.Images, conformance, cancellationToken),
                 ReportName,
                 settings.RecordId));
     }
@@ -777,7 +783,7 @@ public sealed partial class DocumentTemplate
     {
         return Located(bound, recordReference, () =>
         {
-            var (svg, layout) = DocumentTemplateRenderer.RenderSvg(bound.Spec, _assets, conformance, options, cancellationToken);
+            var (svg, layout) = DocumentTemplateRenderer.RenderSvg(bound.Spec, bound.Images, conformance, options, cancellationToken);
             return (svg, LayoutReportBuilder.Build(layout, ReportName, settings.RecordId));
         });
     }
@@ -899,9 +905,9 @@ public sealed partial class DocumentTemplate
             try
             {
                 // The whole image: a JPEG's frame header (size, components) can follow large metadata segments.
-                var bytes = _assets.ReadImage(block.ImagePath ?? string.Empty, label, block.ImagePathFromData);
+                var image = bound.Images.Read(block.ImagePath ?? string.Empty, label, block.ImagePathFromData);
                 var described = $"{label} '{AssetLoader.Describe(block.ImagePath!)}'";
-                var error = ArchivingValidator.ValidateImage(conformance, ImageInfo.Read(bytes, described), described);
+                var error = ArchivingValidator.ValidateImage(conformance, image.Info(described), described);
                 if (error is not null)
                 {
                     throw new InvalidOperationException(error);

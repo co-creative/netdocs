@@ -47,6 +47,8 @@ Steps 3 and 4 follow the rules of more-documents-per-second: the same bytes, mea
 - **Only images the template names are kept** (`logo.png`), so what a run holds doesn't depend on the number of records, and there is no limit or
   eviction to choose. A path with a placeholder (`{{ photo }}`, `logos/{{ brand }}.png`) usually differs per record: it is read once per
   document. The compiler already marks those (`ImagePathFromData`).
+- **`netpdf template render` still reads an image from the data twice.** It checks every record before it writes anything, so a bad record leaves no
+  partial batch. Holding those images from the check to the drawing would hold the photos of all records at once.
 
 ## Not in this change
 - Keeping an image that several records name, such as one of five brands' logos. An application's own asset provider can keep those files.

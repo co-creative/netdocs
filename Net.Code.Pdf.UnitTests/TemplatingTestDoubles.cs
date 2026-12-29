@@ -91,7 +91,14 @@ internal sealed class InMemoryTemplateFileSystem : ITemplateFileSystem
         }
     }
 
-    public Stream OpenRead(string path) => new MemoryStream(_files[NormalizePath(path)], writable: false);
+    /// <summary>The names of the files that were opened for reading, in order.</summary>
+    public List<string> Opened { get; } = [];
+
+    public Stream OpenRead(string path)
+    {
+        Opened.Add(Path.GetFileName(path));
+        return new MemoryStream(_files[NormalizePath(path)], writable: false);
+    }
 
     public Stream OpenWrite(string path)
     {

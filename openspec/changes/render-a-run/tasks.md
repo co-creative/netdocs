@@ -1,7 +1,7 @@
 ## 1. Images (1.5.1)
-- [ ] 1.1 A test with a provider that counts its reads, for one document and for a run of `netpdf`
-- [ ] 1.2 One read per document: the check passes the image on to the drawing
-- [ ] 1.3 Images kept for a run of `netpdf template render`, only those the template names; tests for the release, and for images from the record
+- [x] 1.1 A test with a provider that counts its reads, for one document and for a run of `netpdf`
+- [x] 1.2 One read per document: the check passes the image on to the drawing
+- [x] 1.3 Images kept for a run of `netpdf template render`, only those the template names; tests for the release, and for images from the record
 
 ## 2. Allocations (1.5.1), each step with `tools/compare-output` identical, measured, and a lower limit in the test
 - [ ] 2.1 Reused lists in line breaking

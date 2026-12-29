@@ -196,6 +196,36 @@ public class TemplateRenderServiceTests
         """;
 
     [Test]
+    public async Task Render_ReadsAnImageOfTheTemplateOncePerRun()
+    {
+        var fileSystem = new InMemoryTemplateFileSystem(V());
+        fileSystem.SeedFile(V("templates", "logo.png"), TestPng.Build(4, 4, 8, 0, (x, y) => (x + y) * 30));
+        fileSystem.SeedFile(V("templates", "a.png"), TestPng.Build(4, 4, 8, 0, (x, y) => x * 30));
+        fileSystem.SeedFile(V("templates", "b.png"), TestPng.Build(4, 4, 8, 0, (x, y) => y * 30));
+        const string content = ":::image path=\"logo.png\" width=2\n:::\n\n:::image path=\"{{ photo }}\" width=2\n:::\n\n{{ id }}";
+        RenderOptions Options(string records, string output, string? names) =>
+            new(content, V("templates", "doc.md"), ParseJson(records), V(output), names);
+
+        new TemplateRenderService(fileSystem).Render(
+            Options("""[{ "id": "1", "photo": "a.png" }, { "id": "2", "photo": "b.png" }, { "id": "3", "photo": "a.png" }]""", "run", "{id}.pdf"),
+            TestContext.Current!.Execution.CancellationToken);
+
+        await Assert.That(fileSystem.Opened.Count(name => name == "logo.png")).IsEqualTo(1);
+
+        // The same bytes as a run of its own.
+        new TemplateRenderService(fileSystem).Render(Options("""[{ "id": "2", "photo": "b.png" }]""", "alone.pdf", names: null), TestContext.Current!.Execution.CancellationToken);
+        await Assert.That(Bytes(V("run", "2.pdf")).AsSpan().SequenceEqual(Bytes(V("alone.pdf")))).IsTrue();
+
+        byte[] Bytes(string path)
+        {
+            using var stream = fileSystem.OpenRead(path);
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            return buffer.ToArray();
+        }
+    }
+
+    [Test]
     public async Task Render_SingleRecord_WritesOnePdfWithoutDiskIo()
     {
         var renderer = new StubRenderer();

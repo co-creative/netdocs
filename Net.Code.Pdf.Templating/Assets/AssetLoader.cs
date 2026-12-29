@@ -49,15 +49,25 @@ internal sealed class AssetLoader
             return DataUri.Decode(path, label);
         }
 
-        if (fromData && !string.IsNullOrWhiteSpace(path) &&
+        if (fromData)
+        {
+            CheckDataPath(path, label);
+        }
+
+        return ReadAll(path, label);
+    }
+
+    /// <summary>Checks that a path from record data stays inside the asset root of a provider that reads files.</summary>
+    /// <exception cref="InvalidOperationException">It resolves outside the asset root.</exception>
+    public void CheckDataPath(string path, string label)
+    {
+        if (!DataUri.IsDataUri(path) && !string.IsNullOrWhiteSpace(path) &&
             _provider is IConfinedAssetProvider confined && !confined.IsInsideAssetRoot(path))
         {
             throw new InvalidOperationException(
                 $"{label} '{path}' comes from the record and resolves outside the asset root " +
                 $"{confined.DescribeAssetRoot()}; a path from data must name a file inside it.");
         }
-
-        return ReadAll(path, label);
     }
 
     public byte[] ReadAll(string path, string label)

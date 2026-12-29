@@ -19,6 +19,7 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
     private readonly ResolvedFontFamily[] _fallbacks;
     private readonly Dictionary<string, ResolvedFontFamily> _families = new(StringComparer.OrdinalIgnoreCase);
     private readonly AssetLoader _assets;
+    private readonly ImageStore _store;
     private readonly PdfConformance _conformance;
     private readonly Dictionary<FontStyle, IFontMetrics> _fontsByStyle = [];
     private readonly Dictionary<StandardFont, IFontMetrics> _standardFonts = [];
@@ -27,9 +28,10 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
     private readonly bool _kernStandardFonts;
     private readonly Dictionary<string, LoadedImage> _images = new(StringComparer.Ordinal);
 
-    public DocumentResources(DocumentTemplateSpec spec, AssetLoader assets, PdfConformance conformance)
+    public DocumentResources(DocumentTemplateSpec spec, ImageStore images, PdfConformance conformance)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(images);
 
         _family = FontRegistry.Resolve(spec.Theme?.FontName, spec.Fonts);
         _codeFamily = FontRegistry.TryResolveCode(spec.Theme?.CodeFontName, spec.Fonts, out var code)
@@ -37,7 +39,8 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
             : throw new InvalidOperationException(FontRegistry.UnknownFontMessage(spec.Theme!.CodeFontName!, "theme.codeFontName"));
         _declared = spec.Fonts;
         _fallbacks = [.. (spec.Theme?.FallbackFonts ?? []).Select(name => FontRegistry.Resolve(name, spec.Fonts))];
-        _assets = assets ?? throw new ArgumentNullException(nameof(assets));
+        _store = images;
+        _assets = images.Assets;
         _conformance = conformance;
         _ligatures = spec.Theme?.Ligatures == true;
         _kernStandardFonts = spec.Theme?.KernStandardFonts == true;
@@ -154,20 +157,14 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
         }
 
         var label = $"image '{AssetLoader.Describe(imagePath)}'";
-        var bytes = _assets.ReadImage(imagePath, "image");
-        var info = ImageInfo.Read(bytes, label, this);
+        var stored = _store.Get(imagePath);
+        var info = stored.Info(label, this);
         if (ArchivingValidator.ValidateImage(_conformance, info, label) is { } error)
         {
             throw new InvalidOperationException(error);
         }
 
-        IPaintedXObject pdfImage = info.Format switch
-        {
-            ImageFormat.Svg => info.Svg!,
-            ImageFormat.Png => PngImage.Create(bytes, label),
-            _ => JpegImage.Create(bytes, label),
-        };
-        var image = new LoadedImage(pdfImage, info, bytes);
+        var image = new LoadedImage(stored.Painted(info, label), info, stored.Bytes);
 
         _images[imagePath] = image;
         return image;

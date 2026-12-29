@@ -34,31 +34,31 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         ArgumentNullException.ThrowIfNull(spec);
         ArgumentNullException.ThrowIfNull(output);
 
-        var assets = new AssetLoader(new FileSystemAssetProvider(_fileSystem, assetBaseDirectory));
-        output.Write(RenderToBytes(spec, assets, _settings.CreationDate, PdfArchiveOptions.None, CancellationToken.None));
+        var images = new ImageStore(new AssetLoader(new FileSystemAssetProvider(_fileSystem, assetBaseDirectory)), keepsDataImages: true);
+        output.Write(RenderToBytes(spec, images, _settings.CreationDate, PdfArchiveOptions.None, CancellationToken.None));
     }
 
     /// <summary>Lays out and paints one bound document; shared with <see cref="DocumentTemplate"/>.</summary>
     internal static byte[] RenderToBytes(
         DocumentTemplateSpec spec,
-        AssetLoader assets,
+        ImageStore images,
         DateTimeOffset? creationDate,
         PdfArchiveOptions archive,
         CancellationToken cancellationToken)
     {
-        return Render(spec, assets, creationDate, archive, cancellationToken).Pdf;
+        return Render(spec, images, creationDate, archive, cancellationToken).Pdf;
     }
 
     /// <summary>Lays out and paints one bound document, and returns the layout that was painted with the PDF.</summary>
     internal static (byte[] Pdf, LaidOutDocument Layout) Render(
         DocumentTemplateSpec spec,
-        AssetLoader assets,
+        ImageStore images,
         DateTimeOffset? creationDate,
         PdfArchiveOptions archive,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var resources = new DocumentResources(spec, assets, archive.Conformance);
+        var resources = new DocumentResources(spec, images, archive.Conformance);
         var document = LayoutEngine.Layout(spec, resources, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -70,13 +70,13 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
     /// <summary>Lays out one bound document and writes its pages as SVG, and returns the layout with them.</summary>
     internal static (Svg.SvgDocument Svg, LaidOutDocument Layout) RenderSvg(
         DocumentTemplateSpec spec,
-        AssetLoader assets,
+        ImageStore images,
         PdfConformance conformance,
         Svg.SvgPaintOptions options,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var resources = new DocumentResources(spec, assets, conformance);
+        var resources = new DocumentResources(spec, images, conformance);
         var document = LayoutEngine.Layout(spec, resources, cancellationToken);
         return (Svg.SvgPainter.Paint(document, resources, options, cancellationToken), document);
     }
@@ -84,12 +84,12 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
     /// <summary>Lays out one bound document without painting it.</summary>
     internal static LaidOutDocument Layout(
         DocumentTemplateSpec spec,
-        AssetLoader assets,
+        ImageStore images,
         PdfConformance conformance,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var resources = new DocumentResources(spec, assets, conformance);
+        var resources = new DocumentResources(spec, images, conformance);
         return LayoutEngine.Layout(spec, resources, cancellationToken);
     }
 }
