@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.5.1
+
+Released 2026-12-29.
 
 - **Faster, above all on a server:** a render allocates much less memory, so the garbage collector stops the threads less often. A one-page
   invoice with embedded fonts allocates 75% less, a report of 17 pages 64% less and a table of 10,000 rows 74% less. With the
