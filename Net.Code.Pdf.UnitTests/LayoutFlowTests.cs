@@ -162,7 +162,7 @@ public sealed class LayoutFlowTests
     public async Task Table_OverTwoPages_RepeatsItsHeader()
     {
         var (layout, _) = Layout();
-        var rows = Enumerable.Range(0, 8).Select(_ => (IReadOnlyList<IReadOnlyList<StyledText>>)[[Span("cell")]]).ToArray();
+        var rows = Enumerable.Range(0, 8).Select(_ => new IReadOnlyList<StyledText>[] { [Span("cell")] }).ToArray();
         new TablePlacer(layout).Add(new TableBlock(0, [new TableColumn([Span("head")], null, TextAlignment.Left)], rows, Zebra: false), next: null);
 
         await Assert.That(layout.Canvas.PageCount).IsEqualTo(2);

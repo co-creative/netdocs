@@ -32,7 +32,7 @@ internal sealed class TocPlacer(LayoutContext layout)
         var face = toc.Style.Face;
         var font = _resources.GetFont(face);
         var fontSize = toc.Style.FontSize;
-        var metrics = LineMetrics.Of([face], fontSize, _resources).At(toc.LineHeight, fontSize);
+        var metrics = LineMetrics.Of([], face, fontSize, _resources).At(toc.LineHeight, fontSize);
         var numberColumn = font.MeasureWidth(WidestPageNumber.ToString(CultureInfo.InvariantCulture), fontSize) + TocNumberGap;
         var shallowest = toc.Entries.Min(entry => entry.Level);
         var color = toc.Color ?? _textColor;

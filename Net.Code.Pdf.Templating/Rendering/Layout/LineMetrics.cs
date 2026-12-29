@@ -9,8 +9,7 @@ namespace Net.Code.Pdf.Templating.Rendering.Layout;
 internal readonly record struct LineMetrics(double LineHeight, double Ascent)
 {
     public static LineMetrics Of(TextBlock block, ILayoutResources resources) =>
-        Of(block.Spans.Select(span => span.Style).Append(block.Style.Face), block.Style.FontSize, resources)
-            .At(block.LineHeight, block.Style.FontSize);
+        Of([block.Spans], block.Style.Face, block.Style.FontSize, resources).At(block.LineHeight, block.Style.FontSize);
 
     /// <summary>
     /// These metrics with a line height of <paramref name="factor"/> times the font size, the difference split
@@ -19,25 +18,35 @@ internal readonly record struct LineMetrics(double LineHeight, double Ascent)
     public LineMetrics At(double? factor, double fontSize) =>
         factor is { } value ? new LineMetrics(value * fontSize, Ascent + (((value * fontSize) - LineHeight) / 2)) : this;
 
-    public static LineMetrics Of(IEnumerable<FontStyle> faces, double fontSize, ILayoutResources resources)
+    /// <summary>The largest over the faces of all spans of <paramref name="texts"/> and <paramref name="face"/>.</summary>
+    public static LineMetrics Of(ReadOnlySpan<IReadOnlyList<StyledText>> texts, FontStyle face, double fontSize, ILayoutResources resources)
     {
         // Every row of a table comes here, nearly always with one face.
         var height = double.NegativeInfinity;
         var ascent = double.NegativeInfinity;
         FontStyle? last = null;
-        foreach (var face in faces)
+        foreach (var spans in texts)
         {
-            if (face == last)
+            for (var i = 0; i < spans.Count; i++)
             {
-                continue;
+                Include(spans[i].Style);
+            }
+        }
+
+        Include(face);
+        return new LineMetrics(height, ascent);
+
+        void Include(FontStyle style)
+        {
+            if (style == last)
+            {
+                return;
             }
 
-            last = face;
-            var font = resources.GetFont(face);
+            last = style;
+            var font = resources.GetFont(style);
             height = Math.Max(height, font.LineHeight(fontSize));
             ascent = Math.Max(ascent, font.Ascent * fontSize);
         }
-
-        return new LineMetrics(height, ascent);
     }
 }

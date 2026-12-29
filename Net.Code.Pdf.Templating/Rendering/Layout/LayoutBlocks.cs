@@ -207,13 +207,13 @@ internal enum TableBorders
 /// The rows of a table, each made when it is asked for: a long table's rows are laid out one by one, so they needn't all be in
 /// memory at once.
 /// </summary>
-internal sealed class TableRows(int count, Func<int, IReadOnlyList<IReadOnlyList<StyledText>>> row) : IReadOnlyList<IReadOnlyList<IReadOnlyList<StyledText>>>
+internal sealed class TableRows(int count, Func<int, IReadOnlyList<StyledText>[]> row) : IReadOnlyList<IReadOnlyList<StyledText>[]>
 {
     public int Count => count;
 
-    public IReadOnlyList<IReadOnlyList<StyledText>> this[int index] => row(index);
+    public IReadOnlyList<StyledText>[] this[int index] => row(index);
 
-    public IEnumerator<IReadOnlyList<IReadOnlyList<StyledText>>> GetEnumerator() => Enumerable.Range(0, count).Select(row).GetEnumerator();
+    public IEnumerator<IReadOnlyList<StyledText>[]> GetEnumerator() => Enumerable.Range(0, count).Select(row).GetEnumerator();
 
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
@@ -221,7 +221,7 @@ internal sealed class TableRows(int count, Func<int, IReadOnlyList<IReadOnlyList
 internal sealed record TableBlock(
     int Index,
     IReadOnlyList<TableColumn> Columns,
-    IReadOnlyList<IReadOnlyList<IReadOnlyList<StyledText>>> Rows,
+    IReadOnlyList<IReadOnlyList<StyledText>[]> Rows,
     bool Zebra,
     bool HeaderRow = true,
     TableBorders Borders = TableBorders.Grid) : LayoutBlock(Index)
@@ -786,12 +786,19 @@ internal static class LayoutBlockMapper
                     ParseAlignment(column.Align)))
                 .ToArray();
             var source = block.Rows ?? throw new InvalidOperationException($"blocks[{index}].rows are required.");
-            var rows = new TableRows(source.Count, rowIndex => source[rowIndex]
-                .Select((cell, cellIndex) => MapSpans(
-                    block.CellSpans is { } cells && rowIndex < cells.Count && cellIndex < cells[rowIndex].Count ? cells[rowIndex][cellIndex] : null,
-                    cell,
-                    body))
-                .ToArray());
+            var rows = new TableRows(source.Count, rowIndex =>
+            {
+                // For every row of a long table: plain loops, here and in MapSpans.
+                var cells = source[rowIndex];
+                var spans = block.CellSpans is { } all && rowIndex < all.Count ? all[rowIndex] : null;
+                var row = new IReadOnlyList<StyledText>[cells.Count];
+                for (var i = 0; i < row.Length; i++)
+                {
+                    row[i] = MapSpans(spans is not null && i < spans.Count ? spans[i] : null, cells[i], body);
+                }
+
+                return row;
+            });
             var borders = block.Borders?.ToLowerInvariant() switch
             {
                 "rows" => TableBorders.Rows,
@@ -896,14 +903,23 @@ internal static class LayoutBlockMapper
     private static IReadOnlyList<StyledText> MapSpans(DocumentBlockSpec block, TextStyle style) =>
         MapSpans(block.Spans, block.Text, style);
 
-    private static IReadOnlyList<StyledText> MapSpans(IReadOnlyList<DocumentSpanSpec>? spans, string? text, TextStyle style) =>
-        spans is not null
-            ? spans.Select(span => new StyledText(
-                span.Text,
-                new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, span.Code ? null : style.Family),
-                span.Link)
-            { Segments = span.Segments, Superscript = span.Superscript }).ToArray()
-            : [new StyledText(text ?? string.Empty, style.Face)];
+    private static IReadOnlyList<StyledText> MapSpans(IReadOnlyList<DocumentSpanSpec>? spans, string? text, TextStyle style)
+    {
+        if (spans is null)
+        {
+            return [new StyledText(text ?? string.Empty, style.Face)];
+        }
+
+        var result = new StyledText[spans.Count];
+        for (var i = 0; i < result.Length; i++)
+        {
+            var span = spans[i];
+            var face = new FontStyle(style.Bold || span.Bold, style.Italic || span.Italic, span.Code, span.Code ? null : style.Family);
+            result[i] = new StyledText(span.Text, face, span.Link) { Segments = span.Segments, Superscript = span.Superscript };
+        }
+
+        return result;
+    }
 
     private static FlowFrame? MapFlowFrame(DocumentBlockSpec block)
     {

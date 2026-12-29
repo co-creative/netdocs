@@ -116,7 +116,7 @@ internal sealed class BlockMeasurer(
 
     // The row's lines share one height and ascent: the largest over the row's face and the faces its cells use.
     public RowLayout LayoutRow(
-        IReadOnlyList<IReadOnlyList<StyledText>> values,
+        IReadOnlyList<StyledText>[] values,
         IReadOnlyList<TableColumn> columns,
         IReadOnlyList<double> widths,
         TextStyle text,
@@ -127,13 +127,13 @@ internal sealed class BlockMeasurer(
 
         for (var column = 0; column < columns.Count; column++)
         {
-            var value = column < values.Count ? values[column] : [];
+            var value = column < values.Length ? values[column] : [];
             var cellWidth = Math.Max(1, widths[column] - (2 * CellHorizontalPadding));
             cells[column] = TextLayouter.Layout(value, _fonts, text.FontSize, cellWidth, columns[column].Alignment, fallback: Fallbacks, workspace: _workspace);
             maxLines = Math.Max(maxLines, cells[column].Count);
         }
 
-        var metrics = LineMetrics.Of(values.SelectMany(cell => cell).Select(span => span.Style).Append(text.Face), text.FontSize, resources);
+        var metrics = LineMetrics.Of(values, text.Face, text.FontSize, resources);
         var height = (maxLines * metrics.LineHeight) + (2 * verticalPadding);
         return new RowLayout(cells, metrics, height, verticalPadding);
     }
@@ -331,7 +331,7 @@ internal readonly record struct Room(double Height, IReadOnlyList<TextLine> Line
 internal sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, LineMetrics Metrics, double Height, double VerticalPadding)
 {
     /// <summary>The lines of the highest cell; a row without text has the height of one.</summary>
-    public int LineCount { get; } = Math.Max(1, Cells.Count == 0 ? 0 : Cells.Max(cell => cell.Count));
+    public int LineCount { get; } = MostLines(Cells);
 
     /// <summary>
     /// Whether the row goes on over the pages: it is higher than a page has room for, or its table lets rows split and it
@@ -347,5 +347,16 @@ internal sealed record RowLayout(IReadOnlyList<IReadOnlyList<TextLine>> Cells, L
     public RowLayout Part(int first, int count) =>
         new([.. Cells.Select(cell => cell.Skip(first).Take(count).ToArray())], Metrics, HeightOf(Math.Min(count, LineCount - first)), VerticalPadding);
 
-    public IEnumerable<TextLine> Lines => Cells.SelectMany(cell => cell);
+    public IEnumerable<TextLine> Lines { get; } = Cells.SelectMany(cell => cell);
+
+    private static int MostLines(IReadOnlyList<IReadOnlyList<TextLine>> cells)
+    {
+        var most = 1;
+        for (var i = 0; i < cells.Count; i++)
+        {
+            most = Math.Max(most, cells[i].Count);
+        }
+
+        return most;
+    }
 }

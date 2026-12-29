@@ -134,7 +134,7 @@ internal static partial class TextLayouter
         }
 
         workspace ??= new Workspace();
-        var measure = new Measure(fonts, fontSize, workspace);
+        var measure = workspace.MeasureWith(fonts, fontSize);
         var lines = workspace.Lines;
         lines.Clear();
         var indent = Math.Clamp(firstLineIndent, 0, width / 2);
@@ -673,7 +673,7 @@ internal static partial class TextLayouter
         return new TextLine(segments);
     }
 
-    private sealed class Measure(Func<FontStyle, IFontMetrics> fonts, double fontSize, Workspace workspace)
+    internal sealed class Measure(Func<FontStyle, IFontMetrics> fonts, double fontSize, Workspace workspace)
     {
         // Most text is in one face, so the last one is at hand; the others wait in a dictionary.
         private Dictionary<FontStyle, IFontMetrics>? _fonts;
@@ -706,6 +706,8 @@ internal static partial class TextLayouter
         }
 
         public Workspace Workspace => workspace;
+
+        public bool IsFor(Func<FontStyle, IFontMetrics> otherFonts, double size) => ReferenceEquals(otherFonts, fonts) && size.Equals(FontSize);
 
         /// <summary>For the runs of the line being aligned.</summary>
         public RunJoiner Runs => workspace.Runs;

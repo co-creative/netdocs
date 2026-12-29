@@ -5,7 +5,7 @@
 
 ## 2. Allocations (1.5.1), each step with `tools/compare-output` identical, measured, and a lower limit in the test
 - [x] 2.1 Reused lists in line breaking
-- [ ] 2.2 Table cells and rows without LINQ and closures
+- [x] 2.2 Table cells and rows without LINQ and closures
 
 ## 3. Finish 1.5.1
 - [ ] 3.1 Release notes, and the new numbers in "On a server"

@@ -235,6 +235,8 @@ internal static partial class TextLayouter
     /// </summary>
     internal sealed class Workspace
     {
+        private Measure? _measure;
+
         /// <summary>The spans of the explicit lines, one line after another, and where each ends.</summary>
         public List<TextRange> Spans { get; } = [];
 
@@ -251,6 +253,10 @@ internal static partial class TextLayouter
 
         /// <summary>For the runs of a word being measured, also while a line is aligned.</summary>
         public RunJoiner WordRuns { get; } = new();
+
+        /// <summary>The measure for these fonts and size: the last one when they are the same, as in the cells of a table.</summary>
+        public Measure MeasureWith(Func<FontStyle, IFontMetrics> fonts, double fontSize) =>
+            _measure?.IsFor(fonts, fontSize) == true ? _measure : _measure = new Measure(fonts, fontSize, this);
     }
 
     /// <summary>
