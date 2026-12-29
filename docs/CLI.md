@@ -432,7 +432,8 @@ root isn't an existing directory.
 without an extension gets `.pdf`; another extension is an error. The output can't be one of the inputs, even with
 `--force`. A token starting with `-` before `--` is an unknown option (so a misspelled `--outptu` isn't taken for a
 file name); inputs whose names start with `-` go after `--`: `merge --output all.pdf -- -draft.pdf report.pdf`.
-What the inputs have in common, such as a logo or the same font subset, is in the output once.
+What the inputs have in common, such as a logo or the same font subset, is in the output once. Links stay, and a link to a page goes to
+that page of its own document. Bookmarks don't stay.
 
 `split <input> --ranges <ranges> [--output <file>] [--suffixes <list>] [--force]` writes one PDF per range:
 
@@ -447,5 +448,6 @@ What the inputs have in common, such as a logo or the same font subset, is in th
   cover,body` gives `report.cover.pdf` and `report.body.pdf`. Suffixes must be non-empty and unique (ignoring case);
   invalid file name characters become `_` and trailing dots and spaces are removed.
 - `--output`, when given, must end in `.pdf` or have no extension.
+- Links stay, except those to a page that isn't in the same output.
 
 Neither command replaces an existing file without `--force`; see [outputs](#outputs).

@@ -82,7 +82,11 @@ internal sealed class PdfSplitService
             for (var pageNumber = range.Start; pageNumber <= range.End; pageNumber++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                builder.AddPage(document, pageNumber);
+                PageCopier.Copy(
+                    builder,
+                    document,
+                    pageNumber,
+                    page => page >= range.Start && page <= range.End ? page - range.Start + 1 : null);
             }
 
             var bytes = builder.Build();

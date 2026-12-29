@@ -53,18 +53,21 @@ internal sealed class PdfMergeService
             using var merged = new MemoryStream();
 
             // Objects with the same content (a logo, a font subset) are written once for all inputs.
-            using (var builder = new PdfDocumentBuilder(merged, disposeStream: false, PdfWriterType.ObjectInMemoryDedup))
+            using (var builder = new PdfDocumentBuilder(merged, disposeStream: false, PdfWriterType.ObjectInMemoryDedup, tokenWriter: new DistinctPagesTokenWriter()))
             {
+                var pagesBefore = 0;
                 foreach (var inputPath in inputPaths)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var document = PdfDocument.Open(inputPath);
                     documents.Add(document);
+                    var offset = pagesBefore;
+                    pagesBefore += document.NumberOfPages;
 
                     for (var pageNumber = 1; pageNumber <= document.NumberOfPages; pageNumber++)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        builder.AddPage(document, pageNumber);
+                        PageCopier.Copy(builder, document, pageNumber, page => page + offset);
                         _pageCopied?.Invoke();
                     }
                 }
