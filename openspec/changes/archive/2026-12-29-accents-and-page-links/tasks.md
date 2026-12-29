@@ -1,0 +1,4 @@
+- [x] 1.1 Compose characters in the layout, in code, in SVG text and in the check of the standard fonts; tests
+- [x] 1.2 Links to a page in `merge` and `split`; tests for the target pages and for pages left behind
+- [x] 1.3 Equal pages in `merge`; test
+- [x] 1.4 `TEMPLATE_FORMAT.md`, `CLI.md`, roadmap and release notes
