@@ -1,5 +1,5 @@
 ## 1. Before
-- [ ] 1.1 A test per document (invoice, report, table) with its allocated bytes as the limit, 10% above the current number
+- [x] 1.1 A test per document (invoice, report, table) with its allocated bytes as the limit, 10% above the current number
 
 ## 2. Steps, each with `tools/compare-output` identical, `throughput.cs` run before and after, and a lower limit in the test
 - [ ] 2.1 Words as ranges in `TextLayouter`
