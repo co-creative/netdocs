@@ -50,8 +50,10 @@ internal sealed class PdfMergeService
         var documents = new List<PdfDocument>(inputPaths.Count);
         try
         {
-            byte[] bytes;
-            using (var builder = new PdfDocumentBuilder())
+            using var merged = new MemoryStream();
+
+            // Objects with the same content (a logo, a font subset) are written once for all inputs.
+            using (var builder = new PdfDocumentBuilder(merged, disposeStream: false, PdfWriterType.ObjectInMemoryDedup))
             {
                 foreach (var inputPath in inputPaths)
                 {
@@ -68,14 +70,14 @@ internal sealed class PdfMergeService
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                bytes = builder.Build();
+                builder.Build();
             }
 
             // The output itself is never opened for writing: on failure staging deletes the temporary file.
             using var staging = new StagedOutputFiles(new TemplateFileSystem(), force);
             using (var stream = staging.Create(Path.GetFullPath(outputPath)))
             {
-                stream.Write(bytes);
+                merged.WriteTo(stream);
             }
 
             cancellationToken.ThrowIfCancellationRequested();

@@ -430,6 +430,7 @@ root isn't an existing directory.
 without an extension gets `.pdf`; another extension is an error. The output can't be one of the inputs, even with
 `--force`. A token starting with `-` before `--` is an unknown option (so a misspelled `--outptu` isn't taken for a
 file name); inputs whose names start with `-` go after `--`: `merge --output all.pdf -- -draft.pdf report.pdf`.
+What the inputs have in common, such as a logo or the same font subset, is in the output once.
 
 `split <input> --ranges <ranges> [--output <file>] [--suffixes <list>] [--force]` writes one PDF per range:
 
