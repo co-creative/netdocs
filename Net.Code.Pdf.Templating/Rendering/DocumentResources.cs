@@ -136,8 +136,8 @@ internal sealed class DocumentResources : ILayoutResources, ISvgFonts
         // Styles that fall back to the same file share one embedded font.
         if (!_fontsByPath.TryGetValue(rawPath, out var metrics))
         {
-            var bytes = _assets.ReadFont(rawPath, $"fonts.{family.Name}");
-            var plain = new TrueTypeFontMetrics(bytes, $"{family.Name} ({Path.GetFileName(rawPath)})");
+            var displayName = $"{family.Name} ({Path.GetFileName(rawPath)})";
+            var plain = new TrueTypeFontMetrics(_assets.ReadFont(rawPath, $"fonts.{family.Name}", displayName), displayName);
             metrics = (plain, _ligatures ? plain.WithLigatures() : plain);
             _fontsByPath[rawPath] = metrics;
         }

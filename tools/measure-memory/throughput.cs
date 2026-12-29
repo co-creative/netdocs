@@ -3,6 +3,7 @@
 //
 //   dotnet run -c Release tools/measure-memory/throughput.cs
 //   DOTNET_gcServer=1 dotnet run -c Release tools/measure-memory/throughput.cs      the collector ASP.NET Core uses
+//   dotnet run -c Release tools/measure-memory/throughput.cs -- invoice                 only the documents named
 //
 // "docs/s" is for all threads together and "scaling" compares it with one thread. "gen0/1/2" are collections per 100
 // documents, "pause" is the share of the time in which the collector stopped every thread, and "peak MB" is the largest heap
@@ -47,7 +48,7 @@ var rows = JsonSerializer.SerializeToElement(new
 var processors = Environment.ProcessorCount;
 Console.WriteLine($"{processors} processors, {(GCSettings.IsServerGC ? "server" : "workstation")} collector, .NET {Environment.Version}");
 Console.WriteLine($"{"document",-10}{"pages",6}{"threads",8}{"docs/s",10}{"scaling",9}{"MB/doc",8}{"gen0",8}{"gen1",7}{"gen2",7}{"pause",7}{"peak MB",9}");
-foreach (var (name, template, record) in new[] { ("invoice", invoice, invoiceData), ("report", report, JsonDocument.Parse("{}").RootElement), ("table", table, rows) })
+foreach (var (name, template, record) in new[] { ("invoice", invoice, invoiceData), ("report", report, JsonDocument.Parse("{}").RootElement), ("table", table, rows) }.Where(document => args.Length == 0 || args.Contains(document.Item1)))
 {
     var pages = template.LayoutAsync(record).GetAwaiter().GetResult().Pages.Count;
     Measure(template, record, processors / 2, 1.5);

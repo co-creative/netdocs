@@ -16,6 +16,10 @@ internal sealed class PairKerning
     private const int Extension = 9;
     private const int XAdvance = 0x0004;
 
+    // A font lives as long as its template, so the pairs it remembers are limited: text of a few languages has some hundreds,
+    // and this many take less than 1 MB. Other pairs are read again.
+    private const int MaximumRememberedPairs = 8_000;
+
     private readonly ReadOnlyMemory<byte> _gpos;
     private readonly ReadOnlyMemory<byte> _kern;
 
@@ -24,6 +28,7 @@ internal sealed class PairKerning
     private readonly long[][] _greek;
     private readonly long[][] _cyrillic;
     private readonly ConcurrentDictionary<(ushort Left, ushort Right, long[][] Lookups), short> _pairs = new();
+    private int _remembered;
 
     public PairKerning(ReadOnlyMemory<byte> gpos, ReadOnlyMemory<byte> kern)
     {
@@ -43,7 +48,19 @@ internal sealed class PairKerning
             return 0;
         }
 
-        return _pairs.GetOrAdd((left, right, lookups), static (key, self) => self.Read(key.Left, key.Right, key.Lookups), this);
+        var key = (left, right, lookups);
+        if (_pairs.TryGetValue(key, out var kerning))
+        {
+            return kerning;
+        }
+
+        kerning = Read(left, right, lookups);
+        if (Volatile.Read(ref _remembered) < MaximumRememberedPairs && _pairs.TryAdd(key, kerning))
+        {
+            Interlocked.Increment(ref _remembered);
+        }
+
+        return kerning;
     }
 
     // The lookups of a letter's script; null for characters every script uses (digits, punctuation).

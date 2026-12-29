@@ -12,21 +12,16 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
     private readonly double _unitsPerEm;
 
     public TrueTypeFontMetrics(byte[] fontBytes, string displayName)
+        : this(Parse(fontBytes, displayName), displayName)
     {
-        ArgumentNullException.ThrowIfNull(fontBytes);
+    }
 
-        FontBytes = fontBytes;
+    public TrueTypeFontMetrics(TrueTypeFile font, string displayName)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+
+        Font = font;
         DisplayName = displayName;
-
-        try
-        {
-            Font = TrueTypeFile.Parse(fontBytes);
-        }
-        catch (InvalidDataException ex)
-        {
-            throw new InvalidOperationException($"Font {displayName} is not a readable TrueType font: {ex.Message}", ex);
-        }
-
         _unitsPerEm = Font.UnitsPerEm;
         Ascent = Font.Ascender / _unitsPerEm;
         Descent = Font.Descender / _unitsPerEm;
@@ -36,7 +31,6 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
     // The same face with its ligatures.
     private TrueTypeFontMetrics(TrueTypeFontMetrics face)
     {
-        FontBytes = face.FontBytes;
         Font = face.Font;
         DisplayName = face.DisplayName;
         _unitsPerEm = face._unitsPerEm;
@@ -46,13 +40,26 @@ internal sealed class TrueTypeFontMetrics : IFontMetrics
         Ligatures = face.Font.Ligatures;
     }
 
+    /// <summary>Parses a font file; the error for a damaged one names the font.</summary>
+    public static TrueTypeFile Parse(byte[] fontBytes, string displayName)
+    {
+        ArgumentNullException.ThrowIfNull(fontBytes);
+
+        try
+        {
+            return TrueTypeFile.Parse(fontBytes);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidOperationException($"Font {displayName} is not a readable TrueType font: {ex.Message}", ex);
+        }
+    }
+
     /// <summary>The ligatures text is set with; null for none.</summary>
     public Ligatures? Ligatures { get; }
 
     /// <summary>This face (the same <see cref="Font"/>) with its ligatures, or itself when the font has none.</summary>
     public TrueTypeFontMetrics WithLigatures() => Font.Ligatures.Lookups.Count == 0 ? this : new TrueTypeFontMetrics(this);
-
-    public byte[] FontBytes { get; }
 
     /// <summary>The parsed font, for embedding.</summary>
     public TrueTypeFile Font { get; }

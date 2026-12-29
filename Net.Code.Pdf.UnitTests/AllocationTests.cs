@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Net.Code.Pdf.Templating;
 
 namespace Net.Code.Pdf.UnitTests;
@@ -16,7 +17,7 @@ public sealed class AllocationTests
     public async Task InvoiceStaysWithinItsLimit()
     {
         using var data = JsonDocument.Parse(await File.ReadAllTextAsync(ExamplePath("invoices", "data", "invoices.batch.json")));
-        await AssertAllocatesAtMost(920_000, Invoice(), data.RootElement[0]);
+        await AssertAllocatesAtMost(792_000, Invoice(), data.RootElement[0]);
     }
 
     [Test]
@@ -42,6 +43,44 @@ public sealed class AllocationTests
             rows = Enumerable.Range(1, 10_000).Select(i => new { date = "2026-12-28", text = $"Consulting and support, item {i}", quantity = (i % 9) + 1, amount = i * 1.25m })
         });
         await AssertAllocatesAtMost(253_000_000, template, rows);
+    }
+
+    /// <summary>The template keeps its parsed fonts, and every thread its buffers: neither may leak from one render to another.</summary>
+    [Test]
+    public async Task ParallelRendersGiveTheSameBytesAsOneAlone()
+    {
+        var batch = JsonNode.Parse(await File.ReadAllTextAsync(ExamplePath("invoices", "data", "invoices.batch.json")))!.AsArray();
+        var inputs = Enumerable.Range(0, 24).Select(i =>
+        {
+            var record = batch[i % batch.Count]!.DeepClone();
+            record["customer"]!["name"] = $"{(char)('A' + i)} {new string((char)('a' + i), i + 1)} BV";
+            return JsonSerializer.SerializeToElement(record);
+        }).ToArray();
+        var alone = inputs.Select(input => Invoice().Render(input)).ToArray();
+
+        // A template that hasn't rendered yet, so the threads also meet while its fonts are parsed.
+        var template = Invoice();
+        var together = new byte[inputs.Length][];
+        using var start = new Barrier(inputs.Length);
+        await Task.WhenAll(inputs.Select((input, i) => Task.Factory.StartNew(
+            () =>
+            {
+                start.SignalAndWait();
+                for (var round = 0; round < 3; round++)
+                {
+                    var pdf = template.Render(input);
+                    together[i] = round == 0 || pdf.AsSpan().SequenceEqual(together[i]) ? pdf : [];
+                }
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default)));
+
+        await Assert.That(alone.Select(Convert.ToHexString).Distinct(StringComparer.Ordinal).Count()).IsEqualTo(inputs.Length);
+        for (var i = 0; i < inputs.Length; i++)
+        {
+            await Assert.That(together[i].AsSpan().SequenceEqual(alone[i])).IsTrue().Because($"record {i} must render as it does alone");
+        }
     }
 
     private static DocumentTemplate Invoice() => DocumentTemplate.Load(

@@ -1,13 +1,19 @@
+using System.Collections.Concurrent;
+using Net.Code.Pdf.Templating.Rendering.Fonts;
+using Net.Code.Pdf.Templating.Rendering.Fonts.TrueType;
+
 namespace Net.Code.Pdf.Templating;
 
 /// <summary>
 /// Reads the fonts and images of a template through its <see cref="IAssetProvider"/>: <c>data:</c> URI images are
-/// decoded without the provider, and fonts read when the template was parsed are served from memory.
+/// decoded without the provider, and fonts read when the template was parsed are served from memory, parsed once for every
+/// render. Safe to share between threads, as the provider is.
 /// </summary>
 internal sealed class AssetLoader
 {
     private readonly IAssetProvider _provider;
     private readonly IReadOnlyDictionary<string, byte[]> _fonts;
+    private readonly ConcurrentDictionary<string, TrueTypeFile> _parsedFonts = new(StringComparer.Ordinal);
 
     public AssetLoader(IAssetProvider provider, IReadOnlyDictionary<string, byte[]>? fonts = null)
     {
@@ -17,9 +23,18 @@ internal sealed class AssetLoader
 
     public IAssetProvider Provider => _provider;
 
-    public byte[] ReadFont(string path, string label)
+    /// <summary>
+    /// A font file, parsed the first time it is used. Only a font read with the template is kept: the provider could give
+    /// another file the next time.
+    /// </summary>
+    public TrueTypeFile ReadFont(string path, string label, string displayName)
     {
-        return _fonts.TryGetValue(path, out var bytes) ? bytes : ReadAll(path, label);
+        if (!_fonts.TryGetValue(path, out var bytes))
+        {
+            return TrueTypeFontMetrics.Parse(ReadAll(path, label), displayName);
+        }
+
+        return _parsedFonts.TryGetValue(path, out var font) ? font : _parsedFonts.GetOrAdd(path, TrueTypeFontMetrics.Parse(bytes, displayName));
     }
 
     /// <summary>
