@@ -46,6 +46,21 @@ Nothing in templates, API or output: every step keeps every byte. In this order,
 **Goal:** about a third less allocated for each of the three: invoice 0.55 MB, report 6 MB, table 170 MB. These are estimates from the shares
 above, not promises. A step that gains less than 3% for every document isn't worth its code and is left out.
 
+## Result
+Allocated per render, as `AllocationTests` measures it (Release), and the documentation has the documents per second:
+
+| After step | Invoice | Report | Table |
+|---|---:|---:|---:|
+| Before | 857 KB | 10.1 MB | 285 MB |
+| 1. Words as ranges | 838 KB | 7.4 MB | 230 MB |
+| 2. Fonts kept (72 KB more per template) | 719 KB | 7.4 MB | 230 MB |
+| 3. Reused buffers | 385 KB | 7.2 MB | 226 MB |
+| 4. Numbers | 339 KB | 6.4 MB | 202 MB |
+| 5. Binding | 254 KB | 6.2 MB | 129 MB |
+
+Runs of `throughput.cs` differ too much to compare one step with the next. Old and new library in turns, server collector: 726 to 780 reports
+per second before and 920 to 966 after, on 24 threads; on one thread 7.2 to 8.4 ms before and 6.5 to 6.7 ms after.
+
 ## Compared: writing page by page
 
 | | Fewer allocations (this change) | Page by page |

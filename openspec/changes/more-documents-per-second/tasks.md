@@ -9,6 +9,6 @@
 - [x] 2.5 Placeholders parsed once, data paths only for the layout report
 
 ## 3. Afterwards
-- [ ] 3.1 The table of `throughput.cs` again, on both collectors, in the documentation with the machine it ran on
-- [ ] 3.2 "On a server" in the library's guide: one template for all threads, the server collector, a limit on parallel large documents
-- [ ] 3.3 Release notes; the numbers in the roadmap's memory item, and a decision about page by page
+- [x] 3.1 The table of `throughput.cs` again, on both collectors, in the documentation with the machine it ran on
+- [x] 3.2 "On a server" in the library's guide: one template for all threads, the server collector, a limit on parallel large documents
+- [x] 3.3 Release notes; the numbers in the roadmap's memory item, and a decision about page by page

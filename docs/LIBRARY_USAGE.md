@@ -26,7 +26,8 @@ declarations and the font files (read once and kept). An invalid template throws
 naming the template and the line, before any record is rendered.
 
 A `DocumentTemplate` is immutable and thread-safe: keep one per template (for example as a singleton) and render
-from as many threads as you like. Parsing is the expensive part; don't parse per request.
+from as many threads as you like. Parsing is the expensive part; don't parse per request. [On a server](#on-a-server) says what
+else matters there.
 
 `TemplateOptions` sets the name used in error messages (`Name`, default: the file or resource name, or
 `"template"`) and where images and fonts come from (`Assets`, see [Assets](#assets)):
@@ -425,6 +426,54 @@ before `%` in some cultures).
 Formatted values may contain `€`, `£`, accented month names and no-break spaces. The PDF standard fonts write the
 WinAnsi characters, which cover these; for other characters (`₹`, `zł`, non-Latin scripts) declare a font
 in the template.
+
+## On a Server
+
+A server renders many documents at the same time. Three things decide how many:
+
+- **One template for all threads.** Keep each `DocumentTemplate` as a singleton: it holds the parsed template and its fonts, and
+  every render shares them.
+- **The server garbage collector.** The collector stops every thread while it works, and the default one (workstation) does that much
+  more often. ASP.NET Core uses the server collector by default. A worker service or a console program turns it on in its project
+  file:
+
+  ```xml
+  <ServerGarbageCollection>true</ServerGarbageCollection>
+  ```
+
+- **A limit on large documents.** A document is in memory until it is complete, so a few hundred pages take tens of megabytes
+  each. Render only some of them at the same time; one-page documents need no limit:
+
+  ```csharp
+  // One for the whole application, for example half of the processors.
+  private static readonly SemaphoreSlim LargeReports = new(Math.Max(1, Environment.ProcessorCount / 2));
+
+  await LargeReports.WaitAsync(cancellationToken);
+  try
+  {
+      await template.RenderAsync(record, stream, cancellationToken: cancellationToken);
+  }
+  finally
+  {
+      LargeReports.Release();
+  }
+  ```
+
+Documents per second for all threads together, on a Ryzen 9 9900X3D (24 logical processors) with .NET 11:
+
+| Document | Allocated | Collector | 1 thread | 4 | 12 | 24 | Largest heap at 24 |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Invoice, 1 page, two embedded fonts | 0.24 MB | workstation | 680 | 3,329 | 6,323 | 6,925 | 62 MB |
+| | | server | 655 | 3,244 | 6,455 | 7,304 | 46 MB |
+| Report, 17 pages | 5.9 MB | workstation | 157 | 357 | 278 | 226 | 122 MB |
+| | | server | 145 | 472 | 947 | 1,215 | 206 MB |
+| Table, 10,000 rows, 400 pages | 123 MB | workstation | 4.5 | 6.3 | 6.8 | 7.6 | 1,399 MB |
+| | | server | 6.4 | 17.7 | 30.4 | 34.0 | 2,943 MB |
+
+With the default collector, more than four threads make long documents slower or hardly faster. With the server collector, the
+large table is rendered nearly as often on 12 threads as on 24, in half the memory. Two runs can differ by 30%; measure your own
+documents with
+[`throughput.cs`](https://github.com/co-creative/netdocs/blob/master/tools/measure-memory/throughput.cs).
 
 ## Blazor WebAssembly
 
