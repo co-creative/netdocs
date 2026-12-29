@@ -45,7 +45,7 @@ promise that nothing is written when a render fails all need the whole layout fi
 default.
 
 **On a server** the garbage collector limits how many documents are rendered per second, and
-[more-documents-per-second](openspec/changes/more-documents-per-second/proposal.md) and [render-a-run](openspec/changes/render-a-run/proposal.md)
+[more-documents-per-second](openspec/changes/archive/2026-12-29-more-documents-per-second/proposal.md) and [render-a-run](openspec/changes/render-a-run/proposal.md)
 reduced its work: an invoice allocates 75% less than in 1.5.0, a report 64% and a table 74%. [On a server](docs/LIBRARY_USAGE.md#on-a-server) has the numbers and what an application can do.
 
 **Next for invoices: font subsets kept between documents.** Writing the embedded fonts takes about half the time of an invoice. Of 2,000 invoices to

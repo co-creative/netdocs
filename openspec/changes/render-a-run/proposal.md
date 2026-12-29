@@ -5,7 +5,7 @@ A mail merge renders one template for many records. Today every document reads i
 check them (`DocumentTemplate.ValidateImages`) and once to draw them (`DocumentResources.LoadImage`). A run of 1,000 invoices reads and
 decodes the same logo 2,000 times, and when somebody replaces the file halfway, the documents of one run have different logos.
 
-A profile after [more-documents-per-second](../more-documents-per-second/proposal.md) also shows what is left to allocate:
+A profile after [more-documents-per-second](../archive/2026-12-29-more-documents-per-second/proposal.md) also shows what is left to allocate:
 
 | | Invoice | Report | Table |
 |---|---:|---:|---:|
