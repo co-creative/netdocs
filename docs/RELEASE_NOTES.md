@@ -1,6 +1,8 @@
 # Release Notes
 
-## Unreleased
+## 1.6.0
+
+Released 2026-12-29.
 
 - `DocumentTemplate.RenderAll` renders many records, such as a mail merge: one document per record, with optional settings for each. An image that
   the template names, such as a logo, is read and decoded once for the whole run. See [A mail merge](LIBRARY_USAGE.md#a-mail-merge).
