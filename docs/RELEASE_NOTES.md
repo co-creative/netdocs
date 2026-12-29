@@ -4,6 +4,9 @@
 
 - `DocumentTemplate.RenderAll` renders many records, such as a mail merge: one document per record, with optional settings for each. An image that
   the template names, such as a logo, is read and decoded once for the whole run. See [A mail merge](LIBRARY_USAGE.md#a-mail-merge).
+- `DocumentTemplate.RenderMerged` and `netpdf template render --merged` render many records into one PDF for a printer, with each font and image in it
+  once. `MergeSettings.DoubleSided` (`--double-sided`) starts every document on the front of a sheet. See
+  [One PDF to print](LIBRARY_USAGE.md#one-pdf-to-print).
 - `netpdf merge` writes what the files share, such as a logo or the same font subset, once: 500 invoices of 10.1 MB become one file of 1.7 MB. The
   pages look the same.
 

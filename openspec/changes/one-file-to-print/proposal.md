@@ -6,9 +6,11 @@ with `netpdf merge` or another tool. For 500 one-page invoices of the example, w
 
 | | Size | Fonts | Logos | Time |
 |---|---:|---:|---:|---:|
-| `template render`, then `merge` of 1.5.1 | 10.1 MB | 1,000 | 500 | 2.5 s + 3.7 s |
-| The same with the `merge` that writes identical objects once (1.6.0) | 1.7 MB | 122 | 1 | to be measured |
-| One file written by the library | to be measured | 2 | 1 | to be measured |
+| `template render`, then `merge` of 1.5.1 | 10.1 MB | 1,000 | 500 | about 6 s |
+| The same with the `merge` that writes identical objects once (1.6.0) | 1.7 MB | 122 | 1 | about 4.3 s |
+| One file written by the library | 0.7 MB | 2 | 1 | about 1 s |
+
+10,000 of these invoices in one file take 5 s and 350 MB of memory, for a PDF of 14 MB.
 
 Joining can only share what is identical. A font subset depends on the characters of a document, so with more customers more of them stay.
 

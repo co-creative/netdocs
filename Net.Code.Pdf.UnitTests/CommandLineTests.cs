@@ -303,6 +303,55 @@ public sealed class CommandLineTests
     }
 
     [Test]
+    [Arguments(false, 2)]
+    [Arguments(true, 3)]
+    public async Task Render_Merged_WritesOneFileForAllRecords(bool doubleSided, int pages)
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "print.pdf");
+
+        var run = ConsoleCapture.Run(() => new TemplateCommands().Render(
+            InvoiceTemplate, InvoiceData("invoices.batch.json"), output, merged: true, doubleSided: doubleSided, check: true));
+
+        await Assert.That(run.Error).IsEmpty();
+        await Assert.That(run.ExitCode).IsEqualTo(0);
+        await Assert.That(run.Output).Contains("Created 1 file(s):");
+        await Assert.That(PageCount(output)).IsEqualTo(pages);
+        await Assert.That(Directory.GetFiles(scope.Path).Length).IsEqualTo(1);
+
+        // An existing file is kept without --force.
+        var again = ConsoleCapture.Run(() => new TemplateCommands().Render(InvoiceTemplate, InvoiceData("invoices.batch.json"), output, merged: true));
+        await Assert.That(again.ExitCode).IsEqualTo(1);
+        await Assert.That(PageCount(output)).IsEqualTo(pages);
+    }
+
+    [Test]
+    [Arguments("--name", "{invoiceNo}.pdf")]
+    [Arguments("--report", "reports")]
+    [Arguments("--conformance", "pdfa-3b")]
+    [Arguments("--accessibility", "pdfua-1")]
+    [Arguments("--tagged", null)]
+    [Arguments("--double-sided", null)]
+    public async Task Render_Merged_RefusesOptionsForSeparateFiles(string option, string? value)
+    {
+        using var scope = new TempDirectory();
+        var output = Path.Combine(scope.Path, "print.pdf");
+        string[] arguments =
+        [
+            "template", "render", "--template", InvoiceTemplate, "--data", InvoiceData("invoices.batch.json"), "--output", output,
+            .. option == "--double-sided" ? Array.Empty<string>() : ["--merged"],
+            option, .. value is null ? Array.Empty<string>() : [value],
+        ];
+
+        var run = ConsoleCapture.Run(() => NetPdfCommandLine.Run(arguments));
+
+        await Assert.That(run.ExitCode).IsEqualTo(1);
+        await Assert.That(run.Error).Contains(option);
+        await Assert.That(run.Error).Contains("--merged");
+        await Assert.That(File.Exists(output)).IsFalse();
+    }
+
+    [Test]
     public async Task Render_DataFromStdin_ReturnsZeroAndWritesPdf()
     {
         using var scope = new TempDirectory();

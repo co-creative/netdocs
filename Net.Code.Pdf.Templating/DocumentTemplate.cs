@@ -258,15 +258,69 @@ public sealed partial class DocumentTemplate
                 var recordSettings = settings?.Invoke(record) ?? RenderSettings.Default;
                 var reference = new RecordReference(index++, recordSettings.RecordId);
 
-                // A missing record is an error of that record, not of the call.
-                var element = record is null ? JsonSerializer.SerializeToElement<object?>(null) : ToRecordElement(record, reference);
                 yield return RenderDocumentCore(
-                    element,
+                    ToRunRecordElement(record, reference),
                     recordSettings,
                     reference,
                     reference.ToString(),
                     new ImageStore(_assets, keepsDataImages: true, images),
                     cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Renders many records into one PDF for a printer: the documents one after the other, each on new pages, with its own page numbers
+    /// and with the same visible pages as <see cref="Render"/> gives for its record. Every font and image is in the PDF once.
+    /// </summary>
+    /// <remarks>
+    /// The PDF is for printing: it has no PDF/A or PDF/UA identification, tags, outline, links or attachments, also when the template asks for
+    /// them. For PDFs to send or to keep, use <see cref="RenderAll"/>.
+    /// </remarks>
+    /// <typeparam name="T">The type of a record: <see cref="JsonElement"/>, or any type (serialised with camelCase names).</typeparam>
+    /// <param name="records">The records, at least one, read one by one.</param>
+    /// <param name="settings">
+    /// The render settings of a record: its <see cref="RenderSettings.RecordId"/> and <see cref="RenderSettings.Culture"/>. A conformance level,
+    /// an accessibility standard, tags, attachments, XMP metadata or a creation date is an error;
+    /// <see cref="RenderSettings.IncludeLayoutReport"/> doesn't matter here. <see langword="null"/> uses the defaults for every record.
+    /// </param>
+    /// <param name="mergeSettings">The settings of the PDF, such as double-sided printing; <see langword="null"/> uses the defaults.</param>
+    /// <param name="cancellationToken">Cancels the run; the call then throws <see cref="OperationCanceledException"/>.</param>
+    /// <exception cref="DocumentTemplateException">
+    /// There are no records, or a record fails as in <see cref="Render"/>. The error names the record by its identifier, or by its number in
+    /// the run.
+    /// </exception>
+    public byte[] RenderMerged<T>(
+        IEnumerable<T> records,
+        Func<T, RenderSettings>? settings = null,
+        MergeSettings? mergeSettings = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        return RenderMergedBound(Bound(), mergeSettings ?? MergeSettings.Default, cancellationToken);
+
+        IEnumerable<(BoundDocument, RecordReference)> Bound()
+        {
+            var images = StartRun();
+            var index = 0;
+            foreach (var record in records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var recordSettings = settings?.Invoke(record) ?? RenderSettings.Default;
+                var reference = new RecordReference(index++, recordSettings.RecordId);
+                CheckForMerge(recordSettings, reference);
+
+                // The template's fonts and looks are checked as for a plain PDF.
+                ResolveArchiving(ForMerge(recordSettings), reference.ToString());
+                yield return (
+                    Bind(
+                        ToRunRecordElement(record, reference),
+                        reference,
+                        recordSettings.Culture,
+                        PdfConformance.None,
+                        PdfAccessibility.None,
+                        new ImageStore(_assets, keepsDataImages: true, images)),
+                    reference);
             }
         }
     }
@@ -793,6 +847,88 @@ public sealed partial class DocumentTemplate
             return new RenderedDocument(pdf, settings.IncludeLayoutReport ? LayoutReportBuilder.Build(layout, ReportName, settings.RecordId) : null);
         });
     }
+
+    /// <summary>The settings without what a merged PDF leaves out, also when the template asks for it.</summary>
+    internal static RenderSettings ForMerge(RenderSettings settings) =>
+        settings with { Conformance = PdfConformance.None, Accessibility = PdfAccessibility.None, Tagged = false };
+
+    /// <summary>Lays out bound records one by one and writes them into one PDF (<see cref="RenderMerged"/>).</summary>
+    internal byte[] RenderMergedBound(
+        IEnumerable<(BoundDocument Bound, RecordReference Reference)> documents,
+        MergeSettings settings,
+        CancellationToken cancellationToken)
+    {
+        using var merged = new PdfPainter.Merged(settings.DoubleSided);
+        (BoundDocument Bound, RecordReference Reference)? last = null;
+        foreach (var document in documents)
+        {
+            Located(document.Bound, document.Reference, () =>
+            {
+                DocumentTemplateRenderer.AddTo(merged, document.Bound.Spec, document.Bound.Images, cancellationToken);
+                return true;
+            });
+            last = document;
+        }
+
+        if (last is not { } end)
+        {
+            var message = $"There are no records to render, and a PDF needs at least one page (in '{Name}')";
+            throw new DocumentTemplateException(message, Name, line: null, record: null, [message]);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return Located(end.Bound, end.Reference, () =>
+            merged.Finish(DocumentTemplateRenderer.DefaultTitle, settings.CreationDate ?? PdfRenderSettings.DefaultCreationDate));
+    }
+
+    // What belongs to one customer's file can't be in a PDF for the printer; asking for it is an error, so nobody counts on it.
+    private void CheckForMerge(RenderSettings settings, RecordReference record)
+    {
+        var refused = new List<string>();
+        if (settings.Conformance is not (null or PdfConformance.None))
+        {
+            refused.Add(nameof(RenderSettings.Conformance));
+        }
+
+        if (settings.Accessibility is not (null or PdfAccessibility.None))
+        {
+            refused.Add(nameof(RenderSettings.Accessibility));
+        }
+
+        if (settings.Tagged == true)
+        {
+            refused.Add(nameof(RenderSettings.Tagged));
+        }
+
+        if (settings.Attachments is { Count: > 0 })
+        {
+            refused.Add(nameof(RenderSettings.Attachments));
+        }
+
+        if (settings.XmpMetadataSnapshot is not null)
+        {
+            refused.Add(nameof(RenderSettings.XmpMetadata));
+        }
+
+        var errors = refused
+            .Select(name => $"A merged PDF is for printing and can't have {nameof(RenderSettings)}.{name}; use {nameof(RenderAll)} for separate PDFs")
+            .ToList();
+        if (settings.CreationDate is not null)
+        {
+            errors.Add($"The creation date of a merged PDF is {nameof(MergeSettings)}.{nameof(MergeSettings.CreationDate)}, not that of a record");
+        }
+
+        if (errors.Count != 0)
+        {
+            var label = record.ToString();
+            var located = errors.Select(error => Locate(error, null, label)).ToArray();
+            throw new DocumentTemplateException(string.Join(Environment.NewLine, located), Name, line: null, label, located);
+        }
+    }
+
+    // A missing record is an error of that record, not of the call.
+    private JsonElement ToRunRecordElement<T>(T record, RecordReference reference) =>
+        record is null ? JsonSerializer.SerializeToElement<object?>(null) : ToRecordElement(record, reference);
 
     /// <summary>Lays out a bound record without writing a PDF and describes the layout.</summary>
     internal LayoutReport LayoutBound(

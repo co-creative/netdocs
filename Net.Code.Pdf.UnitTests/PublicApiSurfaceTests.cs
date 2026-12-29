@@ -25,6 +25,7 @@ public sealed class PublicApiSurfaceTests
         "Net.Code.Pdf.Templating.LayoutReportBlock",
         "Net.Code.Pdf.Templating.LayoutReportPage",
         "Net.Code.Pdf.Templating.LayoutTextRun",
+        "Net.Code.Pdf.Templating.MergeSettings",
         "Net.Code.Pdf.Templating.PageBreakCause",
         "Net.Code.Pdf.Templating.PdfAccessibility",
         "Net.Code.Pdf.Templating.PdfAttachment",

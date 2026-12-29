@@ -251,7 +251,7 @@ internal static class NetPdfCommandLine
         };
         var output = new Option<string>("--output")
         {
-            Description = "Output PDF file path (single record) or output directory (multiple records).",
+            Description = "Output PDF file path (single record, or --merged) or output directory (multiple records).",
             Required = true,
         };
         var name = new Option<string?>("--name")
@@ -285,6 +285,15 @@ internal static class NetPdfCommandLine
             Description = "Run the template's checks on every record first; render nothing when one fails.",
         };
 
+        var merged = new Option<bool>("--merged")
+        {
+            Description = "Render all records into one PDF for printing; --output is then the file.",
+        };
+        var doubleSided = new Option<bool>("--double-sided")
+        {
+            Description = "With --merged: add an empty page after a document with an odd number of pages, so every document starts on the front of a sheet.",
+        };
+
         var command = new Command("render", "Render one or more PDFs from a template and JSON array data payload.")
         {
             template,
@@ -298,6 +307,8 @@ internal static class NetPdfCommandLine
             assets,
             report,
             check,
+            merged,
+            doubleSided,
         };
 
         command.SetAction((parseResult, cancellationToken) => RunInBackground(() => TemplateCommandsFor(parseResult, stdin).Render(
@@ -312,7 +323,9 @@ internal static class NetPdfCommandLine
             parseResult.GetValue(report),
             parseResult.GetValue(check),
             parseResult.GetValue(tagged) ? true : null,
-            parseResult.GetValue(accessibility))));
+            parseResult.GetValue(accessibility),
+            parseResult.GetValue(merged),
+            parseResult.GetValue(doubleSided))));
 
         return command;
     }

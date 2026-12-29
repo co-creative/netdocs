@@ -57,7 +57,8 @@ internal static class PdfPainter
             ? document.Pages.Select(_ => writer.Allocate()).ToArray()
             : null;
         var destinations = new Destinations(document, pageReferences);
-        var painter = new DocumentPainter(writer, content, resources, structure, destinations);
+        var painter = new DocumentPainter(writer, content, structure, destinations);
+        painter.Start(resources);
         var kids = new PdfArray();
         for (var index = 0; index < document.Pages.Count; index++)
         {
@@ -115,13 +116,89 @@ internal static class PdfPainter
         return output.WrittenSpan.ToArray();
     }
 
-    private sealed class DocumentPainter(PdfWriter writer, ReusedBuffer contentBuffer, DocumentResources resources, PdfStructureTree? structure, Destinations destinations)
+    /// <summary>
+    /// Writes several laid-out documents into one PDF for a printer: the pages of each after those of the one before, and every
+    /// font and image once. Links, tags, the outline and what an archive needs are left out. A document isn't kept after
+    /// <see cref="Add"/>.
+    /// </summary>
+    internal sealed class Merged : IDisposable
+    {
+        private readonly ReusedBuffer _output = new();
+        private readonly ReusedBuffer _content = new();
+        private readonly PdfArray _kids = new();
+        private readonly bool _doubleSided;
+        private readonly PdfWriter _writer;
+        private readonly PdfReference _catalog;
+        private readonly PdfReference _pages;
+        private readonly DocumentPainter _painter;
+        private (double Width, double Height) _lastPage;
+
+        public Merged(bool doubleSided)
+        {
+            _doubleSided = doubleSided;
+            _writer = new PdfWriter(_output);
+            _catalog = _writer.Allocate();
+            _pages = _writer.Allocate();
+            _painter = new DocumentPainter(_writer, _content, structure: null, destinations: null);
+        }
+
+        public void Add(LaidOutDocument document, DocumentResources resources, CancellationToken cancellationToken)
+        {
+            // Every document has an even number of pages before the next one, so the next one starts on a front.
+            if (_doubleSided && _kids.Count % 2 != 0)
+            {
+                _kids.Add(_painter.PaintPage(new LaidOutPage(0, []), _pages, _lastPage.Width, _lastPage.Height, allocated: null));
+            }
+
+            _painter.Start(resources);
+            foreach (var page in document.Pages)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _kids.Add(_painter.PaintPage(page, _pages, document.PageWidth, document.PageHeight, allocated: null));
+            }
+
+            _lastPage = (document.PageWidth, document.PageHeight);
+        }
+
+        public byte[] Finish(string title, DateTimeOffset creationDate)
+        {
+            _painter.WriteFonts();
+            _writer.Write(_pages, new PdfDictionary
+            {
+                ["Type"] = PdfName.Of("Pages"),
+                ["Kids"] = _kids,
+                ["Count"] = _kids.Count,
+            });
+            _writer.Write(_catalog, new PdfDictionary { ["Type"] = PdfName.Of("Catalog"), ["Pages"] = _pages });
+            _writer.Finish(_catalog, _writer.Add(PdfArchiveObjects.Information(title, creationDate)));
+            return _output.WrittenSpan.ToArray();
+        }
+
+        public void Dispose()
+        {
+            _output.Dispose();
+            _content.Dispose();
+        }
+    }
+
+    // Without destinations no link is written.
+    private sealed class DocumentPainter(PdfWriter writer, ReusedBuffer contentBuffer, PdfStructureTree? structure, Destinations? destinations)
         : Images.Svg.ISvgFontWriter
     {
+        // Those of the document being painted; the fonts and images already written stay for the next one.
+        private DocumentResources _resources = null!;
+
         private readonly Dictionary<IFontMetrics, PaintedFont> _fonts = new(ReferenceEqualityComparer.Instance);
         private readonly List<PaintedFont> _fontOrder = [];
         private readonly PdfContentBuilder _content = new(contentBuffer);
         private readonly Dictionary<string, (string Name, PdfReference Reference)> _images = new(StringComparer.Ordinal);
+
+        /// <summary>Starts a document: what is painted next uses its fonts and images.</summary>
+        public void Start(DocumentResources resources)
+        {
+            _resources = resources;
+            _fonts.Clear();
+        }
 
         public PdfReference PaintPage(LaidOutPage page, PdfReference parent, double pageWidth, double pageHeight, PdfReference? allocated)
         {
@@ -160,7 +237,11 @@ internal static class PdfPainter
                         PaintRectangle(content, rectangle, pageHeight);
                         break;
                     case LinkItem link:
-                        annotations.Add(AddLinkAnnotation(link, pageHeight, pageReference));
+                        if (destinations is not null)
+                        {
+                            annotations.Add(AddLinkAnnotation(link, destinations, pageHeight, pageReference));
+                        }
+
                         break;
                     default:
                         throw new InvalidOperationException($"Unsupported laid-out item {item.GetType().Name}.");
@@ -212,7 +293,7 @@ internal static class PdfPainter
             return pageReference;
         }
 
-        private PdfReference AddLinkAnnotation(LinkItem link, double pageHeight, PdfReference? page)
+        private PdfReference AddLinkAnnotation(LinkItem link, Destinations destinations, double pageHeight, PdfReference? page)
         {
             var annotation = LinkAnnotation(link, pageHeight, destinations);
             if (structure is null || page is null || structure.AnnotationKey(link) is not { } key)
@@ -355,7 +436,7 @@ internal static class PdfPainter
                 return;
             }
 
-            var font = GetFont(resources.GetFont(text.Style));
+            var font = GetFont(_resources.GetFont(text.Style));
             pageFonts[font.ResourceName] = font.Reference;
 
             content.SetFillColor(text.Color.R, text.Color.G, text.Color.B)
@@ -368,7 +449,7 @@ internal static class PdfPainter
 
         private void PaintImage(PdfContentBuilder content, ImageItem item, double pageHeight, IDictionary<string, PdfReference> pageImages)
         {
-            var image = resources.GetPdfImage(item.ImagePath);
+            var image = _resources.GetPdfImage(item.ImagePath);
             if (!_images.TryGetValue(image.ContentHash, out var added))
             {
                 // An SVG with text shows it in the document's fonts, so its glyphs are in their subsets.
@@ -414,8 +495,8 @@ internal static class PdfPainter
         {
             if (!_fonts.TryGetValue(metrics, out var font))
             {
-                // A face with and without its ligatures is one font in the PDF.
-                if (metrics is TrueTypeFontMetrics other && _fontOrder.Find(painted => ReferenceEquals(painted.File, other.Font)) is { } same)
+                // A face with and without its ligatures is one font in the PDF, and so is the font of an earlier document.
+                if (_fontOrder.Find(painted => painted.IsFontOf(metrics)) is { } same)
                 {
                     return _fonts[metrics] = same.With(metrics);
                 }
@@ -472,8 +553,13 @@ internal static class PdfPainter
 
         public static PaintedFont ForStandard(IFontMetrics metrics, PdfStandardFont font, string resourceName) => new(resourceName, font.Reference, metrics, null, font);
 
-        /// <summary>The parsed font of a declared face.</summary>
-        public TrueTypeFile? File => _trueType?.Font;
+        /// <summary>Whether <paramref name="metrics"/> measures this font: the same parsed file, or the same standard font.</summary>
+        public bool IsFontOf(IFontMetrics metrics) => metrics switch
+        {
+            TrueTypeFontMetrics trueType => ReferenceEquals(_trueType?.Font, trueType.Font),
+            StandardFontMetrics standard => _standard?.Font == standard.Font,
+            _ => false,
+        };
 
         /// <summary>The same font in the PDF, with its text shaped by <paramref name="metrics"/>.</summary>
         public PaintedFont With(IFontMetrics metrics) => new(ResourceName, Reference, metrics, _trueType, _standard);

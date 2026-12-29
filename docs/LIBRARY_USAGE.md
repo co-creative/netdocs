@@ -66,6 +66,26 @@ foreach (var document in template.RenderAll(invoices, invoice => new RenderSetti
   sent, call [`Validate`](#validation) with all records first.
 - To use several threads, give each its own part of the records and its own call to `RenderAll`.
 
+### One PDF to print
+
+`RenderMerged` renders all records into one PDF, for a printer:
+
+```csharp
+byte[] pdf = template.RenderMerged(
+    invoices,
+    invoice => new RenderSettings { RecordId = invoice.Number },
+    new MergeSettings { DoubleSided = true });
+```
+
+- **Every document starts on a new page** and looks as it does alone, with its own page numbers, header and footer.
+- **`DoubleSided`** adds an empty page after a document with an odd number of pages, so the next one starts on the front of a sheet. Without
+  it the documents follow each other directly.
+- **Every font and image is in the PDF once.** 500 example invoices are 0.7 MB in one PDF, and 10 MB as separate files.
+- **It is for printing only:** no PDF/A, PDF/UA, tags, bookmarks, links or attachments, also when the template asks for them. Asking for one of them in
+  the settings of a record is an error. For files to send or to keep, use `RenderAll`.
+- **A record that fails** ends the call with a `DocumentTemplateException` that names it, and there is no PDF. No records is an error too.
+- The whole PDF is in memory. For a very large run, divide the records over several calls.
+
 ## Records
 
 A record is one JSON object:
@@ -429,7 +449,7 @@ The package's public types are the ones above: `DocumentTemplate` and `DocumentT
 `Net.Code.Pdf.Templating`), `TemplateOptions`, `RenderSettings`, `ValidationResult`, `TemplateWarning`, the diagnostic
 types (`TemplateDiagnostic`, `TemplateDiagnosticSeverity`, `TemplateFix`, `TextEdit`), `PdfConformance`,
 `PdfAccessibility`,
-`PdfAttachment`, `AttachmentRelationship`, `RenderedDocument` and the layout report types (`LayoutReport`,
+`PdfAttachment`, `AttachmentRelationship`, `MergeSettings`, `RenderedDocument` and the layout report types (`LayoutReport`,
 `LayoutReportPage`, `LayoutReportBlock`, `LayoutTextRun`, `SourceSegment`, `LayoutBox`, `LayoutBlockKind`,
 `LayoutEvent`, `LayoutEventType`, `PageBreakCause`) and the check types (`CheckReport`, `CheckResult`,
 `CheckFailure`, `CheckKind`, `CheckOutcome`) and `EdgeCaseOptions`, and `IAssetProvider`,

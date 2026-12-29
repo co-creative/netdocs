@@ -13,7 +13,7 @@ namespace Net.Code.Pdf.Templating.Rendering;
 /// </summary>
 internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
 {
-    private const string DefaultTitle = "Generated Document";
+    internal const string DefaultTitle = "Generated Document";
 
     private readonly ITemplateFileSystem _fileSystem;
     private readonly PdfRenderSettings _settings;
@@ -65,6 +65,14 @@ internal sealed class DocumentTemplateRenderer : IDocumentTemplateRenderer
         var title = string.IsNullOrWhiteSpace(spec.DocumentTitle) ? DefaultTitle : spec.DocumentTitle;
         var date = creationDate ?? PdfRenderSettings.DefaultCreationDate;
         return (PdfPainter.Paint(document, resources, title, date, archive, cancellationToken), document);
+    }
+
+    /// <summary>Lays out one bound document and paints it after the ones already in <paramref name="merged"/>.</summary>
+    internal static void AddTo(PdfPainter.Merged merged, DocumentTemplateSpec spec, ImageStore images, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var resources = new DocumentResources(spec, images, PdfConformance.None);
+        merged.Add(LayoutEngine.Layout(spec, resources, cancellationToken), resources, cancellationToken);
     }
 
     /// <summary>Lays out one bound document and writes its pages as SVG, and returns the layout with them.</summary>

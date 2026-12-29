@@ -13,4 +13,5 @@ internal sealed record RenderOptions(
     string? ReportPath = null,
     bool Check = false,
     bool? Tagged = null,
-    PdfAccessibility? Accessibility = null);
+    PdfAccessibility? Accessibility = null,
+    MergeSettings? Merge = null);

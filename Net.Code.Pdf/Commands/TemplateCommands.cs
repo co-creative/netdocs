@@ -55,12 +55,15 @@ internal sealed class TemplateCommands
         string? report = null,
         bool check = false,
         bool? tagged = null,
-        string? accessibility = null)
+        string? accessibility = null,
+        bool merged = false,
+        bool doubleSided = false)
     {
         try
         {
             var level = ParseConformance(conformance);
             var standard = ParseAccessibility(accessibility);
+            CheckMergedOptions(merged, doubleSided, name, report, level, standard, tagged);
             var templatePath = NormalizeExistingPath(template, nameof(template));
             var assetRoot = NormalizeAssetRoot(assets);
             var templateContent = File.ReadAllText(templatePath);
@@ -83,7 +86,8 @@ internal sealed class TemplateCommands
                     ReportPath: report,
                     Check: check,
                     Tagged: tagged,
-                    Accessibility: standard),
+                    Accessibility: standard,
+                    Merge: merged ? new MergeSettings { DoubleSided = doubleSided } : null),
                 cancellationToken);
 
             // Warnings are about the template, so they are written once, whatever the number of records.
@@ -109,6 +113,42 @@ internal sealed class TemplateCommands
         {
             Error.WriteLine(ex.Message);
             return 1;
+        }
+    }
+
+    // One PDF for the printer: options about separate files, archives or accessibility would be ignored, so they are refused.
+    private static void CheckMergedOptions(
+        bool merged,
+        bool doubleSided,
+        string? name,
+        string? report,
+        PdfConformance? conformance,
+        PdfAccessibility? accessibility,
+        bool? tagged)
+    {
+        if (!merged)
+        {
+            if (doubleSided)
+            {
+                throw new ArgumentException("--double-sided is only for --merged: separate PDFs each start on their own sheet.");
+            }
+
+            return;
+        }
+
+        if (name is not null)
+        {
+            throw new ArgumentException("--name can't be combined with --merged: there is one PDF, named by --output.");
+        }
+
+        var refused = report is not null ? "--report"
+            : conformance is not (null or PdfConformance.None) ? "--conformance"
+            : accessibility is not (null or PdfAccessibility.None) ? "--accessibility"
+            : tagged == true ? "--tagged"
+            : null;
+        if (refused is not null)
+        {
+            throw new ArgumentException($"{refused} can't be combined with --merged: a merged PDF is for printing. Render separate PDFs for it.");
         }
     }
 

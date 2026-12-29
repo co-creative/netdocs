@@ -29,8 +29,17 @@ internal static partial class OutputPathPlanner
         }
 
         return records.Count == 1
-            ? [ResolveSingleOutputPath(outputPath, fileSystem)]
+            ? [ResolveSingleOutputPath(outputPath, fileSystem, "Single-record render")]
             : ResolveBatchOutputPaths(records, outputPath, namePattern, fileSystem);
+    }
+
+    /// <summary>The one PDF of a merged render, whatever the number of records.</summary>
+    public static string PlanMerged(string outputPath, ITemplateFileSystem fileSystem)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        return string.IsNullOrWhiteSpace(outputPath)
+            ? throw new ArgumentException("Output path is required.", nameof(outputPath))
+            : ResolveSingleOutputPath(outputPath, fileSystem, "A merged render");
     }
 
     /// <summary>
@@ -114,14 +123,14 @@ internal static partial class OutputPathPlanner
         return names;
     }
 
-    private static string ResolveSingleOutputPath(string outputPath, ITemplateFileSystem fileSystem)
+    private static string ResolveSingleOutputPath(string outputPath, ITemplateFileSystem fileSystem, string what)
     {
         var fullOutputPath = fileSystem.GetFullPath(outputPath);
 
         if (fileSystem.DirectoryExists(fullOutputPath))
         {
             throw new ArgumentException(
-                "Single-record render requires --output to be a file path, not an existing directory.",
+                $"{what} requires --output to be a file path, not an existing directory.",
                 nameof(outputPath));
         }
 
@@ -134,7 +143,7 @@ internal static partial class OutputPathPlanner
 
         if (!extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ArgumentException("Single-record output path extension must be .pdf.", nameof(outputPath));
+            throw new ArgumentException($"{what} requires --output to have the extension .pdf.", nameof(outputPath));
         }
 
         return fullOutputPath;

@@ -15,8 +15,10 @@ Install it with `dotnet tool install --global Net.Code.Pdf.Cli` (see
 | --- | --- |
 | `--template <file>` | The template (`.md` or `.markdown`). Required. |
 | `--data <file>` | A JSON array of records, or `-` to read it from standard input. Without it, one empty record (as `[{}]`): for a template without data, such as a book. |
-| `--output <path>` | The PDF file for one record, or the output directory for several. Required. |
-| `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"` (or `"{{ invoiceNo }}.pdf"`, as in a template), or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records. |
+| `--output <path>` | The PDF file for one record or with `--merged`, or the output directory for several records. Required. |
+| `--name <pattern>` | The file name pattern for several records, with fields of the record: `"{invoiceNo}.pdf"` (or `"{{ invoiceNo }}.pdf"`, as in a template), or `"{$case}.pdf"` for [edge cases](#template-cases). Required with several records, except with `--merged`. |
+| `--merged` | Render all records into [one PDF to print](LIBRARY_USAGE.md#one-pdf-to-print): `--output` is the file. It has no PDF/A, tags, links or bookmarks, so it can't be combined with `--conformance`, `--accessibility`, `--tagged`, `--report` or `--name`. |
+| `--double-sided` | With `--merged`: add an empty page after a document with an odd number of pages, so every document starts on the front of a sheet. |
 | `--assets <dir>` | The folder that image paths taken from the data must stay inside. Default: the template's folder. |
 | `--conformance <level>` | `pdfa-2b`, `pdfa-3b` or `none`, for every output; overrides the template's `conformance`. |
 | `--tagged` | Write tagged PDFs, with a structure tree from the template (see [Accessibility](TEMPLATE_FORMAT.md#accessibility)). Without it the template's `tagged` applies. |

@@ -105,6 +105,14 @@ Every record needs its own file name. Names are compared ignoring case on every 
 names are the same file, so one record would overwrite the other; comparing them the same way everywhere keeps a
 batch portable and keeps a case-insensitive file system from silently losing an output.
 
+## Render One PDF To Print
+
+`--merged` writes all records into one PDF, and `--double-sided` starts every document on the front of a sheet:
+
+```powershell
+netpdf template render --template .\templates\invoice.md --data .\data\invoices.batch.json --output .\output\print.pdf --merged --double-sided
+```
+
 ## Render PDF/A
 
 `--conformance pdfa-2b` or `--conformance pdfa-3b` renders every record as an archival PDF/A file (overriding the

@@ -113,8 +113,15 @@ internal sealed class TemplateRenderService : ITemplateRenderService
             Accessibility = options.Accessibility,
             IncludeLayoutReport = options.ReportPath is not null
         };
+        if (options.Merge is not null)
+        {
+            settings = DocumentTemplate.ForMerge(settings);
+        }
+
         var archive = template.ResolveArchiving(settings, recordLabel: null);
-        var outputPaths = OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem);
+        var outputPaths = options.Merge is null
+            ? OutputPathPlanner.Plan(records, options.OutputPath, options.NamePattern, _fileSystem)
+            : [OutputPathPlanner.PlanMerged(options.OutputPath, _fileSystem)];
         var reportPaths = options.ReportPath is { } reportPath
             ? OutputPathPlanner.PlanReports(outputPaths, reportPath, _fileSystem)
             : null;
@@ -160,10 +167,19 @@ internal sealed class TemplateRenderService : ITemplateRenderService
         // a failure or cancellation leaves neither partial files nor part of this batch behind, and existing outputs
         // untouched. Once the commit starts it runs to the end.
         using var staging = new StagedOutputFiles(_fileSystem, options.Force);
-        for (var i = 0; i < bound.Length; i++)
+        if (options.Merge is { } merge)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], reportPaths?[i], templateBaseDirectory, staging, cancellationToken);
+            var pdf = template.RenderMergedBound(bound.Select((document, i) => (document, new RecordReference(i, null))), merge, cancellationToken);
+            using var stream = staging.Create(outputPaths[0]);
+            stream.Write(pdf);
+        }
+        else
+        {
+            for (var i = 0; i < bound.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                WriteDocument(template, bound[i], settings, archive, new RecordReference(i, null), outputPaths[i], reportPaths?[i], templateBaseDirectory, staging, cancellationToken);
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();

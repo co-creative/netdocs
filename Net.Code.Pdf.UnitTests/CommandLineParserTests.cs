@@ -16,7 +16,7 @@ public sealed class CommandLineParserTests
     [Test]
     [Arguments("merge", "--output,--force")]
     [Arguments("split", "--ranges,--output,--suffixes,--force")]
-    [Arguments("template render", "--template,--data,--output,--name,--force,--conformance,--tagged,--accessibility,--assets,--report,--check")]
+    [Arguments("template render", "--template,--data,--output,--name,--force,--conformance,--tagged,--accessibility,--assets,--report,--check,--merged,--double-sided")]
     [Arguments("template layout", "--template,--data,--record,--conformance,--assets")]
     [Arguments("template check", "--template,--data,--cases,--format,--conformance,--assets")]
     [Arguments("template cases", "--template,--sample,--output,--many,--force")]
