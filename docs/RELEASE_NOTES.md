@@ -2,9 +2,12 @@
 
 ## Unreleased
 
-- **Faster on a server:** a render allocates much less memory, so the garbage collector stops the threads less often. A one-page invoice
-  with embedded fonts allocates 70% less, a report of 17 pages 39% less and a table of 10,000 rows 55% less. On 24 threads with
-  the server collector, about a quarter more reports are rendered per second. The output is the same.
+- **Faster, above all on a server:** a render allocates much less memory, so the garbage collector stops the threads less often. A one-page
+  invoice with embedded fonts allocates 75% less, a report of 17 pages 64% less and a table of 10,000 rows 74% less. With the
+  server collector, about half as many reports again are rendered per second on 24 threads, and 70% more large tables on 12. The output
+  is the same.
+- **Images are read once per document** instead of twice. `netpdf template render` reads an image that the template names, such as a
+  logo, once for all records. So every document of a run has the same logo, also when the file is replaced meanwhile.
 - The guide says how to render many documents at the same time, with numbers: [On a server](LIBRARY_USAGE.md#on-a-server).
 - **Fixed:** in a tagged PDF, a link in a block with `pages=all` or `pages=following`, or in a table's repeated header row, had no `Link`
   element on the later pages, so a document with `accessibility: pdfua-1` didn't comply with PDF/UA. All its annotations now

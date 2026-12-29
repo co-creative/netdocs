@@ -36,6 +36,16 @@ foreach (var document in template.RenderAll(invoices, invoice => new RenderSetti
 Steps 3 and 4 follow the rules of more-documents-per-second: the same bytes, measured and committed by themselves, a lower limit in
 `AllocationTests`, and left out when they gain less than 3% for every document.
 
+## Result of 1.5.1
+| Allocated per render | Before | 1. and 2. Images | 3. Lists | 4. Cells |
+|---|---:|---:|---:|---:|
+| Invoice | 254 KB | 253 KB | 230 KB | 218 KB |
+| Report | 6.2 MB | 6.2 MB | 4.0 MB | 3.7 MB |
+| Table | 129 MB | 129 MB | 91 MB | 75 MB |
+
+Version 1.5.0 and this one in turns, server collector: 830 to 894 reports per second before and 1,229 to 1,404 after on 24 threads, and 18
+tables before and 30 to 33 after on 12 threads.
+
 ## Decisions
 - **A run ends, a template doesn't.** The images are kept for the run and not with the `DocumentTemplate`, which a server keeps for days.
   So a new logo is used by the next run, no memory stays behind, and a provider that gives each tenant another logo keeps working.
@@ -55,7 +65,8 @@ Steps 3 and 4 follow the rules of more-documents-per-second: the same bytes, mea
 - `Render` in a loop still reads the images for every call: the library can't know that another call follows.
 - Rendering a run in parallel. An application can divide its records over several runs.
 - Keeping font subsets between documents. They take about 48% of an invoice's time, but can only be used again for exactly the same characters.
-  Task 3.3 measures how often that happens.
+  Of 2,000 invoices to made-up customers (names and addresses from short lists), 82% of the subsets were the same as an earlier one: worth a
+  change of its own, measured with real names first.
 
 ## Impact
 - **Breaking:** no. Templates, output bytes, CLI options, dependencies, targets, trimming: no change.

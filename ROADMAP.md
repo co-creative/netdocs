@@ -35,8 +35,8 @@ Steps 1 to 3 are realistic. Step 4 is possible, but large for the documents it o
 ## Memory and throughput on a server
 
 **Today.** A render holds the bound record, the laid-out document and then the PDF in memory before it writes a byte to the
-stream. `tools/measure-memory/measure.cs` measures it: a table of 10,000 rows of four cells allocates about 123 MB in total
-(13 KB per row) and has at most about 55 MB in use. Of what 1.5.0 had in use, 36 MB was really held: 23 MB for the layout and 13 MB
+stream. `tools/measure-memory/measure.cs` measures it: a table of 10,000 rows of four cells allocates about 71 MB in total
+(7 KB per row) and has at most about 48 MB in use. Of what 1.5.0 had in use, 36 MB was really held: 23 MB for the layout and 13 MB
 for the record. The PDF itself is 0.7 MB. That doesn't matter for an invoice; it does for a server that renders long reports in parallel.
 
 Next would be to write pages to the stream as they are finished, where the document allows it. Only that takes the layout out of
@@ -45,12 +45,16 @@ promise that nothing is written when a render fails all need the whole layout fi
 default.
 
 **On a server** the garbage collector limits how many documents are rendered per second, and
-[more-documents-per-second](openspec/changes/more-documents-per-second/proposal.md) reduced its work: an invoice allocates 70% less than in 1.5.0, a report 39%
-and a table 55%. [On a server](docs/LIBRARY_USAGE.md#on-a-server) has the numbers and what an application can do.
+[more-documents-per-second](openspec/changes/more-documents-per-second/proposal.md) and [render-a-run](openspec/changes/render-a-run/proposal.md)
+reduced its work: an invoice allocates 75% less than in 1.5.0, a report 64% and a table 74%. [On a server](docs/LIBRARY_USAGE.md#on-a-server) has the numbers and what an application can do.
+
+**Next for invoices: font subsets kept between documents.** Writing the embedded fonts takes about half the time of an invoice. Of 2,000 invoices to
+made-up customers (names, streets and cities from lists of 10 to 20), 82% of the subsets had the same characters as an earlier one. Real
+data will repeat less, so this needs a measurement with real names, and a limit on what is kept.
 
 **Decision (December 2026): not page by page yet.** Its gain would be only for tables of thousands of rows rendered in parallel: 24 of 400
-pages at the same time take 2.9 GB. A limit on how many run at once solves that today: 12 threads render 90% as many in half the
-memory. Writing pages early needs a second path through layout and writer, and a caller who accepts half a PDF when a render fails. It
+pages at the same time take 2.5 GB. A limit on how many run at once solves that today: 12 threads render 95% as many in two thirds
+of the memory. Writing pages early needs a second path through layout and writer, and a caller who accepts half a PDF when a render fails. It
 comes when somebody has to render documents that don't fit in memory one at a time, or can't limit them.
 
 ## Layout engine

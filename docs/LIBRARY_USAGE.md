@@ -429,10 +429,12 @@ in the template.
 
 ## On a Server
 
-A server renders many documents at the same time. Three things decide how many:
+A server renders many documents at the same time. Four things decide how many:
 
 - **One template for all threads.** Keep each `DocumentTemplate` as a singleton: it holds the parsed template and its fonts, and
   every render shares them.
+- **Images in memory.** Every render reads its images from the asset provider, each once, so a new logo is used for the next document. With an
+  `InMemoryAssetProvider`, a render reads nothing from disk; parse the template again when an image changes.
 - **The server garbage collector.** The collector stops every thread while it works, and the default one (workstation) does that much
   more often. ASP.NET Core uses the server collector by default. A worker service or a console program turns it on in its project
   file:
@@ -463,15 +465,15 @@ Documents per second for all threads together, on a Ryzen 9 9900X3D (24 logical 
 
 | Document | Allocated | Collector | 1 thread | 4 | 12 | 24 | Largest heap at 24 |
 |---|---:|---|---:|---:|---:|---:|---:|
-| Invoice, 1 page, two embedded fonts | 0.24 MB | workstation | 680 | 3,329 | 6,323 | 6,925 | 62 MB |
-| | | server | 655 | 3,244 | 6,455 | 7,304 | 46 MB |
-| Report, 17 pages | 5.9 MB | workstation | 157 | 357 | 278 | 226 | 122 MB |
-| | | server | 145 | 472 | 947 | 1,215 | 206 MB |
-| Table, 10,000 rows, 400 pages | 123 MB | workstation | 4.5 | 6.3 | 6.8 | 7.6 | 1,399 MB |
-| | | server | 6.4 | 17.7 | 30.4 | 34.0 | 2,943 MB |
+| Invoice, 1 page, two embedded fonts | 0.21 MB | workstation | 918 | 4,766 | 10,457 | 10,886 | 62 MB |
+| | | server | 901 | 4,641 | 9,366 | 9,905 | 48 MB |
+| Report, 17 pages | 3.5 MB | workstation | 197 | 540 | 589 | 366 | 125 MB |
+| | | server | 199 | 606 | 1,312 | 1,537 | 163 MB |
+| Table, 10,000 rows, 400 pages | 71 MB | workstation | 5.7 | 7.2 | 8.6 | 9.1 | 1,725 MB |
+| | | server | 7.2 | 20.4 | 34.3 | 36.1 | 2,472 MB |
 
-With the default collector, more than four threads make long documents slower or hardly faster. With the server collector, the
-large table is rendered nearly as often on 12 threads as on 24, in half the memory. Two runs can differ by 30%; measure your own
+With the default collector, more than four threads hardly make long documents faster. With the server collector, the
+large table is rendered nearly as often on 12 threads as on 24, in two thirds of the memory. Two runs can differ by 30%; measure your own
 documents with
 [`throughput.cs`](https://github.com/co-creative/netdocs/blob/master/tools/measure-memory/throughput.cs).
 

@@ -8,9 +8,9 @@
 - [x] 2.2 Table cells and rows without LINQ and closures
 
 ## 3. Finish 1.5.1
-- [ ] 3.1 Release notes, and the new numbers in "On a server"
-- [ ] 3.2 A line in "On a server": with an `InMemoryAssetProvider`, `Render` reads nothing from disk
-- [ ] 3.3 Measure how often two documents of a run use the same characters of a font, and record whether keeping subsets is worth a change
+- [x] 3.1 Release notes, and the new numbers in "On a server"
+- [x] 3.2 A line in "On a server": with an `InMemoryAssetProvider`, `Render` reads nothing from disk
+- [x] 3.3 Measure how often two documents of a run use the same characters of a font, and record whether keeping subsets is worth a change
 
 ## 4. `RenderAll` (1.6.0, after 1.5.1 is released)
 - [ ] 4.1 `RenderAll` with settings per record, with tests for the order, stopping early, a failing record and equal bytes
