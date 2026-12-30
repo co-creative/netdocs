@@ -9,9 +9,9 @@ dependencies:
 - repo_url: co-creative/library-kit
   name: co-creative-library
   host: github.com
-  resolved_commit: eeee8c8d0c6524102b4ff7272971975ce652895e
-  resolved_ref: v1.0.17
-  version: 1.0.17
+  resolved_commit: ecd4f0b3a86139618075a77d2a9202639c0ad74a
+  resolved_ref: v1.3.0
+  version: 1.3.0
   virtual_path: packages/co-creative-library
   is_virtual: true
   package_type: apm_package
@@ -38,8 +38,8 @@ dependencies:
     .claude/skills/co-creative-library-coding/SKILL.md: sha256:db30eeed9fed667397e89ef6e37971028b60b936c7c5b262f50ae125f68df10d
     .claude/skills/co-creative-library-specs/LICENSE: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
     .claude/skills/co-creative-library-specs/SKILL.md: sha256:78bdf7d378c1d363353e85fd22953c747ac79497af69f38348d685dd68e0e269
-    .github/instructions/co-creative-library.instructions.md: sha256:40ea8f58c302243a1223660604cd6cc71e452cc2ab314e1c9d125ffa97a7883e
-  content_hash: sha256:0e515a61a1d95c86a0371babfcfa8b30c9d86179db63a375e72f01c86619f831
+    .github/instructions/co-creative-library.instructions.md: sha256:244228d0f10406558edf0669e668149cad734cc8a5572e609447e1c00ea8ead7
+  content_hash: sha256:fcbdcd830e93acdc9abdbba777cd6e5594954a9911df7346daf9f14c972ebd45
   declared_license: MIT
   carried_licenses:
   - path: .apm/skills/co-creative-library-coding/LICENSE
@@ -2072,7 +2072,7 @@ deployments:
   owners:
   - co-creative/library-kit/packages/co-creative-library
   active_owner: co-creative/library-kit/packages/co-creative-library
-  content_hash: sha256:40ea8f58c302243a1223660604cd6cc71e452cc2ab314e1c9d125ffa97a7883e
+  content_hash: sha256:244228d0f10406558edf0669e668149cad734cc8a5572e609447e1c00ea8ead7
 - kind: project-relative
   target: copilot
   value: .github/instructions/netdocs.instructions.md
@@ -2081,7 +2081,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:a776dc9c2e203788ccd923c9e9663f78fdac45b14125079687a04446f3316b49
+  content_hash: sha256:038da965c659d23ca355b4b675f78d71cfc8049cbb61487d87169e5c2801429f
 - kind: uri
   target: mcp
   value: microsoft-learn
@@ -2279,4 +2279,4 @@ mcp_target_servers:
 local_deployed_files:
 - .github/instructions/netdocs.instructions.md
 local_deployed_file_hashes:
-  .github/instructions/netdocs.instructions.md: sha256:a776dc9c2e203788ccd923c9e9663f78fdac45b14125079687a04446f3316b49
+  .github/instructions/netdocs.instructions.md: sha256:038da965c659d23ca355b4b675f78d71cfc8049cbb61487d87169e5c2801429f

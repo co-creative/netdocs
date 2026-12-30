@@ -85,6 +85,9 @@ rules add to them.
   marketplace for all libraries is `co-creative/plugins`, which needs an entry for a new library. `AGENT_SKILL.md`
   explains the install in Claude Code, with APM and by hand. Never edit the skill: change the page and run the
   command. A test compares the two. Don't use `{{version}}` on that page: only the site build knows it.
+- **The tool in the skill.** When the library has a .NET tool, `docs/FOR_AGENTS.md` gives the command that runs it without
+  installing it, `dotnet dnx <package>@<version> --yes -- <arguments>`, and the .NET SDK it needs. Write the version of
+  `Directory.Build.props`; `kit release` changes it from then on.
 - **Command and MCP server: advised**, when the library has something useful to do on a file, a text or a database
   outside a program. One .NET tool holds both: the MCP server is its `mcp` subcommand, offers the same operations with
   the same JSON, stays inside the folders it is given and writes nothing unless a person allows it. `MCP.md`
