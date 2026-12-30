@@ -90,13 +90,20 @@ public sealed class AllocationTests
             Assets = new DirectoryAssetProvider(ExamplePath("invoices"), ExamplePath("invoices", "templates"))
         });
 
-    // The second render counts: the first one also fills what the template and the runtime keep.
+    // The first render doesn't count: it also fills what the template and the runtime keep. The lowest of the next ones does: a
+    // garbage collection, also one that a test on another thread causes, can empty the buffers the runtime keeps, and the render
+    // after it allocates them again. That only adds, so a render that really allocates more is over the limit every time.
     private static async Task AssertAllocatesAtMost(long limit, DocumentTemplate template, JsonElement record)
     {
         template.Render(record);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        template.Render(record);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        var allocated = long.MaxValue;
+        for (var attempt = 0; attempt < 10 && allocated > limit; attempt++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            template.Render(record);
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
         await Assert.That(allocated).IsLessThanOrEqualTo(limit).Because($"the render allocated {allocated:N0} bytes and its limit is {limit:N0}");
     }
 
