@@ -1,5 +1,9 @@
 # Release Notes
 
+## Unreleased
+
+- The agent skill gives the command that runs the `netpdf` tool without installing it. See [The agent skill](AGENT_SKILL.md).
+
 ## 1.6.0
 
 Released 2026-12-29.

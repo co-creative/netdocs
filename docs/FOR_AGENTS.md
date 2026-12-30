@@ -67,6 +67,16 @@ byte[] pdf = template.Render(new
 File.WriteAllBytes("quote.pdf", pdf);
 ```
 
+## Run the netpdf command
+
+When `netpdf` is not installed, run it from its package. This needs the .NET 11 SDK or later, and installs nothing:
+
+```bash
+dotnet dnx Net.Code.Pdf.Cli@1.6.0 --yes -- template validate --template quote.md --data quote.json --format json
+```
+
+What follows `--` is what follows `netpdf` in every command on this page.
+
 ## The loop for writing a template
 
 A template that renders isn't finished. Work in this order, and go back when a step fails:
