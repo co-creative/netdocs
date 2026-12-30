@@ -9,9 +9,9 @@ dependencies:
 - repo_url: co-creative/library-kit
   name: co-creative-library
   host: github.com
-  resolved_commit: ecd4f0b3a86139618075a77d2a9202639c0ad74a
-  resolved_ref: v1.3.0
-  version: 1.3.0
+  resolved_commit: 487c23e3b04811e6bd8fbf854a3d84f6510f4345
+  resolved_ref: v1.4.0
+  version: 1.4.0
   virtual_path: packages/co-creative-library
   is_virtual: true
   package_type: apm_package
@@ -38,8 +38,8 @@ dependencies:
     .claude/skills/co-creative-library-coding/SKILL.md: sha256:db30eeed9fed667397e89ef6e37971028b60b936c7c5b262f50ae125f68df10d
     .claude/skills/co-creative-library-specs/LICENSE: sha256:53eb4bb039f83d975e20a3cb76f8dfc750015cdcd7dcbf56f590575ddd104149
     .claude/skills/co-creative-library-specs/SKILL.md: sha256:78bdf7d378c1d363353e85fd22953c747ac79497af69f38348d685dd68e0e269
-    .github/instructions/co-creative-library.instructions.md: sha256:244228d0f10406558edf0669e668149cad734cc8a5572e609447e1c00ea8ead7
-  content_hash: sha256:fcbdcd830e93acdc9abdbba777cd6e5594954a9911df7346daf9f14c972ebd45
+    .github/instructions/co-creative-library.instructions.md: sha256:ceb87d0cce23138459915541b76d0a35c0e20ecf7ab8572b1c871cffb4e37b12
+  content_hash: sha256:0e3be30ddb5f673d2b77cfe6fd578839441588f210fa10b02d5d6e21a1e7e559
   declared_license: MIT
   carried_licenses:
   - path: .apm/skills/co-creative-library-coding/LICENSE
@@ -2072,7 +2072,7 @@ deployments:
   owners:
   - co-creative/library-kit/packages/co-creative-library
   active_owner: co-creative/library-kit/packages/co-creative-library
-  content_hash: sha256:244228d0f10406558edf0669e668149cad734cc8a5572e609447e1c00ea8ead7
+  content_hash: sha256:ceb87d0cce23138459915541b76d0a35c0e20ecf7ab8572b1c871cffb4e37b12
 - kind: project-relative
   target: copilot
   value: .github/instructions/netdocs.instructions.md

@@ -1,6 +1,6 @@
 # The agent skill
 
-The `netdocs` skill teaches a coding agent to use Net.Code.Pdf.Templating: the call for each task, the rules to follow, and the fix for each error. A skill is a Markdown file that an agent loads by itself when a task matches its description, so nobody has to point it to the documentation. Its text is the page [For agents](FOR_AGENTS.md), with links that work outside this site.
+The `netdocs` skill teaches a coding agent to use Net.Code.Pdf.Templating: the call for each task, the rules to follow, and the fix for each error. A skill is a Markdown file that an agent loads by itself when a task matches its description, so nobody has to point it to the documentation. Its text is the page [For agents](FOR_AGENTS.md), with the pages it links to in the folder `references`, so the agent can read them without a network.
 
 ## Claude Code
 
@@ -28,10 +28,11 @@ Commit the files it writes, with `apm.yml` and `apm.lock.yaml`, which records th
 
 ## By hand
 
-Download [SKILL.md](https://raw.githubusercontent.com/co-creative/netdocs/master/plugins/netdocs/skills/netdocs/SKILL.md) and save it in the repository where the agent works, for example with GitHub Copilot as `.github/skills/netdocs/SKILL.md`:
+Copy the folder [skills/netdocs](https://github.com/co-creative/netdocs/tree/master/plugins/netdocs/skills/netdocs) into the repository where the agent works, for example with GitHub Copilot as `.github/skills/netdocs`:
 
 ```bash
-curl --create-dirs -o .github/skills/netdocs/SKILL.md https://raw.githubusercontent.com/co-creative/netdocs/master/plugins/netdocs/skills/netdocs/SKILL.md
+mkdir -p .github/skills
+curl -sL https://github.com/co-creative/netdocs/archive/refs/heads/master.tar.gz | tar -xz -C .github/skills --strip-components=4 netdocs-master/plugins/netdocs/skills/netdocs
 ```
 
 An agent without support for skills can read the same text at [FOR_AGENTS.md](https://co-creative.github.io/netdocs/FOR_AGENTS.md), and find every other page through [llms.txt](https://co-creative.github.io/netdocs/llms.txt).
